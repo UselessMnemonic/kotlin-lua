@@ -1,0 +1,8 @@
+$TESTDATA_DIR$/luaMixed/shared.kt
+$TESTDATA_DIR$/luaMixed/JS.kt
+-Xallow-kotlin-package
+-d
+$TEMP_DIR$
+-Xtarget-platform=Lua,JS
+-cp
+$STDLIB_COMMON_PATH$

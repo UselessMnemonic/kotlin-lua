@@ -96,7 +96,7 @@ val actualMetadataArguments by compilerArgumentsLevel(CompilerArgumentsLevelName
     @OptIn(ExperimentalArgumentApi::class)
     compilerArgument {
         name = "Xtarget-platform"
-        description = "Target platform for metadata generation. Possible values: JVM, JS, WasmJs, WasmWasi, Native".asReleaseDependent()
+        description = "Target platform for metadata generation. Possible values: JVM, JS, Lua, WasmJs, WasmWasi, Native".asReleaseDependent()
         valueType = StringArrayType.defaultNull
         argumentType = MetadataTargetPlatformType()
 

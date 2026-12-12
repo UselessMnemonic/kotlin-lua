@@ -41,6 +41,7 @@ internal object ConfigurationOnDemandSupportChecker : KotlinGradleProjectChecker
     private fun KotlinTarget.supportsCod(): Boolean {
         return when (platformType) {
             KotlinPlatformType.js,
+            KotlinPlatformType.lua,
             KotlinPlatformType.wasm,
                 -> false
             KotlinPlatformType.common,

@@ -55,7 +55,7 @@ class K2MetadataCompilerArguments : CommonCompilerArguments() {
 
     @Argument(
         value = "-Xtarget-platform",
-        description = "Target platform for metadata generation. Possible values: JVM, JS, WasmJs, WasmWasi, Native",
+        description = "Target platform for metadata generation. Possible values: JVM, JS, Lua, WasmJs, WasmWasi, Native",
     )
     var targetPlatform: Array<String> = emptyArray()
         set(value) {

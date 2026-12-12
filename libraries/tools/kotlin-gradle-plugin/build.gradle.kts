@@ -98,6 +98,7 @@ val unpublishedCompilerRuntimeDependencies = listOf(
     ":core:names", // For ClassId
     ":kotlin-build-common", // for incremental compilation setup
     ":js:js.config", // for k/js task
+    ":lua:lua.config", // Lua dialect names shared with the compiler
     ":wasm:wasm.config", // for k/js task
 )
 

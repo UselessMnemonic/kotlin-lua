@@ -23,6 +23,7 @@ enum class StringListMetrics(
                 "native",
                 "jvm",
                 "js",
+                "lua",
                 "android_x64",
                 "android_x86",
                 "androidJvm",

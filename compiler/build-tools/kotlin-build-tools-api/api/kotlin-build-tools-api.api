@@ -1400,6 +1400,7 @@ public final class org/jetbrains/kotlin/buildtools/api/arguments/enums/LambdasMo
 public final class org/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform : java/lang/Enum {
 	public static final field JS Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;
 	public static final field JVM Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;
+	public static final field LUA Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;
 	public static final field NATIVE Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;
 	public static final field WASM_JS Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;
 	public static final field WASM_WASI Lorg/jetbrains/kotlin/buildtools/api/arguments/enums/MetadataTargetPlatform;

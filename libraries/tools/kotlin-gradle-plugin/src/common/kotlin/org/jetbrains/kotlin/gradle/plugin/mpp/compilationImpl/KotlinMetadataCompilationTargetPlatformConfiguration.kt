@@ -31,6 +31,9 @@ internal val KotlinMetadataCompilationTargetPlatformConfiguration = KotlinProjec
                 when (it.platformType) {
                     KotlinPlatformType.androidJvm, KotlinPlatformType.jvm -> "JVM"
                     KotlinPlatformType.js -> "JS"
+                    // All dialects share one metadata platform. Adding dialect strings would change
+                    // deduplication below and require matching CLI and Build Tools API support.
+                    KotlinPlatformType.lua -> "Lua"
                     KotlinPlatformType.wasm -> {
                         when ((it.target as? KotlinJsIrTarget)?.wasmTargetType) {
                             KotlinWasmTargetType.WASI -> "WasmWasi"

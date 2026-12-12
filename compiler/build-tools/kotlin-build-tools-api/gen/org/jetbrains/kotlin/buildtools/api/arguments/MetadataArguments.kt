@@ -89,7 +89,7 @@ public interface MetadataArguments : CommonCompilerArguments {
         MetadataArgument("X_REFINES_PATHS", KotlinReleaseVersion(1, 4, 0))
 
     /**
-     * Target platform for metadata generation. Possible values: JVM, JS, WasmJs, WasmWasi, Native
+     * Target platform for metadata generation. Possible values: JVM, JS, Lua, WasmJs, WasmWasi, Native
      *
      * WARNING: this option is EXPERIMENTAL and it may be changed in the future without notice or may be removed entirely.
      */

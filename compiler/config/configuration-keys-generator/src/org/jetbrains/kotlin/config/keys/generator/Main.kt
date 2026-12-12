@@ -15,6 +15,7 @@ val allContainers: List<KeysContainer> = listOf(
     KlibConfigurationKeysContainer,
     JvmConfigurationKeysContainer,
     JsConfigurationKeysContainer,
+    LuaConfigurationKeysContainer,
     FrontendConfigurationKeysContainer,
     WasmConfigurationKeysContainer,
     NativeConfigurationKeysContainer,

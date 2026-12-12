@@ -53,7 +53,7 @@ open class TargetPlatform(val componentPlatforms: Set<SimplePlatform>) : Iterabl
  *
  * API guarantees:
  *
- * - Direct inheritors are well-known and represent the major platforms supported at the moment (JVM, JS, Native, Wasm).
+ * - Direct inheritors are well-known and represent the major platforms supported at the moment (JVM, JS, Lua, Native, Wasm).
  * - The exact enumeration of all inheritors isn't available at compile time, see [CommonPlatforms].
  * - Each implementation should support equality in a broad sense of "absolutely the same platform."
  * - It is _prohibited_ to create instances of [SimplePlatform] in the client's code. Use the respective factory instances such as

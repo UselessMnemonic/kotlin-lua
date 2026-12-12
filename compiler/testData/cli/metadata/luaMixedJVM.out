@@ -1,0 +1,4 @@
+compiler/testData/cli/metadata/luaMixed/shared.kt:1:35: error: unresolved reference 'PlatformOnly'.
+fun shared(values: List<String>): PlatformOnly = TODO()
+                                  ^^^^^^^^^^^^
+COMPILATION_ERROR

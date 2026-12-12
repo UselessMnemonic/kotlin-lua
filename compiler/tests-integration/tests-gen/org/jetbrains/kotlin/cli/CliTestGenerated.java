@@ -2895,6 +2895,24 @@ public class CliTestGenerated extends AbstractCliTest {
     }
 
     @Test
+    @TestMetadata("luaMixedJS.args")
+    public void testLuaMixedJS() {
+      run("luaMixedJS.args");
+    }
+
+    @Test
+    @TestMetadata("luaMixedJVM.args")
+    public void testLuaMixedJVM() {
+      run("luaMixedJVM.args");
+    }
+
+    @Test
+    @TestMetadata("luaPlatform.args")
+    public void testLuaPlatform() {
+      run("luaPlatform.args");
+    }
+
+    @Test
     @TestMetadata("moduleName.args")
     public void testModuleName() {
       run("moduleName.args");

@@ -8,6 +8,15 @@ public final class org/jetbrains/kotlin/platform/JsPlatformKt {
 	public static final fun isJs (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
 }
 
+public abstract class org/jetbrains/kotlin/platform/LuaPlatform : org/jetbrains/kotlin/platform/SimplePlatform {
+	public fun <init> ()V
+	public fun getOldFashionedDescription ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/platform/LuaPlatformKt {
+	public static final fun isLua (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
+}
+
 public abstract class org/jetbrains/kotlin/platform/NativePlatform : org/jetbrains/kotlin/platform/SimplePlatform {
 	public fun <init> (Ljava/lang/String;)V
 }
@@ -71,5 +80,15 @@ public abstract class org/jetbrains/kotlin/platform/WasmPlatform : org/jetbrains
 
 public final class org/jetbrains/kotlin/platform/WasmPlatformKt {
 	public static final fun isWasm (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
+}
+
+public final class org/jetbrains/kotlin/platform/lua/LuaPlatforms {
+	public static final field INSTANCE Lorg/jetbrains/kotlin/platform/lua/LuaPlatforms;
+	public final fun getAllLuaPlatforms ()Ljava/util/List;
+	public final fun getDefaultLuaPlatform ()Lorg/jetbrains/kotlin/platform/TargetPlatform;
+}
+
+public final class org/jetbrains/kotlin/platform/lua/LuaPlatforms$DefaultSimpleLuaPlatform : org/jetbrains/kotlin/platform/LuaPlatform {
+	public static final field INSTANCE Lorg/jetbrains/kotlin/platform/lua/LuaPlatforms$DefaultSimpleLuaPlatform;
 }
 

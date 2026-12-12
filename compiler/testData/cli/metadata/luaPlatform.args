@@ -1,0 +1,7 @@
+$TESTDATA_DIR$/luaPlatform.kt
+-Xmulti-platform
+-d
+$TEMP_DIR$
+-Xtarget-platform=Lua
+-cp
+$STDLIB_COMMON_PATH$

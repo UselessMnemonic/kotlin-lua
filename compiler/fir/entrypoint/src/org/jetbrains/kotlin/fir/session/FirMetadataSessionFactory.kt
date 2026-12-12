@@ -158,6 +158,7 @@ abstract class AbstractFirMetadataSessionFactory(
             c,
             onJvmPlatform = { registerLibrarySessionComponents(it) },
             onJsPlatform = { registerLibrarySessionComponents(it) },
+            onLuaPlatform = { registerLibrarySessionComponents(c = null) },
             onWasmJsPlatform = { registerLibrarySessionComponents(c = null) },
             onWasmWasiPlatform = { registerLibrarySessionComponents(c = null) },
             onNativePlatform = { registerLibrarySessionComponents(c = null) },
@@ -230,6 +231,7 @@ abstract class AbstractFirMetadataSessionFactory(
             processPlatforms(
                 onJvmPlatform = { registerPlatformCheckers() },
                 onJsPlatform = { registerPlatformCheckers() },
+                onLuaPlatform = { registerPlatformCheckers() },
                 onWasmJsPlatform = { registerPlatformCheckers() },
                 onWasmWasiPlatform = { registerPlatformCheckers() },
                 onNativePlatform = { registerPlatformCheckers() },
@@ -242,6 +244,7 @@ abstract class AbstractFirMetadataSessionFactory(
             processPlatforms(
                 onJvmPlatform = { registerExtraPlatformCheckers() },
                 onJsPlatform = { registerExtraPlatformCheckers() },
+                onLuaPlatform = { registerExtraPlatformCheckers() },
                 onWasmJsPlatform = { registerExtraPlatformCheckers() },
                 onWasmWasiPlatform = { registerExtraPlatformCheckers() },
                 onNativePlatform = { registerExtraPlatformCheckers() },
@@ -254,6 +257,7 @@ abstract class AbstractFirMetadataSessionFactory(
             c,
             onJvmPlatform = { registerSourceSessionComponents(it) },
             onJsPlatform = { registerSourceSessionComponents(it) },
+            onLuaPlatform = { registerSourceSessionComponents(c = null) },
             onWasmJsPlatform = { registerSourceSessionComponents(c = null) },
             onWasmWasiPlatform = { registerSourceSessionComponents(c = null) },
             onNativePlatform = { registerSourceSessionComponents(c = null) },
@@ -274,6 +278,7 @@ abstract class AbstractFirMetadataSessionFactory(
         c: Context,
         onJvmPlatform: FirJvmSessionFactory.(FirJvmSessionFactory.Context) -> Unit,
         onJsPlatform: FirJsSessionFactory.(FirJsSessionFactory.Context) -> Unit,
+        onLuaPlatform: FirLuaSessionFactory.ForMetadata.() -> Unit,
         onWasmJsPlatform: FirWasmSessionFactory.WasmJs.() -> Unit,
         onWasmWasiPlatform: FirWasmSessionFactory.WasmWasi.() -> Unit,
         onNativePlatform: FirNativeSessionFactory.ForMetadata.() -> Unit,
@@ -281,6 +286,7 @@ abstract class AbstractFirMetadataSessionFactory(
         processPlatforms(
             onJvmPlatform = { onJvmPlatform(c.jvmContext) },
             onJsPlatform = { onJsPlatform(c.jsContext) },
+            onLuaPlatform,
             onWasmJsPlatform,
             onWasmWasiPlatform,
             onNativePlatform,
@@ -290,6 +296,7 @@ abstract class AbstractFirMetadataSessionFactory(
     private fun processPlatforms(
         onJvmPlatform: FirJvmSessionFactory.() -> Unit,
         onJsPlatform: FirJsSessionFactory.() -> Unit,
+        onLuaPlatform: FirLuaSessionFactory.ForMetadata.() -> Unit,
         onWasmJsPlatform: FirWasmSessionFactory.WasmJs.() -> Unit,
         onWasmWasiPlatform: FirWasmSessionFactory.WasmWasi.() -> Unit,
         onNativePlatform: FirNativeSessionFactory.ForMetadata.() -> Unit,
@@ -303,6 +310,11 @@ abstract class AbstractFirMetadataSessionFactory(
         if (targetPlatform.has<JsPlatform>()) {
             with(FirJsSessionFactory) {
                 onJsPlatform()
+            }
+        }
+        if (targetPlatform.has<LuaPlatform>()) {
+            with(FirLuaSessionFactory.ForMetadata) {
+                onLuaPlatform()
             }
         }
         if (targetPlatform.has<WasmPlatform>()) {

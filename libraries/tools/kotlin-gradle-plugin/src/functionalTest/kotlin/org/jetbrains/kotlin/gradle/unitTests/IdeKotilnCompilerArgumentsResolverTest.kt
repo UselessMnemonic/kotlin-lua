@@ -60,6 +60,7 @@ class IdeCompilerArgumentsResolverTest {
                 else parseCommandLineArguments<K2MetadataCompilerArguments>(argumentsList)
                 KotlinPlatformType.jvm, KotlinPlatformType.androidJvm -> parseCommandLineArguments<K2JVMCompilerArguments>(argumentsList)
                 KotlinPlatformType.js, KotlinPlatformType.wasm -> parseCommandLineArguments<K2JSCompilerArguments>(argumentsList)
+                KotlinPlatformType.lua -> fail("No Lua compiler arguments yet")
                 KotlinPlatformType.native -> parseCommandLineArguments<K2NativeCompilerArguments>(argumentsList)
             }
 
