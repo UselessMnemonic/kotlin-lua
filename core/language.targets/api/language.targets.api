@@ -82,3 +82,9 @@ public final class org/jetbrains/kotlin/platform/WasmPlatformKt {
 	public static final fun isWasm (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
 }
 
+public final class org/jetbrains/kotlin/platform/lua/LuaPlatforms {
+	public static final field INSTANCE Lorg/jetbrains/kotlin/platform/lua/LuaPlatforms;
+	public final fun getAllLuaPlatforms ()Ljava/util/List;
+	public final fun getDefaultLuaPlatform ()Lorg/jetbrains/kotlin/platform/TargetPlatform;
+}
+

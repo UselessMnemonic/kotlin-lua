@@ -2,13 +2,13 @@
 
 ## Decisions in Milestone 1A
 
-Kotlin/Lua has one platform. `LuaPlatforms.defaultLuaPlatform` contains the
-singleton `LuaPlatform` from `:core:language.targets`. Its platform name is
+`:core:language.targets` defines both `LuaPlatform` and its registry,
+`LuaPlatforms`. The default platform contains only `LuaPlatform`, named
 `Lua`. The platform carries neither a dialect nor a host. A mixed Lua and JS
 source set is common and cannot use the web-only pipeline.
 
-The only new module, `:lua:lua.config`, defines the platform factory and
-`LuaTarget`. Like `JvmTarget`, each choice has an explicit spelling.
+`:lua:lua.config` defines `LuaTarget` and the compiler configuration key.
+Like `JvmTarget`, each choice has an explicit spelling.
 Like JS `EcmaVersion`, the choice lives in compiler configuration independently
 of platform identity. The spellings `luau` and `5.1` identify Luau and PUC-Lua
 5.1 respectively. Neither implies a superset of the other. Never compare enum

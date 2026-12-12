@@ -30,7 +30,6 @@ dependencies {
 
     implementation(project(":compiler:config.jvm"))
     implementation(project(":js:js.config"))
-    implementation(project(":lua:lua.config"))
     implementation(project(":wasm:wasm.config"))
     implementation(project(":native:native.config"))
 
