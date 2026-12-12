@@ -56,6 +56,14 @@ enum class MetadataTargetPlatform(
         )
     ),
 
+    @SerialName("Lua")
+    LUA(
+        targetName = "Lua",
+        releaseVersionsMetadata = KotlinReleaseVersionLifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+    ),
+
     ;
 
     override val stringRepresentation: String

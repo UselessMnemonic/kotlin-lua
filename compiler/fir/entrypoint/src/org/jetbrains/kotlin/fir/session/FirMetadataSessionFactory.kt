@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.fir.session
 
+import org.jetbrains.kotlin.analyzer.common.CommonDefaultImportsProvider
 import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
@@ -20,6 +21,7 @@ import org.jetbrains.kotlin.fir.resolve.providers.FirSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirCloneableSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirFallbackBuiltinSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirNonErrorSymbolProvider
+import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
 import org.jetbrains.kotlin.fir.scopes.FirKotlinScopeProvider
 import org.jetbrains.kotlin.fir.scopes.impl.FirEnumEntriesSupport
 import org.jetbrains.kotlin.jvm.environment.JvmCompilationEnvironment
@@ -154,6 +156,9 @@ abstract class AbstractFirMetadataSessionFactory(
 
     override fun FirSession.registerLibrarySessionComponents(c: Context) {
         register(FirEnumEntriesSupport(this))
+        if (targetPlatform.has<LuaPlatform>()) {
+            register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
+        }
         processPlatformsWithContext(
             c,
             onJvmPlatform = { registerLibrarySessionComponents(it) },
@@ -250,6 +255,10 @@ abstract class AbstractFirMetadataSessionFactory(
     }
 
     override fun FirSession.registerSourceSessionComponents(c: Context) {
+        if (targetPlatform.has<LuaPlatform>()) {
+            register(FirEnumEntriesSupport(this))
+            register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
+        }
         processPlatformsWithContext(
             c,
             onJvmPlatform = { registerSourceSessionComponents(it) },

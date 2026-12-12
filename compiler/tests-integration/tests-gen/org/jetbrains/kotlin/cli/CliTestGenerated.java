@@ -2895,6 +2895,12 @@ public class CliTestGenerated extends AbstractCliTest {
     }
 
     @Test
+    @TestMetadata("luaPlatform.args")
+    public void testLuaPlatform() {
+      run("luaPlatform.args");
+    }
+
+    @Test
     @TestMetadata("moduleName.args")
     public void testModuleName() {
       run("moduleName.args");

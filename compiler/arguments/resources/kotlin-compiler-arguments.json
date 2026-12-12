@@ -20326,7 +20326,7 @@
                                 "shortName": null,
                                 "deprecatedName": null,
                                 "description": {
-                                    "current": "Target platform for metadata generation. Possible values: JVM, JS, WasmJs, WasmWasi, Native",
+                                    "current": "Target platform for metadata generation. Possible values: JVM, JS, Lua, WasmJs, WasmWasi, Native",
                                     "valueInVersions": []
                                 },
                                 "delimiter": null,

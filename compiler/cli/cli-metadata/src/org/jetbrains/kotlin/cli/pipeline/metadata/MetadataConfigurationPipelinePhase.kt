@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.metadata.deserialization.BinaryVersion
 import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion
 import org.jetbrains.kotlin.metadata.jvm.deserialization.JvmProtoBufUtil
 import org.jetbrains.kotlin.platform.CommonPlatforms
+import org.jetbrains.kotlin.platform.LuaPlatform
 import org.jetbrains.kotlin.platform.SimplePlatform
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.js.JsPlatforms
@@ -47,6 +48,7 @@ object MetadataConfigurationUpdater : ConfigurationUpdater<K2MetadataCompilerArg
     private val platformMap: Map<String, SimplePlatform> = mapOf(
         "JVM" to JvmPlatforms.UNSPECIFIED_SIMPLE_JVM_PLATFORM,
         "JS" to JsPlatforms.DefaultSimpleJsPlatform,
+        LuaPlatform.platformName to LuaPlatform,
         "WasmJs" to WasmPlatformWithTarget(WasmTarget.JS),
         "WasmWasi" to WasmPlatformWithTarget(WasmTarget.WASI),
         "Native" to NativePlatformUnspecifiedTarget,
