@@ -6,9 +6,9 @@
 package org.jetbrains.kotlin.platform
 
 /** All Lua dialects share a single platform identity. */
-object LuaPlatform : SimplePlatform("Lua") {
+abstract class LuaPlatform : SimplePlatform("Lua") {
     override val oldFashionedDescription: String
         get() = "Lua"
 }
 
-fun TargetPlatform?.isLua(): Boolean = this?.singleOrNull() === LuaPlatform
+fun TargetPlatform?.isLua(): Boolean = this?.singleOrNull() is LuaPlatform

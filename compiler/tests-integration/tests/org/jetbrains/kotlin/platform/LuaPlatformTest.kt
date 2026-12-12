@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.util.PlatformType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -26,6 +27,7 @@ class LuaPlatformTest {
 
     @Test
     fun singleLuaPlatform() {
+        assertSame(LuaPlatforms.DefaultSimpleLuaPlatform, lua.single())
         assertEquals(lua, CommonPlatforms.allSimplePlatforms.single { it.isLua() })
         assertEquals("Lua", lua.presentableDescription)
         assertEquals("Lua []", lua.single().serializeToString())

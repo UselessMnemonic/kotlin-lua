@@ -3,9 +3,10 @@
 ## Decisions in Milestone 1A
 
 `:core:language.targets` defines both `LuaPlatform` and its registry,
-`LuaPlatforms`. The default platform contains only `LuaPlatform`, named
-`Lua`. The platform carries neither a dialect nor a host. A mixed Lua and JS
-source set is common and cannot use the web-only pipeline.
+`LuaPlatforms`. The registry wraps `DefaultSimpleLuaPlatform` in
+`defaultLuaPlatform`. The metadata CLI maps `Lua` to the same singleton.
+This default identifies the family without selecting a dialect or host.
+A mixed Lua and JS source set is common and cannot use the web-only pipeline.
 
 `:lua:lua.config` defines `LuaTarget` and the compiler configuration key.
 Like `JvmTarget`, each choice has an explicit spelling.
@@ -43,8 +44,10 @@ Implemented in this fork:
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
   Tools API accept this family name. Multiple dialects project to one
-  metadata platform. FIR metadata sessions include Kotlin's shared imports
-  for Lua. This supports analyzing an `expect` declaration and writing common
+  metadata platform. `FirLuaSessionFactory.ForMetadata` supplies Kotlin's
+  shared imports through the FIR metadata session factory. It is the only
+  Lua specialization of `AbstractFirKlibSessionFactory`. This supports
+  analyzing an `expect` declaration and writing common
   metadata. It does not check an `actual` implementation or emit Lua IR.
   A Lua artifact cannot substitute for common metadata.
 - The internal Gradle matching schema uses `org.jetbrains.kotlin.lua.dialect`
@@ -74,7 +77,7 @@ responsibilities, not existing build targets.
 | Module | Responsibility |
 | --- | --- |
 | `compiler/cli/cli-lua` | Generate options from `compiler/arguments` descriptions. Validate an explicit dialect before code generation. Keep source analysis and final linking separate. |
-| `lua/lua.frontend` | Share a FIR session factory based on `AbstractFirKlibSessionFactory`. Register common imports and checks once. Gate external declarations and interop diagnostics on actual capabilities. |
+| `lua/lua.frontend` | Extend the metadata foundation with shared source compilation and Lua checks. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
 | `lua/lua.tests` | Add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
