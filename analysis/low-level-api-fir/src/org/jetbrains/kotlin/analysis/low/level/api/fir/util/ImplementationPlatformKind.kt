@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.isCommon
 import org.jetbrains.kotlin.platform.isJs
+import org.jetbrains.kotlin.platform.isLua
 import org.jetbrains.kotlin.platform.isWasm
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.platform.konan.isNative
@@ -24,7 +25,8 @@ enum class ImplementationPlatformKind(private val matcher: (TargetPlatform) -> B
     JVM({ it.isJvm() }),
     JAVASCRIPT({ it.isJs() }),
     NATIVE({ it.isNative() }),
-    WASM({ it.isWasm() });
+    WASM({ it.isWasm() }),
+    LUA({ it.isLua() });
 
     /**
      * True if the given [targetPlatform] has a compatible implementation platform kind.

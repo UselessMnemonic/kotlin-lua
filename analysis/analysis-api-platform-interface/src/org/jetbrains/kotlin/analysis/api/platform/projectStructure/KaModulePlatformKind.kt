@@ -82,6 +82,7 @@ public fun TargetPlatform.toModulePlatformKind(): KaModulePlatformKind = when {
     all { it is JsPlatform } -> KaModulePlatformKind.JS
     all { it is WasmPlatform } -> KaModulePlatformKind.WASM
     all { it is NativePlatform } -> KaModulePlatformKind.NATIVE
+    isLua() -> error("Lua analysis sessions are not supported yet")
     else -> KaModulePlatformKind.METADATA
 }
 

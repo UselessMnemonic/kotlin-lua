@@ -8,6 +8,15 @@ public final class org/jetbrains/kotlin/platform/JsPlatformKt {
 	public static final fun isJs (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
 }
 
+public final class org/jetbrains/kotlin/platform/LuaPlatform : org/jetbrains/kotlin/platform/SimplePlatform {
+	public static final field INSTANCE Lorg/jetbrains/kotlin/platform/LuaPlatform;
+	public fun getOldFashionedDescription ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/platform/LuaPlatformKt {
+	public static final fun isLua (Lorg/jetbrains/kotlin/platform/TargetPlatform;)Z
+}
+
 public abstract class org/jetbrains/kotlin/platform/NativePlatform : org/jetbrains/kotlin/platform/SimplePlatform {
 	public fun <init> (Ljava/lang/String;)V
 }

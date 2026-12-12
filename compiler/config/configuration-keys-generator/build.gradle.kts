@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":compiler:cli-base"))
     implementation(project(":core:language.targets.jvm"))
     implementation(project(":js:js.config"))
+    implementation(project(":lua:lua.config"))
     implementation(project(":wasm:wasm.config"))
     implementation(project(":kotlin-util-klib"))
     implementation(project(":native:kotlin-native-utils"))

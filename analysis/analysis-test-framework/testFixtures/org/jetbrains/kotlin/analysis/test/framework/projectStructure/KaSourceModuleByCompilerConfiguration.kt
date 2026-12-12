@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.config.JVMConfigurationKeys
 import org.jetbrains.kotlin.config.LanguageVersionSettings
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.isJs
+import org.jetbrains.kotlin.platform.isLua
 import org.jetbrains.kotlin.platform.isWasm
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.platform.konan.isNative
@@ -70,6 +71,7 @@ abstract class KtModuleByCompilerConfiguration(
             targetPlatform.isJs() -> {
                 librariesByRoots(getAllJsDependenciesPaths(testModule, testServices).map { Paths.get(it) })
             }
+            targetPlatform.isLua() -> error("Lua analysis dependencies are not supported yet")
             else -> buildList {
                 val roots = buildList {
                     addAll(configuration.jvmModularRoots.map(File::toPath))

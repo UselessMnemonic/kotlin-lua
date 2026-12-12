@@ -59,6 +59,7 @@ object CompilerModules {
         ":kotlin-util-klib-metadata",
         ":compiler:build-tools:kotlin-build-statistics",
         ":js:js.config",
+        ":lua:lua.config",
         ":js:js.ast", // used by js fir checkers and js backend
         ":wasm:wasm.config",
         ":native:base",
@@ -408,6 +409,7 @@ object CompilerModules {
     ":compiler:config",
     ":compiler:config.jvm",
     ":js:js.config",
+    ":lua:lua.config",
     ":wasm:wasm.config",
     ":native:native.config",
     ":core:util.runtime",

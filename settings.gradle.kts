@@ -223,6 +223,7 @@ include(
     ":js:js.sourcemap",
     ":js:js.parser",
     ":js:js.config",
+    ":lua:lua.config",
     ":js:js.translator",
     ":js:js.tests",
     ":js:js.tests:klib-compatibility",

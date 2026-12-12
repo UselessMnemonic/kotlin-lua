@@ -30,6 +30,7 @@ dependencies {
 
     implementation(project(":compiler:config.jvm"))
     implementation(project(":js:js.config"))
+    implementation(project(":lua:lua.config"))
     implementation(project(":wasm:wasm.config"))
     implementation(project(":native:native.config"))
 
@@ -42,6 +43,8 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter.api)
+    testRuntimeOnly(intellijCore())
+    testRuntimeOnly(libs.intellij.fastutil)
     testRuntimeOnly(libs.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
