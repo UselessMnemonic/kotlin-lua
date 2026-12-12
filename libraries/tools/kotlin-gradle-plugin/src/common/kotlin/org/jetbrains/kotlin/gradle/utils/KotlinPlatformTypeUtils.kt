@@ -15,5 +15,6 @@ internal val KotlinPlatformType.prettyName: String
         KotlinPlatformType.js -> "Kotlin/JS"
         KotlinPlatformType.androidJvm -> "Kotlin/Android"
         KotlinPlatformType.native -> "Kotlin/Native"
+        KotlinPlatformType.lua -> "Kotlin/Lua"
         KotlinPlatformType.wasm -> "Kotlin/Wasm"
     }

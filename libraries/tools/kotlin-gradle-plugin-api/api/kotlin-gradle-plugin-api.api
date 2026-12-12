@@ -1260,6 +1260,7 @@ public final class org/jetbrains/kotlin/gradle/plugin/KotlinPlatformType : java/
 	public static final field common Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
 	public static final field js Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
 	public static final field jvm Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
+	public static final field lua Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
 	public static final field native Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
 	public static final field wasm Lorg/jetbrains/kotlin/gradle/plugin/KotlinPlatformType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;

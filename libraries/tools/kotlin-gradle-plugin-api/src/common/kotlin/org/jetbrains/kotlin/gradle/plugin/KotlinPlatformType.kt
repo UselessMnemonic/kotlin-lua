@@ -55,7 +55,13 @@ enum class KotlinPlatformType : Named, Serializable {
     /**
      * Represents a compilation output compiled for the Wasm Kotlin platform.
      */
-    wasm;
+    wasm,
+
+    /**
+     * Identifies Lua-family variants. Dialect and host requirements are separate attributes.
+     * This value alone does not enable a Lua compilation target.
+     */
+    lua;
 
     /**
      * @suppress
@@ -80,7 +86,8 @@ enum class KotlinPlatformType : Named, Serializable {
                 compatible()
 
             // Allow the input metadata configuration to consume platform-specific artifacts if no metadata is available, KT-26834
-            if (consumerValue == common)
+            // Lua artifacts have no metadata fallback contract yet.
+            if (consumerValue == common && producerValue != lua)
                 compatible()
         }
     }

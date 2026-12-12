@@ -31,6 +31,7 @@ internal val KotlinMetadataCompilationTargetPlatformConfiguration = KotlinProjec
                 when (it.platformType) {
                     KotlinPlatformType.androidJvm, KotlinPlatformType.jvm -> "JVM"
                     KotlinPlatformType.js -> "JS"
+                    KotlinPlatformType.lua -> "Lua"
                     KotlinPlatformType.wasm -> {
                         when ((it.target as? KotlinJsIrTarget)?.wasmTargetType) {
                             KotlinWasmTargetType.WASI -> "WasmWasi"

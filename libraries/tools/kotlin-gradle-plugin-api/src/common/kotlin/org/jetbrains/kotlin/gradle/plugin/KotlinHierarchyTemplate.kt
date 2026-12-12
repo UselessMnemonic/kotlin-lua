@@ -170,6 +170,10 @@ private val defaultKotlinHierarchyTemplate = KotlinHierarchyTemplate {
             }
         }
 
+        group("lua") {
+            withCompilations { it.platformType == KotlinPlatformType.lua }
+        }
+
         group("web") {
             withJs()
             withWasmJs()

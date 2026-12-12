@@ -35,6 +35,18 @@ import org.jetbrains.kotlin.gradle.utils.*
 fun <T : DecoratedExternalKotlinTarget> KotlinMultiplatformExtension.createExternalKotlinTarget(
     descriptor: ExternalKotlinTargetDescriptor<T>,
 ): T {
+    val compilerOptions = when (descriptor.platformType) {
+        KotlinPlatformType.androidJvm,
+        KotlinPlatformType.jvm
+            -> project.objects.newInstance<KotlinJvmCompilerOptionsDefault>()
+        KotlinPlatformType.wasm,
+        KotlinPlatformType.js
+            -> project.objects.newInstance<KotlinJsCompilerOptionsDefault>()
+        KotlinPlatformType.common -> project.objects.newInstance<KotlinCommonCompilerOptionsDefault>()
+        KotlinPlatformType.lua -> error("Lua compilation is not available yet")
+        KotlinPlatformType.native -> project.objects.newInstance<KotlinNativeCompilerOptionsDefault>()
+    }
+
     val apiElementsConfiguration = project.configurations
         .maybeCreateConsumable(lowerCamelCaseName(descriptor.targetName, "apiElements"))
     val runtimeElementsConfiguration = project.configurations
@@ -64,17 +76,6 @@ fun <T : DecoratedExternalKotlinTarget> KotlinMultiplatformExtension.createExter
 
     val artifactsTaskLocator = ExternalKotlinTargetImpl.ArtifactsTaskLocator { target ->
         target.project.locateOrRegisterTask<Jar>(lowerCamelCaseName(descriptor.targetName, "jar"))
-    }
-
-    val compilerOptions = when (descriptor.platformType) {
-        KotlinPlatformType.androidJvm,
-        KotlinPlatformType.jvm
-            -> project.objects.newInstance<KotlinJvmCompilerOptionsDefault>()
-        KotlinPlatformType.wasm,
-        KotlinPlatformType.js
-            -> project.objects.newInstance<KotlinJsCompilerOptionsDefault>()
-        KotlinPlatformType.common -> project.objects.newInstance<KotlinCommonCompilerOptionsDefault>()
-        KotlinPlatformType.native -> project.objects.newInstance<KotlinNativeCompilerOptionsDefault>()
     }
 
     val target = ExternalKotlinTargetImpl(

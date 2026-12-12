@@ -104,6 +104,7 @@ internal object IncorrectCompileOnlyDependenciesChecker : KotlinGradleProjectChe
             KotlinPlatformType.common,
                 -> true
 
+            KotlinPlatformType.lua,
             KotlinPlatformType.wasm,
             KotlinPlatformType.js,
                 -> false
