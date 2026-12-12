@@ -11,4 +11,5 @@ import org.jetbrains.kotlin.platform.toTargetPlatform
 
 object LuaPlatforms {
     val defaultLuaPlatform: TargetPlatform = LuaPlatform.toTargetPlatform()
+    val allLuaPlatforms: List<TargetPlatform> = listOf(defaultLuaPlatform)
 }

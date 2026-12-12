@@ -48,7 +48,7 @@ object MetadataConfigurationUpdater : ConfigurationUpdater<K2MetadataCompilerArg
     private val platformMap: Map<String, SimplePlatform> = mapOf(
         "JVM" to JvmPlatforms.UNSPECIFIED_SIMPLE_JVM_PLATFORM,
         "JS" to JsPlatforms.DefaultSimpleJsPlatform,
-        LuaPlatform.platformName to LuaPlatform,
+        "Lua" to LuaPlatform,
         "WasmJs" to WasmPlatformWithTarget(WasmTarget.JS),
         "WasmWasi" to WasmPlatformWithTarget(WasmTarget.WASI),
         "Native" to NativePlatformUnspecifiedTarget,

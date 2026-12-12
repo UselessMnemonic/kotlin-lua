@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.fir.session
 
-import org.jetbrains.kotlin.analyzer.common.CommonDefaultImportsProvider
 import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
@@ -21,7 +20,6 @@ import org.jetbrains.kotlin.fir.resolve.providers.FirSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirCloneableSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirFallbackBuiltinSymbolProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirNonErrorSymbolProvider
-import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
 import org.jetbrains.kotlin.fir.scopes.FirKotlinScopeProvider
 import org.jetbrains.kotlin.fir.scopes.impl.FirEnumEntriesSupport
 import org.jetbrains.kotlin.jvm.environment.JvmCompilationEnvironment
@@ -156,13 +154,11 @@ abstract class AbstractFirMetadataSessionFactory(
 
     override fun FirSession.registerLibrarySessionComponents(c: Context) {
         register(FirEnumEntriesSupport(this))
-        if (targetPlatform.has<LuaPlatform>()) {
-            register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
-        }
         processPlatformsWithContext(
             c,
             onJvmPlatform = { registerLibrarySessionComponents(it) },
             onJsPlatform = { registerLibrarySessionComponents(it) },
+            onLuaPlatform = { registerLibrarySessionComponents() },
             onWasmJsPlatform = { registerLibrarySessionComponents(c = null) },
             onWasmWasiPlatform = { registerLibrarySessionComponents(c = null) },
             onNativePlatform = { registerLibrarySessionComponents(c = null) },
@@ -255,14 +251,11 @@ abstract class AbstractFirMetadataSessionFactory(
     }
 
     override fun FirSession.registerSourceSessionComponents(c: Context) {
-        if (targetPlatform.has<LuaPlatform>()) {
-            register(FirEnumEntriesSupport(this))
-            register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
-        }
         processPlatformsWithContext(
             c,
             onJvmPlatform = { registerSourceSessionComponents(it) },
             onJsPlatform = { registerSourceSessionComponents(it) },
+            onLuaPlatform = { registerSourceSessionComponents() },
             onWasmJsPlatform = { registerSourceSessionComponents(c = null) },
             onWasmWasiPlatform = { registerSourceSessionComponents(c = null) },
             onNativePlatform = { registerSourceSessionComponents(c = null) },
@@ -283,6 +276,7 @@ abstract class AbstractFirMetadataSessionFactory(
         c: Context,
         onJvmPlatform: FirJvmSessionFactory.(FirJvmSessionFactory.Context) -> Unit,
         onJsPlatform: FirJsSessionFactory.(FirJsSessionFactory.Context) -> Unit,
+        onLuaPlatform: FirLuaMetadataComponents.() -> Unit,
         onWasmJsPlatform: FirWasmSessionFactory.WasmJs.() -> Unit,
         onWasmWasiPlatform: FirWasmSessionFactory.WasmWasi.() -> Unit,
         onNativePlatform: FirNativeSessionFactory.ForMetadata.() -> Unit,
@@ -290,6 +284,7 @@ abstract class AbstractFirMetadataSessionFactory(
         processPlatforms(
             onJvmPlatform = { onJvmPlatform(c.jvmContext) },
             onJsPlatform = { onJsPlatform(c.jsContext) },
+            onLuaPlatform,
             onWasmJsPlatform,
             onWasmWasiPlatform,
             onNativePlatform,
@@ -299,6 +294,7 @@ abstract class AbstractFirMetadataSessionFactory(
     private fun processPlatforms(
         onJvmPlatform: FirJvmSessionFactory.() -> Unit,
         onJsPlatform: FirJsSessionFactory.() -> Unit,
+        onLuaPlatform: FirLuaMetadataComponents.() -> Unit = {},
         onWasmJsPlatform: FirWasmSessionFactory.WasmJs.() -> Unit,
         onWasmWasiPlatform: FirWasmSessionFactory.WasmWasi.() -> Unit,
         onNativePlatform: FirNativeSessionFactory.ForMetadata.() -> Unit,
@@ -312,6 +308,11 @@ abstract class AbstractFirMetadataSessionFactory(
         if (targetPlatform.has<JsPlatform>()) {
             with(FirJsSessionFactory) {
                 onJsPlatform()
+            }
+        }
+        if (targetPlatform.has<LuaPlatform>()) {
+            with(FirLuaMetadataComponents) {
+                onLuaPlatform()
             }
         }
         if (targetPlatform.has<WasmPlatform>()) {

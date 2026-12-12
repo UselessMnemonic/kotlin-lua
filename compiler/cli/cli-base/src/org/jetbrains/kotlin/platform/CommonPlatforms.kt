@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.platform.jvm.JvmPlatforms.allJvmPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms.unspecifiedJvmPlatform
 import org.jetbrains.kotlin.platform.konan.NativePlatforms.allNativePlatforms
 import org.jetbrains.kotlin.platform.konan.NativePlatforms.unspecifiedNativePlatform
-import org.jetbrains.kotlin.platform.lua.LuaPlatforms.defaultLuaPlatform
+import org.jetbrains.kotlin.platform.lua.LuaPlatforms.allLuaPlatforms
 import org.jetbrains.kotlin.platform.wasm.WasmPlatforms
 import org.jetbrains.kotlin.platform.wasm.WasmPlatforms.allWasmPlatforms
 
@@ -36,7 +36,7 @@ object CommonPlatforms {
             yieldAll(allNativePlatforms)
             yieldAll(allJsPlatforms)
             yieldAll(allWasmPlatforms)
-            yield(defaultLuaPlatform)
+            yieldAll(allLuaPlatforms)
 
             // TODO(dsavvinov): extensions points?
         }.toList()

@@ -38,7 +38,7 @@ fun NewPlatform.toIdePlatform(): IdePlatform<*, *> = when (val single = singleOr
     is JdkPlatform -> JvmIdePlatformKind.Platform(single.targetVersion)
     is JvmPlatform -> JvmIdePlatformKind.Platform(JvmTarget.DEFAULT)
     is JsPlatform -> JsIdePlatformKind.Platform
-    LuaPlatform -> error("Lua IDE facets are not supported yet")
+    is LuaPlatform -> error("Lua IDE facets are not supported yet")
     is WasmPlatform -> WasmIdePlatformKind.Platform
     is NativePlatform -> NativeIdePlatformKind.Platform
     else -> error("Unknown platform $single")
