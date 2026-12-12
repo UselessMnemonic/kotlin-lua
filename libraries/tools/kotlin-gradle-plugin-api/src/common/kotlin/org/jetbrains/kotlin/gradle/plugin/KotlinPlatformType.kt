@@ -86,7 +86,7 @@ enum class KotlinPlatformType : Named, Serializable {
                 compatible()
 
             // Allow the input metadata configuration to consume platform-specific artifacts if no metadata is available, KT-26834
-            // Lua artifacts have no metadata fallback contract yet.
+            // TODO: Revisit Lua fallback once a metadata compatibility contract exists.
             if (consumerValue == common && producerValue != lua)
                 compatible()
         }

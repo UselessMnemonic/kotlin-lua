@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.lua.config.LuaTarget
 /** Variant requirements, independent of the Gradle target name. Only producers can promise portability. */
 internal object LuaAttributes {
     val dialect = Attribute.of("org.jetbrains.kotlin.lua.dialect", String::class.java)
+    // TODO: Test portable host fallback and exact host precedence before enabling host-specific dependencies.
     val host = Attribute.of("org.jetbrains.kotlin.lua.host", String::class.java)
 
     const val PORTABLE = "portable"

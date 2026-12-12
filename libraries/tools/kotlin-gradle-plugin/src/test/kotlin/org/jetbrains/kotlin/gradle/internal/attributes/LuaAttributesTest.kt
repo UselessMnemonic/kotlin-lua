@@ -70,9 +70,9 @@ class LuaAttributesTest {
 
     @Test
     fun hostRequirementsAreIndependentOfDialect() {
-        variant("bindings", "luau", "roblox")
+        variant("bindings", "luau", "test-host")
         assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUAU))
-        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1, "roblox"))
-        assertIs<ResolvedDependencyResult>(resolve(LuaTarget.LUAU, "roblox"))
+        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1, "test-host"))
+        assertIs<ResolvedDependencyResult>(resolve(LuaTarget.LUAU, "test-host"))
     }
 }

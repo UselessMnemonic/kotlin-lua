@@ -25,7 +25,7 @@ Analysis API and JPS reject Lua until the corresponding services exist.
 Regenerate the configuration key with
 `./gradlew :lua:lua.config:generateConfigurationKeys`. Its source is
 `LuaConfigurationKeysContainer` in `:compiler:config:configuration-keys-generator`.
-Run `./gradlew :compiler:cli-base:test --tests '*LuaPlatformTest'` for the
+Run `./gradlew :compiler:tests-integration:test --tests '*LuaPlatformTest'` for the
 identity and selection tests.
 
 ## Kotlin Multiplatform foundation (1A)
@@ -39,7 +39,7 @@ Implemented in this fork:
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
   There is no Lua preset, DSL entry point, compile task or stdlib dependency.
-  The external target API rejects Lua before creating configurations.
+  The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
   Tools API accept this family name. Multiple dialects project to one
