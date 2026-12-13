@@ -426,6 +426,10 @@ public final class org/jetbrains/kotlin/gradle/dsl/KotlinJvmOptions$DefaultImpls
 	public static fun setVerbose (Lorg/jetbrains/kotlin/gradle/dsl/KotlinJvmOptions;Z)V
 }
 
+public abstract interface class org/jetbrains/kotlin/gradle/dsl/KotlinLuaCompilerOptions : org/jetbrains/kotlin/gradle/dsl/KotlinCommonCompilerOptions {
+	public abstract fun getLuaTarget ()Lorg/gradle/api/provider/Property;
+}
+
 public abstract interface class org/jetbrains/kotlin/gradle/dsl/KotlinMultiplatformCommonCompilerOptions : org/jetbrains/kotlin/gradle/dsl/KotlinCommonCompilerOptions {
 }
 
@@ -602,6 +606,15 @@ public final class org/jetbrains/kotlin/gradle/dsl/KotlinVersion : java/lang/Enu
 public final class org/jetbrains/kotlin/gradle/dsl/KotlinVersion$Companion {
 	public final fun fromVersion (Ljava/lang/String;)Lorg/jetbrains/kotlin/gradle/dsl/KotlinVersion;
 	public final fun getDEFAULT ()Lorg/jetbrains/kotlin/gradle/dsl/KotlinVersion;
+}
+
+public final class org/jetbrains/kotlin/gradle/dsl/LuaTarget : java/lang/Enum {
+	public static final field LUAU Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
+	public static final field LUA_5_1 Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getTarget ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
+	public static fun values ()[Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
 }
 
 public final class org/jetbrains/kotlin/gradle/dsl/ReturnValueCheckerMode : java/lang/Enum {

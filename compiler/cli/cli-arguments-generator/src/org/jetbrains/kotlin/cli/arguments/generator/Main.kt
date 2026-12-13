@@ -126,6 +126,13 @@ val levelToClassNameMap = listOf(
         originFileName = "NativeCompilerArguments",
     ),
     ArgumentsInfo(
+        levelName = CompilerArgumentsLevelNames.luaArguments,
+        className = "K2LuaCompilerArguments",
+        levelIsFinal = true,
+        configuratorName = "CommonCompilerArgumentsConfigurator",
+        originFileName = "LuaCompilerArguments",
+    ),
+    ArgumentsInfo(
         levelName = CompilerArgumentsLevelNames.metadataArguments,
         className = "K2MetadataCompilerArguments",
         levelIsFinal = true,

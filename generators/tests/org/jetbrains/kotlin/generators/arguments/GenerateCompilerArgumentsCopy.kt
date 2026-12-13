@@ -26,6 +26,7 @@ import kotlin.reflect.jvm.kotlinProperty
 private val CLASSES_TO_PROCESS: List<KClass<*>> = listOf(
     JpsPluginSettings::class,
     CompilerSettings::class,
+    K2LuaCompilerArguments::class,
     K2MetadataCompilerArguments::class,
     K2NativeCompilerArguments::class,
     K2JSCompilerArguments::class,

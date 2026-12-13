@@ -107,6 +107,8 @@ fun generateKotlinGradleOptions(withPrinterToFile: (targetFile: File, Printer.()
         withPrinterToFile
     )
 
+    generateKotlinLuaOptions(apiSrcDir, srcDir, commonCompilerOptions, commonCompilerOptionsImpl, withPrinterToFile)
+
     val nativeOptions = generateKotlinNativeOptions(
         apiSrcDir,
         commonCompilerOptions,
@@ -400,6 +402,42 @@ private fun generateKotlinJsOptionsImpl(
             k2JsCompilerArgumentsFqName,
             jsOptions
         )
+    }
+}
+
+private fun generateKotlinLuaOptions(
+    apiSrcDir: File,
+    srcDir: File,
+    commonCompilerOptions: GeneratedOptions,
+    commonImpl: GeneratedImplOptions,
+    withPrinterToFile: (targetFile: File, Printer.() -> Unit) -> Unit,
+) {
+    with(actualLuaArguments) {
+        val name = FqName("$OPTIONS_PACKAGE_PREFIX.KotlinLuaCompilerOptions")
+        val options = GeneratedOptions(name, null, gradleOptions(), this)
+        withPrinterToFile(fileFromFqName(apiSrcDir, name)) {
+            generateInterface(
+                name,
+                options.properties,
+                parentType = commonCompilerOptions.optionsName,
+                interfaceKDoc = "Compiler options for Kotlin/Lua.",
+            )
+        }
+        val impl = FqName("${name.asString()}$IMPLEMENTATION_SUFFIX")
+        withPrinterToFile(fileFromFqName(srcDir, impl)) {
+            generateImpl(impl, commonImpl.baseImplName, options)
+        }
+        val helper = FqName("${name.asString()}$IMPLEMENTATION_HELPERS_SUFFIX")
+        withPrinterToFile(fileFromFqName(srcDir, helper)) {
+            generateCompilerOptionsHelper(
+                helper,
+                commonImpl.helperName,
+                FqName(K2LuaCompilerArguments::class.qualifiedName!!),
+                options,
+            )
+        }
+        println("\n### Attributes specific for Lua\n")
+        generateMarkdown(options.properties)
     }
 }
 
@@ -928,6 +966,7 @@ private val KotlinCompilerArgument.gradleValues: DefaultValues
             DefaultValue.STRING_NULL_DEFAULT -> DefaultValues.StringNullDefault
             DefaultValue.EMPTY_STRING_LIST_DEFAULT -> DefaultValues.EmptyStringListDefault
             DefaultValue.EMPTY_STRING_ARRAY_DEFAULT -> DefaultValues.EmptyStringArrayDefault
+            DefaultValue.LUA_TARGETS -> DefaultValues.LuaTargets
             DefaultValue.JVM_TARGET_VERSIONS -> DefaultValues.JvmTargetVersions
             DefaultValue.JVM_DEFAULT_MODES -> DefaultValues.JvmDefaultModes
             DefaultValue.LANGUAGE_VERSIONS -> DefaultValues.LanguageVersions
@@ -1177,6 +1216,12 @@ private val additionalMetadata = mapOf(
             gradleInputType = GradleInputTypes.INPUT,
             gradleName = "jvmDefault",
         ),
+    ),
+    CompilerArgumentsLevelNames.luaArguments to mapOf(
+        "lua-target" to GradleOption(
+            value = DefaultValue.LUA_TARGETS,
+            gradleInputType = GradleInputTypes.INPUT,
+        )
     ),
     CompilerArgumentsLevelNames.nativeArguments to mapOf(
         "module-name" to GradleOption(

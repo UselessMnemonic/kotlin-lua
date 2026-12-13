@@ -97,6 +97,7 @@ dependencies {
     testImplementation(testFixtures(project(":compiler:test-infrastructure")))
     testImplementation(testFixtures(project(":compiler:tests-common-new")))
     testImplementation(testFixtures(project(":js:js.tests")))
+    testImplementation(testFixtures(project(":lua:lua.tests")))
     testImplementation(project(":kotlin-gradle-compiler-types"))
     testImplementation(project(":jps:jps-common"))
     testImplementation(platform(libs.junit.bom))

@@ -5,12 +5,12 @@
 
 package org.jetbrains.kotlin.fir.session
 
-import org.jetbrains.kotlin.analyzer.common.CommonDefaultImportsProvider
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.SessionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
 import org.jetbrains.kotlin.fir.scopes.impl.FirEnumEntriesSupport
+import org.jetbrains.kotlin.lua.resolve.LuaDefaultImportsProvider
 
 @OptIn(SessionConfiguration::class)
 internal sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<Nothing?>() {
@@ -25,14 +25,14 @@ internal sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<Nothi
     override fun createLibraryContext(configuration: CompilerConfiguration): Nothing? = null
 
     override fun FirSession.registerLibrarySessionComponents(c: Nothing?) {
-        register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
+        register(FirDefaultImportsProviderHolder.of(LuaDefaultImportsProvider))
     }
 
     override fun createSourceContext(configuration: CompilerConfiguration): Nothing? = null
 
     override fun FirSession.registerSourceSessionComponents(c: Nothing?) {
         register(FirEnumEntriesSupport(this))
-        register(FirDefaultImportsProviderHolder.of(CommonDefaultImportsProvider))
+        register(FirDefaultImportsProviderHolder.of(LuaDefaultImportsProvider))
     }
 
     // Lua metadata currently uses only the common FIR checkers.

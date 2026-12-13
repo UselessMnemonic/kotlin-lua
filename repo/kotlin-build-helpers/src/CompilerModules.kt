@@ -42,6 +42,7 @@ object CompilerModules {
         ":core:compiler.common",
         ":core:compiler.common.jvm",
         ":core:compiler.common.js",
+        ":core:compiler.common.lua",
         ":core:compiler.common.native",
         ":core:compiler.common.wasm",
         ":core:compiler.common.web",
@@ -81,12 +82,14 @@ object CompilerModules {
         ":compiler:fir:tree",
         ":compiler:fir:fir-jvm",
         ":compiler:fir:fir-js",
+        ":compiler:fir:fir-lua",
         ":compiler:fir:fir-native",
         ":compiler:fir:raw-fir:raw-fir.common",
         ":compiler:fir:raw-fir:psi2fir",
         ":compiler:fir:checkers",
         ":compiler:fir:checkers:checkers.jvm",
         ":compiler:fir:checkers:checkers.js",
+        ":compiler:fir:checkers:checkers.lua",
         ":compiler:fir:checkers:checkers.native",
         ":compiler:fir:checkers:checkers.wasm",
         ":compiler:fir:checkers:checkers.web.common",
@@ -104,6 +107,7 @@ object CompilerModules {
         ":compiler:fir:raw-fir:light-tree2fir",
         ":compiler:fir:raw-fir:mp-parsing2fir",
         ":compiler:multiplatform-parsing",
+        ":lua:lua.frontend",
     )
 
     /**
@@ -164,6 +168,15 @@ object CompilerModules {
     )
 
     /**
+     * Modules of Lua backend
+     */
+    val luaCompilerModules = arrayOf(
+        ":compiler:backend.lua",
+        ":compiler:ir.serialization.lua",
+        ":lua:lua.ast",
+    )
+
+    /**
      * Modules of Wasm backend
      */
     val wasmCompilerModules = arrayOf(
@@ -213,6 +226,7 @@ object CompilerModules {
         ":compiler:cli-jvm",
         ":compiler:cli-js",
         ":compiler:cli-metadata",
+        ":compiler:cli-lua",
         ":compiler:incremental-compilation-impl",
         ":kotlin-build-common",
     )
@@ -263,6 +277,7 @@ object CompilerModules {
             irCompilerModules +
             jvmCompilerModules +
             jsCompilerModules +
+            luaCompilerModules +
             wasmCompilerModules +
             nativeCompilerModules +
             cliCompilerModules
@@ -391,6 +406,7 @@ object CompilerModules {
     ":core:compiler.common",
     ":core:compiler.common.jvm",
     ":core:compiler.common.js",
+    ":core:compiler.common.lua",
     ":core:compiler.common.native",
     ":core:compiler.common.wasm",
     ":core:compiler.common.web",

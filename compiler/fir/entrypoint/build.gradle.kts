@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":core:descriptors.jvm"))
     implementation(project(":compiler:frontend.java"))
     implementation(project(":core:compiler.common.wasm"))
+    implementation(project(":core:compiler.common.lua"))
     api(project(":compiler:fir:fir-jvm"))
     api(project(":compiler:frontend.common.jvm"))
     api(project(":compiler:fir:fir-native"))

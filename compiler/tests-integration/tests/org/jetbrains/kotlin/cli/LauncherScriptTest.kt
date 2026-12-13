@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.test.util.KtTestUtil
 import org.jetbrains.kotlin.utils.PathUtil
 import com.intellij.openapi.util.SystemInfo
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -154,6 +155,31 @@ class LauncherScriptTest : TestCaseWithTmpdir() {
             "ContextClassLoaderTester",
             expectedStdout = "${kotlinTestJar.name}\n"
         )
+    }
+
+    @Test
+    fun testKotlincLuaLeavesSourceDirectoryUnchanged() {
+        for (dialect in listOf("luau", "5.1")) {
+            checkLuaFailure(dialect, "error: Kotlin/Lua source compilation is not implemented yet.")
+            checkLuaFailure(dialect, "error: -Xdump-perf is not supported by Kotlin/Lua yet.", "-Xdump-perf=perf.log")
+        }
+    }
+
+    private fun checkLuaFailure(dialect: String, diagnostic: String, vararg options: String) {
+        val directory = Files.createTempDirectory(tmpdir.toPath(), "lua").toFile()
+        val source = File(directory, "source.kt")
+        val original = File(testDataDirectory, "helloWorld.kt").readText()
+        source.writeText(original)
+
+        runProcess(
+            "kotlinc-lua",
+            "-lua-target", dialect, *options, source.name,
+            expectedStderr = diagnostic,
+            expectedExitCode = ExitCode.COMPILATION_ERROR.code,
+            workDirectory = directory,
+        )
+        assertEquals(listOf(source), directory.listFiles()?.toList())
+        assertEquals(original, source.readText())
     }
 
     @Test

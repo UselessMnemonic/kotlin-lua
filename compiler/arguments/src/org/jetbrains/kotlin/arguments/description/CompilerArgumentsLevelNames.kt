@@ -15,5 +15,6 @@ object CompilerArgumentsLevelNames {
     const val wasmArguments = "wasmArguments"
     const val jsArguments = "jsArguments"
     const val nativeArguments = "nativeArguments"
+    const val luaArguments = "luaArguments"
     const val metadataArguments = "metadataArguments"
 }

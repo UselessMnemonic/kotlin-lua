@@ -5,11 +5,13 @@
 
 package org.jetbrains.kotlin.platform
 
+import org.jetbrains.kotlin.analyzer.common.CommonDefaultImportsProvider
 import org.jetbrains.kotlin.cli.create
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.targetPlatform
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.luaTarget
+import org.jetbrains.kotlin.lua.resolve.LuaDefaultImportsProvider
 import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
@@ -37,6 +39,12 @@ class LuaPlatformTest {
         assertFalse(lua.isWasm())
         assertFalse(lua.isNative())
         assertEquals(PlatformType.Lua, PerformanceManagerImpl(lua, "Lua").unitStats.platform)
+    }
+
+    @Test
+    fun metadataUsesCommonImports() {
+        assertEquals(CommonDefaultImportsProvider.getDefaultImports(true), LuaDefaultImportsProvider.getDefaultImports(true))
+        assertTrue(LuaDefaultImportsProvider.excludedImports.isEmpty())
     }
 
     @Test

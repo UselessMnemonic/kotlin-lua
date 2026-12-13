@@ -10,8 +10,8 @@ import org.gradle.api.attributes.AttributeCompatibilityRule
 import org.gradle.api.attributes.AttributeContainer
 import org.gradle.api.attributes.AttributesSchema
 import org.gradle.api.attributes.CompatibilityCheckDetails
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
-import org.jetbrains.kotlin.lua.config.LuaTarget
 
 /** Variant requirements, independent of the Gradle target name. Only producers can promise portability. */
 internal object LuaAttributes {
@@ -25,7 +25,7 @@ internal object LuaAttributes {
 
     fun forConsumer(attributes: AttributeContainer, target: LuaTarget) {
         attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.lua)
-        attributes.attribute(dialect, target.description)
+        attributes.attribute(dialect, target.target)
     }
 
     private class PortableCompatibility : AttributeCompatibilityRule<String> {

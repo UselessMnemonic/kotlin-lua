@@ -16,7 +16,7 @@ of platform identity. The spellings `luau` and `5.1` identify Luau and PUC-Lua
 ordinals to infer capabilities.
 
 `CompilerConfiguration.luaTarget` is unset until selected. There is no
-default, dialect CLI flag, executable backend or supported Lua KLIB yet. Additional
+default dialect, executable backend or supported Lua KLIB yet. Additional
 Lua versions need their own implementation and validation. The legacy
 `CommonPlatforms.defaultCommonPlatform` stays unchanged for compatibility.
 The simple platform registry includes Lua. Statistics identify it explicitly.
@@ -50,8 +50,8 @@ Implemented in this fork:
   metadata. It does not check an `actual` implementation or emit Lua IR.
   A Lua artifact cannot substitute for common metadata.
 - The internal Gradle matching schema uses `org.jetbrains.kotlin.lua.dialect`
-  alongside the platform attribute. Consumers request the compiler's
-  `LuaTarget.description`. An exact match takes precedence over an explicit
+  alongside the platform attribute. Consumers request the generated Gradle
+  `LuaTarget.target` spelling. An exact match takes precedence over an explicit
   `portable` producer. A dialect-specific producer must match the consumer.
   These rules select **declared** variants. They do not prove KLIB safety.
 
@@ -66,18 +66,76 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Proposed stages
+## Compiler invocation (1B.1)
 
-Introduce modules when they have consumers. The following names describe
-responsibilities, not existing build targets.
+Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
+`kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
+Source requests require `-lua-target luau` or `-lua-target 5.1`. For example,
+`kotlinc-lua -lua-target 5.1 Hello.kt` validates configuration and then
+reports that source compilation is unimplemented. It exits with a compilation
+error and writes no compiler output. The launcher rejects `-Xdump-perf`
+before the common pipeline can write a report. Missing and unknown dialects have
+separate argument diagnostics.
+
+`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` uses the
+common configuration phase and `LuaConfigurationUpdater` to set the platform
+and translate the option through the compiler's `LuaTarget.fromString`.
+This is the only phase. The argument level directly extends common compiler
+arguments, keeping web and KLIB options out of this invocation contract.
+
+### Generated options
+
+The argument description in `compiler/arguments` feeds the JSON schema,
+`K2LuaCompilerArguments` and Gradle option generation. The public
+`org.jetbrains.kotlin.gradle.dsl.LuaTarget` enum in
+`:kotlin-gradle-compiler-types` is generated from the compiler enum.
+`KotlinLuaCompilerOptions.luaTarget` is a Gradle `Property<LuaTarget>`
+without a convention. The generated helper copies the selected spelling
+into the same argument class that the CLI parser fills. An unset property
+remains absent so the compiler can diagnose it. There is no target DSL yet.
+
+Regenerate argument classes and copies with
+`./gradlew :compiler:arguments:generateJson :compiler:cli-base:generateCliArguments :generators:generateCompilerArgumentsCopy`.
+Run `./gradlew :generators:generateGradleCompilerTypes` before
+`./gradlew :generators:generateGradleOptions` when the dialect enum changes,
+then refresh the plugin API with `./gradlew :kotlin-gradle-plugin-api:apiDump`.
+
+### Compiler resolution and Build Tools API
+
+Future tasks should use the version-matched compiler classpath supplied by
+`KotlinPluginWrapper` to `AbstractKotlinCompileTool`. The classic runner
+serializes compiler arguments with `toArgumentStrings`. The Build Tools API
+runner resolves its own implementation classpath and needs a platform
+operation factory, a toolchain operation and a result contract. Its API and
+implementation generators explicitly select supported argument levels.
+Lua has no compilation operation to consume a new level yet. Add it to both
+generators with that operation and test version compatibility before enabling
+tasks. The existing metadata operation continues to accept the Lua family.
+Neither path should depend on a local compiler installation.
+
+## Module layout
+
+The Gradle projects below are registered. Only the default imports provider
+and test fixture dependency are active here. The remaining projects reserve
+the upstream module boundaries for future work. Both dialects share the
+same projects.
+
+`compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
+to integration tests. Generators obtain compiler dialects through the
+`lua/lua.tests` fixtures. KGP bundles `lua.config` with its internal compiler
+dependencies alongside JS and Wasm. Its public options use the generated
+Gradle type.
 
 | Module | Responsibility |
 | --- | --- |
-| `compiler/cli/cli-lua` | Generate options from `compiler/arguments` descriptions. Validate an explicit dialect before code generation. Keep source analysis and final linking separate. |
-| `lua/lua.frontend` | Extend the metadata foundation with shared source compilation and Lua checks. Gate external declarations and interop diagnostics on actual capabilities. |
+| `core/compiler.common.lua` | Supply common imports through `LuaDefaultImportsProvider`. No Lua-specific imports are added yet. |
+| `compiler/fir/fir-lua` | Provide Lua-specific FIR session components. The session factory stays in the shared FIR entrypoint. |
+| `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
+| `compiler/ir/serialization.lua` | Adapt shared KLIB serialization and linking once compatibility rules are defined. |
+| `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
-| `lua/lua.tests` | Add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
+| `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
 
 `WebCliPipeline` illustrates phase composition. Its frontend selects JS or
 Wasm sessions, its FIR-to-IR path uses JS platform descriptors and its KLIB
@@ -119,9 +177,8 @@ requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
-1. **1B – frontend and task inputs.** Define dialect selection once in
-   `compiler/arguments`. Generate CLI and typed Gradle options with the
-   same spellings and compiler validation. Implement Lua FIR and
+1. **1B.2 – frontend and task inputs (proposed).** Exercise the shared
+   configuration path with a KMP fixture. Implement Lua FIR and
    FIR-to-IR for both invocation paths. Resolve a version-matched compiler
    classpath through KGP and execute via the shared compiler entry point.
    Exercise named main/test compilations and common metadata in a fixture

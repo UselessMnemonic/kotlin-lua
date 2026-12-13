@@ -42,7 +42,6 @@ dependencies {
     testImplementation(project(":kotlinx-metadata-klib"))
     testFixturesCompileOnly(toolsJarApi())
     testRuntimeOnly(toolsJar())
-    testRuntimeOnly(project(":lua:lua.config"))
 
     testImplementation(commonDependency("com.google.code.gson:gson"))
 

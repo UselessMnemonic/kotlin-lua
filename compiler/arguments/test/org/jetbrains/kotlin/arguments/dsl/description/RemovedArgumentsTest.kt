@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.arguments.description.actualCommonKlibBasedArguments
 import org.jetbrains.kotlin.arguments.description.actualCommonToolsArguments
 import org.jetbrains.kotlin.arguments.description.actualJsArguments
 import org.jetbrains.kotlin.arguments.description.actualJvmCompilerArguments
+import org.jetbrains.kotlin.arguments.description.actualLuaArguments
 import org.jetbrains.kotlin.arguments.description.actualMetadataArguments
 import org.jetbrains.kotlin.arguments.description.actualNativeArguments
 import org.jetbrains.kotlin.arguments.description.actualWasmArguments
@@ -67,6 +68,11 @@ class RemovedArgumentsTest {
                 actualJvmCompilerArguments,
                 "actualJvmCompilerArguments",
                 "removedJvmCompilerArguments",
+            ),
+            CompilerArgsLevelDescription(
+                actualLuaArguments,
+                "actualLuaArguments",
+                "removedLuaArguments",
             ),
             CompilerArgsLevelDescription(
                 actualMetadataArguments,

@@ -17,6 +17,9 @@ fun generateGradleCompilerTypes(withPrinterToFile: (targetFile: File, Printer.()
     // Jvm
     generateJvmTarget(destDir, withPrinterToFile)
 
+    // Lua
+    generateLuaTarget(destDir, withPrinterToFile)
+
     // Js
     generateJsMainFunctionExecutionMode(destDir, withPrinterToFile)
     generateJsModuleKind(destDir, withPrinterToFile)
