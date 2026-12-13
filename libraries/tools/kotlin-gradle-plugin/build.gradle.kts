@@ -558,7 +558,6 @@ testing {
             dependencies {
                 implementation(testFixtures(project(":kotlin-build-common")))
                 implementation(testFixtures(project(":compiler:test-infrastructure-utils")))
-                implementation(project(":lua:lua.config"))
                 implementation(libs.slf4j.api)
 
                 compileOnly("org.jetbrains.kotlin:kotlin-stdlib")

@@ -92,13 +92,13 @@ dependencies {
     testImplementation(testFixtures(project(":plugins:scripting:scripting-tests")))
     testImplementation(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
     testImplementation(project(":compiler:arguments"))
+    testImplementation(project(":lua:lua.config")) { isTransitive = false }
     testImplementation(project(":compiler:cli:cli-arguments-generator"))
     testImplementation(testFixtures(project(":compiler:test-infrastructure-utils")))
     testImplementation(testFixtures(project(":compiler:test-infrastructure")))
     testImplementation(testFixtures(project(":compiler:tests-common-new")))
     testImplementation(testFixtures(project(":js:js.tests")))
     testImplementation(project(":kotlin-gradle-compiler-types"))
-    testImplementation(project(":lua:lua.config"))
     testImplementation(project(":jps:jps-common"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter.api)

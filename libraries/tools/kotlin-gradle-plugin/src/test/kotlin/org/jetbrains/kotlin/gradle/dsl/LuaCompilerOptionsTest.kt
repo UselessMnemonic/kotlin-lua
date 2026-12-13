@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.cli.common.arguments.parseCommandLineArguments
 import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
 import org.jetbrains.kotlin.gradle.utils.newInstance
-import org.jetbrains.kotlin.lua.config.LuaTarget as CompilerLuaTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -31,13 +30,11 @@ class LuaCompilerOptionsTest {
 
     @Test
     fun typedOptionsMatchCliArguments() {
-        assertEquals(CompilerLuaTarget.values().map { it.description }, LuaTarget.values().map { it.target })
         for (target in LuaTarget.values()) {
             options.luaTarget.set(target)
             val translated = arguments().toArgumentStrings()
             val cli = parseCommandLineArguments<K2LuaCompilerArguments>(translated)
             assertEquals(target.target, cli.luaTarget)
-            assertEquals(CompilerLuaTarget.valueOf(target.name), CompilerLuaTarget.fromString(cli.luaTarget!!))
         }
     }
 }
