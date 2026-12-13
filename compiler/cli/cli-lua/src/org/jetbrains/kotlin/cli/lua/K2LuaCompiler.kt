@@ -29,6 +29,12 @@ class K2LuaCompiler : CLICompiler<K2LuaCompilerArguments>() {
         services: Services,
         basicMessageCollector: MessageCollector,
     ): ExitCode {
+        // The common pipeline writes performance reports even when compilation fails.
+        if (arguments.dumpPerf != null) {
+            basicMessageCollector.report(CompilerMessageSeverity.ERROR, "-Xdump-perf is not supported by Kotlin/Lua yet.")
+            return ExitCode.COMPILATION_ERROR
+        }
+
         val result = LuaCliPipeline(defaultPerformanceManager).execute(arguments, services, basicMessageCollector)
         if (result != ExitCode.OK || arguments.version && arguments.freeArgs.isEmpty()) return result
 

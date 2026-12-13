@@ -73,7 +73,8 @@ Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 Source requests require `-lua-target luau` or `-lua-target 5.1`. For example,
 `kotlinc-lua -lua-target 5.1 Hello.kt` validates configuration and then
 reports that source compilation is unimplemented. It exits with a compilation
-error and writes no compiler output. Missing and unknown dialects have
+error and writes no compiler output. The launcher rejects `-Xdump-perf`
+before the common pipeline can write a report. Missing and unknown dialects have
 separate argument diagnostics.
 
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` uses the
