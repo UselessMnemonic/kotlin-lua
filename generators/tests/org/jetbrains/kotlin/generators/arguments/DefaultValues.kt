@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.config.ApiVersion
 import org.jetbrains.kotlin.config.JvmDefaultMode
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.config.LanguageVersion
+import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.gradle.dsl.JsMainFunctionExecutionMode
 import org.jetbrains.kotlin.gradle.dsl.JsModuleKind
 import org.jetbrains.kotlin.gradle.dsl.JsSourceMapEmbedMode
@@ -19,6 +20,7 @@ import org.jetbrains.kotlin.gradle.dsl.JsSourceMapNamesPolicy
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion as KotlinVersionDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode as JvmDefaultModeDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget as JvmTargetDsl
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget as LuaTargetDsl
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
@@ -79,6 +81,14 @@ open class DefaultValues(
         toKotlinOptionConverterProp = """
         this?.version
         """.trimIndent()
+    )
+
+    object LuaTargets : DefaultValues(
+        "null",
+        typeOf<LuaTargetDsl?>(),
+        typeOf<String?>(),
+        possibleValues = LuaTarget.entries.map { "\"${it.description}\"" },
+        toArgumentConverter = "this?.target",
     )
 
     object JvmTargetVersions : DefaultValues(

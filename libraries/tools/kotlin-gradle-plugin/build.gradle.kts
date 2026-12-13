@@ -98,7 +98,6 @@ val unpublishedCompilerRuntimeDependencies = listOf(
     ":core:names", // For ClassId
     ":kotlin-build-common", // for incremental compilation setup
     ":js:js.config", // for k/js task
-    ":lua:lua.config", // Lua dialect names shared with the compiler
     ":wasm:wasm.config", // for k/js task
 )
 
@@ -559,6 +558,7 @@ testing {
             dependencies {
                 implementation(testFixtures(project(":kotlin-build-common")))
                 implementation(testFixtures(project(":compiler:test-infrastructure-utils")))
+                implementation(project(":lua:lua.config"))
                 implementation(libs.slf4j.api)
 
                 compileOnly("org.jetbrains.kotlin:kotlin-stdlib")
