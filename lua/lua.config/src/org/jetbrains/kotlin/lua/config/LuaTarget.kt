@@ -5,7 +5,7 @@
 
 package org.jetbrains.kotlin.lua.config
 
-/** Output dialects are independent of host APIs and have no version ordering. */
+/** Output dialects have no version ordering. */
 enum class LuaTarget(val description: String) {
     LUAU("luau"),
     LUA_5_1("5.1");

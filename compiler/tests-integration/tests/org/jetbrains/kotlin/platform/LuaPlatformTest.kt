@@ -65,7 +65,7 @@ class LuaPlatformTest {
     fun parseOnlyKnownDialects() {
         assertEquals(LuaTarget.LUAU, LuaTarget.fromString("luau"))
         assertEquals(LuaTarget.LUA_5_1, LuaTarget.fromString("5.1"))
-        for (value in listOf("", "roblox", "5.4", "5.5", "js")) {
+        for (value in listOf("", "unknown", "5.4", "5.5", "js")) {
             assertNull(LuaTarget.fromString(value), value)
         }
     }
