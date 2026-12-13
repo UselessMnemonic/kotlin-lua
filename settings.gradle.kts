@@ -213,6 +213,7 @@ include(
     ":compiler:cli-js",
     ":compiler:cli-jklib",
     ":compiler:cli-metadata",
+    ":compiler:cli-lua",
     ":compiler:cli:cli-native-klib",
     ":compiler:incremental-compilation-impl",
     ":compiler:tests-compiler-utils",
@@ -803,6 +804,7 @@ project(":compiler:cli-base").projectDir = File("$rootDir/compiler/cli/cli-base"
 project(":compiler:cli-jvm").projectDir = File("$rootDir/compiler/cli/cli-jvm")
 project(":compiler:cli-js").projectDir = File("$rootDir/compiler/cli/cli-js")
 project(":compiler:cli-metadata").projectDir = File("$rootDir/compiler/cli/cli-metadata")
+project(":compiler:cli-lua").projectDir = File("$rootDir/compiler/cli/cli-lua")
 project(":compiler:cli-jklib").projectDir = File("$rootDir/compiler/cli/cli-jklib")
 project(":kotlin-runner").projectDir = File("$rootDir/compiler/cli/cli-runner")
 project(":kotlin-daemon").projectDir = File("$rootDir/compiler/daemon")

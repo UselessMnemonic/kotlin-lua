@@ -53,6 +53,10 @@ val kotlinCompilerArguments = compilerArguments {
                 ) {}
             }
             subLevel(
+                name = CompilerArgumentsLevelNames.luaArguments,
+                mergeWith = setOf(actualLuaArguments)
+            ) {}
+            subLevel(
                 name = CompilerArgumentsLevelNames.metadataArguments,
                 mergeWith = setOf(actualMetadataArguments, removedMetadataArguments)
             ) {}

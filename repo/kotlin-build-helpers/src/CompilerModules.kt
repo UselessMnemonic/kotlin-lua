@@ -213,6 +213,7 @@ object CompilerModules {
         ":compiler:cli-jvm",
         ":compiler:cli-js",
         ":compiler:cli-metadata",
+        ":compiler:cli-lua",
         ":compiler:incremental-compilation-impl",
         ":kotlin-build-common",
     )

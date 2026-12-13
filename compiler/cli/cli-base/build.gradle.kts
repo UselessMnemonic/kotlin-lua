@@ -109,6 +109,7 @@ generatedSourcesTask(
             "wasmArguments",
             "jsArguments",
             "nativeArguments",
+            "luaArguments",
             "metadataArguments",
             "commonJsAndWasmArguments",
             "legacyWasmArguments",
