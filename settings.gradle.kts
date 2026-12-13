@@ -193,11 +193,13 @@ include(
     ":compiler:ir.serialization.common",
     ":compiler:ir.serialization.jvm",
     ":compiler:ir.serialization.js",
+    ":compiler:ir.serialization.lua",
     ":compiler:ir.serialization.native",
     ":compiler:ir.serialization.jklib",
     ":compiler:ir.inline",
     ":compiler:ir.validation",
     ":compiler:backend.js",
+    ":compiler:backend.lua",
     ":compiler:backend.wasm",
     ":compiler:backend.jvm",
     ":compiler:backend.jvm.lower",
@@ -224,10 +226,13 @@ include(
     ":js:js.sourcemap",
     ":js:js.parser",
     ":js:js.config",
-    ":lua:lua.config",
     ":js:js.translator",
     ":js:js.tests",
     ":js:js.tests:klib-compatibility",
+    ":lua:lua.ast",
+    ":lua:lua.config",
+    ":lua:lua.frontend",
+    ":lua:lua.tests",
     ":native:unsafe-mem",
     ":native:kotlin-native-utils",
     ":native:frontend.native",
@@ -258,6 +263,7 @@ include(
     ":core:compiler.common",
     ":core:compiler.common.jvm",
     ":core:compiler.common.js",
+    ":core:compiler.common.lua",
     ":core:compiler.common.native",
     ":core:compiler.common.wasm",
     ":core:compiler.common.web",
@@ -525,11 +531,13 @@ include(
     ":compiler:fir:fir-deserialization",
     ":compiler:fir:fir-jvm",
     ":compiler:fir:fir-js",
+    ":compiler:fir:fir-lua",
     ":compiler:fir:fir-native",
     ":compiler:fir:modularized-tests",
     ":compiler:fir:checkers",
     ":compiler:fir:checkers:checkers.jvm",
     ":compiler:fir:checkers:checkers.js",
+    ":compiler:fir:checkers:checkers.lua",
     ":compiler:fir:checkers:checkers.native",
     ":compiler:fir:checkers:checkers.wasm",
     ":compiler:fir:checkers:checkers.web.common",
@@ -823,6 +831,7 @@ project(":compiler:ir.actualization").projectDir = File("$rootDir/compiler/ir/ir
 project(":compiler:ir.inline").projectDir = File("$rootDir/compiler/ir/ir.inline")
 project(":compiler:ir.validation").projectDir = File("$rootDir/compiler/ir/ir.validation")
 project(":compiler:backend.js").projectDir = File("$rootDir/compiler/ir/backend.js")
+project(":compiler:backend.lua").projectDir = File("$rootDir/compiler/ir/backend.lua")
 project(":compiler:backend.wasm").projectDir = File("$rootDir/compiler/ir/backend.wasm")
 project(":compiler:backend.jvm").projectDir = File("$rootDir/compiler/ir/backend.jvm")
 project(":compiler:backend.jvm.lower").projectDir = File("$rootDir/compiler/ir/backend.jvm/lower")
@@ -831,6 +840,7 @@ project(":compiler:backend.jvm.entrypoint").projectDir = File("$rootDir/compiler
 project(":compiler:ir.serialization.common").projectDir = File("$rootDir/compiler/ir/serialization.common")
 project(":compiler:ir.serialization.jvm").projectDir = File("$rootDir/compiler/ir/serialization.jvm")
 project(":compiler:ir.serialization.js").projectDir = File("$rootDir/compiler/ir/serialization.js")
+project(":compiler:ir.serialization.lua").projectDir = File("$rootDir/compiler/ir/serialization.lua")
 project(":compiler:ir.serialization.native").projectDir = File("$rootDir/compiler/ir/serialization.native")
 project(":compiler:ir.serialization.jklib").projectDir = File("$rootDir/compiler/ir/serialization.jklib")
 project(":kotlin-util-io").projectDir = File("$rootDir/compiler/util-io")

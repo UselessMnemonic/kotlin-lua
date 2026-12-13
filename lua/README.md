@@ -113,17 +113,29 @@ generators with that operation and test version compatibility before enabling
 tasks. The existing metadata operation continues to accept the Lua family.
 Neither path should depend on a local compiler installation.
 
-## Proposed stages
+## Module layout
 
-Introduce modules when they have consumers. The following names describe
-responsibilities, not existing build targets.
+The Gradle projects below are registered. Only the default imports provider
+and test fixture dependency are active here. The remaining projects reserve
+the upstream module boundaries for future work. Both dialects share the
+same projects.
+
+`compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
+to integration tests. Generators obtain compiler dialects through the
+`lua/lua.tests` fixtures. KGP bundles `lua.config` with its internal compiler
+dependencies alongside JS and Wasm. Its public options use the generated
+Gradle type.
 
 | Module | Responsibility |
 | --- | --- |
-| `lua/lua.frontend` | Extend the metadata foundation with shared source compilation and Lua checks. Gate external declarations and interop diagnostics on actual capabilities. |
+| `core/compiler.common.lua` | Supply common imports through `LuaDefaultImportsProvider`. No Lua-specific imports are added yet. |
+| `compiler/fir/fir-lua` | Provide Lua-specific FIR session components. The session factory stays in the shared FIR entrypoint. |
+| `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
+| `compiler/ir/serialization.lua` | Adapt shared KLIB serialization and linking once compatibility rules are defined. |
+| `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
-| `lua/lua.tests` | Add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
+| `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
 
 `WebCliPipeline` illustrates phase composition. Its frontend selects JS or
 Wasm sessions, its FIR-to-IR path uses JS platform descriptors and its KLIB

@@ -41,6 +41,7 @@ dependencies {
     testFixturesApi(project(":compiler:cli"))
     testFixturesApi(project(":compiler:cli-jvm"))
     testFixturesApi(project(":compiler:cli-js"))
+    testFixturesApi(project(":compiler:cli-lua"))
     testFixturesApi(project(":compiler:cli-metadata"))
     testFixturesApi(project(":compiler:serialization"))
     testFixturesApi(project(":kotlin-preloader"))

@@ -99,6 +99,7 @@ val unpublishedCompilerRuntimeDependencies = listOf(
     ":kotlin-build-common", // for incremental compilation setup
     ":js:js.config", // for k/js task
     ":wasm:wasm.config", // for k/js task
+    ":lua:lua.config", // for k/lua task
 )
 
 configurations.embedded.configure {
