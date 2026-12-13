@@ -24,18 +24,17 @@ class LuaAttributesTest {
         LuaAttributes.setupAttributesMatchingStrategy(schema)
     }
 
-    private fun variant(name: String, dialect: String, host: String = LuaAttributes.PORTABLE) {
+    private fun variant(name: String, dialect: String) {
         val configuration = producer.configurations.create(name)
         configuration.isCanBeResolved = false
         configuration.isCanBeConsumed = true
         configuration.attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.lua)
         configuration.attributes.attribute(LuaAttributes.dialect, dialect)
-        configuration.attributes.attribute(LuaAttributes.host, host)
     }
 
-    private fun resolve(target: LuaTarget, host: String = LuaAttributes.PORTABLE) =
+    private fun resolve(target: LuaTarget) =
         consumer.configurations.detachedConfiguration(consumer.dependencies.project(mapOf("path" to producer.path))).run {
-            LuaAttributes.forConsumer(attributes, target, host)
+            LuaAttributes.forConsumer(attributes, target)
             incoming.resolutionResult.root.dependencies.single()
         }
 
@@ -69,10 +68,8 @@ class LuaAttributesTest {
     }
 
     @Test
-    fun hostRequirementsAreIndependentOfDialect() {
-        variant("bindings", "luau", "test-host")
-        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUAU))
-        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1, "test-host"))
-        assertIs<ResolvedDependencyResult>(resolve(LuaTarget.LUAU, "test-host"))
+    fun lua51CannotConsumeLuauOnlyLibrary() {
+        variant("luauOnly", "luau")
+        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1))
     }
 }

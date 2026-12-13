@@ -58,7 +58,7 @@ enum class KotlinPlatformType : Named, Serializable {
     wasm,
 
     /**
-     * Identifies Lua-family variants. Dialect and host requirements are separate attributes.
+     * Identifies Lua-family variants. A separate attribute describes dialect compatibility.
      * This value alone does not enable a Lua compilation target.
      */
     lua;

@@ -5,7 +5,7 @@
 `:core:language.targets` defines both `LuaPlatform` and its registry,
 `LuaPlatforms`. The registry wraps `DefaultSimpleLuaPlatform` in
 `defaultLuaPlatform`. The metadata CLI maps `Lua` to the same singleton.
-This default identifies the family without selecting a dialect or host.
+This default identifies the family without selecting a dialect.
 A mixed Lua and JS source set is common and cannot use the web-only pipeline.
 
 `:lua:lua.config` defines `LuaTarget` and the compiler configuration key.
@@ -13,8 +13,7 @@ Like `JvmTarget`, each choice has an explicit spelling.
 Like JS `EcmaVersion`, the choice lives in compiler configuration independently
 of platform identity. The spellings `luau` and `5.1` identify Luau and PUC-Lua
 5.1 respectively. Neither implies a superset of the other. Never compare enum
-ordinals to infer capabilities. Roblox is a host for Luau. Choosing Luau
-does not import Roblox APIs.
+ordinals to infer capabilities.
 
 `CompilerConfiguration.luaTarget` is unset until selected. There is no
 default, dialect CLI flag, executable backend or supported Lua KLIB yet. Additional
@@ -51,11 +50,9 @@ Implemented in this fork:
   metadata. It does not check an `actual` implementation or emit Lua IR.
   A Lua artifact cannot substitute for common metadata.
 - The internal Gradle matching schema uses `org.jetbrains.kotlin.lua.dialect`
-  and `org.jetbrains.kotlin.lua.host` in addition to the platform attribute.
-  Consumers request the compiler's `LuaTarget.description` and a host
-  requirement (portable by default). On each axis an explicit producer
-  value of `portable` is a fallback for an exact match. For example, a
-  Luau consumer without Roblox bindings cannot use a Roblox-only producer.
+  alongside the platform attribute. Consumers request the compiler's
+  `LuaTarget.description`. An exact match takes precedence over an explicit
+  `portable` producer. A dialect-specific producer must match the consumer.
   These rules select **declared** variants. They do not prove KLIB safety.
 
 Run the focused regression tests with
@@ -93,22 +90,32 @@ numbers, equality, object layout and imports before reuse.
 Investigate a shared Lua KLIB containing Kotlin metadata and pre-dialect IR.
 Reuse `IrModuleSerializer` and `KotlinIrLinker` infrastructure where possible.
 Late dialect selection is viable only if resolution, signatures, inline bodies,
-intrinsics and serialized IR retain equivalent meaning. For example, an inline
-function calling a host external can carry a host requirement into a consumer
-even when its public signature mentions only Kotlin types.
+intrinsics and serialized IR retain equivalent meaning. An inline function can
+use a dialect-specific intrinsic even when its public signature mentions
+only Kotlin types.
 
 Before enabling cross-dialect consumption, specify manifest requirements,
 built-ins identity and `KlibPlatformChecker` rules. Check transitive requirements
 before linking. Reject incompatible libraries or produce specialized variants
 when a common representation loses information. Prove this with one neutral
-library linked for both dialects and negative dialect and host dependency tests.
-Include the selected dialect and relevant runtime and host inputs in final
+library linked for both dialects and tests that reject incompatible dialects.
+Include the selected dialect and relevant runtime inputs in final
 output cache keys. Revisit frontend caches if those inputs affect analysis.
 
 Prefer common Kotlin standard library sources and shared runtime contracts.
-Keep dialect implementations separate where semantics differ. Supply host
-bindings through explicit dependencies. Keep Roblox out of default imports and
-standard library dependencies.
+Keep dialect implementations separate where semantics differ.
+
+## External ecosystems
+
+Lua interoperability must remain general-purpose. Bindings for
+Roblox, LÖVE, Neovim and other ecosystems are ordinary Kotlin/Lua library
+dependencies. Applications are responsible for making external APIs available
+at runtime. Independent Gradle plugins can validate dependencies and package
+applications for a particular ecosystem.
+
+The compiler, core KGP and KLIB manifests do not identify execution ecosystems.
+Future module emission and runtime integration should express concrete
+requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
@@ -129,7 +136,7 @@ standard library dependencies.
    tests for incompatible variants. Neither path alone completes this gate.
 3. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
-   invalidation, compiler version compatibility and host isolation.
+   invalidation, compiler version compatibility and dialect matching.
 
 For named targets such as `game` and `legacy`, plan distinct task names,
 outputs and leaf source sets (`gameMain`, `legacyMain`) under shared
