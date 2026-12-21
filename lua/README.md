@@ -113,12 +113,25 @@ generators with that operation and test version compatibility before enabling
 tasks. The existing metadata operation continues to accept the Lua family.
 Neither path should depend on a local compiler installation.
 
+## FIR session construction (1B.2a)
+
+`prepareLuaSessions` in `compiler/cli` delegates to the shared KLIB session
+builder. `FirLuaSessionFactory` registers the configured `LuaTarget` on
+source and library sessions. Both dialects use the same Lua platform and
+common checkers. `ForMetadata` keeps the shared imports and omits the dialect
+even when the configuration contains one.
+
+Run `./gradlew :compiler:tests-integration:test --tests '*LuaFirSessionTest'`.
+The fixtures exercise session creation with no resolved libraries and
+check the dependency from `luaMain` to `commonMain` using compiler module
+inputs. They do not read source files, resolve built-ins or run Gradle
+compilation tasks. The CLI still stops after configuration.
+
 ## Module layout
 
-The Gradle projects below are registered. Only the default imports provider
-and test fixture dependency are active here. The remaining projects reserve
-the upstream module boundaries for future work. Both dialects share the
-same projects.
+Both dialects share these Gradle projects. The default imports provider,
+FIR component and test fixture dependency are active. The other projects
+reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
 to integration tests. Generators obtain compiler dialects through the
@@ -129,7 +142,7 @@ Gradle type.
 | Module | Responsibility |
 | --- | --- |
 | `core/compiler.common.lua` | Supply common imports through `LuaDefaultImportsProvider`. No Lua-specific imports are added yet. |
-| `compiler/fir/fir-lua` | Provide Lua-specific FIR session components. The session factory stays in the shared FIR entrypoint. |
+| `compiler/fir/fir-lua` | Expose the session dialect through `FirSession.luaTarget`. The session factory stays in the shared FIR entrypoint. |
 | `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
 | `compiler/ir/serialization.lua` | Adapt shared KLIB serialization and linking once compatibility rules are defined. |
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
