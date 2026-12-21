@@ -1,0 +1,42 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.gradle.tasks
+
+import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileTree
+import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
+import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
+import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext.Companion.create
+import java.io.File
+
+internal class KotlinLuaCompilerArgumentsProducer(
+    private val compilerOptions: KotlinLuaCompilerOptions,
+    private val multiplatformStructure: K2MultiplatformStructure,
+    private val sources: FileTree,
+    private val libraries: FileCollection,
+) : KotlinCompilerArgumentsProducer {
+    override fun createCompilerArguments(context: CreateCompilerArgumentsContext) = context.create<K2LuaCompilerArguments> {
+        primitive { args ->
+            KotlinLuaCompilerOptionsHelper.fillCompilerArguments(compilerOptions, args)
+            args.multiPlatform = true
+            args.fragments = multiplatformStructure.fragmentsCompilerArgs
+            args.fragmentRefines = multiplatformStructure.fragmentRefinesCompilerArgs
+        }
+        dependencyClasspath { args ->
+            args.libraries = runSafe {
+                libraries.files.takeIf { it.isNotEmpty() }?.joinToString(File.pathSeparator) { it.absolutePath }
+            }
+        }
+        sources { args ->
+            val files = sources.files
+            args.fragmentSources = multiplatformStructure.fragmentSourcesCompilerArgs(files)
+            args.freeArgs += files.map { it.absolutePath }
+        }
+    }
+}
