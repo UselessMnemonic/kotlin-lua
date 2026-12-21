@@ -266,7 +266,8 @@ arity.
 ## Executable subset (1B.4b)
 
 `IrModuleToLuaTransformer` supports a single parameterless `Unit` main
-with calls to `kotlin.io.println` on `Int` expressions. Other top-level
+with calls to `kotlin.io.println` on `Int` expressions. Both block bodies
+and expression bodies such as `fun main() = println(7)` work. Other top-level
 functions take ordinary `Int` parameters and return one `Int` expression.
 Expressions support constants, parameter references, direct calls and
 `Int.plus` and `Int.minus`. Each arithmetic result is reduced to signed
@@ -274,7 +275,12 @@ Expressions support constants, parameter references, direct calls and
 exact in binary64. This rule does not generalize to multiplication.
 
 Symbols receive local names independent of source spelling. Callees precede
-callers. Recursion, default arguments, control flow, classes, strings and
+callers. Each function occupies one local in the script. To stay within
+Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
+functions per script, including `main`, for both dialects. It rejects larger
+inputs before writing output.
+
+Recursion, default arguments, control flow, classes, strings and
 general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.

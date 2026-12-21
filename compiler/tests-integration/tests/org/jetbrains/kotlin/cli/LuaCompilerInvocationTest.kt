@@ -133,6 +133,57 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    private fun checkScript(target: LuaTarget, script: File, expected: List<String>) {
+        val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+        System.getProperty("lua.test.$tool")?.let { interpreter ->
+            val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).start()
+            val lines = process.inputStream.bufferedReader().use { it.readLines() }
+            assertEquals(0, process.waitFor(), lines.toString())
+            assertEquals(expected, lines)
+        }
+    }
+
+    @Test
+    fun emitsExpressionBodiedMain(@TempDir directory: File) {
+        val file = directory.resolve("Main.kt").apply { writeText("fun main() = println(7)") }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", script.path, file.path,
+            )
+            assertTrue(script.isFile)
+            checkScript(target, script, listOf("7"))
+        }
+    }
+
+    @Test
+    fun respectsTopLevelFunctionLimit(@TempDir directory: File) {
+        val file = directory.resolve("Many.kt")
+        val script = directory.resolve("many.lua")
+        val args = arrayOf(
+            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath, "-output", script.path, file.path,
+        )
+        val program = buildString {
+            repeat(199) { appendLine("fun helper$it() = $it") }
+            appendLine("fun main() { println(helper7()) }")
+        }
+        for (target in LuaTarget.entries) {
+            file.writeText(program)
+            checkInvocation(ExitCode.OK, "", "-lua-target", target.description, *args)
+            checkScript(target, script, listOf("7"))
+            val original = script.readText()
+
+            file.appendText("fun extra() = 200\n")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "at most 200 top-level functions including main, found 201",
+                "-lua-target", target.description, *args,
+            )
+            assertEquals(original, script.readText())
+        }
+    }
+
     @Test
     fun emitsExecutableScript(@TempDir directory: File) {
         val file = directory.resolve("Program.kt")
@@ -154,13 +205,7 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.OK, "", *args)
             val original = script.readText()
             assertTrue(original.isNotBlank())
-            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
-            System.getProperty("lua.test.$tool")?.let { interpreter ->
-                val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).start()
-                val lines = process.inputStream.bufferedReader().use { it.readLines() }
-                assertEquals(0, process.waitFor(), lines.toString())
-                assertEquals(listOf("7", "2147483647", "-2147483648"), lines)
-            }
+            checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
             file.writeText("fun main() { println(1.5) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-Int expression", *args)
             assertEquals(original, script.readText())

@@ -35,6 +35,10 @@ private class IrModuleToLuaTransformer {
         }
         val main = functions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
+        // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
+        if (functions.size > 200) {
+            throw LuaCodegenException("Kotlin/Lua supports at most 200 top-level functions including main, found ${functions.size}")
+        }
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
         for (function in functions) emit(function, function === main)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
@@ -59,7 +63,12 @@ private class IrModuleToLuaTransformer {
         val body = (function.body as? IrBlockBody)?.statements ?: unsupported("body of ${function.name}")
         val block = if (entry) {
             LuaBlock(body.map { statement ->
-                val call = statement as? IrCall ?: unsupported("statement in main")
+                val callExpression = if (statement is IrReturn && body.size == 1 && statement.returnTargetSymbol == symbol) {
+                    statement.value
+                } else {
+                    statement
+                }
+                val call = callExpression as? IrCall ?: unsupported("statement in main")
                 if (call.symbol in names || call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
                     unsupported("call to ${call.symbol.owner.name} in main")
                 }
