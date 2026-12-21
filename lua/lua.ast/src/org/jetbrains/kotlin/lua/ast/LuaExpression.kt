@@ -7,9 +7,9 @@ package org.jetbrains.kotlin.lua.ast
 
 sealed interface LuaExpression
 
-data class LuaIntegerLiteral(val value: Int) : LuaExpression {
+data class LuaIntegerLiteral(val value: Long) : LuaExpression {
     init {
-        require(value >= 0) { "Represent negative numbers with unary minus" }
+        require(value in 0..(1L shl 53)) { "Expected an exactly representable unsigned integer literal" }
     }
 }
 

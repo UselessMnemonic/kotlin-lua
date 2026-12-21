@@ -27,7 +27,8 @@ class LuaCompilerInvocationTest {
         val output = ByteArrayOutputStream()
         val result = PrintStream(output).use { K2LuaCompiler().exec(it, *args) }
         assertEquals(expected, result, output.toString())
-        assertTrue(diagnostic in output.toString(), output.toString())
+        if (diagnostic.isEmpty()) assertEquals("", output.toString())
+        else assertTrue(diagnostic in output.toString(), output.toString())
     }
 
     @Test
@@ -66,7 +67,7 @@ class LuaCompilerInvocationTest {
         for (target in LuaTarget.entries) {
             val args = arrayOf("-lua-target", target.description, "-libraries", stdlib, "-Xrender-internal-diagnostic-names", file.path)
             file.writeText("fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "code generation is not implemented", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "with -output", *args)
             file.writeText("fun seatsLeft(): Int = missing")
             checkInvocation(ExitCode.COMPILATION_ERROR, "[UNRESOLVED_REFERENCE]", *args)
             file.writeText("fun seatsLeft(): Int = true")
@@ -91,7 +92,7 @@ class LuaCompilerInvocationTest {
         }
         for (target in LuaTarget.entries) {
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "code generation is not implemented",
+                ExitCode.COMPILATION_ERROR, "with -output",
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 "-Xverify-ir=error", source.path,
             )
@@ -107,7 +108,7 @@ class LuaCompilerInvocationTest {
         val leaf = directory.resolve("Seating.kt").apply { writeText("fun remaining() = seatsLeft(12, 5)") }
         for (target in LuaTarget.entries) {
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "code generation is not implemented",
+                ExitCode.COMPILATION_ERROR, "with -output",
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 "-Xmulti-platform", "-Xcommon-sources=${common.path}", common.path, leaf.path,
             )
@@ -126,9 +127,49 @@ class LuaCompilerInvocationTest {
                 common.path, leaf.path,
             )
             leaf.writeText("actual fun reservationCount(): Int = 2")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "code generation is not implemented", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "with -output", *args)
             leaf.writeText("actual fun reservationCount(): String = \"two\"")
             checkInvocation(ExitCode.COMPILATION_ERROR, "[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", *args)
+        }
+    }
+
+    @Test
+    fun emitsExecutableScript(@TempDir directory: File) {
+        val file = directory.resolve("Program.kt")
+        val script = directory.resolve("output directory/seating.lua")
+        for (target in LuaTarget.entries) {
+            val args = arrayOf(
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", "-output", script.path, file.path,
+            )
+            file.writeText("""
+                fun main() {
+                    println(seatsLeft(12, 5))
+                    println(seatsLeft(-2147483648, 1))
+                    println(add(2147483647, 1))
+                }
+                fun seatsLeft(end: Int, reserved: Int): Int = end - reserved
+                fun add(x: Int, y: Int): Int = x + y
+            """.trimIndent())
+            checkInvocation(ExitCode.OK, "", *args)
+            val original = script.readText()
+            assertTrue(original.isNotBlank())
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            System.getProperty("lua.test.$tool")?.let { interpreter ->
+                val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).start()
+                val lines = process.inputStream.bufferedReader().use { it.readLines() }
+                assertEquals(0, process.waitFor(), lines.toString())
+                assertEquals(listOf("7", "2147483647", "-2147483648"), lines)
+            }
+            file.writeText("fun main() { println(1.5) }")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "non-Int expression", *args)
+            assertEquals(original, script.readText())
+            file.writeText("fun cycle(): Int = cycle()\nfun main() { println(cycle()) }")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "recursive call to cycle", *args)
+            assertEquals(original, script.readText())
+            file.writeText("fun noEntry(): Int = 1")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "parameterless fun main()", *args)
+            assertEquals(original, script.readText())
         }
     }
 

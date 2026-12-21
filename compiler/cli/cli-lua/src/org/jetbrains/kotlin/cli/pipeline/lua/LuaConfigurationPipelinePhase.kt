@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.lua.config.luaTarget
+import org.jetbrains.kotlin.lua.config.outputFile
 import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import java.io.File
@@ -47,6 +48,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
             return
         }
         configuration.luaTarget = target
+        arguments.outputFile?.let { configuration.outputFile = it }
         configuration.moduleName = "main"
         configuration.allowKotlinPackage = arguments.allowKotlinPackage
         configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar).orEmpty().filter { it.isNotBlank() }
