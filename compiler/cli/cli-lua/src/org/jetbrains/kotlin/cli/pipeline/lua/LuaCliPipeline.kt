@@ -16,6 +16,9 @@ import org.jetbrains.kotlin.util.PerformanceManager
 class LuaCliPipeline(override val defaultPerformanceManager: PerformanceManager) : AbstractCliPipeline<K2LuaCompilerArguments>() {
     override fun createCompoundPhase(arguments: K2LuaCompilerArguments): CompilerPhase<PipelineContext, ArgumentsPipelineArtifact<K2LuaCompilerArguments>, *> {
         if (arguments.version && arguments.freeArgs.isEmpty()) return LuaConfigurationPipelinePhase
-        return LuaConfigurationPipelinePhase then LuaFrontendPipelinePhase then LuaFir2IrPipelinePhase
+        return LuaConfigurationPipelinePhase then
+                LuaFrontendPipelinePhase then
+                LuaFir2IrPipelinePhase then
+                LuaIrLoweringPipelinePhase
     }
 }

@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":compiler:backend.lua"))
     implementation(project(":compiler:cli"))
     implementation(project(":compiler:cli-base"))
     implementation(project(":compiler:fir:entrypoint"))

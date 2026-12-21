@@ -50,7 +50,14 @@ class LuaFrontendTest {
             file.writeText(text)
         }
 
-        source(common.name, "expect fun reservationCount(): Int\nfun seatsLeft(capacity: Int) = capacity - reservationCount()")
+        source(
+            common.name,
+            """
+                typealias SeatCount = Int
+                expect fun reservationCount(): Int
+                fun seatsLeft(capacity: SeatCount): SeatCount = capacity - reservationCount()
+            """.trimIndent(),
+        )
         val exec = project.objects.newInstance<Services>().execOperations
         val metadata = project.files(requireNotNull(System.getProperty("luaCommonMetadata")))
         for ((name, target) in listOf("gameMain" to LuaTarget.LUAU, "legacyMain" to LuaTarget.LUA_5_1)) {

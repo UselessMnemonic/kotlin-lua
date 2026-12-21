@@ -66,7 +66,7 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1–1B.2e)
+## Compiler invocation (1B.1–1B.3)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
@@ -94,7 +94,7 @@ error and write no Lua output. The launcher rejects `-Xdump-perf` before
 the common pipeline can write a report.
 
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
-three phases for source compilation.
+four phases for source compilation.
 
 1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
    through `LuaTarget.fromString` and registers libraries and source roots.
@@ -102,6 +102,8 @@ three phases for source compilation.
    FIR resolution and checkers.
 3. `LuaFir2IrPipelinePhase` converts checked FIR to in-memory IR and
    binds common calls to their actual declarations.
+4. `LuaIrLoweringPipelinePhase` runs shared backend lowerings in place
+   and validates the resulting module when IR verification is enabled.
 
 ### Generated options
 
@@ -205,13 +207,30 @@ exports. Neither the signatures nor the descriptor setup define a Lua ABI.
 call to `reservationCount` in common code references the actual function
 symbol. `LuaFrontendTest` exercises this example through the KMP fixture
 with IR verification enabled. An incompatible actual must still fail
-during frontend checking. The next backend stage must consume the
-`Fir2IrActualizedResult` before compilation can produce output.
+during frontend checking.
+
+## Initial shared lowering (1B.3)
+
+`LuaBackendContext` carries the compiler configuration, IR built-ins and
+diagnostic reporter for one compilation. The full `CommonBackendContext`
+requires backend symbols and runtime support for features such as shared
+variables and inner classes. Introduce those services as their implementations
+become available.
+
+Both dialects run Kotlin's `StripTypeAliasDeclarationsLowering` on the
+actualized module. Type aliases have no executable declaration. The seating
+test checks that `SeatCount` disappears while the parameter and result
+remain `Int` and the call still targets the actual function. The post-pass
+validator honors `-Xverify-ir` and the common checker selection flags.
+
+This is the executable path. Future library compilation must preserve
+aliases in Kotlin metadata before any destructive lowering. The phase
+does not choose numeric semantics or emit Lua.
 
 ## Module layout
 
 Both dialects share these Gradle projects. The default imports provider,
-FIR component, metadata loader and test fixture dependency are active.
+FIR component, metadata loader, backend and test fixture dependency are active.
 The other projects reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
@@ -227,7 +246,7 @@ Gradle type.
 | `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
 | `compiler/ir/serialization.lua` | Load common metadata with `loadLuaKlibs`. Lua KLIB writing and linking remain future work. |
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
-| `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
+| `compiler/ir/backend.lua` | Lower actualized IR and verify it. Future dialect-specific transformations follow shared lowering and precede AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
 | `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
 

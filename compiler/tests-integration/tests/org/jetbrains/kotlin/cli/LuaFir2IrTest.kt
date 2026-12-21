@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.phaser.PhaseConfig
 import org.jetbrains.kotlin.config.phaser.invokeToplevel
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrTypeAlias
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrReturn
@@ -37,8 +38,9 @@ class LuaFir2IrTest {
     fun actualizesCallsInCommonCode(@TempDir directory: File) {
         val common = directory.resolve("Common.kt").apply {
             writeText("""
+                typealias SeatCount = Int
                 expect fun reservationCount(): Int
-                fun seatsLeft(capacity: Int): Int = capacity - reservationCount()
+                fun seatsLeft(capacity: SeatCount): SeatCount = capacity - reservationCount()
             """.trimIndent())
         }
         val leaf = directory.resolve("Seats.kt").apply { writeText("actual fun reservationCount(): Int = 2") }
@@ -60,10 +62,14 @@ class LuaFir2IrTest {
                 val output = LuaCliPipeline(performance).createCompoundPhase(arguments)
                     .invokeToplevel(PhaseConfig(), PipelineContext(performance, kaptMode = false), input) as Fir2IrPipelineArtifact
                 assertEquals(target, output.configuration.luaTarget)
-                val functions = output.result.irModuleFragment.files.flatMap { it.declarations }.filterIsInstance<IrSimpleFunction>()
+                val declarations = output.result.irModuleFragment.files.flatMap { it.declarations }
+                assertTrue(declarations.none { it is IrTypeAlias })
+                val functions = declarations.filterIsInstance<IrSimpleFunction>()
                 val actual = functions.single { it.name.asString() == "reservationCount" }
                 assertFalse(actual.isExpect)
                 val seatsLeft = functions.single { it.name.asString() == "seatsLeft" }
+                assertTrue(seatsLeft.parameters.single().type.isInt())
+                assertTrue(seatsLeft.returnType.isInt())
                 val result = (seatsLeft.body as IrBlockBody).statements.single() as IrReturn
                 val minus = result.value as IrCall
                 assertEquals(OperatorNameConventions.MINUS, minus.symbol.owner.name)
