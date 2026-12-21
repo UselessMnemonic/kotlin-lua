@@ -20230,6 +20230,51 @@
                                     }
                                 },
                                 "deprecatedMessage": null
+                            },
+                            {
+                                "name": "output",
+                                "shortName": null,
+                                "deprecatedName": null,
+                                "description": {
+                                    "current": "Write the executable Lua script to this file.",
+                                    "valueInVersions": []
+                                },
+                                "delimiter": null,
+                                "affectsCompilationOutcome": true,
+                                "restrictedToCompilerPhase": null,
+                                "valueType": {
+                                    "type": "org.jetbrains.kotlin.arguments.dsl.types.StringType",
+                                    "isNullable": {
+                                        "current": true,
+                                        "valueInVersions": []
+                                    },
+                                    "defaultValue": {
+                                        "current": null,
+                                        "valueInVersions": []
+                                    }
+                                },
+                                "valueDescription": {
+                                    "current": "<file>",
+                                    "valueInVersions": []
+                                },
+                                "releaseVersionsMetadata": {
+                                    "introducedVersion": "2.5.0",
+                                    "stabilizedVersion": null,
+                                    "deprecatedVersion": null,
+                                    "removedVersion": null
+                                },
+                                "argumentType": {
+                                    "type": "org.jetbrains.kotlin.arguments.dsl.types.StringType",
+                                    "isNullable": {
+                                        "current": true,
+                                        "valueInVersions": []
+                                    },
+                                    "defaultValue": {
+                                        "current": null,
+                                        "valueInVersions": []
+                                    }
+                                },
+                                "deprecatedMessage": null
                             }
                         ],
                         "nestedLevels": [],

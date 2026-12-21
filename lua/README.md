@@ -16,7 +16,7 @@ of platform identity. The spellings `luau` and `5.1` identify Luau and PUC-Lua
 ordinals to infer capabilities.
 
 `CompilerConfiguration.luaTarget` is unset until selected. There is no
-default dialect, executable backend or supported Lua KLIB yet. Additional
+default dialect or supported Lua KLIB yet. Additional
 Lua versions need their own implementation and validation. The legacy
 `CommonPlatforms.defaultCommonPlatform` stays unchanged for compatibility.
 The simple platform registry includes Lua. Statistics identify it explicitly.
@@ -66,7 +66,7 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1–1B.3)
+## Compiler invocation (1B.1–1B.4b)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
@@ -77,6 +77,7 @@ light tree parser. Save this example as `Seating.kt` in a scratch directory.
 
 ```kotlin
 fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved
+fun main() { println(seatsLeft(12, 5)) }
 ```
 
 From the repository root on Linux or macOS, substitute the source path
@@ -84,17 +85,20 @@ in the following command.
 
 ```bash
 ./gradlew :kotlin-stdlib:compileCommonMainKotlinMetadata dist
-dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 \
-  -libraries libraries/stdlib/build/classes/kotlin/metadata/commonMain /path/to/Seating.kt
+stdlib=libraries/stdlib/build/classes/kotlin/metadata/commonMain
+dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -libraries "$stdlib" -output /tmp/seating.lua /path/to/Seating.kt
+lua5.1 /tmp/seating.lua
+dist/kotlinc/bin/kotlinc-lua -lua-target luau -libraries "$stdlib" -output /tmp/seating.luau /path/to/Seating.kt
+luau /tmp/seating.luau
 ```
 
-An input with frontend errors receives Kotlin diagnostics. A valid input
-reaches the explicit code generation error. Both exit with a compilation
-error and write no Lua output. The launcher rejects `-Xdump-perf` before
-the common pipeline can write a report.
+Each script prints `7`. Supply an explicit `-output` ending in `.lua` or
+`.luau`. Only `-lua-target` selects the dialect. Frontend errors and
+unsupported constructs leave any existing output untouched. The launcher
+rejects `-Xdump-perf` before the common pipeline can write a report.
 
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
-four phases for source compilation.
+five phases for script compilation.
 
 1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
    through `LuaTarget.fromString` and registers libraries and source roots.
@@ -104,6 +108,8 @@ four phases for source compilation.
    binds common calls to their actual declarations.
 4. `LuaIrLoweringPipelinePhase` runs shared backend lowerings in place
    and validates the resulting module when IR verification is enabled.
+5. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
+   the script and replaces the destination after writing a temporary file.
 
 ### Generated options
 
@@ -143,9 +149,10 @@ the multiplatform plugin, creates `gameMain` and `legacyMain` depending on
 The test resolves `kotlinCompilerClasspath` from the build's Maven repository
 and checks the embeddable compiler version against KGP. It launches
 `K2LuaCompiler` in a separate JVM with those artifacts and the common
-stdlib metadata supplied by `:kotlin-stdlib`. Both dialects must reach the
-code generation diagnostic for a valid pair and report a return type
-mismatch for an invalid pair.
+stdlib metadata supplied by `:kotlin-stdlib`. The argument producer supplies
+a separate output file for each compilation. The fixture checks an incompatible
+actual first, then compiles the valid pair and runs the script when interpreter
+paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
 The fixture supplies the compilation graph and invocation. Production
@@ -227,10 +234,71 @@ This is the executable path. Future library compilation must preserve
 aliases in Kotlin metadata before any destructive lowering. The phase
 does not choose numeric semantics or emit Lua.
 
+## Lua syntax and printing (1B.4a)
+
+`:lua:lua.ast` represents a small subset of native Lua syntax independently
+of Kotlin IR. `LuaPrinter` prints a block or expression for an explicit
+`LuaTarget`. Blocks support local functions, initialized locals, calls and
+a final return. Expressions include names, literals, calls, unary and binary
+operators. `LuaSingleResult` forces a call to yield one value where Lua
+would otherwise expand multiple results.
+
+The printer preserves grouping, including right-associative power and
+concatenation. It accepts native floor division only for Luau. Kotlin
+integer division still requires its own lowering. Names must already be
+valid portable ASCII identifiers. The backend will allocate names and
+handle collisions. String literals take bytes and use fixed-width decimal
+escapes for non-printable and non-ASCII bytes. Kotlin string encoding
+remains a separate decision.
+
+Run `./gradlew :lua:lua.ast:test` for the printer tests. To include syntax
+and execution checks, supply an absolute directory containing `lua5.1`,
+`luac5.1`, `luau` and `luau-compile` (or symlinks to them).
+
+```bash
+./gradlew :lua:lua.ast:test -PluaTestTools=/absolute/path/to/tools
+```
+
+The fixture builds the seating function directly from AST nodes. It checks
+the printed result on both VMs, round-trips every byte and tests call
+arity.
+
+## Executable subset (1B.4b)
+
+`IrModuleToLuaTransformer` supports a single parameterless `Unit` main
+with calls to `kotlin.io.println` on `Int` expressions. Both block bodies
+and expression bodies such as `fun main() = println(7)` work. Other top-level
+functions take ordinary `Int` parameters and return one `Int` expression.
+Expressions support constants, parameter references, direct calls and
+`Int.plus` and `Int.minus`. Each arithmetic result is reduced to signed
+32 bits using a bias and modulo. The intermediate sum or difference is
+exact in binary64. This rule does not generalize to multiplication.
+
+Symbols receive local names independent of source spelling. Callees precede
+callers. Each function occupies one local in the script. To stay within
+Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
+functions per script, including `main`, for both dialects. It rejects larger
+inputs before writing output.
+
+Recursion, default arguments, control flow, classes, strings and
+general library calls are outside this subset. The executable example
+uses the arithmetic part of the seating example. Its `require` guard and
+export contract still need runtime and interop support.
+
+To execute both compiler paths on both interpreters, use the tools directory
+described above and run from the repository root.
+
+```bash
+./gradlew -PluaTestTools=/absolute/path/to/tools :compiler:tests-integration:test --tests '*LuaCompilerInvocationTest' \
+  :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'
+```
+
+Without this property the tests check compilation and diagnostics only.
+
 ## Module layout
 
 Both dialects share these Gradle projects. The default imports provider,
-FIR component, metadata loader, backend and test fixture dependency are active.
+FIR component, metadata loader, backend, AST and test fixtures are active.
 The other projects reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
@@ -290,19 +358,21 @@ requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
-1. **1B.2 – frontend and task inputs (in progress).** The CLI and a
+1. **1B.2–1B.3 – frontend and initial lowering.** The CLI and a
    KMP functional fixture share one compiler entry point.
    Both paths produce in-memory IR. Exercise real main/test
    compilation relationships before exposing a public `lua(...)` DSL.
    Do not invoke a local distribution from published tasks.
-2. **First executable milestone – both paths required.** Implement the
-   minimal shared lowering, emission and runtime. Introduce KLIB writing,
+2. **1B.4b – IR to Lua AST.** The standalone and KMP fixtures compile
+   the executable subset through the same pipeline and printer.
+3. **Production KMP compilation.** Register compilation tasks and
+   wire source sets and outputs. Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.
-3. **Library and publication coverage.** Round-trip a local Maven publication
+4. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 

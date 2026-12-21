@@ -161,7 +161,7 @@ class LauncherScriptTest : TestCaseWithTmpdir() {
     fun testKotlincLuaLeavesSourceDirectoryUnchanged() {
         for (dialect in listOf("luau", "5.1")) {
             checkLuaFailure(
-                dialect, "error: Kotlin/Lua code generation is not implemented yet.",
+                dialect, "error: specify the output script with -output <file>.",
                 K2LuaCompilerArguments::libraries.cliArgument, ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
             )
             checkLuaFailure(dialect, "error: -Xdump-perf is not supported by Kotlin/Lua yet.", "-Xdump-perf=perf.log")

@@ -12,6 +12,7 @@ fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerAr
 
     to.libraries = from.libraries
     to.luaTarget = from.luaTarget
+    to.outputFile = from.outputFile
 
     return to
 }

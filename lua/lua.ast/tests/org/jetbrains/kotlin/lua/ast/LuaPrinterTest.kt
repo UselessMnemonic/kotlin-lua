@@ -1,0 +1,88 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.lua.ast
+
+import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
+import org.jetbrains.kotlin.lua.config.LuaTarget
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class LuaPrinterTest {
+    private val a = LuaIntegerLiteral(12)
+    private val b = LuaIntegerLiteral(7)
+    private val c = LuaIntegerLiteral(2)
+
+    @Test
+    fun preservesGrouping() {
+        for (target in LuaTarget.entries) {
+            val printer = LuaPrinter(target)
+            assertEquals("12 - (7 - 2)", printer.print(LuaBinaryOperation(SUB, a, LuaBinaryOperation(SUB, b, c))))
+            assertEquals("(12 ^ 7) ^ 2", printer.print(LuaBinaryOperation(POW, LuaBinaryOperation(POW, a, b), c)))
+            assertEquals("12 .. 7 .. 2", printer.print(LuaBinaryOperation(CONCAT, a, LuaBinaryOperation(CONCAT, b, c))))
+        }
+    }
+
+    @Test
+    fun floorDivisionIsLuauOnly() {
+        val division = LuaBinaryOperation(FLOOR_DIV, b, c)
+        assertEquals("7 // 2", LuaPrinter(LuaTarget.LUAU).print(division))
+        assertFailsWith<IllegalArgumentException> { LuaPrinter(LuaTarget.LUA_5_1).print(division) }
+    }
+
+    @Test
+    fun unaryMinusAndExponentiation() {
+        val negative = LuaUnaryOperation(LuaUnaryOperator.NEGATE, a)
+        for (target in LuaTarget.entries) {
+            val printer = LuaPrinter(target)
+            assertEquals("(- 12) ^ 2", printer.print(LuaBinaryOperation(POW, negative, c)))
+            assertEquals("- 12 ^ 2", printer.print(LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaBinaryOperation(POW, a, c))))
+            assertEquals("- - 12", printer.print(LuaUnaryOperation(LuaUnaryOperator.NEGATE, negative)))
+        }
+    }
+
+    @Test
+    fun rejectsInvalidNames() {
+        for (name in listOf("", "end", "1a", "a.b", "x\nprint()", "a-b", "nil")) {
+            assertFailsWith<IllegalArgumentException> { LuaName(name) }
+        }
+    }
+
+    @Test
+    fun escapesBytesBeforeDigits() {
+        val bytes = byteArrayOf(0, 49, 10, 34, 92, -1)
+        val literal = LuaStringLiteral(bytes)
+        bytes.fill(0)
+        for (target in LuaTarget.entries) {
+            assertEquals("\"\\0001\\010\\\"\\\\\\255\"", LuaPrinter(target).print(literal))
+        }
+    }
+
+    @Test
+    fun printsSeatingFunction() {
+        val expected = """
+            local function seatsLeft(capacity, reserved)
+                local remaining = capacity - reserved
+                return remaining
+            end
+            print(seatsLeft(12, 5))
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(seatingProgram()))
+        }
+    }
+}
+
+internal fun seatingProgram(): LuaBlock {
+    val name = LuaName("seatsLeft")
+    val capacity = LuaName("capacity")
+    val reserved = LuaName("reserved")
+    val remaining = LuaName("remaining")
+    val variable = LuaLocalVariable(remaining, LuaBinaryOperation(SUB, capacity, reserved))
+    val function = LuaLocalFunction(name, listOf(capacity, reserved), LuaBlock(listOf(variable), remaining))
+    val call = LuaCall(name, listOf(LuaIntegerLiteral(12), LuaIntegerLiteral(5)))
+    return LuaBlock(listOf(function, LuaCallStatement(LuaCall(LuaName("print"), listOf(call)))))
+}

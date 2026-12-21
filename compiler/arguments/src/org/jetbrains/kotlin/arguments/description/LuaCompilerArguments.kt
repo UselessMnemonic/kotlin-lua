@@ -15,6 +15,18 @@ import org.jetbrains.kotlin.arguments.dsl.types.StringType
 
 val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.luaArguments) {
     compilerArgument {
+        name = "output"
+        compilerName = "outputFile"
+        description = "Write the executable Lua script to this file.".asReleaseDependent()
+        valueType = StringType.defaultNull
+        valueDescription = "<file>".asReleaseDependent()
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+    }
+
+    compilerArgument {
         name = "lua-target"
         description = "Select the Lua language dialect (luau or 5.1). Required for compilation.".asReleaseDependent()
         valueType = StringType.defaultNull
