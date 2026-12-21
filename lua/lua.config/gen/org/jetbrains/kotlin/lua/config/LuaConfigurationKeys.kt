@@ -20,6 +20,10 @@ object LuaConfigurationKeys {
     @JvmField
     val LUA_TARGET = CompilerConfigurationKey.create<LuaTarget>("LUA_TARGET")
 
+    // Lua script output path
+    @JvmField
+    val OUTPUT_FILE = CompilerConfigurationKey.create<String>("OUTPUT_FILE")
+
     @JvmField
     val LIBRARIES = CompilerConfigurationKey.create<List<String>>("LIBRARIES")
 
@@ -28,6 +32,10 @@ object LuaConfigurationKeys {
 var CompilerConfiguration.luaTarget: LuaTarget?
     get() = get(LuaConfigurationKeys.LUA_TARGET)
     set(value) { put(LuaConfigurationKeys.LUA_TARGET, requireNotNull(value) { "nullable values are not allowed" }) }
+
+var CompilerConfiguration.outputFile: String?
+    get() = get(LuaConfigurationKeys.OUTPUT_FILE)
+    set(value) { put(LuaConfigurationKeys.OUTPUT_FILE, requireNotNull(value) { "nullable values are not allowed" }) }
 
 var CompilerConfiguration.libraries: List<String>
     get() = getList(LuaConfigurationKeys.LIBRARIES)

@@ -33,6 +33,17 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
             field = if (value.isNullOrEmpty()) null else value
         }
 
+    @Argument(
+        value = "-output",
+        valueDescription = "<file>",
+        description = "Write the executable Lua script to this file.",
+    )
+    var outputFile: String? = null
+        set(value) {
+            checkFrozen()
+            field = if (value.isNullOrEmpty()) null else value
+        }
+
     @get:Transient
     @field:kotlin.jvm.Transient
     override val configurator: CommonCompilerArgumentsConfigurator = CommonCompilerArgumentsConfigurator()
