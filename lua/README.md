@@ -227,10 +227,39 @@ This is the executable path. Future library compilation must preserve
 aliases in Kotlin metadata before any destructive lowering. The phase
 does not choose numeric semantics or emit Lua.
 
+## Lua syntax and printing (1B.4a)
+
+`:lua:lua.ast` represents a small subset of native Lua syntax independently
+of Kotlin IR. `LuaPrinter` prints a block or expression for an explicit
+`LuaTarget`. Blocks support local functions, initialized locals, calls and
+a final return. Expressions include names, literals, calls, unary and binary
+operators. `LuaSingleResult` forces a call to yield one value where Lua
+would otherwise expand multiple results.
+
+The printer preserves grouping, including right-associative power and
+concatenation. It accepts native floor division only for Luau. Kotlin
+integer division still requires its own lowering. Names must already be
+valid portable ASCII identifiers. The backend will allocate names and
+handle collisions. String literals take bytes and use fixed-width decimal
+escapes for non-printable and non-ASCII bytes. Kotlin string encoding
+remains a separate decision.
+
+Run `./gradlew :lua:lua.ast:test` for the printer tests. To include syntax
+and execution checks, supply an absolute directory containing `lua5.1`,
+`luac5.1`, `luau` and `luau-compile` (or symlinks to them).
+
+```bash
+./gradlew :lua:lua.ast:test -PluaTestTools=/absolute/path/to/tools
+```
+
+The fixture builds the seating function directly from AST nodes. It checks
+the printed result on both VMs, round-trips every byte and tests call
+arity. CLI and KMP source emission remain pending.
+
 ## Module layout
 
 Both dialects share these Gradle projects. The default imports provider,
-FIR component, metadata loader, backend and test fixture dependency are active.
+FIR component, metadata loader, backend, AST and test fixtures are active.
 The other projects reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
@@ -290,19 +319,22 @@ requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
-1. **1B.2 – frontend and task inputs (in progress).** The CLI and a
+1. **1B.2–1B.3 – frontend and initial lowering.** The CLI and a
    KMP functional fixture share one compiler entry point.
    Both paths produce in-memory IR. Exercise real main/test
    compilation relationships before exposing a public `lua(...)` DSL.
    Do not invoke a local distribution from published tasks.
-2. **First executable milestone – both paths required.** Implement the
+2. **1B.4b – IR to Lua AST.** Translate a small, explicitly supported
+   subset of lowered IR using the 1B.4a printer. Diagnose unsupported
+   constructs before writing output.
+3. **First executable milestone – both paths required.** Implement the
    minimal shared lowering, emission and runtime. Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.
-3. **Library and publication coverage.** Round-trip a local Maven publication
+4. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 

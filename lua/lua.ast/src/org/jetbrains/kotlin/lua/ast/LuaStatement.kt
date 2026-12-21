@@ -1,0 +1,16 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.lua.ast
+
+sealed interface LuaStatement
+
+data class LuaBlock(val statements: List<LuaStatement>, val returnValue: LuaExpression? = null)
+
+data class LuaLocalFunction(val name: LuaName, val parameters: List<LuaName>, val body: LuaBlock) : LuaStatement
+
+data class LuaLocalVariable(val name: LuaName, val initializer: LuaExpression) : LuaStatement
+
+data class LuaCallStatement(val call: LuaCall) : LuaStatement

@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.lua.ast
+
+import org.jetbrains.kotlin.lua.config.LuaTarget
+
+class LuaPrinter(private val target: LuaTarget) {
+    fun print(expression: LuaExpression): String = buildString { appendExpression(expression) }
+
+    fun print(block: LuaBlock): String = buildString { appendBlock(block, "") }
+
+    private fun StringBuilder.appendBlock(block: LuaBlock, indent: String) {
+        for (statement in block.statements) {
+            append(indent)
+            when (statement) {
+                is LuaLocalFunction -> {
+                    append("local function ").append(statement.name.identifier)
+                    statement.parameters.joinTo(this, prefix = "(", postfix = ")\n") { it.identifier }
+                    appendBlock(statement.body, "$indent    ")
+                    append(indent).append("end")
+                }
+                is LuaLocalVariable -> {
+                    append("local ").append(statement.name.identifier).append(" = ")
+                    appendExpression(statement.initializer)
+                }
+                is LuaCallStatement -> appendExpression(statement.call)
+            }
+            append('\n')
+        }
+        block.returnValue?.let {
+            append(indent).append("return ")
+            appendExpression(it)
+            append('\n')
+        }
+    }
+
+    private fun StringBuilder.appendString(bytes: ByteArray) {
+        append('"')
+        for (byte in bytes) {
+            val value = byte.toInt() and 0xff
+            when (value) {
+                34, 92 -> append('\\').append(value.toChar())
+                in 32..126 -> append(value.toChar())
+                // A following decimal digit must never extend the escape.
+                else -> append('\\').append(value.toString().padStart(3, '0'))
+            }
+        }
+        append('"')
+    }
+
+    private fun StringBuilder.appendExpression(expression: LuaExpression, minimum: Int = 0) {
+        when (expression) {
+            is LuaName -> append(expression.identifier)
+            is LuaStringLiteral -> appendString(expression.bytes)
+            is LuaBooleanLiteral -> append(expression.value)
+            LuaNilLiteral -> append("nil")
+            is LuaCall -> {
+                append(expression.callee.identifier).append('(')
+                expression.arguments.forEachIndexed { index, argument ->
+                    if (index > 0) append(", ")
+                    appendExpression(argument)
+                }
+                append(')')
+            }
+            is LuaSingleResult -> {
+                append('(')
+                appendExpression(expression.call)
+                append(')')
+            }
+            is LuaUnaryOperation -> {
+                val wrap = minimum > UNARY_PRECEDENCE
+                if (wrap) append('(')
+                // Separate nested minus tokens to avoid starting a Lua comment.
+                append(expression.operator.token).append(' ')
+                appendExpression(expression.operand, UNARY_PRECEDENCE)
+                if (wrap) append(')')
+            }
+            is LuaIntegerLiteral -> append(expression.value)
+            is LuaBinaryOperation -> {
+                val op = expression.operator
+                require(op != LuaBinaryOperator.FLOOR_DIV || target == LuaTarget.LUAU) { "Floor division requires Luau" }
+                val wrap = op.precedence < minimum
+                if (wrap) append('(')
+                appendExpression(expression.left, op.precedence + if (op.rightAssociative) 1 else 0)
+                append(' ').append(op.token).append(' ')
+                appendExpression(expression.right, op.precedence + if (op.rightAssociative) 0 else 1)
+                if (wrap) append(')')
+            }
+        }
+    }
+
+    private companion object {
+        const val UNARY_PRECEDENCE = 7
+    }
+}
