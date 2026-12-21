@@ -91,6 +91,24 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun checksExpectActualAcrossKmpFragments(@TempDir directory: File) {
+        val common = directory.resolve("Common.kt").apply { writeText("expect fun reservationCount(): Int") }
+        val leaf = directory.resolve("Seats.kt")
+        for (target in LuaTarget.entries) {
+            val args = arrayOf(
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xmulti-platform", "-Xrender-internal-diagnostic-names", "-Xfragments=commonMain,gameMain",
+                "-Xfragment-refines=gameMain:commonMain", "-Xfragment-sources=commonMain:$common,gameMain:$leaf",
+                common.path, leaf.path,
+            )
+            leaf.writeText("actual fun reservationCount(): Int = 2")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "code generation is not implemented", *args)
+            leaf.writeText("actual fun reservationCount(): String = \"two\"")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", *args)
+        }
+    }
+
+    @Test
     fun requiresCommonMetadata(@TempDir directory: File) {
         val file = directory.resolve("Seating.kt").apply { writeText("fun capacity(): Int = 12") }
         val args = arrayOf("-lua-target", "luau", file.path)

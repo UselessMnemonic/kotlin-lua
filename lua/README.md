@@ -66,7 +66,7 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1–1B.2c)
+## Compiler invocation (1B.1–1B.2d)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
@@ -116,6 +116,24 @@ Regenerate argument classes and copies with
 Run `./gradlew :generators:generateGradleCompilerTypes` before
 `./gradlew :generators:generateGradleOptions` when the dialect enum changes,
 then refresh the plugin API with `./gradlew :kotlin-gradle-plugin-api:apiDump`.
+
+### KMP compilation inputs (1B.2d, in progress)
+
+The internal `KotlinLuaCompilerArgumentsProducer` translates one joint
+compilation into `K2LuaCompilerArguments`. It uses the generated options
+helper for dialect selection and KGP's `K2MultiplatformStructure` for
+fragment names, refinement edges and source membership. Tooling can request
+primitive options without resolving files. The dependency contribution
+passes common metadata paths via `-libraries`. The source contribution
+adds source paths and their fragment assignments.
+
+`KotlinLuaCompilerArgumentsProducerTest` round-trips named main and test
+inputs through the CLI parser. `LuaCompilerInvocationTest` exercises
+the corresponding fragment flags through FIR for both dialects, including
+an incompatible actual return type. These tests cover the two sides of
+the argument contract separately. A Gradle project still needs to supply
+the graph, resolve the compiler and invoke it. Separate compilation and
+test-to-main friend dependencies remain open.
 
 ### Compiler resolution and Build Tools API
 

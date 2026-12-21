@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.gradle.tasks
+
+import org.gradle.testfixtures.ProjectBuilder
+import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
+import org.jetbrains.kotlin.cli.common.arguments.parseCommandLineArguments
+import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
+import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsDefault
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
+import org.jetbrains.kotlin.gradle.plugin.CreateCompilerArgumentsContext
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.ArgumentType
+import org.jetbrains.kotlin.gradle.utils.newInstance
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class KotlinLuaCompilerArgumentsProducerTest {
+    @Test
+    fun primitiveArgumentsDoNotResolveSourcesOrLibraries() {
+        val project = ProjectBuilder.builder().build()
+        val structure = project.objects.newInstance<K2MultiplatformStructure>()
+        structure.fragments.add(K2MultiplatformStructure.Fragment("gameMain", project.files(), project.files(), project.files()))
+        val unresolved = project.files(project.provider<Any> { error("Unexpected resolution") })
+        val producer = KotlinLuaCompilerArgumentsProducer(
+            project.objects.newInstance<KotlinLuaCompilerOptionsDefault>(), structure, unresolved.asFileTree, unresolved
+        )
+        val args = producer.createCompilerArguments(CreateCompilerArgumentsContext(setOf(ArgumentType.Primitive)))
+        assertEquals(listOf("gameMain"), args.fragments.toList())
+        assertNull(args.luaTarget)
+        assertNull(args.libraries)
+        assertEquals(emptyList(), args.fragmentSources.toList())
+        assertEquals(emptyList(), args.freeArgs)
+    }
+
+    @Test
+    fun namedCompilationsRoundTripThroughCli() {
+        val project = ProjectBuilder.builder().build()
+        val metadata = project.file("common metadata")
+        for ((name, target) in listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)) {
+            for (suffix in listOf("Main", "Test")) {
+                val common = "common$suffix"
+                val leaf = "$name$suffix"
+                fun source(fragment: String, text: String) = project.file("src/$fragment/kotlin/Seats.kt").apply {
+                    parentFile.mkdirs()
+                    writeText(text)
+                }
+
+                val shared = source(common, "expect fun reservationCount(): Int")
+                val actual = source(leaf, "actual fun reservationCount(): Int = 2")
+                val structure = project.objects.newInstance<K2MultiplatformStructure>()
+                fun fragment(name: String, source: File) =
+                    K2MultiplatformStructure.Fragment(name, project.files(source), project.files(), project.files())
+
+                structure.fragments.set(listOf(fragment(common, shared), fragment(leaf, actual)))
+                structure.refinesEdges.add(K2MultiplatformStructure.RefinesEdge(leaf, common))
+                val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
+                options.luaTarget.set(target)
+                val producer = KotlinLuaCompilerArgumentsProducer(
+                    options, structure, project.files(shared, actual).asFileTree, project.files(metadata)
+                )
+                val arguments = producer.createCompilerArguments().toArgumentStrings()
+                val cli = parseCommandLineArguments<K2LuaCompilerArguments>(arguments)
+                assertEquals(target.target, cli.luaTarget)
+                assertEquals(true, cli.multiPlatform)
+                assertEquals(metadata.absolutePath, cli.libraries)
+                assertEquals(listOf(common, leaf), cli.fragments.toList())
+                assertEquals(listOf("$leaf:$common"), cli.fragmentRefines.toList())
+                assertEquals(setOf("$common:$shared", "$leaf:$actual"), cli.fragmentSources.toSet())
+                assertEquals(setOf(shared.absolutePath, actual.absolutePath), cli.freeArgs.toSet())
+            }
+        }
+    }
+}
