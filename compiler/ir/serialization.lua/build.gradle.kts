@@ -5,6 +5,12 @@ plugins {
     id("require-explicit-types")
 }
 
+dependencies {
+    api(project(":compiler:ir.serialization.common"))
+    implementation(project(":compiler:cli-base"))
+    implementation(project(":lua:lua.config"))
+}
+
 sourceSets {
     "main" { projectDefault() }
     "test" {}

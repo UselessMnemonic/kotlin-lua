@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.cli
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaConfigurationUpdater
+import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.targetPlatform
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -16,7 +17,9 @@ import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.PrintStream
 
 class LuaCompilerInvocationTest {
@@ -44,7 +47,7 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun dialectReachesConfigurationWithoutEnablingCompilation() {
+    fun dialectReachesConfiguration() {
         val compiler = K2LuaCompiler()
         for (target in LuaTarget.entries) {
             val args = compiler.createArguments()
@@ -53,7 +56,50 @@ class LuaCompilerInvocationTest {
             LuaConfigurationUpdater.fillConfiguration(args, configuration)
             assertEquals(LuaPlatforms.defaultLuaPlatform, configuration.targetPlatform)
             assertEquals(target, configuration.luaTarget)
-            checkInvocation(ExitCode.COMPILATION_ERROR, "source compilation is not implemented", "-lua-target", target.description, "source.kt")
         }
+    }
+
+    @Test
+    fun reportsSourceDiagnosticsBeforeCodeGeneration(@TempDir directory: File) {
+        val file = directory.resolve("Seating.kt")
+        val stdlib = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
+        for (target in LuaTarget.entries) {
+            val args = arrayOf("-lua-target", target.description, "-libraries", stdlib, "-Xrender-internal-diagnostic-names", file.path)
+            file.writeText("fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "code generation is not implemented", *args)
+            file.writeText("fun seatsLeft(): Int = missing")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "[UNRESOLVED_REFERENCE]", *args)
+            file.writeText("fun seatsLeft(): Int = true")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "[RETURN_TYPE_MISMATCH]", *args)
+        }
+        assertEquals(listOf(file), directory.listFiles()?.toList())
+    }
+
+    @Test
+    fun analyzesCommonAndLuaSources(@TempDir directory: File) {
+        val common = directory.resolve("Common.kt").apply {
+            writeText("fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved")
+        }
+        val leaf = directory.resolve("Seating.kt").apply { writeText("fun remaining() = seatsLeft(12, 5)") }
+        for (target in LuaTarget.entries) {
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "code generation is not implemented",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xmulti-platform", "-Xcommon-sources=${common.path}", common.path, leaf.path,
+            )
+        }
+    }
+
+    @Test
+    fun requiresCommonMetadata(@TempDir directory: File) {
+        val file = directory.resolve("Seating.kt").apply { writeText("fun capacity(): Int = 12") }
+        val args = arrayOf("-lua-target", "luau", file.path)
+        checkInvocation(ExitCode.COMPILATION_ERROR, "common standard library metadata", *args)
+        checkInvocation(ExitCode.COMPILATION_ERROR, "requires the light tree parser", *args, "-Xuse-fir-lt=false")
+        checkInvocation(ExitCode.COMPILATION_ERROR, "Library not found", *args, "-libraries", directory.resolve("missing.klib").path)
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "common metadata library", *args,
+            "-libraries", ForTestCompileRuntime.stdlibJs().absolutePath,
+        )
     }
 }

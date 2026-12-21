@@ -12,6 +12,17 @@ import com.intellij.util.xmlb.annotations.Transient
 
 class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
+        value = "-libraries",
+        valueDescription = "<path>",
+        description = "Paths to common Kotlin metadata libraries, separated by the system path separator.",
+    )
+    var libraries: String? = null
+        set(value) {
+            checkFrozen()
+            field = if (value.isNullOrEmpty()) null else value
+        }
+
+    @Argument(
         value = "-lua-target",
         valueDescription = "<dialect>",
         description = "Select the Lua language dialect (luau or 5.1). Required for compilation.",

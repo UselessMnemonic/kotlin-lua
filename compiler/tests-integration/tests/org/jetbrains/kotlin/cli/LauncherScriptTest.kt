@@ -160,7 +160,10 @@ class LauncherScriptTest : TestCaseWithTmpdir() {
     @Test
     fun testKotlincLuaLeavesSourceDirectoryUnchanged() {
         for (dialect in listOf("luau", "5.1")) {
-            checkLuaFailure(dialect, "error: Kotlin/Lua source compilation is not implemented yet.")
+            checkLuaFailure(
+                dialect, "error: Kotlin/Lua code generation is not implemented yet.",
+                K2LuaCompilerArguments::libraries.cliArgument, ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+            )
             checkLuaFailure(dialect, "error: -Xdump-perf is not supported by Kotlin/Lua yet.", "-Xdump-perf=perf.log")
         }
     }
@@ -168,7 +171,7 @@ class LauncherScriptTest : TestCaseWithTmpdir() {
     private fun checkLuaFailure(dialect: String, diagnostic: String, vararg options: String) {
         val directory = Files.createTempDirectory(tmpdir.toPath(), "lua").toFile()
         val source = File(directory, "source.kt")
-        val original = File(testDataDirectory, "helloWorld.kt").readText()
+        val original = "fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved"
         source.writeText(original)
 
         runProcess(

@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.config.verifyIr
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.isCommon
 import org.jetbrains.kotlin.platform.isJs
+import org.jetbrains.kotlin.platform.isLua
 import org.jetbrains.kotlin.platform.isWasm
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.platform.konan.isNative
@@ -111,6 +112,7 @@ open class CompilerConfigurationProviderImpl(
     private fun TargetPlatform.platformToEnvironmentConfigFiles() = when {
         isJvm() -> EnvironmentConfigFiles.JVM_CONFIG_FILES
         isJs() -> EnvironmentConfigFiles.JS_CONFIG_FILES
+        isLua() -> EnvironmentConfigFiles.LUA_CONFIG_FILES
         isNative() -> EnvironmentConfigFiles.NATIVE_CONFIG_FILES
         isWasm() -> EnvironmentConfigFiles.WASM_CONFIG_FILES
         // TODO: is it correct?

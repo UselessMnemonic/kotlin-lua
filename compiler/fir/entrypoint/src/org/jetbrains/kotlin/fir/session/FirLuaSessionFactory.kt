@@ -8,12 +8,16 @@ package org.jetbrains.kotlin.fir.session
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.SessionConfiguration
+import org.jetbrains.kotlin.fir.lua.FirLuaTarget
 import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
 import org.jetbrains.kotlin.fir.scopes.impl.FirEnumEntriesSupport
+import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.resolve.LuaDefaultImportsProvider
 
 @OptIn(SessionConfiguration::class)
-internal sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<Nothing?>() {
+sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<FirLuaTarget?>() {
+    companion object : FirLuaSessionFactory()
+
     object ForMetadata : FirLuaSessionFactory() {
         override val requiresSpecialSetupOfSourceProvidersInHmppCompilation: Boolean
             get() = false
@@ -22,20 +26,29 @@ internal sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<Nothi
             get() = true
     }
 
-    override fun createLibraryContext(configuration: CompilerConfiguration): Nothing? = null
+    override fun createLibraryContext(configuration: CompilerConfiguration): FirLuaTarget? = createContext(configuration)
 
-    override fun FirSession.registerLibrarySessionComponents(c: Nothing?) {
-        register(FirDefaultImportsProviderHolder.of(LuaDefaultImportsProvider))
+    override fun createSourceContext(configuration: CompilerConfiguration): FirLuaTarget? = createContext(configuration)
+
+    private fun createContext(configuration: CompilerConfiguration): FirLuaTarget? {
+        if (isFactoryForMetadataCompilation) return null
+        return FirLuaTarget(requireNotNull(configuration.luaTarget) { "Lua source compilation requires a dialect" })
     }
 
-    override fun createSourceContext(configuration: CompilerConfiguration): Nothing? = null
+    override fun FirSession.registerLibrarySessionComponents(c: FirLuaTarget?) {
+        registerLuaComponents(c)
+    }
 
-    override fun FirSession.registerSourceSessionComponents(c: Nothing?) {
+    override fun FirSession.registerSourceSessionComponents(c: FirLuaTarget?) {
         register(FirEnumEntriesSupport(this))
+        registerLuaComponents(c)
+    }
+
+    private fun FirSession.registerLuaComponents(target: FirLuaTarget?) {
+        if (target != null) register(FirLuaTarget::class, target)
         register(FirDefaultImportsProviderHolder.of(LuaDefaultImportsProvider))
     }
 
-    // Lua metadata currently uses only the common FIR checkers.
     override fun FirSessionConfigurator.registerPlatformCheckers() {}
 
     override fun FirSessionConfigurator.registerExtraPlatformCheckers() {}

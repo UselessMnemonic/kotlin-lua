@@ -5,6 +5,11 @@ plugins {
     id("require-explicit-types")
 }
 
+dependencies {
+    api(project(":compiler:fir:tree"))
+    api(project(":lua:lua.config"))
+}
+
 sourceSets {
     "main" { projectDefault() }
     "test" {}

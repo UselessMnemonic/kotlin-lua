@@ -10,6 +10,7 @@ package org.jetbrains.kotlin.cli.common.arguments
 fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerArguments): K2LuaCompilerArguments {
     copyCommonCompilerArguments(from, to)
 
+    to.libraries = from.libraries
     to.luaTarget = from.luaTarget
 
     return to

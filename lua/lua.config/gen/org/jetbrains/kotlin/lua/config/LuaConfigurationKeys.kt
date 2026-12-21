@@ -20,9 +20,16 @@ object LuaConfigurationKeys {
     @JvmField
     val LUA_TARGET = CompilerConfigurationKey.create<LuaTarget>("LUA_TARGET")
 
+    @JvmField
+    val LIBRARIES = CompilerConfigurationKey.create<List<String>>("LIBRARIES")
+
 }
 
 var CompilerConfiguration.luaTarget: LuaTarget?
     get() = get(LuaConfigurationKeys.LUA_TARGET)
     set(value) { put(LuaConfigurationKeys.LUA_TARGET, requireNotNull(value) { "nullable values are not allowed" }) }
+
+var CompilerConfiguration.libraries: List<String>
+    get() = getList(LuaConfigurationKeys.LIBRARIES)
+    set(value) { put(LuaConfigurationKeys.LIBRARIES, value) }
 

@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":core:compiler.common.wasm"))
     implementation(project(":core:compiler.common.lua"))
     api(project(":compiler:fir:fir-jvm"))
+    api(project(":compiler:fir:fir-lua"))
     api(project(":compiler:frontend.common.jvm"))
     api(project(":compiler:fir:fir-native"))
     api(project(":compiler:fir:raw-fir:psi2fir"))
