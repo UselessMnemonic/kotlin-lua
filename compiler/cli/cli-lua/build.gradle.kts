@@ -8,8 +8,13 @@ plugins {
 dependencies {
     implementation(project(":compiler:cli"))
     implementation(project(":compiler:cli-base"))
+    implementation(project(":compiler:fir:entrypoint"))
+    implementation(project(":compiler:ir.backend.common"))
+    implementation(project(":compiler:ir.serialization.lua"))
     implementation(project(":lua:lua.config"))
     implementation(project(":core:descriptors"))
+
+    compileOnly(intellijCore())
 }
 
 sourceSets {

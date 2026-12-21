@@ -11,4 +11,5 @@ import org.jetbrains.kotlin.lua.config.LuaTarget
 @Suppress("unused")
 object LuaConfigurationKeysContainer : KeysContainer("org.jetbrains.kotlin.lua.config", "LuaConfigurationKeys") {
     val LUA_TARGET by key<LuaTarget>("Lua output dialect")
+    val LIBRARIES by key<List<String>>()
 }

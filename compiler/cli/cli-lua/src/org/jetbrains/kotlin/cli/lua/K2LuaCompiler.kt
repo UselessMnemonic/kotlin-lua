@@ -38,7 +38,7 @@ class K2LuaCompiler : CLICompiler<K2LuaCompilerArguments>() {
         val result = LuaCliPipeline(defaultPerformanceManager).execute(arguments, services, basicMessageCollector)
         if (result != ExitCode.OK || arguments.version && arguments.freeArgs.isEmpty()) return result
 
-        basicMessageCollector.report(CompilerMessageSeverity.ERROR, "Kotlin/Lua source compilation is not implemented yet.")
+        basicMessageCollector.report(CompilerMessageSeverity.ERROR, "Kotlin/Lua code generation is not implemented yet.")
         return ExitCode.COMPILATION_ERROR
     }
 

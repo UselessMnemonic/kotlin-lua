@@ -5,10 +5,12 @@
 
 package org.jetbrains.kotlin.arguments.description
 
+import org.jetbrains.kotlin.arguments.dsl.base.ExperimentalArgumentApi
 import org.jetbrains.kotlin.arguments.dsl.base.KotlinReleaseVersion
 import org.jetbrains.kotlin.arguments.dsl.base.asReleaseDependent
 import org.jetbrains.kotlin.arguments.dsl.base.compilerArgumentsLevel
 import org.jetbrains.kotlin.arguments.dsl.defaultNull
+import org.jetbrains.kotlin.arguments.dsl.types.SearchPathType
 import org.jetbrains.kotlin.arguments.dsl.types.StringType
 
 val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.luaArguments) {
@@ -17,6 +19,19 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
         description = "Select the Lua language dialect (luau or 5.1). Required for compilation.".asReleaseDependent()
         valueType = StringType.defaultNull
         valueDescription = "<dialect>".asReleaseDependent()
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+    }
+
+    @OptIn(ExperimentalArgumentApi::class)
+    compilerArgument {
+        name = "libraries"
+        description = "Paths to common Kotlin metadata libraries, separated by the system path separator.".asReleaseDependent()
+        valueType = StringType.defaultNull
+        valueDescription = "<path>".asReleaseDependent()
+        argumentType = SearchPathType.defaultNull
 
         lifecycle(
             introducedVersion = KotlinReleaseVersion.v2_5_0,

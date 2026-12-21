@@ -66,22 +66,39 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1)
+## Compiler invocation (1B.1–1B.2c)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
-Source requests require `-lua-target luau` or `-lua-target 5.1`. For example,
-`kotlinc-lua -lua-target 5.1 Hello.kt` validates configuration and then
-reports that source compilation is unimplemented. It exits with a compilation
-error and writes no compiler output. The launcher rejects `-Xdump-perf`
-before the common pipeline can write a report. Missing and unknown dialects have
-separate argument diagnostics.
+Choose `-lua-target luau` or `-lua-target 5.1` explicitly. Pass the common
+standard library metadata with `-libraries`. Separate multiple paths with
+the system path separator. The frontend currently requires the default
+light tree parser. Save this example as `Seating.kt` in a scratch directory.
 
-`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` uses the
-common configuration phase and `LuaConfigurationUpdater` to set the platform
-and translate the option through the compiler's `LuaTarget.fromString`.
-This is the only phase. The argument level directly extends common compiler
-arguments, keeping web and KLIB options out of this invocation contract.
+```kotlin
+fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved
+```
+
+From the repository root on Linux or macOS, substitute the source path
+in the following command.
+
+```bash
+./gradlew :kotlin-stdlib:compileCommonMainKotlinMetadata dist
+dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 \
+  -libraries libraries/stdlib/build/classes/kotlin/metadata/commonMain /path/to/Seating.kt
+```
+
+An input with frontend errors receives Kotlin diagnostics. A valid input
+reaches the explicit code generation error. Both exit with a compilation
+error and write no Lua output. The launcher rejects `-Xdump-perf` before
+the common pipeline can write a report.
+
+`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` composes
+`LuaConfigurationPipelinePhase` and `LuaFrontendPipelinePhase`. The former
+sets the platform, translates the dialect through `LuaTarget.fromString`
+and registers library paths and source roots. The latter collects files,
+loads common metadata and runs FIR resolution and checkers. The argument
+level directly extends common compiler arguments.
 
 ### Generated options
 
@@ -125,13 +142,27 @@ Run `./gradlew :compiler:tests-integration:test --tests '*LuaFirSessionTest'`.
 The fixtures exercise session creation with no resolved libraries and
 check the dependency from `luaMain` to `commonMain` using compiler module
 inputs. They do not read source files, resolve built-ins or run Gradle
-compilation tasks. The CLI still stops after configuration.
+compilation tasks.
+
+## Built-ins and frontend checks (1B.2b–c)
+
+`LuaFirAnalysisTest` uses the common standard library KLIB built by the
+repository. It checks the resolved `Int.minus` symbol in the seating
+example, calls from Lua sources to common declarations and negative
+diagnostics for both dialects. `LuaCompilerInvocationTest` exercises the
+same frontend through the CLI, including common and platform source roots.
+
+Common metadata supplies declarations for analysis only. The frontend
+rejects libraries with platform IR or a non-common platform marker.
+These tests establish neither runtime arithmetic behavior nor Lua KLIB
+compatibility. A platform standard library, actualization, IR generation
+and Gradle compilation tasks remain future work.
 
 ## Module layout
 
 Both dialects share these Gradle projects. The default imports provider,
-FIR component and test fixture dependency are active. The other projects
-reserve module boundaries for future work.
+FIR component, metadata loader and test fixture dependency are active.
+The other projects reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
 to integration tests. Generators obtain compiler dialects through the
@@ -144,7 +175,7 @@ Gradle type.
 | `core/compiler.common.lua` | Supply common imports through `LuaDefaultImportsProvider`. No Lua-specific imports are added yet. |
 | `compiler/fir/fir-lua` | Expose the session dialect through `FirSession.luaTarget`. The session factory stays in the shared FIR entrypoint. |
 | `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
-| `compiler/ir/serialization.lua` | Adapt shared KLIB serialization and linking once compatibility rules are defined. |
+| `compiler/ir/serialization.lua` | Load common metadata with `loadLuaKlibs`. Lua KLIB writing and linking remain future work. |
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
@@ -190,9 +221,10 @@ requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
-1. **1B.2 – frontend and task inputs (proposed).** Exercise the shared
-   configuration path with a KMP fixture. Implement Lua FIR and
-   FIR-to-IR for both invocation paths. Resolve a version-matched compiler
+1. **1B.2 – frontend and task inputs (in progress).** The CLI now
+   analyzes Kotlin sources. Exercise the shared configuration path with
+   a KMP fixture and implement FIR-to-IR for both invocation paths.
+   Resolve a version-matched compiler
    classpath through KGP and execute via the shared compiler entry point.
    Exercise named main/test compilations and common metadata in a fixture
    before exposing a public `lua(...)` DSL. Do not invoke a local distribution
