@@ -38,7 +38,7 @@ Implemented in this fork:
 
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
-  There is no Lua preset, DSL entry point, compile task or stdlib dependency.
+  There is no Lua preset, public DSL entry point or automatic stdlib dependency.
   The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
@@ -143,33 +143,40 @@ inputs through the CLI parser. `LuaCompilerInvocationTest` exercises
 the corresponding fragment flags through FIR for both dialects, including
 an incompatible actual return type.
 
-`LuaFrontendTest` connects the two sides in a KGP functional test. It applies
-the multiplatform plugin, creates `gameMain` and `legacyMain` depending on
-`commonMain`, and maps those source sets to K2 fragments in the fixture.
-The test resolves `kotlinCompilerClasspath` from the build's Maven repository
-and checks the embeddable compiler version against KGP. It launches
-`K2LuaCompiler` in a separate JVM with those artifacts and the common
-stdlib metadata supplied by `:kotlin-stdlib`. The argument producer supplies
-a separate output file for each compilation. The fixture checks an incompatible
-actual first, then compiles the valid pair and runs the script when interpreter
-paths are supplied.
+### Internal KMP script compilation
+
+`registerLuaCompilation` registers a `Kotlin2LuaCompile` task for a named
+leaf source set, dialect and library collection. It walks the transitive
+`dependsOn` graph lazily and maps source sets and edges to K2 fragments.
+Task filters apply to both source arguments and fragment membership.
+For example, `compileKotlinGame` writes `build/lua/game/main.lua`.
+Gradle tracks inputs and outputs for up-to-date checks. Build caching
+stays disabled until output relocatability is verified.
+
+`LuaFrontendTest` registers tasks for `gameMain` and `legacyMain` sharing
+`luaMain` and `commonMain`. It supplies common stdlib metadata from
+`:kotlin-stdlib`, checks the embeddable compiler version against KGP and
+invokes each task action. It checks an incompatible actual before compiling
+the valid sources and running each script when interpreter paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
-The fixture supplies the compilation graph and invocation. Production
-task registration, separate compilation and test-to-main friend dependencies
-remain open.
+Registration is internal. Until Lua has a Kotlin target and compilation model,
+KMP can report manually connected source sets as unused and warn about the
+default hierarchy template. Separate compilation and test-to-main friend
+dependencies remain open.
 
 ### Compiler resolution and Build Tools API
 
-Future tasks should use the version-matched compiler classpath supplied by
-`KotlinPluginWrapper` to `AbstractKotlinCompileTool`. The classic runner
-serializes compiler arguments with `toArgumentStrings`. The Build Tools API
+`KotlinPluginWrapper` supplies the version-matched compiler classpath to
+`AbstractKotlinCompileTool`. The Lua task serializes arguments with
+`toArgumentStrings` and forks `K2LuaCompiler` on that classpath.
+The Build Tools API
 runner resolves its own implementation classpath and needs a platform
 operation factory, a toolchain operation and a result contract. Its API and
 implementation generators explicitly select supported argument levels.
 Lua has no compilation operation to consume a new level yet. Add it to both
 generators with that operation and test version compatibility before enabling
-tasks. The existing metadata operation continues to accept the Lua family.
+that runner. The existing metadata operation continues to accept the Lua family.
 Neither path should depend on a local compiler installation.
 
 ## FIR session construction (1B.2a)
@@ -197,8 +204,8 @@ same frontend through the CLI, including common and platform source roots.
 Common metadata supplies declarations for analysis only. The frontend
 rejects libraries with platform IR or a non-common platform marker.
 These tests establish neither runtime arithmetic behavior nor Lua KLIB
-compatibility. A platform standard library and Gradle compilation
-tasks remain future work.
+compatibility. A platform standard library and automatic dependency
+resolution remain future work.
 
 ## FIR-to-IR conversion (1B.2e)
 
@@ -365,14 +372,15 @@ requirements such as the module loading mechanism.
    Do not invoke a local distribution from published tasks.
 2. **1B.4b – IR to Lua AST.** The standalone and KMP fixtures compile
    the executable subset through the same pipeline and printer.
-3. **Production KMP compilation.** Register compilation tasks and
-   wire source sets and outputs. Introduce KLIB writing,
+3. **1B.5 – internal KMP compilation.** Register per-dialect script tasks
+   with shared sources and distinct outputs.
+4. **KMP target integration.** Wire the target and compilation model. Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.
-4. **Library and publication coverage.** Round-trip a local Maven publication
+5. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 

@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.gradle.tasks
 
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
+import org.gradle.api.tasks.util.PatternFilterable
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
@@ -21,6 +22,7 @@ internal class KotlinLuaCompilerArgumentsProducer(
     private val sources: FileTree,
     private val libraries: FileCollection,
     private val outputFile: File? = null,
+    private val sourceFileFilter: PatternFilterable? = null,
 ) : KotlinCompilerArgumentsProducer {
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext) = context.create<K2LuaCompilerArguments> {
         primitive { args ->
@@ -37,7 +39,7 @@ internal class KotlinLuaCompilerArgumentsProducer(
         }
         sources { args ->
             val files = sources.files
-            args.fragmentSources = multiplatformStructure.fragmentSourcesCompilerArgs(files)
+            args.fragmentSources = multiplatformStructure.fragmentSourcesCompilerArgs(files, sourceFileFilter)
             args.freeArgs += files.map { it.absolutePath }
         }
     }
