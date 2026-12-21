@@ -66,7 +66,7 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1–1B.2d)
+## Compiler invocation (1B.1–1B.3)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
@@ -93,12 +93,17 @@ reaches the explicit code generation error. Both exit with a compilation
 error and write no Lua output. The launcher rejects `-Xdump-perf` before
 the common pipeline can write a report.
 
-`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` composes
-`LuaConfigurationPipelinePhase` and `LuaFrontendPipelinePhase`. The former
-sets the platform, translates the dialect through `LuaTarget.fromString`
-and registers library paths and source roots. The latter collects files,
-loads common metadata and runs FIR resolution and checkers. The argument
-level directly extends common compiler arguments.
+`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
+four phases for source compilation.
+
+1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
+   through `LuaTarget.fromString` and registers libraries and source roots.
+2. `LuaFrontendPipelinePhase` collects files, loads common metadata and runs
+   FIR resolution and checkers.
+3. `LuaFir2IrPipelinePhase` converts checked FIR to in-memory IR and
+   binds common calls to their actual declarations.
+4. `LuaIrLoweringPipelinePhase` runs shared backend lowerings in place
+   and validates the resulting module when IR verification is enabled.
 
 ### Generated options
 
@@ -185,13 +190,47 @@ same frontend through the CLI, including common and platform source roots.
 Common metadata supplies declarations for analysis only. The frontend
 rejects libraries with platform IR or a non-common platform marker.
 These tests establish neither runtime arithmetic behavior nor Lua KLIB
-compatibility. A platform standard library, actualization, IR generation
-and Gradle compilation tasks remain future work.
+compatibility. A platform standard library and Gradle compilation
+tasks remain future work.
+
+## FIR-to-IR conversion (1B.2e)
+
+Both dialects use `convertToIrAndActualize` with the common FIR extensions,
+visibility converter and IR type system. `Fir2IrConfiguration.forKlibCompilation`
+enables the upstream KLIB-oriented checks when `-Xverify-ir=error` is
+requested. The result stays in memory. `DefaultBuiltIns` supplies the
+descriptor built-ins for conversion while FIR reads common stdlib metadata.
+`LuaManglerIr` uses common Kotlin IR signatures with no platform-specific
+exports. Neither the signatures nor the descriptor setup define a Lua ABI.
+
+`LuaFir2IrTest` inspects the resulting subtraction and checks that the
+call to `reservationCount` in common code references the actual function
+symbol. `LuaFrontendTest` exercises this example through the KMP fixture
+with IR verification enabled. An incompatible actual must still fail
+during frontend checking.
+
+## Initial shared lowering (1B.3)
+
+`LuaBackendContext` carries the compiler configuration, IR built-ins and
+diagnostic reporter for one compilation. The full `CommonBackendContext`
+requires backend symbols and runtime support for features such as shared
+variables and inner classes. Introduce those services as their implementations
+become available.
+
+Both dialects run Kotlin's `StripTypeAliasDeclarationsLowering` on the
+actualized module. Type aliases have no executable declaration. The seating
+test checks that `SeatCount` disappears while the parameter and result
+remain `Int` and the call still targets the actual function. The post-pass
+validator honors `-Xverify-ir` and the common checker selection flags.
+
+This is the executable path. Future library compilation must preserve
+aliases in Kotlin metadata before any destructive lowering. The phase
+does not choose numeric semantics or emit Lua.
 
 ## Module layout
 
 Both dialects share these Gradle projects. The default imports provider,
-FIR component, metadata loader and test fixture dependency are active.
+FIR component, metadata loader, backend and test fixture dependency are active.
 The other projects reserve module boundaries for future work.
 
 `compiler/tests-common` exposes the Lua CLI alongside the JVM and JS CLIs
@@ -207,7 +246,7 @@ Gradle type.
 | `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
 | `compiler/ir/serialization.lua` | Load common metadata with `loadLuaKlibs`. Lua KLIB writing and linking remain future work. |
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
-| `compiler/ir/backend.lua` | Use FIR-to-IR, IR validation, `CommonBackendContext` and applicable common lowerings. Run dialect-specific transformations after shared semantic lowering and before AST construction. |
+| `compiler/ir/backend.lua` | Lower actualized IR and verify it. Future dialect-specific transformations follow shared lowering and precede AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
 | `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
 
@@ -252,8 +291,8 @@ requirements such as the module loading mechanism.
 ## Joint compiler and KMP roadmap
 
 1. **1B.2 – frontend and task inputs (in progress).** The CLI and a
-   KMP functional fixture now analyze sources through the same entry point.
-   Next, implement FIR-to-IR for both paths. Exercise real main/test
+   KMP functional fixture share one compiler entry point.
+   Both paths produce in-memory IR. Exercise real main/test
    compilation relationships before exposing a public `lua(...)` DSL.
    Do not invoke a local distribution from published tasks.
 2. **First executable milestone – both paths required.** Implement the

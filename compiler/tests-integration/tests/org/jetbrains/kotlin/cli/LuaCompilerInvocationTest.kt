@@ -76,6 +76,30 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun lowersGuardedSeatingFunction(@TempDir directory: File) {
+        val source = directory.resolve("Seating.kt").apply {
+            writeText("""
+                package example.seating
+
+                typealias SeatCount = Int
+
+                fun seatsLeft(capacity: SeatCount, reserved: SeatCount): SeatCount {
+                    require(capacity >= 0 && reserved in 0..capacity)
+                    return capacity - reserved
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "code generation is not implemented",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", source.path,
+            )
+        }
+        assertEquals(listOf(source), directory.listFiles()?.toList())
+    }
+
+    @Test
     fun analyzesCommonAndLuaSources(@TempDir directory: File) {
         val common = directory.resolve("Common.kt").apply {
             writeText("fun seatsLeft(capacity: Int, reserved: Int): Int = capacity - reserved")

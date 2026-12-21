@@ -1,0 +1,32 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.cli.pipeline.lua
+
+import org.jetbrains.kotlin.backend.common.CompilationException
+import org.jetbrains.kotlin.cli.common.reportCompilationException
+import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors
+import org.jetbrains.kotlin.cli.pipeline.PerformanceNotifications
+import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
+import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
+import org.jetbrains.kotlin.ir.backend.lua.lowerIr
+
+internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifact, LuaFir2IrPipelineArtifact>(
+    name = "LuaIrLoweringPipelinePhase",
+    preActions = setOf(PerformanceNotifications.IrLoweringStarted),
+    postActions = setOf(PerformanceNotifications.IrLoweringFinished, CheckCompilationErrors.CheckDiagnosticCollector),
+) {
+    override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
+        val (result, configuration) = input
+        val context = LuaBackendContext(configuration, result.irBuiltIns, result.components.configuration.diagnosticReporter)
+        try {
+            context.lowerIr(result.irModuleFragment)
+        } catch (e: CompilationException) {
+            configuration.reportCompilationException(e)
+            return null
+        }
+        return input
+    }
+}

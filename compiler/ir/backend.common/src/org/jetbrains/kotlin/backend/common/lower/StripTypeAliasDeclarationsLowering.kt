@@ -10,7 +10,8 @@ import org.jetbrains.kotlin.backend.common.LoweringContext
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrTypeAlias
 
-class StripTypeAliasDeclarationsLowering(@Suppress("unused") context: LoweringContext) : DeclarationTransformer {
+class StripTypeAliasDeclarationsLowering() : DeclarationTransformer {
+    constructor(@Suppress("UNUSED_PARAMETER") context: LoweringContext) : this()
 
     override fun transformFlat(declaration: IrDeclaration): List<IrDeclaration>? {
         return if (declaration is IrTypeAlias) listOf() else null

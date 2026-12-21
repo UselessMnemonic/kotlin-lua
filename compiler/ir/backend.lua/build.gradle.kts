@@ -5,6 +5,10 @@ plugins {
     id("require-explicit-types")
 }
 
+dependencies {
+    api(project(":compiler:ir.backend.common"))
+}
+
 sourceSets {
     "main" { projectDefault() }
     "test" {}
