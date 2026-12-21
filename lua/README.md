@@ -117,7 +117,7 @@ Run `./gradlew :generators:generateGradleCompilerTypes` before
 `./gradlew :generators:generateGradleOptions` when the dialect enum changes,
 then refresh the plugin API with `./gradlew :kotlin-gradle-plugin-api:apiDump`.
 
-### KMP compilation inputs (1B.2d, in progress)
+### KMP compilation inputs (1B.2d)
 
 The internal `KotlinLuaCompilerArgumentsProducer` translates one joint
 compilation into `K2LuaCompilerArguments`. It uses the generated options
@@ -130,10 +130,22 @@ adds source paths and their fragment assignments.
 `KotlinLuaCompilerArgumentsProducerTest` round-trips named main and test
 inputs through the CLI parser. `LuaCompilerInvocationTest` exercises
 the corresponding fragment flags through FIR for both dialects, including
-an incompatible actual return type. These tests cover the two sides of
-the argument contract separately. A Gradle project still needs to supply
-the graph, resolve the compiler and invoke it. Separate compilation and
-test-to-main friend dependencies remain open.
+an incompatible actual return type.
+
+`LuaFrontendTest` connects the two sides in a KGP functional test. It applies
+the multiplatform plugin, creates `gameMain` and `legacyMain` depending on
+`commonMain`, and maps those source sets to K2 fragments in the fixture.
+The test resolves `kotlinCompilerClasspath` from the build's Maven repository
+and checks the embeddable compiler version against KGP. It launches
+`K2LuaCompiler` in a separate JVM with those artifacts and the common
+stdlib metadata supplied by `:kotlin-stdlib`. Both dialects must reach the
+code generation diagnostic for a valid pair and report a return type
+mismatch for an invalid pair.
+
+Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
+The fixture supplies the compilation graph and invocation. Production
+task registration, separate compilation and test-to-main friend dependencies
+remain open.
 
 ### Compiler resolution and Build Tools API
 
@@ -239,14 +251,11 @@ requirements such as the module loading mechanism.
 
 ## Joint compiler and KMP roadmap
 
-1. **1B.2 – frontend and task inputs (in progress).** The CLI now
-   analyzes Kotlin sources. Exercise the shared configuration path with
-   a KMP fixture and implement FIR-to-IR for both invocation paths.
-   Resolve a version-matched compiler
-   classpath through KGP and execute via the shared compiler entry point.
-   Exercise named main/test compilations and common metadata in a fixture
-   before exposing a public `lua(...)` DSL. Do not invoke a local distribution
-   from published tasks.
+1. **1B.2 – frontend and task inputs (in progress).** The CLI and a
+   KMP functional fixture now analyze sources through the same entry point.
+   Next, implement FIR-to-IR for both paths. Exercise real main/test
+   compilation relationships before exposing a public `lua(...)` DSL.
+   Do not invoke a local distribution from published tasks.
 2. **First executable milestone – both paths required.** Implement the
    minimal shared lowering, emission and runtime. Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary

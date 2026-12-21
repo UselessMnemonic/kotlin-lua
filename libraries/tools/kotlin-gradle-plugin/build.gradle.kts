@@ -647,6 +647,12 @@ testing {
                     // Both dev and CI use the same path — no maven.repo.local involved.
                     dependsOnKotlinGradlePluginPublishToBuildRepo()
                     val buildRepoDir = rootProject.isolated.projectDirectory.dir("build/repo")
+                    addClasspathProperty(
+                        project.configurations.detachedConfiguration(
+                            project.dependencies.project(":kotlin-stdlib", "commonMainMetadataElements")
+                        ),
+                        "luaCommonMetadata"
+                    )
                     addClasspathDirectoryProperty(
                         directory = buildRepoDir,
                         classpath = project.fileTree(buildRepoDir) { exclude("**/*.md5", "**/*.sha1") },
