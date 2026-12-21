@@ -66,7 +66,7 @@ ambiguous variants. Never infer portability from a missing attribute.
 Use a common metadata variant for shared sources. Publish platform variants
 only when a compatible runtime and linker exist.
 
-## Compiler invocation (1B.1–1B.2d)
+## Compiler invocation (1B.1–1B.2e)
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
@@ -93,12 +93,15 @@ reaches the explicit code generation error. Both exit with a compilation
 error and write no Lua output. The launcher rejects `-Xdump-perf` before
 the common pipeline can write a report.
 
-`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` composes
-`LuaConfigurationPipelinePhase` and `LuaFrontendPipelinePhase`. The former
-sets the platform, translates the dialect through `LuaTarget.fromString`
-and registers library paths and source roots. The latter collects files,
-loads common metadata and runs FIR resolution and checkers. The argument
-level directly extends common compiler arguments.
+`:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
+three phases for source compilation.
+
+1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
+   through `LuaTarget.fromString` and registers libraries and source roots.
+2. `LuaFrontendPipelinePhase` collects files, loads common metadata and runs
+   FIR resolution and checkers.
+3. `LuaFir2IrPipelinePhase` converts checked FIR to in-memory IR and
+   binds common calls to their actual declarations.
 
 ### Generated options
 
@@ -185,8 +188,25 @@ same frontend through the CLI, including common and platform source roots.
 Common metadata supplies declarations for analysis only. The frontend
 rejects libraries with platform IR or a non-common platform marker.
 These tests establish neither runtime arithmetic behavior nor Lua KLIB
-compatibility. A platform standard library, actualization, IR generation
-and Gradle compilation tasks remain future work.
+compatibility. A platform standard library and Gradle compilation
+tasks remain future work.
+
+## FIR-to-IR conversion (1B.2e)
+
+Both dialects use `convertToIrAndActualize` with the common FIR extensions,
+visibility converter and IR type system. `Fir2IrConfiguration.forKlibCompilation`
+enables the upstream KLIB-oriented checks when `-Xverify-ir=error` is
+requested. The result stays in memory. `DefaultBuiltIns` supplies the
+descriptor built-ins for conversion while FIR reads common stdlib metadata.
+`LuaManglerIr` uses common Kotlin IR signatures with no platform-specific
+exports. Neither the signatures nor the descriptor setup define a Lua ABI.
+
+`LuaFir2IrTest` inspects the resulting subtraction and checks that the
+call to `reservationCount` in common code references the actual function
+symbol. `LuaFrontendTest` exercises this example through the KMP fixture
+with IR verification enabled. An incompatible actual must still fail
+during frontend checking. The next backend stage must consume the
+`Fir2IrActualizedResult` before compilation can produce output.
 
 ## Module layout
 
@@ -252,8 +272,8 @@ requirements such as the module loading mechanism.
 ## Joint compiler and KMP roadmap
 
 1. **1B.2 – frontend and task inputs (in progress).** The CLI and a
-   KMP functional fixture now analyze sources through the same entry point.
-   Next, implement FIR-to-IR for both paths. Exercise real main/test
+   KMP functional fixture share one compiler entry point.
+   Both paths produce in-memory IR. Exercise real main/test
    compilation relationships before exposing a public `lua(...)` DSL.
    Do not invoke a local distribution from published tasks.
 2. **First executable milestone – both paths required.** Implement the
