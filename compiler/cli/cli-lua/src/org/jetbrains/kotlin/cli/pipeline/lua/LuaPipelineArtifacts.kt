@@ -5,9 +5,11 @@
 
 package org.jetbrains.kotlin.cli.pipeline.lua
 
+import org.jetbrains.kotlin.cli.pipeline.Fir2IrPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
+import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
 
 internal data class LuaFrontendPipelineArtifact(
     override val frontendOutput: AllModulesFrontendOutput,
@@ -20,5 +22,15 @@ internal data class LuaFrontendPipelineArtifact(
 
     override fun withNewFrontendOutputImpl(newFrontendOutput: AllModulesFrontendOutput): LuaFrontendPipelineArtifact {
         return copy(frontendOutput = newFrontendOutput)
+    }
+}
+
+internal data class LuaFir2IrPipelineArtifact(
+    override val result: Fir2IrActualizedResult,
+    override val configuration: CompilerConfiguration,
+) : Fir2IrPipelineArtifact() {
+    @CliPipelineInternals(OPT_IN_MESSAGE)
+    override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFir2IrPipelineArtifact {
+        return copy(configuration = newConfiguration)
     }
 }
