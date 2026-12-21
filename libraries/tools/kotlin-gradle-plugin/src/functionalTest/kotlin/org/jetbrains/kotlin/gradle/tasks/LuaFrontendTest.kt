@@ -21,6 +21,8 @@ import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LuaFrontendTest {
     private val errorPattern = Regex("""(?:.*: )?error: (.+)""")
@@ -31,7 +33,7 @@ class LuaFrontendTest {
     }
 
     @Test
-    fun analyzeMultiplatformSources() {
+    fun compileMultiplatformSources() {
         val project = buildProjectWithMPP()
         project.repositories.kotlinBuildDeps()
         project.repositories.mavenCentralCacheRedirector()
@@ -73,12 +75,13 @@ class LuaFrontendTest {
             options.luaTarget.set(target)
             options.freeCompilerArgs.add("-Xrender-internal-diagnostic-names")
             options.freeCompilerArgs.add("-Xverify-ir=error")
+            val script = project.file("build/$name/seating.lua")
             val producer = KotlinLuaCompilerArgumentsProducer(
-                options, structure, project.files(inputs.map { it.kotlin }).asFileTree, metadata
+                options, structure, project.files(inputs.map { it.kotlin }).asFileTree, metadata, script
             )
 
-            fun analyze(actual: String): String {
-                source(name, actual)
+            fun compile(actual: String, expectedExitCode: Int): List<String> {
+                source(name, "$actual\nfun main() { println(seatsLeft(12)) }")
                 val output = ByteArrayOutputStream()
                 val result = exec.javaexec {
                     it.classpath = compiler
@@ -87,20 +90,26 @@ class LuaFrontendTest {
                     it.errorOutput = output
                     it.isIgnoreExitValue = true
                 }
-                assertEquals(1, result.exitValue, output.toString())
+                assertEquals(expectedExitCode, result.exitValue, output.toString())
                 return output.toString().lineSequence()
                     .mapNotNull { errorPattern.matchEntire(it)?.groupValues?.get(1) }
                     .toList()
-                    .also { assertEquals(1, it.size, output.toString()) }
-                    .single()
             }
 
-            assertEquals(
-                "Kotlin/Lua code generation is not implemented yet.",
-                analyze("actual fun reservationCount(): Int = 2"),
-            )
-            val error = analyze("actual fun reservationCount(): String = \"two\"")
-            assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
+            val errors = compile("actual fun reservationCount(): String = \"two\"", 1)
+            assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", errors.single().substringBefore(' '))
+            assertFalse(script.exists())
+            assertEquals(emptyList(), compile("actual fun reservationCount(): Int = 5", 0))
+            assertTrue(script.isFile)
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            System.getProperty("lua.test.$tool")?.let { interpreter ->
+                val stdout = ByteArrayOutputStream()
+                exec.exec {
+                    it.commandLine(interpreter, script.absolutePath)
+                    it.standardOutput = stdout
+                }
+                assertEquals("7", stdout.toString().trim())
+            }
         }
     }
 }

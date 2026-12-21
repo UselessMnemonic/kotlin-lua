@@ -646,6 +646,11 @@ testing {
                     // Content is tracked via classpath normalization (jar/metadata hashes, no absolute paths).
                     // Both dev and CI use the same path — no maven.repo.local involved.
                     dependsOnKotlinGradlePluginPublishToBuildRepo()
+                    providers.gradleProperty("luaTestTools").orNull?.let { directory ->
+                        for (tool in listOf("lua5.1", "luau")) {
+                            addFileProperty(File(directory, tool), "lua.test.$tool")
+                        }
+                    }
                     val buildRepoDir = rootProject.isolated.projectDirectory.dir("build/repo")
                     addClasspathProperty(
                         project.configurations.detachedConfiguration(

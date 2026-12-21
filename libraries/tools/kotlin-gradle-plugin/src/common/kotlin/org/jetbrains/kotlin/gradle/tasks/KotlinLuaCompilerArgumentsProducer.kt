@@ -20,11 +20,13 @@ internal class KotlinLuaCompilerArgumentsProducer(
     private val multiplatformStructure: K2MultiplatformStructure,
     private val sources: FileTree,
     private val libraries: FileCollection,
+    private val outputFile: File? = null,
 ) : KotlinCompilerArgumentsProducer {
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext) = context.create<K2LuaCompilerArguments> {
         primitive { args ->
             KotlinLuaCompilerOptionsHelper.fillCompilerArguments(compilerOptions, args)
             args.multiPlatform = true
+            args.outputFile = outputFile?.absolutePath
             args.fragments = multiplatformStructure.fragmentsCompilerArgs
             args.fragmentRefines = multiplatformStructure.fragmentRefinesCompilerArgs
         }

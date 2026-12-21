@@ -60,12 +60,14 @@ class KotlinLuaCompilerArgumentsProducerTest {
                 structure.refinesEdges.add(K2MultiplatformStructure.RefinesEdge(leaf, common))
                 val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
                 options.luaTarget.set(target)
+                val script = project.file("build/lua output/$leaf.lua")
                 val producer = KotlinLuaCompilerArgumentsProducer(
-                    options, structure, project.files(shared, actual).asFileTree, project.files(metadata)
+                    options, structure, project.files(shared, actual).asFileTree, project.files(metadata), script
                 )
                 val arguments = producer.createCompilerArguments().toArgumentStrings()
                 val cli = parseCommandLineArguments<K2LuaCompilerArguments>(arguments)
                 assertEquals(target.target, cli.luaTarget)
+                assertEquals(script.absolutePath, cli.outputFile)
                 assertEquals(true, cli.multiPlatform)
                 assertEquals(metadata.absolutePath, cli.libraries)
                 assertEquals(listOf(common, leaf), cli.fragments.toList())
