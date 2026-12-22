@@ -317,7 +317,6 @@ continues the loop. A separate flag distinguishes a real `break` when
 needed. For labeled jumps the compiler uses the target IR loop to identify
 which intervening loops must exit. A `do` body's locals stay in scope for
 the condition even when the body needs the inner block.
-See [iteration design notes](iteration.md) for future Kotlin and native `for` loops.
 
 Symbols receive local names independent of source spelling. Callees precede
 callers. Each function occupies one local in the script. To stay within
