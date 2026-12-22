@@ -57,6 +57,8 @@ enum class LuaUnaryOperator(val token: String) {
 
 data class LuaUnaryOperation(val operator: LuaUnaryOperator, val operand: LuaExpression) : LuaExpression
 
+data class LuaIndex(val receiver: LuaName, val key: LuaExpression) : LuaExpression
+
 data class LuaCall(val callee: LuaName, val arguments: List<LuaExpression>) : LuaExpression
 
 /** Parentheses force one result even in the final argument or return position. */

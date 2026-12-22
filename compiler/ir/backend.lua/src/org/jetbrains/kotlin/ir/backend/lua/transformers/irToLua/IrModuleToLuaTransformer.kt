@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
@@ -78,7 +79,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         emitted.add(symbol)
     }
 
-    private fun IrType.isSupported(): Boolean = isInt() || isBoolean() || isString()
+    private fun IrType.isSupported(): Boolean = isInt() || isBoolean() || isString() || this is IrDynamicType
 
     private inner class FunctionBody(private val function: IrSimpleFunction) {
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
@@ -133,6 +134,10 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> statement.statements.forEach { statement(it) }
                 is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
+                is IrDynamicOperatorExpression -> {
+                    if (statement.operator != IrDynamicOperator.INVOKE) unsupported("dynamic statement ${statement.operator}")
+                    add(LuaCallStatement(dynamicCall(statement)))
+                }
                 is IrCall -> {
                     val invocation = if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
@@ -150,7 +155,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 unsupported("statement call to ${call.symbol.owner.name}")
             }
             val value = call.arguments.singleOrNull() ?: unsupported("println argument list")
-            return LuaCall(LuaName("print"), listOf(expression(value)))
+            return LuaCall(LuaName("print"), listOf(ordinaryArgument(value)))
         }
 
         // As in K/JS IrWhen.toJsNode, build the else chain from the last branch.
@@ -203,7 +208,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         }
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
-            if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean or String")
+            if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
                 is IrConst -> constant(value)
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
@@ -212,6 +217,19 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     expression(value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block"))
                 }
                 is IrWhen -> whenExpression(value)
+                is IrDynamicMemberExpression -> {
+                    val receiver = temporary(expression(value.receiver))
+                    LuaIndex(receiver, LuaStringLiteral(value.memberName.encodeToByteArray()))
+                }
+                is IrDynamicOperatorExpression -> when (value.operator) {
+                    IrDynamicOperator.ARRAY_ACCESS -> {
+                        val receiver = temporary(expression(value.receiver))
+                        val key = value.arguments.singleOrNull() ?: unsupported("dynamic index arity")
+                        LuaIndex(receiver, expression(key))
+                    }
+                    IrDynamicOperator.INVOKE -> dynamicCall(value)
+                    else -> unsupported("dynamic operator ${value.operator}")
+                }
                 is IrCall -> call(value)
                 else -> unsupported("expression ${value::class.simpleName}")
             }
@@ -220,21 +238,36 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             val name = names[call.symbol]
             if (name != null) return functionCall(call, name)
-            return intrinsics.translate(call, arguments(call)) ?: unsupported("call to ${call.symbol.owner.name}")
+            return intrinsics.translate(call, arguments(call.arguments)) ?: unsupported("call to ${call.symbol.owner.name}")
         }
 
         private fun MutableList<LuaStatement>.functionCall(call: IrCall, name: LuaName): LuaCall {
             if (call.symbol != function.symbol) emit(call.symbol.owner)
-            return LuaCall(name, arguments(call))
+            return LuaCall(name, arguments(call.arguments))
         }
 
-        private fun MutableList<LuaStatement>.arguments(call: IrCall): List<LuaExpression> {
-            val lastEffect = call.arguments.indexOfLast { !it.isPure(anyVariable = true) }
-            return call.arguments.mapIndexed { index, argument ->
-                val value = expression(argument ?: unsupported("omitted argument"))
+        private fun MutableList<LuaStatement>.temporary(value: LuaExpression): LuaName =
+            freshName().also { add(LuaLocalVariable(it, value)) }
+
+        private fun MutableList<LuaStatement>.dynamicCall(call: IrDynamicOperatorExpression): LuaCall {
+            // Resolve the callable before evaluating arguments. A dynamic lookup never binds self.
+            val callee = temporary(expression(call.receiver))
+            return LuaCall(callee, arguments(call.arguments))
+        }
+
+        private fun MutableList<LuaStatement>.ordinaryArgument(value: IrExpression): LuaExpression {
+            val result = expression(value)
+            // KL-016: even the final ordinary argument occupies exactly one position.
+            return if (value.type is IrDynamicType && result is LuaCall) LuaSingleResult(result) else result
+        }
+
+        private fun MutableList<LuaStatement>.arguments(arguments: List<IrExpression?>): List<LuaExpression> {
+            val lastEffect = arguments.indexOfLast { !it.isPure(anyVariable = true) }
+            return arguments.mapIndexed { index, argument ->
+                val value = ordinaryArgument(argument ?: unsupported("omitted argument"))
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {
-                    freshName().also { add(LuaLocalVariable(it, value)) }
+                    temporary(value)
                 } else value
             }
         }

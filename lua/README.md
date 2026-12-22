@@ -256,7 +256,7 @@ does not choose numeric semantics or emit Lua.
 `:lua:lua.ast` represents a small subset of native Lua syntax independently
 of Kotlin IR. `LuaPrinter` prints a block or expression for an explicit
 `LuaTarget`. Blocks support local functions, initialized locals, calls and
-a final return. Expressions include names, literals, calls, unary and binary
+a final return. Expressions include names, literals, indexing, calls, unary and binary
 operators. `LuaSingleResult` forces a call to yield one value where Lua
 would otherwise expand multiple results.
 
@@ -283,7 +283,8 @@ arity.
 ## Executable subset (1C.2)
 
 A script has one parameterless `Unit` main. Top-level functions accept
-ordinary parameters and can return `Int`, `Boolean`, ASCII strings or `Unit`.
+ordinary parameters and can return `Int`, `Boolean`, ASCII strings, `dynamic`
+or `Unit`.
 Both block and expression bodies work. The subset includes direct calls,
 `println`, local `val` and `var` declarations, assignment and integer
 `+=`, `-=`, prefix and postfix `++` and `--`.
@@ -322,6 +323,20 @@ Calls evaluate supplied arguments in written order, including reordered
 named arguments. A standalone call discards its results. A typed `Unit`
 return evaluates its operand for effects and emits a bare Lua return.
 Materializing the `Unit` singleton remains outside this subset (KL-030).
+
+Dynamic parameters, locals and results use native Lua values. As in K/JS,
+the backend distinguishes IR member reads, indexed reads and invocations.
+Both `obj.foo` and `obj["foo"]` read the native key `"foo"`, including when
+the name is a Lua keyword. Numeric keys stay unchanged. The compiler
+resolves the callable once before evaluating arguments. Neither call form
+passes an implicit receiver. For example, with `val s: dynamic = "abcd"`,
+`s.sub(s, 2, 3)` returns `"bc"`.
+
+A direct dynamic call returned from a dynamic function can forward all
+results. Storage selects one result. Ordinary arguments select one even
+in final position (KL-016). The Lua FIR checker rejects dynamic call
+spreads while FIR-to-IR drops their spread marker. Dynamic writes,
+operators, destructuring and iteration remain outside this increment.
 
 Symbols receive local names independent of source spelling. Callees usually
 precede callers. Direct recursion uses Lua's `local function` binding.
