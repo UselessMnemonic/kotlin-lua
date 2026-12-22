@@ -35,7 +35,7 @@ internal object LuaCodegenPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifac
             return null
         }
         try {
-            val script = generateLuaScript(result.irModuleFragment, requireNotNull(configuration.luaTarget))
+            val script = generateLuaScript(result.irModuleFragment, result.irBuiltIns, requireNotNull(configuration.luaTarget))
             val directory = Files.createDirectories(output.parentFile.toPath())
             val temporary = Files.createTempFile(directory, ".kotlinc-lua-", ".tmp")
             try {

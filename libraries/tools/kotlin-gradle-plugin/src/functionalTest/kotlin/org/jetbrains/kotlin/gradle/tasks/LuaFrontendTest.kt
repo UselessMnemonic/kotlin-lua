@@ -114,7 +114,16 @@ class LuaFrontendTest {
         project.evaluate()
         val shared = sourceSets.getByName("luaMain")
         assertTrue(common in shared.dependsOn)
-        source(shared.name, "fun seatsLeft(capacity: SeatCount): SeatCount = capacity - reservationCount()")
+        source(
+            shared.name,
+            """
+                fun seatsLeft(capacity: SeatCount): SeatCount {
+                    var remaining = capacity
+                    remaining -= reservationCount()
+                    return if (remaining > 0 && remaining <= capacity) remaining else 0
+                }
+            """.trimIndent(),
+        )
         for ((name, target) in dialects) {
             val compilation = targets.getValue(name).compilations.getByName("main")
             val leaf = compilation.defaultSourceSet

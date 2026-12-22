@@ -14,3 +14,7 @@ data class LuaLocalFunction(val name: LuaName, val parameters: List<LuaName>, va
 data class LuaLocalVariable(val name: LuaName, val initializer: LuaExpression) : LuaStatement
 
 data class LuaCallStatement(val call: LuaCall) : LuaStatement
+
+data class LuaAssignment(val name: LuaName, val value: LuaExpression) : LuaStatement
+
+data class LuaIf(val condition: LuaExpression, val thenBlock: LuaBlock, val elseBlock: LuaBlock? = null) : LuaStatement

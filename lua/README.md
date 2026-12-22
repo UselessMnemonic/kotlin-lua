@@ -280,17 +280,31 @@ The fixture builds the seating function directly from AST nodes. It checks
 the printed result on both VMs, round-trips every byte and tests call
 arity.
 
-## Executable subset (1B.4b)
+## Executable subset (1C.1)
 
-`IrModuleToLuaTransformer` supports a single parameterless `Unit` main
-with calls to `kotlin.io.println` on `Int` or ASCII string expressions. Both block bodies
-and expression bodies such as `fun main() = println(7)` work. Other top-level
-functions take ordinary `Int` parameters and return one expression.
-Strings support ASCII literals and direct calls returning them.
-Expressions support constants, parameter references, direct calls and
-`Int.plus` and `Int.minus`. Each arithmetic result is reduced to signed
-32 bits using a bias and modulo. The intermediate sum or difference is
-exact in binary64. This rule does not generalize to multiplication.
+A script has one parameterless `Unit` main. Top-level functions accept
+ordinary parameters and can return `Int`, `Boolean` or ASCII string values.
+Both block and expression bodies work. The subset includes direct calls,
+`println`, local `val` and `var` declarations, assignment and integer
+`+=` and `-=`.
+
+`LuaIntrinsics` recognizes operations by Kotlin IR symbol. It maps integer
+equality and ordering and Boolean negation to Lua operators. Addition,
+subtraction and unary negation use a bias and modulo to normalize their
+results to signed 32 bits (KL-022). The intermediate values are exact in
+binary64. This rule does not generalize to multiplication.
+
+`IrModuleToLuaTransformer` tracks locals by symbol. Like the JS block
+decomposer, it uses the common IR `isPure` check to decide which arguments
+must be saved before evaluating a later argument. The JS pass itself
+requires a JS backend context and JS runtime symbols.
+
+FIR represents `if`, `&&` and `||` as `IrWhen`. As in K/JS, the transformer
+builds an `else if` chain from the last branch and recognizes Boolean
+short-circuit origins. It emits Lua `and` and `or` for expression operands.
+If the right operand requires statements, those run inside the selected
+branch. A general value-producing `if` assigns to a temporary so a selected
+`false` survives. A branch can also end in a direct return.
 
 Symbols receive local names independent of source spelling. Callees precede
 callers. Each function occupies one local in the script. To stay within
@@ -298,8 +312,8 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Recursion, default arguments, control flow, classes, general string operations and
-general library calls are outside this subset. The executable example
+Recursion, default arguments, loops, general `when` matching, classes, general
+string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
 
@@ -308,7 +322,9 @@ export contract still need runtime and interop support.
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
 `LuaCompilerInvocationTest.boxTests` discovers subdirectories, adds a
 separate `main` that prints `box()`, and compiles each case for both dialects
-with IR verification. Use a package-free, parameterless `fun box(): String`
+with IR verification. It also runs selected unmodified Kotlin negation
+cases from `compiler/testData/codegen/box/lazyCodegen/optimizations`.
+Use a package-free, parameterless `fun box(): String`
 returning `"OK"`. For numeric cases use a line such as `// EXPECTED: 7`
 and return the integer directly. Each case has its own script and test name.
 Supply `-PluaTestTools` to check execution. Without it the checks cover
@@ -400,8 +416,8 @@ requirements such as the module loading mechanism.
    KMP hierarchy and run data-driven box tests for both dialects.
 5. **1C – incremental language support.** Start each change with a failing
    box case, then implement the lowering or emission rule. Run both dialects
-   and the KMP fixture before expanding the supported subset. Start with
-   local values, integer equality and conditional expressions.
+   and the KMP fixture before expanding the supported subset. 1C.1 covers
+   local values, primitive intrinsics and conditional expressions.
 6. **Library compilation.** Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
