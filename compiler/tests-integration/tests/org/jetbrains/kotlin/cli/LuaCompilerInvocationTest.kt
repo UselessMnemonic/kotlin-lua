@@ -31,12 +31,18 @@ class LuaCompilerInvocationTest {
         val cases = root.walkTopDown().filter { it.extension == "kt" }.sorted().toList()
         check(cases.isNotEmpty()) { "No Lua box tests in $root" }
         val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
-        return cases.flatMap { source ->
+        val upstream = File("compiler/testData/codegen/box/lazyCodegen/optimizations")
+        val negationCases = listOf(
+            "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
+            "negateTrue.kt", "negateTrueVar.kt",
+        ).map { upstream.resolve(it) }
+        return (cases + negationCases).flatMap { source ->
+            val name = if (source in negationCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
             LuaTarget.entries.map { target ->
-                DynamicTest.dynamicTest("${source.relativeTo(root)} [${target.description}]") {
-                    val script = directory.resolve("${source.relativeTo(root)}.$target.lua")
+                DynamicTest.dynamicTest("$name [${target.description}]") {
+                    val script = directory.resolve("$name.$target.lua")
                     script.parentFile.mkdirs()
                     checkInvocation(
                         ExitCode.OK, "",
@@ -186,6 +192,29 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun returnsFromMainBranch(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun main() {
+                    var count = 0
+                    count += 1
+                    if (count == 1) return println("done")
+                    println("unreachable")
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("done"))
+        }
+    }
+
+    @Test
     fun respectsTopLevelFunctionLimit(@TempDir directory: File) {
         val file = directory.resolve("Many.kt")
         val script = directory.resolve("many.lua")
@@ -234,7 +263,7 @@ class LuaCompilerInvocationTest {
             assertTrue(original.isNotBlank())
             checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
             file.writeText("fun main() { println(1.5) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int or String", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean or String", *args)
             file.writeText("fun main() { println(\"λ\") }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())

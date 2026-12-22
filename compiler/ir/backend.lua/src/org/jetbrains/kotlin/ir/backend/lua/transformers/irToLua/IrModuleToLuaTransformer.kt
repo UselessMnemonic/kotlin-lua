@@ -5,26 +5,32 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
+import org.jetbrains.kotlin.backend.common.ir.isPure
+import org.jetbrains.kotlin.ir.IrBuiltIns
+import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
+import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.lua.ast.*
-import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 
 class LuaCodegenException(message: String) : Exception(message)
 
-fun generateLuaScript(module: IrModuleFragment, target: LuaTarget): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer().translate(module))
+fun generateLuaScript(module: IrModuleFragment, builtIns: IrBuiltIns, target: LuaTarget): String =
+    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(builtIns)).translate(module))
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private class IrModuleToLuaTransformer {
+private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -51,76 +57,172 @@ private class IrModuleToLuaTransformer {
         val symbol = function.symbol
         if (symbol in emitted) return
         if (!visiting.add(symbol)) unsupported("recursive call to ${function.name}")
-        val supportedResult = entry || function.returnType.isInt() || function.returnType.isString()
-        if (function.isSuspend || function.typeParameters.isNotEmpty() || !supportedResult) {
+        if (function.isSuspend || function.typeParameters.isNotEmpty() || !entry && !function.returnType.isSupported()) {
             unsupported("function signature of ${function.name}")
         }
-        val parameters = linkedMapOf<IrValueSymbol, LuaName>()
-        function.parameters.forEachIndexed { index, parameter ->
-            if (parameter.kind != IrParameterKind.Regular || !parameter.type.isInt() || parameter.defaultValue != null) {
+        val body = FunctionBody(function)
+        val parameters = function.parameters.map { parameter ->
+            if (parameter.kind != IrParameterKind.Regular || !parameter.type.isSupported() || parameter.defaultValue != null) {
                 unsupported("parameter of ${function.name}")
             }
-            parameters[parameter.symbol] = LuaName("p$index")
+            body.declare(parameter.symbol)
         }
-        val body = (function.body as? IrBlockBody)?.statements ?: unsupported("body of ${function.name}")
-        val block = if (entry) {
-            LuaBlock(body.map { statement ->
-                val callExpression = if (statement is IrReturn && body.size == 1 && statement.returnTargetSymbol == symbol) {
-                    statement.value
-                } else {
-                    statement
-                }
-                val call = callExpression as? IrCall ?: unsupported("statement in main")
-                if (call.symbol in names || call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
-                    unsupported("call to ${call.symbol.owner.name} in main")
-                }
-                val value = call.arguments.singleOrNull() ?: unsupported("println argument list")
-                LuaCallStatement(LuaCall(LuaName("print"), listOf(expression(value, parameters))))
-            })
-        } else {
-            val result = body.singleOrNull() as? IrReturn ?: unsupported("body of ${function.name}")
-            LuaBlock(emptyList(), expression(result.value, parameters))
-        }
-        statements += LuaLocalFunction(names.getValue(symbol), parameters.values.toList(), block)
+        statements += LuaLocalFunction(names.getValue(symbol), parameters, body.translate())
         visiting.remove(symbol)
         emitted.add(symbol)
     }
 
-    private fun expression(value: IrExpression, parameters: Map<IrValueSymbol, LuaName>): LuaExpression {
-        if (!value.type.isInt() && !value.type.isString()) unsupported("expression type other than Int or String")
-        return when (value) {
-            is IrConst -> {
-                if (value.type.isString()) {
-                    val literal = value.value as String
-                    if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
-                    return LuaStringLiteral(literal.encodeToByteArray())
-                }
-                val number = (value.value as Int).toLong()
-                if (number < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-number))
-                else LuaIntegerLiteral(number)
-            }
-            is IrGetValue -> parameters[value.symbol] ?: unsupported("non-parameter reference")
-            is IrCall -> {
-                val callee = value.symbol.owner
-                val name = names[value.symbol]
-                val arguments = value.arguments.map { expression(it ?: unsupported("omitted argument"), parameters) }
-                if (name != null) {
-                    emit(callee, entry = false)
-                    return LuaCall(name, arguments)
-                }
-                val operator = when (callee.fqNameWhenAvailable?.asString()) {
-                    "kotlin.Int.minus" -> SUB
-                    "kotlin.Int.plus" -> ADD
-                    else -> unsupported("call to ${callee.name}")
-                }
-                // Both operations are exact in binary64 before signed 32-bit normalization.
-                val raw = LuaBinaryOperation(operator, arguments[0], arguments[1])
-                val bias = LuaIntegerLiteral(1L shl 31)
-                val shifted = LuaBinaryOperation(ADD, raw, bias)
-                LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl 32)), bias)
-            }
-            else -> unsupported("expression ${value::class.simpleName}")
+    private fun IrType.isSupported(): Boolean = isInt() || isBoolean() || isString()
+
+    private inner class FunctionBody(private val function: IrSimpleFunction) {
+        private val locals = mutableMapOf<IrValueSymbol, LuaName>()
+        private var nextId = 0
+
+        private fun freshName(): LuaName = LuaName("v${nextId++}")
+
+        fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
+
+        fun translate(): LuaBlock {
+            val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
+            return block(body.statements)
         }
+
+        private fun block(statements: List<IrStatement>): LuaBlock {
+            val output = mutableListOf<LuaStatement>()
+            for (statement in statements) {
+                if (statement !is IrReturn) {
+                    output.statement(statement)
+                    continue
+                }
+                if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
+                if (statement !== statements.last()) unsupported("statements after return")
+                val value = if (function.returnType.isUnit()) {
+                    output.printCall(statement.value as? IrCall ?: unsupported("Unit return"))
+                } else {
+                    output.expression(statement.value)
+                }
+                return LuaBlock(output, value)
+            }
+            return LuaBlock(output)
+        }
+
+        private fun MutableList<LuaStatement>.statement(statement: IrStatement) {
+            when (statement) {
+                is IrVariable -> {
+                    if (!statement.type.isSupported()) unsupported("local type of ${statement.name}")
+                    val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
+                    add(LuaLocalVariable(declare(statement.symbol), initial))
+                }
+                is IrSetValue -> add(LuaAssignment(locals.getValue(statement.symbol), expression(statement.value)))
+                is IrWhen -> conditional(statement, null)
+                is IrBlock -> statement.statements.forEach { statement(it) }
+                is IrCall -> add(LuaCallStatement(printCall(statement)))
+                else -> unsupported("statement ${statement::class.simpleName}")
+            }
+        }
+
+        private fun MutableList<LuaStatement>.printCall(call: IrCall): LuaCall {
+            if (call.symbol in names || call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
+                unsupported("statement call to ${call.symbol.owner.name}")
+            }
+            val value = call.arguments.singleOrNull() ?: unsupported("println argument list")
+            return LuaCall(LuaName("print"), listOf(expression(value)))
+        }
+
+        // As in K/JS IrWhen.toJsNode, build the else chain from the last branch.
+        // A condition's prerequisite statements belong inside its own branch of the chain.
+        private fun MutableList<LuaStatement>.conditional(value: IrWhen, destination: LuaName?) {
+            if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
+            val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
+                val result = branch.result
+                val body = if (destination == null) {
+                    block(if (result is IrBlock) result.statements else listOf(result))
+                } else {
+                    val output = mutableListOf<LuaStatement>()
+                    val expression = output.expression(result)
+                    output.add(LuaAssignment(destination, expression))
+                    LuaBlock(output)
+                }
+                if (branch !== value.branches.first() && isElseBranch(branch)) return@foldRight body
+                val output = mutableListOf<LuaStatement>()
+                val condition = output.expression(branch.condition)
+                output.add(LuaIf(condition, body, otherwise))
+                LuaBlock(output)
+            }
+            if (chain != null) addAll(chain.statements)
+        }
+
+        private fun MutableList<LuaStatement>.whenExpression(value: IrWhen): LuaExpression {
+            // Only Boolean short-circuit IR can use and/or. A general if may select false.
+            val operator = when (value.origin) {
+                IrStatementOrigin.ANDAND -> LuaBinaryOperator.AND
+                IrStatementOrigin.OROR -> LuaBinaryOperator.OR
+                else -> null
+            }
+            if (operator != null) {
+                val left = expression(value.branches.first().condition)
+                val rightStatements = mutableListOf<LuaStatement>()
+                val right = rightStatements.expression(value.branches[if (operator == LuaBinaryOperator.AND) 0 else 1].result)
+                if (rightStatements.isEmpty()) return LuaBinaryOperation(operator, left, right)
+
+                val result = freshName()
+                add(LuaLocalVariable(result, left))
+                rightStatements.add(LuaAssignment(result, right))
+                val condition = if (operator == LuaBinaryOperator.AND) result else LuaUnaryOperation(LuaUnaryOperator.NOT, result)
+                add(LuaIf(condition, LuaBlock(rightStatements)))
+                return result
+            }
+            val result = freshName()
+            add(LuaLocalVariable(result, LuaNilLiteral))
+            conditional(value, result)
+            return result
+        }
+
+        private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
+            if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean or String")
+            return when (value) {
+                is IrConst -> constant(value)
+                is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
+                is IrBlock -> {
+                    for (statement in value.statements.dropLast(1)) statement(statement)
+                    expression(value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block"))
+                }
+                is IrWhen -> whenExpression(value)
+                is IrCall -> call(value)
+                else -> unsupported("expression ${value::class.simpleName}")
+            }
+        }
+
+        private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            val lastEffect = call.arguments.indexOfLast { !it.isPure(anyVariable = true) }
+            val arguments = call.arguments.mapIndexed { index, argument ->
+                val value = expression(argument ?: unsupported("omitted argument"))
+                // Later arguments can emit statements that mutate an earlier argument's source.
+                if (index < lastEffect && !argument.isPure(anyVariable = false)) {
+                    freshName().also { add(LuaLocalVariable(it, value)) }
+                } else value
+            }
+            val callee = call.symbol.owner
+            val name = names[call.symbol]
+            if (name != null) {
+                emit(callee, entry = false)
+                return LuaCall(name, arguments)
+            }
+            return intrinsics.translate(call, arguments) ?: unsupported("call to ${callee.name}")
+        }
+    }
+
+    private fun constant(value: IrConst): LuaExpression = when (val literal = value.value) {
+        is Boolean -> LuaBooleanLiteral(literal)
+        is String -> {
+            if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
+            LuaStringLiteral(literal.encodeToByteArray())
+        }
+        is Int -> {
+            if (literal < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-literal.toLong()))
+            else LuaIntegerLiteral(literal.toLong())
+        }
+        else -> unsupported("constant")
     }
 
     private fun unsupported(feature: String): Nothing = throw LuaCodegenException("Unsupported Kotlin/Lua $feature")

@@ -17,6 +17,26 @@ class LuaPrinterTest {
     private val c = LuaIntegerLiteral(2)
 
     @Test
+    fun printsConditionalAssignment() {
+        val name = LuaName("result")
+        val statement = LuaIf(
+            LuaBinaryOperation(GT, a, b),
+            LuaBlock(listOf(LuaAssignment(name, LuaBooleanLiteral(false)))),
+            LuaBlock(listOf(LuaAssignment(name, LuaBooleanLiteral(true)))),
+        )
+        val expected = """
+            if 12 > 7 then
+                result = false
+            else
+                result = true
+            end
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(LuaBlock(listOf(statement))))
+        }
+    }
+
+    @Test
     fun preservesGrouping() {
         for (target in LuaTarget.entries) {
             val printer = LuaPrinter(target)

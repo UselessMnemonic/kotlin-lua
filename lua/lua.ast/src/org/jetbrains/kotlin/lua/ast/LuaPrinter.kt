@@ -27,6 +27,21 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendExpression(statement.initializer)
                 }
                 is LuaCallStatement -> appendExpression(statement.call)
+                is LuaAssignment -> {
+                    append(statement.name.identifier).append(" = ")
+                    appendExpression(statement.value)
+                }
+                is LuaIf -> {
+                    append("if ")
+                    appendExpression(statement.condition)
+                    append(" then\n")
+                    appendBlock(statement.thenBlock, "$indent    ")
+                    statement.elseBlock?.let {
+                        append(indent).append("else\n")
+                        appendBlock(it, "$indent    ")
+                    }
+                    append(indent).append("end")
+                }
             }
             append('\n')
         }
