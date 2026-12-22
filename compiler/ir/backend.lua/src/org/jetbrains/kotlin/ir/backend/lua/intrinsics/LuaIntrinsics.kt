@@ -5,18 +5,34 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.intrinsics
 
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.ir.IrBuiltIns
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
+import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaIntrinsics(private val builtIns: IrBuiltIns) {
+internal class LuaIntrinsics(private val builtIns: IrBuiltIns, finder: DeclarationFinder) {
+    private val printlnSymbols: Set<IrSimpleFunctionSymbol> by lazy {
+        finder.findFunctions(CallableId(FqName("kotlin.io"), Name.identifier("println"))).filterTo(mutableSetOf()) {
+            val parameters = it.owner.parameters
+            parameters.isEmpty() || parameters.singleOrNull()?.type?.isNullableAny() == true
+        }
+    }
+
+    fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
+        if (symbol in printlnSymbols) LuaBuiltIns.print else null
+
     private val comparisons = with(builtIns) {
         mapOf(
             lessFunByOperandType.getValue(intClass) to LT,

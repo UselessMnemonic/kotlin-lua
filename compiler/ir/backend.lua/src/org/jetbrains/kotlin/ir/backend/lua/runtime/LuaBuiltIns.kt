@@ -1,0 +1,15 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.ir.backend.lua.runtime
+
+import org.jetbrains.kotlin.lua.ast.LuaName
+
+/** Native functions available in both target dialects. */
+internal object LuaBuiltIns {
+    val print = LuaName("print")
+    val select = LuaName("select")
+    val unpack = LuaName("unpack")
+}

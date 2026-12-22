@@ -5,11 +5,13 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.ir.isPure
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -21,7 +23,6 @@ import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.types.isUnit
-import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -29,11 +30,14 @@ import org.jetbrains.kotlin.name.SpecialNames
 
 class LuaCodegenException(message: String) : Exception(message)
 
-fun generateLuaScript(module: IrModuleFragment, builtIns: IrBuiltIns, target: LuaTarget): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(builtIns)).translate(module))
+fun generateLuaScript(module: IrModuleFragment, builtIns: IrBuiltIns, finder: DeclarationFinder, target: LuaTarget): String =
+    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(builtIns, finder)).translate(module))
+
+private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
+    private val runtime = LuaRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -47,13 +51,13 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         val main = functions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
         // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
-        if (functions.size > 200) {
-            throw LuaCodegenException("Kotlin/Lua supports at most 200 top-level functions including main, found ${functions.size}")
+        if (functions.size > MAX_LOCALS) {
+            throw LuaCodegenException("Kotlin/Lua supports at most $MAX_LOCALS top-level functions including main, found ${functions.size}")
         }
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
         for (function in functions) emit(function)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        return LuaBlock(statements)
+        return LuaBlock(runtime.declarations + statements)
     }
 
     // Local functions must be declared before any caller that captures them.
@@ -84,6 +88,8 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
     private fun IrType.isSupported(): Boolean = isInt() || isBoolean() || isString() || this is IrDynamicType
 
     private inner class FunctionBody(private val function: IrSimpleFunction) {
+        // At the chunk limit, keep the helper in the consuming function's scope.
+        private val localRuntime = if (names.size == MAX_LOCALS) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
@@ -94,7 +100,9 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
-            return block(body.statements)
+            val translated = block(body.statements)
+            val declarations = localRuntime?.declarations ?: return translated
+            return translated.copy(statements = declarations + translated.statements)
         }
 
         private fun block(statements: List<IrStatement>): LuaBlock {
@@ -199,20 +207,14 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     val invocation = if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
-                        printCall(statement)
+                        val callee = intrinsics.statementCallee(statement.symbol)
+                            ?: unsupported("statement call to ${statement.symbol.owner.name}")
+                        LuaCall(callee, arguments(statement.arguments))
                     }
                     add(LuaCallStatement(invocation))
                 }
                 else -> unsupported("statement ${statement::class.simpleName}")
             }
-        }
-
-        private fun MutableList<LuaStatement>.printCall(call: IrCall): LuaCall {
-            if (call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
-                unsupported("statement call to ${call.symbol.owner.name}")
-            }
-            val value = call.arguments.singleOrNull() ?: unsupported("println argument list")
-            return LuaCall(LuaName("print"), listOf(ordinaryArgument(value)))
         }
 
         // As in K/JS IrWhen.toJsNode, build the else chain from the last branch.
@@ -330,7 +332,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     return LuaCall(callee, prefix + expression(producer))
                 }
             }
-            val buffer = LuaArgumentBuffer(::freshName)
+            val buffer = LuaArgumentBuffer(::freshName, (localRuntime ?: runtime).appendResults)
             buffer.declare(this)
             for (argument in call.arguments) {
                 if (argument.isSpread()) {

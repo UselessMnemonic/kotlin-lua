@@ -226,6 +226,30 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun resolvesPrintlnOverloadsBySymbol(@TempDir directory: File) {
+        val file = directory.resolve("Print.kt").apply {
+            writeText("""
+                fun println(n: Int) = kotlin.io.println(n + 1)
+                fun main() {
+                    kotlin.io.println()
+                    println(6)
+                    kotlin.io.println(6)
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", "-output", script.path, file.path,
+            )
+            checkScript(target, script, listOf("", "7", "6"))
+            assertTrue("select(" !in script.readText())
+        }
+    }
+
+    @Test
     fun respectsTopLevelFunctionLimit(@TempDir directory: File) {
         val file = directory.resolve("Many.kt")
         val script = directory.resolve("many.lua")
@@ -234,7 +258,12 @@ class LuaCompilerInvocationTest {
         )
         val program = buildString {
             repeat(199) { appendLine("fun helper$it() = $it") }
-            appendLine("fun main() { println(helper7()) }")
+            appendLine("""
+                fun main() {
+                    val s: dynamic = "abc"
+                    println(s.format("%d", *s.byte(s, 2, 1), helper7()))
+                }
+            """.trimIndent())
         }
         for (target in LuaTarget.entries) {
             file.writeText(program)
@@ -273,6 +302,7 @@ class LuaCompilerInvocationTest {
                     println(s.sub(s, *range(s, true)))
                     println(s.format("%d:%d:%d:%d:%d", *s.find(s, "bc"), 9, *s.find(s, "a")))
                     println(s.format("%d", *s.byte(s, 2, 1), 7))
+                    println(s.format("%d:%d:%s", *s.find(s, "bc"), s.format("%d:%d:%d", *s.find(s, "a"), 9)))
                     println(s.sub(s, mark(1), *s.find(s, "missing"), mark(2)))
                     println(s.sub(s, *(if (false) s.find(s, "bc") else s.find(s, "a"))))
                 }
@@ -285,7 +315,10 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 "-Xverify-ir=error", "-output", script.path, file.path,
             )
-            checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc", "2:3:9:1:1", "7", "1", "2", "abcd", "a"))
+            val helpers = script.readLines().filter { "local function" in it && "..." in it }
+            assertEquals(1, helpers.size)
+            assertTrue(helpers.single().startsWith("local function"))
+            checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc", "2:3:9:1:1", "7", "2:3:1:1:9", "1", "2", "abcd", "a"))
         }
     }
 

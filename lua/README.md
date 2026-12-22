@@ -355,6 +355,30 @@ to preserve zero results and trailing nils. The buffer is private to that
 call. Statically typed array spreads, typed varargs, dynamic writes,
 arithmetic and iteration remain outside this increment.
 
+### Intrinsics and runtime helpers (1C.6)
+
+Both entry points pass the FIR-to-IR declaration finder to the backend.
+`LuaIntrinsics` resolves `println()` and `println(message: Any?)` from the
+common declarations in `libraries/stdlib/common/src/kotlin/ioH.kt` and
+matches calls by IR symbol. A user function with the same name remains a
+normal Kotlin call. The current console mapping uses native `print` for
+the executable subset. Full Kotlin formatting still needs library support.
+
+`LuaBuiltIns` names native globals supplied by both interpreters.
+`LuaRuntime` builds private Lua AST declarations on demand. The first
+helper, `appendResults(values, size, ...)`, writes into the caller's table
+and returns its updated size. Nested calls use independent buffers.
+Scripts without mixed or conditional spreads need no helper. A script
+normally declares it once, before any caller. At the 200-function limit
+each consuming function declares its own helper to conserve chunk locals.
+
+These declarations require only the existing common metadata input.
+An independently compiled Kotlin/Lua runtime will need dependency IR
+loading and linking before its Kotlin bodies can be called. The helper
+name and calling convention are private to the generated script.
+
+### Script layout
+
 Symbols receive local names independent of source spelling. Callees usually
 precede callers. Direct recursion uses Lua's `local function` binding.
 For mutual recursion the compiler declares the captured local before the
