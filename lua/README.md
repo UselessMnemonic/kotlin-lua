@@ -357,10 +357,11 @@ arithmetic and iteration remain outside this increment.
 
 ### Intrinsics and runtime helpers (1C.6)
 
-Both entry points pass the FIR-to-IR declaration finder to the backend.
-`LuaIntrinsics` resolves `println()` and `println(message: Any?)` from the
-common declarations in `libraries/stdlib/common/src/kotlin/ioH.kt` and
-matches calls by IR symbol. A user function with the same name remains a
+The CLI and KMP share a code generation phase that creates
+`BackendLuaSymbols` from the IR built-ins and FIR-to-IR declaration finder.
+It resolves `println()` and `println(message: Any?)` from the common
+declarations in `libraries/stdlib/common/src/kotlin/ioH.kt`.
+`LuaIntrinsics` matches calls by IR symbol. A user function with the same name remains a
 normal Kotlin call. The current console mapping uses native `print` for
 the executable subset. Full Kotlin formatting still needs library support.
 
@@ -372,10 +373,31 @@ Scripts without mixed or conditional spreads need no helper. A script
 normally declares it once, before any caller. At the 200-function limit
 each consuming function declares its own helper to conserve chunk locals.
 
-These declarations require only the existing common metadata input.
-An independently compiled Kotlin/Lua runtime will need dependency IR
-loading and linking before its Kotlin bodies can be called. The helper
-name and calling convention are private to the generated script.
+The first Kotlin implementation lives in `libraries/stdlib/lua/runtime/varargs.kt`.
+`LuaFir2IrTest.resolvesRuntimeDeclaration` compiles this source independently
+through IR verification for both dialects and checks that the lazy
+`BackendLuaSymbols.appendResults` lookup resolves the declaration itself.
+Applications still use the AST helper. Their inputs contain no runtime
+source and require only common metadata.
+
+### Runtime migration (proposed 1C.7)
+
+1. Serialize Kotlin metadata and IR before executable-only lowerings
+   strip type aliases. Follow the JS module and file serializer pattern
+   using the common `serializeModuleIntoKlib` entry point. Round-trip the
+   Lua spread origin and check symbol signatures across modules.
+2. Define a Lua platform marker. `BuiltInsPlatform` has no Lua entry and
+   `loadLuaKlibs` currently rejects all IR payloads. Keep common metadata
+   readable and reject incompatible platform libraries. Resolve dependency
+   IR through a Lua linker based on `KotlinIrLinker`.
+3. Link a small Kotlin function from both CLI and KMP before migrating
+   `appendResults`. Its Kotlin vararg is an `Array<out dynamic>`. Lower
+   array size and zero-based reads, native indexed writes and vararg
+   packing with explicit counts, including trailing nils. Packing must
+   work independently of the helper to avoid recursion.
+4. Generate calls to the linked symbol and retire the AST implementation
+   once the same mixed-spread tests pass on both interpreters. Keep
+   native result selection and expansion in the compiler.
 
 ### Script layout
 
@@ -496,9 +518,11 @@ requirements such as the module loading mechanism.
    and the KMP fixture before expanding the supported subset. 1C.1 covers
    local values, primitive intrinsics and conditional expressions. 1C.2
    adds pre-test and post-test loops, labeled jumps and integer counters.
-6. **Library compilation.** Introduce KLIB writing,
-   linking and metadata as soon as a dependency or source-set boundary
-   requires them. For each enabled dialect, run a standalone source and a
+   1C.3–1C.5 cover calls, dynamic access and multiple results. 1C.6
+   establishes runtime declarations and symbol lookup.
+6. **1C.7 – library compilation.** Introduce KLIB writing,
+   metadata and dependency IR linking before dynamic iteration (1C.8).
+   For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.

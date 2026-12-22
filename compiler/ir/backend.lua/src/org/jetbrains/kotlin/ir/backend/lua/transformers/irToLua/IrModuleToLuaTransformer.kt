@@ -5,10 +5,9 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
-import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.ir.isPure
-import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
@@ -30,8 +29,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 
 class LuaCodegenException(message: String) : Exception(message)
 
-fun generateLuaScript(module: IrModuleFragment, builtIns: IrBuiltIns, finder: DeclarationFinder, target: LuaTarget): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(builtIns, finder)).translate(module))
+fun generateLuaScript(module: IrModuleFragment, symbols: BackendLuaSymbols, target: LuaTarget): String =
+    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(symbols)).translate(module))
 
 private const val MAX_LOCALS = 200
 
