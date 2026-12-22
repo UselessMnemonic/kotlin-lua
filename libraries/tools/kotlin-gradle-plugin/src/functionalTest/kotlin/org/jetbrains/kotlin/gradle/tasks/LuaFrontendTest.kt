@@ -119,7 +119,12 @@ class LuaFrontendTest {
             """
                 fun seatsLeft(capacity: SeatCount): SeatCount {
                     var remaining = capacity
-                    remaining -= reservationCount()
+                    var reserved = reservationCount()
+                    while (reserved > 0) {
+                        if (remaining == 0) break
+                        remaining -= 1
+                        reserved -= 1
+                    }
                     return if (remaining > 0 && remaining <= capacity) remaining else 0
                 }
             """.trimIndent(),

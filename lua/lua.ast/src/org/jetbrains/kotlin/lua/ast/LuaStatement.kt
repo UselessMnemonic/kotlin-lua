@@ -18,3 +18,9 @@ data class LuaCallStatement(val call: LuaCall) : LuaStatement
 data class LuaAssignment(val name: LuaName, val value: LuaExpression) : LuaStatement
 
 data class LuaIf(val condition: LuaExpression, val thenBlock: LuaBlock, val elseBlock: LuaBlock? = null) : LuaStatement
+
+data class LuaWhile(val condition: LuaExpression, val body: LuaBlock) : LuaStatement
+
+data class LuaRepeat(val body: LuaBlock, val until: LuaExpression) : LuaStatement
+
+object LuaBreak : LuaStatement

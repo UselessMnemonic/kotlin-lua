@@ -1,0 +1,115 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
+
+import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+import org.jetbrains.kotlin.lua.ast.*
+
+/** Shared structured loop translation for Lua 5.1 and Luau. */
+internal class LuaLoopTranslator(function: IrFunction, private val freshName: () -> LuaName) {
+    private val continued = mutableSetOf<IrLoop>()
+    private val active = mutableListOf<Frame>()
+
+    init {
+        function.acceptChildrenVoid(object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitContinue(jump: IrContinue) {
+                continued += jump.loop
+            }
+        })
+    }
+
+    private inner class Frame(val loop: IrLoop) {
+        val wrapped = loop in continued
+        val exit = lazy(freshName)
+        val propagate = lazy(freshName)
+    }
+
+    fun jump(jump: IrBreakContinue, output: MutableList<LuaStatement>) {
+        // A labeled jump must leave each intervening loop before reaching its target.
+        for (frame in active.asReversed()) {
+            if (frame.loop === jump.loop) {
+                if (frame.wrapped && jump is IrBreak) {
+                    output += LuaAssignment(frame.exit.value, LuaBooleanLiteral(true))
+                }
+                output += LuaBreak
+                return
+            }
+            output += LuaAssignment(frame.propagate.value, LuaBooleanLiteral(true))
+        }
+        error("Jump outside its enclosing loop")
+    }
+
+    fun translate(
+        loop: IrLoop,
+        output: MutableList<LuaStatement>,
+        block: (List<IrStatement>) -> LuaBlock,
+        expression: MutableList<LuaStatement>.(IrExpression) -> LuaExpression,
+    ) {
+        val frame = Frame(loop)
+        active += frame
+        val body = loop.body
+        val translated = block(if (body is IrContainerExpression) body.statements else listOfNotNull(body))
+        // A direct exit skips the do-while condition. Lua 5.1 also requires break/return
+        // to be the last statement in its block. A continue still needs the condition.
+        val exitsBody = translated.returnValue != null || translated.statements.lastOrNull() == LuaBreak
+        val conditionStatements = mutableListOf<LuaStatement>()
+        val condition = if (loop is IrDoWhileLoop && exitsBody && !frame.wrapped) {
+            LuaBooleanLiteral(false)
+        } else {
+            conditionStatements.expression(loop.condition)
+        }
+        active.removeAt(active.lastIndex)
+
+        if (frame.propagate.isInitialized()) output += LuaLocalVariable(frame.propagate.value, LuaBooleanLiteral(false))
+        val iteration = if (frame.wrapped) frame.wrap(translated) else translated
+        val stop = if (condition is LuaBooleanLiteral) LuaBooleanLiteral(!condition.value)
+        else LuaUnaryOperation(LuaUnaryOperator.NOT, condition)
+        when (loop) {
+            is IrWhileLoop -> {
+                if (conditionStatements.isEmpty()) {
+                    output += LuaWhile(condition, iteration)
+                } else {
+                    // As in K/JS block decomposition, evaluate condition statements on every test.
+                    conditionStatements += breakIf(stop)
+                    output += LuaWhile(LuaBooleanLiteral(true), iteration.copy(statements = conditionStatements + iteration.statements))
+                }
+            }
+            is IrDoWhileLoop -> {
+                val statements = iteration.statements + conditionStatements
+                output += LuaRepeat(iteration.copy(statements = statements), stop)
+            }
+        }
+        if (frame.propagate.isInitialized()) output += breakIf(frame.propagate.value)
+    }
+
+    // Breaking a one-shot repeat skips the rest of the body but still tests the loop condition.
+    private fun Frame.wrap(body: LuaBlock): LuaBlock {
+        val statements = mutableListOf<LuaStatement>()
+        if (exit.isInitialized()) statements += LuaLocalVariable(exit.value, LuaBooleanLiteral(false))
+        val inner = if (loop is IrDoWhileLoop) {
+            // Locals declared in a do body remain visible in its condition.
+            body.copy(statements = body.statements.map {
+                if (it is LuaLocalVariable) {
+                    statements += LuaLocalVariable(it.name, LuaNilLiteral)
+                    LuaAssignment(it.name, it.initializer)
+                } else it
+            })
+        } else body
+        statements += LuaRepeat(inner, LuaBooleanLiteral(true))
+        if (exit.isInitialized()) statements += breakIf(exit.value)
+        if (propagate.isInitialized()) statements += breakIf(propagate.value)
+        return LuaBlock(statements)
+    }
+
+    private fun breakIf(condition: LuaExpression): LuaIf = LuaIf(condition, LuaBlock(listOf(LuaBreak)))
+}

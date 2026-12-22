@@ -76,6 +76,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
     private inner class FunctionBody(private val function: IrSimpleFunction) {
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
+        private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
 
         private fun freshName(): LuaName = LuaName("v${nextId++}")
@@ -92,6 +93,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             for (statement in statements) {
                 if (statement !is IrReturn) {
                     output.statement(statement)
+                    if (output.lastOrNull() == LuaBreak) break
                     continue
                 }
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
@@ -114,8 +116,15 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     add(LuaLocalVariable(declare(statement.symbol), initial))
                 }
                 is IrSetValue -> add(LuaAssignment(locals.getValue(statement.symbol), expression(statement.value)))
+                is IrTypeOperatorCall -> {
+                    if (statement.operator != IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) unsupported("type operator ${statement.operator}")
+                    statement(statement.argument)
+                }
+                is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
+                is IrLoop -> loops.translate(statement, this, ::block) { expression(it) }
+                is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
-                is IrBlock -> statement.statements.forEach { statement(it) }
+                is IrContainerExpression -> statement.statements.forEach { statement(it) }
                 is IrCall -> add(LuaCallStatement(printCall(statement)))
                 else -> unsupported("statement ${statement::class.simpleName}")
             }
@@ -135,8 +144,8 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
             val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
                 val result = branch.result
-                val body = if (destination == null) {
-                    block(if (result is IrBlock) result.statements else listOf(result))
+                val body = if (destination == null || result is IrBreakContinue) {
+                    block(if (result is IrContainerExpression) result.statements else listOf(result))
                 } else {
                     val output = mutableListOf<LuaStatement>()
                     val expression = output.expression(result)
@@ -159,7 +168,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 IrStatementOrigin.OROR -> LuaBinaryOperator.OR
                 else -> null
             }
-            if (operator != null) {
+            if (operator != null && value.branches.none { it.result is IrBreakContinue }) {
                 val left = expression(value.branches.first().condition)
                 val rightStatements = mutableListOf<LuaStatement>()
                 val right = rightStatements.expression(value.branches[if (operator == LuaBinaryOperator.AND) 0 else 1].result)

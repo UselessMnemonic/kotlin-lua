@@ -280,17 +280,17 @@ The fixture builds the seating function directly from AST nodes. It checks
 the printed result on both VMs, round-trips every byte and tests call
 arity.
 
-## Executable subset (1C.1)
+## Executable subset (1C.2)
 
 A script has one parameterless `Unit` main. Top-level functions accept
 ordinary parameters and can return `Int`, `Boolean` or ASCII string values.
 Both block and expression bodies work. The subset includes direct calls,
 `println`, local `val` and `var` declarations, assignment and integer
-`+=` and `-=`.
+`+=`, `-=`, prefix and postfix `++` and `--`.
 
 `LuaIntrinsics` recognizes operations by Kotlin IR symbol. It maps integer
 equality and ordering and Boolean negation to Lua operators. Addition,
-subtraction and unary negation use a bias and modulo to normalize their
+subtraction, negation, increment and decrement use a bias and modulo to normalize their
 results to signed 32 bits (KL-022). The intermediate values are exact in
 binary64. This rule does not generalize to multiplication.
 
@@ -306,13 +306,25 @@ If the right operand requires statements, those run inside the selected
 branch. A general value-producing `if` assigns to a temporary so a selected
 `false` survives. A branch can also end in a direct return.
 
+`LuaLoopTranslator` emits `while` and translates `do…while` to Lua
+`repeat…until` with the condition inverted. As in the K/JS block decomposer,
+condition statements execute at each test, including after a `continue`
+in a post-test loop. An unconditional exit skips the test.
+
+Both dialects use the same structured jumps. Only loops targeted by a
+`continue` need an inner `repeat…until true`. Breaking out of that block
+continues the loop. A separate flag distinguishes a real `break` when
+needed. For labeled jumps the compiler uses the target IR loop to identify
+which intervening loops must exit. A `do` body's locals stay in scope for
+the condition even when the body needs the inner block.
+
 Symbols receive local names independent of source spelling. Callees precede
 callers. Each function occupies one local in the script. To stay within
 Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Recursion, default arguments, loops, general `when` matching, classes, general
+Recursion, default arguments, `for` loops, `try/finally`, general `when` matching, classes, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
@@ -323,7 +335,8 @@ Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
 `LuaCompilerInvocationTest.boxTests` discovers subdirectories, adds a
 separate `main` that prints `box()`, and compiles each case for both dialects
 with IR verification. It also runs selected unmodified Kotlin negation
-cases from `compiler/testData/codegen/box/lazyCodegen/optimizations`.
+and jump cases from `compiler/testData/codegen/box/`. Each interpreter
+invocation has a ten-second timeout to catch non-terminating loops.
 Use a package-free, parameterless `fun box(): String`
 returning `"OK"`. For numeric cases use a line such as `// EXPECTED: 7`
 and return the integer directly. Each case has its own script and test name.
@@ -417,7 +430,8 @@ requirements such as the module loading mechanism.
 5. **1C – incremental language support.** Start each change with a failing
    box case, then implement the lowering or emission rule. Run both dialects
    and the KMP fixture before expanding the supported subset. 1C.1 covers
-   local values, primitive intrinsics and conditional expressions.
+   local values, primitive intrinsics and conditional expressions. 1C.2
+   adds pre-test and post-test loops, labeled jumps and integer counters.
 6. **Library compilation.** Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
