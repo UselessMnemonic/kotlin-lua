@@ -252,6 +252,38 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun evaluatesCallsInSourceOrder(@TempDir directory: File) {
+        val file = directory.resolve("Program.kt")
+        val script = directory.resolve("output directory/calls.lua")
+        for (target in LuaTarget.entries) {
+            val args = arrayOf(
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", "-output", script.path, file.path,
+            )
+            file.writeText("""
+                fun record(n: Int): Int {
+                    println(n)
+                    return n
+                }
+                fun subtract(first: Int, second: Int) = first - second
+                fun report(n: Int) {
+                    if (n == 0) return
+                    record(n)
+                }
+                fun runCalls() = report(5)
+                fun main() {
+                    println(subtract(record(1), record(2)))
+                    println(subtract(second = record(3), first = record(4)))
+                    report(0)
+                    runCalls()
+                }
+            """.trimIndent())
+            checkInvocation(ExitCode.OK, "", *args)
+            checkScript(target, script, listOf("1", "2", "-1", "3", "4", "1", "5"))
+        }
+    }
+
+    @Test
     fun emitsExecutableScript(@TempDir directory: File) {
         val file = directory.resolve("Program.kt")
         val script = directory.resolve("output directory/seating.lua")
@@ -277,9 +309,6 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean or String", *args)
             file.writeText("fun main() { println(\"λ\") }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
-            assertEquals(original, script.readText())
-            file.writeText("fun cycle(): Int = cycle()\nfun main() { println(cycle()) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "recursive call to cycle", *args)
             assertEquals(original, script.readText())
             file.writeText("fun noEntry(): Int = 1")
             checkInvocation(ExitCode.COMPILATION_ERROR, "parameterless fun main()", *args)

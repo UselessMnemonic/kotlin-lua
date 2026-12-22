@@ -17,7 +17,8 @@ class LuaPrinter(private val target: LuaTarget) {
             append(indent)
             when (statement) {
                 is LuaLocalFunction -> {
-                    append("local function ").append(statement.name.identifier)
+                    if (!statement.forwardDeclared) append("local ")
+                    append("function ").append(statement.name.identifier)
                     statement.parameters.joinTo(this, prefix = "(", postfix = ")\n") { it.identifier }
                     appendBlock(statement.body, "$indent    ")
                     append(indent).append("end")
@@ -59,9 +60,12 @@ class LuaPrinter(private val target: LuaTarget) {
             }
             append('\n')
         }
-        block.returnValue?.let {
-            append(indent).append("return ")
-            appendExpression(it)
+        block.returnStatement?.let { statement ->
+            append(indent).append("return")
+            statement.value?.let {
+                append(' ')
+                appendExpression(it)
+            }
             append('\n')
         }
     }

@@ -13,6 +13,23 @@ import kotlin.test.assertFailsWith
 
 class LuaPrinterTest {
     @Test
+    fun definesForwardDeclaredFunctionWithoutShadowing() {
+        val name = LuaName("f")
+        val declaration = LuaLocalVariable(name, LuaNilLiteral)
+        val body = LuaBlock(emptyList(), LuaReturn())
+        val definition = LuaLocalFunction(name, emptyList(), body, forwardDeclared = true)
+        val expected = """
+            local f = nil
+            function f()
+                return
+            end
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(LuaBlock(listOf(declaration, definition))))
+        }
+    }
+
+    @Test
     fun printsNestedLoops() {
         val done = LuaName("done")
         val repeat = LuaRepeat(LuaBlock(listOf(LuaBreak)), done)
@@ -119,7 +136,7 @@ internal fun seatingProgram(): LuaBlock {
     val reserved = LuaName("reserved")
     val remaining = LuaName("remaining")
     val variable = LuaLocalVariable(remaining, LuaBinaryOperation(SUB, capacity, reserved))
-    val function = LuaLocalFunction(name, listOf(capacity, reserved), LuaBlock(listOf(variable), remaining))
+    val function = LuaLocalFunction(name, listOf(capacity, reserved), LuaBlock(listOf(variable), LuaReturn(remaining)))
     val call = LuaCall(name, listOf(LuaIntegerLiteral(12), LuaIntegerLiteral(5)))
     return LuaBlock(listOf(function, LuaCallStatement(LuaCall(LuaName("print"), listOf(call)))))
 }

@@ -283,7 +283,7 @@ arity.
 ## Executable subset (1C.2)
 
 A script has one parameterless `Unit` main. Top-level functions accept
-ordinary parameters and can return `Int`, `Boolean` or ASCII string values.
+ordinary parameters and can return `Int`, `Boolean`, ASCII strings or `Unit`.
 Both block and expression bodies work. The subset includes direct calls,
 `println`, local `val` and `var` declarations, assignment and integer
 `+=`, `-=`, prefix and postfix `++` and `--`.
@@ -318,13 +318,21 @@ needed. For labeled jumps the compiler uses the target IR loop to identify
 which intervening loops must exit. A `do` body's locals stay in scope for
 the condition even when the body needs the inner block.
 
-Symbols receive local names independent of source spelling. Callees precede
-callers. Each function occupies one local in the script. To stay within
+Calls evaluate supplied arguments in written order, including reordered
+named arguments. A standalone call discards its results. A typed `Unit`
+return evaluates its operand for effects and emits a bare Lua return.
+Materializing the `Unit` singleton remains outside this subset (KL-030).
+
+Symbols receive local names independent of source spelling. Callees usually
+precede callers. Direct recursion uses Lua's `local function` binding.
+For mutual recursion the compiler declares the captured local before the
+first caller and defines the function in that same slot before invoking
+`main`. Each function occupies one local in the script. To stay within
 Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Recursion, default arguments, `for` loops, `try/finally`, general `when` matching, classes, general
+Default arguments, `for` loops, `try/finally`, general `when` matching, classes, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.

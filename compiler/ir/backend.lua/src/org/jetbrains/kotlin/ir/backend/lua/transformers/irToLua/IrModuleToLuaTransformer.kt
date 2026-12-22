@@ -34,6 +34,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
+    private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val statements = mutableListOf<LuaStatement>()
 
     fun translate(module: IrModuleFragment): LuaBlock {
@@ -47,17 +48,21 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             throw LuaCodegenException("Kotlin/Lua supports at most 200 top-level functions including main, found ${functions.size}")
         }
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
-        for (function in functions) emit(function, function === main)
+        for (function in functions) emit(function)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         return LuaBlock(statements)
     }
 
     // Local functions must be declared before any caller that captures them.
-    private fun emit(function: IrSimpleFunction, entry: Boolean) {
+    private fun emit(function: IrSimpleFunction) {
         val symbol = function.symbol
         if (symbol in emitted) return
-        if (!visiting.add(symbol)) unsupported("recursive call to ${function.name}")
-        if (function.isSuspend || function.typeParameters.isNotEmpty() || !entry && !function.returnType.isSupported()) {
+        if (!visiting.add(symbol)) {
+            // A cycle needs one shared local before the first caller captures it.
+            if (forwardDeclared.add(symbol)) statements += LuaLocalVariable(names.getValue(symbol), LuaNilLiteral)
+            return
+        }
+        if (function.isSuspend || function.typeParameters.isNotEmpty() || (!function.returnType.isUnit() && !function.returnType.isSupported())) {
             unsupported("function signature of ${function.name}")
         }
         val body = FunctionBody(function)
@@ -67,7 +72,8 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             }
             body.declare(parameter.symbol)
         }
-        statements += LuaLocalFunction(names.getValue(symbol), parameters, body.translate())
+        val block = body.translate()
+        statements += LuaLocalFunction(names.getValue(symbol), parameters, block, forwardDeclared = symbol in forwardDeclared)
         visiting.remove(symbol)
         emitted.add(symbol)
     }
@@ -99,9 +105,10 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
                 if (statement !== statements.last()) unsupported("statements after return")
                 val value = if (function.returnType.isUnit()) {
-                    output.printCall(statement.value as? IrCall ?: unsupported("Unit return"))
+                    output.statement(statement.value)
+                    LuaReturn()
                 } else {
-                    output.expression(statement.value)
+                    LuaReturn(output.expression(statement.value))
                 }
                 return LuaBlock(output, value)
             }
@@ -125,13 +132,21 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> statement.statements.forEach { statement(it) }
-                is IrCall -> add(LuaCallStatement(printCall(statement)))
+                is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
+                is IrCall -> {
+                    val invocation = if (statement.symbol in names) {
+                        functionCall(statement, names.getValue(statement.symbol))
+                    } else {
+                        printCall(statement)
+                    }
+                    add(LuaCallStatement(invocation))
+                }
                 else -> unsupported("statement ${statement::class.simpleName}")
             }
         }
 
         private fun MutableList<LuaStatement>.printCall(call: IrCall): LuaCall {
-            if (call.symbol in names || call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
+            if (call.symbol.owner.fqNameWhenAvailable?.asString() != "kotlin.io.println") {
                 unsupported("statement call to ${call.symbol.owner.name}")
             }
             val value = call.arguments.singleOrNull() ?: unsupported("println argument list")
@@ -203,21 +218,25 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            val name = names[call.symbol]
+            if (name != null) return functionCall(call, name)
+            return intrinsics.translate(call, arguments(call)) ?: unsupported("call to ${call.symbol.owner.name}")
+        }
+
+        private fun MutableList<LuaStatement>.functionCall(call: IrCall, name: LuaName): LuaCall {
+            if (call.symbol != function.symbol) emit(call.symbol.owner)
+            return LuaCall(name, arguments(call))
+        }
+
+        private fun MutableList<LuaStatement>.arguments(call: IrCall): List<LuaExpression> {
             val lastEffect = call.arguments.indexOfLast { !it.isPure(anyVariable = true) }
-            val arguments = call.arguments.mapIndexed { index, argument ->
+            return call.arguments.mapIndexed { index, argument ->
                 val value = expression(argument ?: unsupported("omitted argument"))
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {
                     freshName().also { add(LuaLocalVariable(it, value)) }
                 } else value
             }
-            val callee = call.symbol.owner
-            val name = names[call.symbol]
-            if (name != null) {
-                emit(callee, entry = false)
-                return LuaCall(name, arguments)
-            }
-            return intrinsics.translate(call, arguments) ?: unsupported("call to ${callee.name}")
         }
     }
 
