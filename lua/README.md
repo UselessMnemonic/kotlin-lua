@@ -38,7 +38,7 @@ Implemented in this fork:
 
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
-  There is no Lua preset, DSL entry point, compile task or stdlib dependency.
+  The Lua presets are internal. There is no public DSL or automatic stdlib dependency.
   The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
@@ -143,33 +143,47 @@ inputs through the CLI parser. `LuaCompilerInvocationTest` exercises
 the corresponding fragment flags through FIR for both dialects, including
 an incompatible actual return type.
 
-`LuaFrontendTest` connects the two sides in a KGP functional test. It applies
-the multiplatform plugin, creates `gameMain` and `legacyMain` depending on
-`commonMain`, and maps those source sets to K2 fragments in the fixture.
-The test resolves `kotlinCompilerClasspath` from the build's Maven repository
-and checks the embeddable compiler version against KGP. It launches
-`K2LuaCompiler` in a separate JVM with those artifacts and the common
-stdlib metadata supplied by `:kotlin-stdlib`. The argument producer supplies
-a separate output file for each compilation. The fixture checks an incompatible
-actual first, then compiles the valid pair and runs the script when interpreter
-paths are supplied.
+### Internal KMP script compilation
+
+`registerLuaTarget` creates a non-publishable `KotlinLuaTarget` through
+`KotlinOnlyTargetPreset`. Each named target fixes its dialect for both
+dependency attributes and compiler options. KGP creates main and test
+compilations and associates test with main. The default hierarchy connects
+named targets through `luaMain` and `luaTest`. These intermediate source sets
+also appear for a single named target such as `game`.
+
+`KotlinLuaCompilationFactory` delegates to `KotlinCompilationImplFactory`.
+Its standard K2 configurator supplies fragments and refinement edges to
+`Kotlin2LuaCompile`, which reads the same fragments for source inputs.
+Task filters apply to both source arguments and fragment membership.
+Outputs use `build/lua/<target>/<compilation>/main.lua`. For example,
+`compileKotlinGame` writes `build/lua/game/main/main.lua`.
+Gradle tracks inputs and outputs for up-to-date checks. Build caching
+stays disabled until output relocatability is verified.
+
+`LuaFrontendTest` registers tasks for `gameMain` and `legacyMain` sharing
+`luaMain` and `commonMain`. It supplies common stdlib metadata from
+`:kotlin-stdlib`, checks the embeddable compiler version against KGP and
+invokes each task action. It checks an incompatible actual before compiling
+the valid sources and running each script when interpreter paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
-The fixture supplies the compilation graph and invocation. Production
-task registration, separate compilation and test-to-main friend dependencies
-remain open.
+Registration and the common metadata input are internal. Main produces a
+script. Test-to-main friend access, separate compilation, library dependency
+resolution and publication require further work.
 
 ### Compiler resolution and Build Tools API
 
-Future tasks should use the version-matched compiler classpath supplied by
-`KotlinPluginWrapper` to `AbstractKotlinCompileTool`. The classic runner
-serializes compiler arguments with `toArgumentStrings`. The Build Tools API
+`KotlinPluginWrapper` supplies the version-matched compiler classpath to
+`AbstractKotlinCompileTool`. The Lua task serializes arguments with
+`toArgumentStrings` and forks `K2LuaCompiler` on that classpath.
+The Build Tools API
 runner resolves its own implementation classpath and needs a platform
 operation factory, a toolchain operation and a result contract. Its API and
 implementation generators explicitly select supported argument levels.
 Lua has no compilation operation to consume a new level yet. Add it to both
 generators with that operation and test version compatibility before enabling
-tasks. The existing metadata operation continues to accept the Lua family.
+that runner. The existing metadata operation continues to accept the Lua family.
 Neither path should depend on a local compiler installation.
 
 ## FIR session construction (1B.2a)
@@ -197,8 +211,8 @@ same frontend through the CLI, including common and platform source roots.
 Common metadata supplies declarations for analysis only. The frontend
 rejects libraries with platform IR or a non-common platform marker.
 These tests establish neither runtime arithmetic behavior nor Lua KLIB
-compatibility. A platform standard library and Gradle compilation
-tasks remain future work.
+compatibility. A platform standard library and automatic dependency
+resolution remain future work.
 
 ## FIR-to-IR conversion (1B.2e)
 
@@ -224,7 +238,10 @@ requires backend symbols and runtime support for features such as shared
 variables and inner classes. Introduce those services as their implementations
 become available.
 
-Both dialects run Kotlin's `StripTypeAliasDeclarationsLowering` on the
+Both dialects run the ordered `ModuleLoweringPass` list in
+`LuaLoweringPhases.kt`. Create each pass per compilation and add a box case
+when extending this list. IR verification runs after each pass when enabled.
+The first pass runs Kotlin's `StripTypeAliasDeclarationsLowering` on the
 actualized module. Type aliases have no executable declaration. The seating
 test checks that `SeatCount` disappears while the parameter and result
 remain `Int` and the call still targets the actual function. The post-pass
@@ -266,9 +283,10 @@ arity.
 ## Executable subset (1B.4b)
 
 `IrModuleToLuaTransformer` supports a single parameterless `Unit` main
-with calls to `kotlin.io.println` on `Int` expressions. Both block bodies
+with calls to `kotlin.io.println` on `Int` or ASCII string expressions. Both block bodies
 and expression bodies such as `fun main() = println(7)` work. Other top-level
-functions take ordinary `Int` parameters and return one `Int` expression.
+functions take ordinary `Int` parameters and return one expression.
+Strings support ASCII literals and direct calls returning them.
 Expressions support constants, parameter references, direct calls and
 `Int.plus` and `Int.minus`. Each arithmetic result is reduced to signed
 32 bits using a bias and modulo. The intermediate sum or difference is
@@ -280,10 +298,21 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Recursion, default arguments, control flow, classes, strings and
+Recursion, default arguments, control flow, classes, general string operations and
 general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
+
+### Adding a box test
+
+Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
+`LuaCompilerInvocationTest.boxTests` discovers subdirectories, adds a
+separate `main` that prints `box()`, and compiles each case for both dialects
+with IR verification. Use a package-free, parameterless `fun box(): String`
+returning `"OK"`. For numeric cases use a line such as `// EXPECTED: 7`
+and return the integer directly. Each case has its own script and test name.
+Supply `-PluaTestTools` to check execution. Without it the checks cover
+compilation and script creation only.
 
 To execute both compiler paths on both interpreters, use the tools directory
 described above and run from the repository root.
@@ -365,24 +394,31 @@ requirements such as the module loading mechanism.
    Do not invoke a local distribution from published tasks.
 2. **1B.4b – IR to Lua AST.** The standalone and KMP fixtures compile
    the executable subset through the same pipeline and printer.
-3. **Production KMP compilation.** Register compilation tasks and
-   wire source sets and outputs. Introduce KLIB writing,
+3. **1B.5 – internal KMP compilation.** Register per-dialect script tasks
+   with shared sources and distinct outputs.
+4. **1B.6–1B.7 – internal targets and backend tests.** Use the default
+   KMP hierarchy and run data-driven box tests for both dialects.
+5. **1C – incremental language support.** Start each change with a failing
+   box case, then implement the lowering or emission rule. Run both dialects
+   and the KMP fixture before expanding the supported subset. Start with
+   local values, integer equality and conditional expressions.
+6. **Library compilation.** Introduce KLIB writing,
    linking and metadata as soon as a dependency or source-set boundary
    requires them. For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.
-4. **Library and publication coverage.** Round-trip a local Maven publication
+7. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 
-For named targets such as `game` and `legacy`, plan distinct task names,
-outputs and leaf source sets (`gameMain`, `legacyMain`) under shared
-`luaMain` and `commonMain`, with analogous test trees. Check the single-target
-case for redundant hierarchy nodes. `KotlinTargetAlreadyDeclaredChecker`
-groups by preset name, and UKLIB fragment identity currently lacks Lua.
-Address those constraints before enabling repeated targets. Distinguish
-published variants by requirements, never by local target names alone.
+Luau and Lua 5.1 share `KotlinPlatformType.lua` and use distinct KGP presets
+(`luau` and `lua51`), following the Wasm targets. A project can declare one
+target per dialect. Reusing a name with the same preset configures the
+existing target. A second name for that preset triggers KGP’s standard
+duplicate-target diagnostic. Compiler spellings remain `luau` and `5.1`.
+UKLIB fragment identity still lacks Lua. Distinguish published variants by
+requirements, never by local target names alone.
 
 ## Open decisions
 

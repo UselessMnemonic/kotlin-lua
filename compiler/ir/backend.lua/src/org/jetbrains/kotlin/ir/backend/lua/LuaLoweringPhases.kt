@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.ir.backend.lua
 
+import org.jetbrains.kotlin.backend.common.ModuleLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.StripTypeAliasDeclarationsLowering
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.IrVerificationMode
@@ -17,8 +18,16 @@ import org.jetbrains.kotlin.ir.validation.validateIr
 import org.jetbrains.kotlin.ir.validation.withBasicChecks
 
 fun LuaBackendContext.lowerIr(module: IrModuleFragment) {
-    StripTypeAliasDeclarationsLowering().lower(module)
+    val phases = listOf<ModuleLoweringPass>(
+        StripTypeAliasDeclarationsLowering(),
+    )
+    for (phase in phases) {
+        phase.lower(module)
+        verifyIr(module, phase)
+    }
+}
 
+private fun LuaBackendContext.verifyIr(module: IrModuleFragment, phase: ModuleLoweringPass) {
     val mode = configuration.get(CommonConfigurationKeys.VERIFY_IR, IrVerificationMode.NONE)
     if (mode == IrVerificationMode.NONE) return
 
@@ -26,5 +35,5 @@ fun LuaBackendContext.lowerIr(module: IrModuleFragment) {
         .withBasicChecks()
         .withCheckersByName(configuration.additionalIrCheckers, listOf(IrNestedOffsetRangeChecker))
         .withoutCheckersByName(configuration.disableIrCheckers)
-    validateIr(module, irBuiltIns, checks, diagnosticReporter, mode, "LuaIrLoweringPipelinePhase")
+    validateIr(module, irBuiltIns, checks, diagnosticReporter, mode, "after ${phase.javaClass.simpleName}")
 }

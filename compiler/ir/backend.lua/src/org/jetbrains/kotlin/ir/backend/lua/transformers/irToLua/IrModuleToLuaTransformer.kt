@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.lua.ast.*
@@ -50,7 +51,8 @@ private class IrModuleToLuaTransformer {
         val symbol = function.symbol
         if (symbol in emitted) return
         if (!visiting.add(symbol)) unsupported("recursive call to ${function.name}")
-        if (function.isSuspend || function.typeParameters.isNotEmpty() || !entry && !function.returnType.isInt()) {
+        val supportedResult = entry || function.returnType.isInt() || function.returnType.isString()
+        if (function.isSuspend || function.typeParameters.isNotEmpty() || !supportedResult) {
             unsupported("function signature of ${function.name}")
         }
         val parameters = linkedMapOf<IrValueSymbol, LuaName>()
@@ -85,9 +87,14 @@ private class IrModuleToLuaTransformer {
     }
 
     private fun expression(value: IrExpression, parameters: Map<IrValueSymbol, LuaName>): LuaExpression {
-        if (!value.type.isInt()) unsupported("non-Int expression")
+        if (!value.type.isInt() && !value.type.isString()) unsupported("expression type other than Int or String")
         return when (value) {
             is IrConst -> {
+                if (value.type.isString()) {
+                    val literal = value.value as String
+                    if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
+                    return LuaStringLiteral(literal.encodeToByteArray())
+                }
                 val number = (value.value as Int).toLong()
                 if (number < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-number))
                 else LuaIntegerLiteral(number)
@@ -112,7 +119,7 @@ private class IrModuleToLuaTransformer {
                 val shifted = LuaBinaryOperation(ADD, raw, bias)
                 LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl 32)), bias)
             }
-            else -> unsupported("Int expression ${value::class.simpleName}")
+            else -> unsupported("expression ${value::class.simpleName}")
         }
     }
 
