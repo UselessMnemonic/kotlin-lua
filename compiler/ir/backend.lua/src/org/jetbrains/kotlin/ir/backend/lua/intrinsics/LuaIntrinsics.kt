@@ -5,19 +5,19 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.intrinsics
 
-import org.jetbrains.kotlin.ir.IrBuiltIns
+import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
-import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.isInt
-import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
-import org.jetbrains.kotlin.util.OperatorNameConventions
 
-@OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaIntrinsics(private val builtIns: IrBuiltIns) {
-    private val comparisons = with(builtIns) {
+internal class LuaIntrinsics(private val symbols: BackendLuaSymbols) {
+    fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
+        if (symbol in symbols.printlnSymbols) LuaBuiltIns.print else null
+
+    private val comparisons = with(symbols.builtIns) {
         mapOf(
             lessFunByOperandType.getValue(intClass) to LT,
             lessOrEqualFunByOperandType.getValue(intClass) to LE,
@@ -26,38 +26,20 @@ internal class LuaIntrinsics(private val builtIns: IrBuiltIns) {
         )
     }
 
-    private val intMinus: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single {
-            it.owner.name == OperatorNameConventions.MINUS && it.owner.parameters[1].type.isInt()
-        }
-    }
-
-    private val intUnaryMinus: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.UNARY_MINUS }
-    }
-
-    private val intInc: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.INC }
-    }
-
-    private val intDec: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.DEC }
-    }
-
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
         return when (symbol) {
-            builtIns.eqeqSymbol -> {
+            symbols.builtIns.eqeqSymbol -> {
                 if (!call.arguments.all { it?.type?.isInt() == true }) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
-            builtIns.booleanNotSymbol -> LuaUnaryOperation(LuaUnaryOperator.NOT, arguments.single())
-            builtIns.intPlusSymbol -> normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
-            intMinus -> normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
-            intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
-            intInc -> normalizeInt(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
-            intDec -> normalizeInt(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
+            symbols.builtIns.booleanNotSymbol -> LuaUnaryOperation(LuaUnaryOperator.NOT, arguments.single())
+            symbols.builtIns.intPlusSymbol -> normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
+            symbols.intMinus -> normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
+            symbols.intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
+            symbols.intInc -> normalizeInt(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
+            symbols.intDec -> normalizeInt(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
             else -> null
         }
     }

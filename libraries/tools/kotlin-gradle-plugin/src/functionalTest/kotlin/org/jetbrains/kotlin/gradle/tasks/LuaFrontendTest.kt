@@ -160,6 +160,7 @@ class LuaFrontendTest {
                         val s: dynamic = "abcd"
                         report(seatsLeft(12))
                         report(s.sub(s, *s.find(s, "bc")))
+                        report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
                     }
                 """.trimIndent(),
             )
@@ -172,7 +173,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, script.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("7", "bc"), stdout.toString().trim().lines())
+                assertEquals(listOf("7", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }
