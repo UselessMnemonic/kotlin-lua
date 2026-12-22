@@ -90,6 +90,11 @@ class LuaPrinter(private val target: LuaTarget) {
             is LuaStringLiteral -> appendString(expression.bytes)
             is LuaBooleanLiteral -> append(expression.value)
             LuaNilLiteral -> append("nil")
+            is LuaIndex -> {
+                append(expression.receiver.identifier).append('[')
+                appendExpression(expression.key)
+                append(']')
+            }
             is LuaCall -> {
                 append(expression.callee.identifier).append('(')
                 expression.arguments.forEachIndexed { index, argument ->

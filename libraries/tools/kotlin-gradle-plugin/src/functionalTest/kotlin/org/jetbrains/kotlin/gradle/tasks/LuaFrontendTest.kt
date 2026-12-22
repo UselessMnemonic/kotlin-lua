@@ -151,7 +151,7 @@ class LuaFrontendTest {
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
 
-            source(leaf.name, "actual fun reservationCount(): Int = 5\nfun report(n: Int) = println(n)\nfun main() { report(seatsLeft(12)) }")
+            source(leaf.name, "actual fun reservationCount(): Int = 5\nfun report(n: dynamic) = println(n)\nfun main() { report(seatsLeft(12)) }")
             task.compile()
             assertTrue(script.isFile)
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"

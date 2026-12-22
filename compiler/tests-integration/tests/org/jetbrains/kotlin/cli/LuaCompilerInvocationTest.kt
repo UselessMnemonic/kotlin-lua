@@ -252,6 +252,62 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsDynamicSpreadBeforeIrConversion(@TempDir directory: File) {
+        val file = directory.resolve("Spread.kt").apply {
+            writeText("""
+                fun main() {
+                    val s: dynamic = "abcd"
+                    println(s.sub(s, *s.find(s, "bc")))
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "spread in a Kotlin/Lua dynamic call",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", directory.resolve("$target.lua").path, file.path,
+            )
+        }
+    }
+
+    @Test
+    fun dynamicCalls(@TempDir directory: File) {
+        val file = directory.resolve("Dynamic.kt").apply {
+            writeText("""
+                fun find(s: dynamic): dynamic = s.find(s, "bc")
+                fun show(n: dynamic): dynamic {
+                    println(n)
+                    return n
+                }
+                fun main() {
+                    val s: dynamic = "abcd"
+                    val sub = s.sub
+                    println(sub(s, 2, 3))
+                    println(s.sub(text = s, first = 2, last = 3))
+                    println(s.end)
+                    println(s["sub"](s, 3))
+                    println(s[show("sub")](s, find(s)))
+                    s.sub(s, show(4))
+                    println(s.sub(s, show(1), show(2)))
+                    println(find(s))
+                    show(s.find(s, "cd"))
+                    val stored = find(s)
+                    println(stored)
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "",
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-Xverify-ir=error", "-output", script.path, file.path,
+            )
+            checkScript(target, script, listOf("bc", "bc", "nil", "cd", "sub", "bcd", "4", "1", "2", "ab", "2", "3", "2"))
+        }
+    }
+
+    @Test
     fun evaluatesCallsInSourceOrder(@TempDir directory: File) {
         val file = directory.resolve("Program.kt")
         val script = directory.resolve("output directory/calls.lua")
@@ -306,7 +362,7 @@ class LuaCompilerInvocationTest {
             assertTrue(original.isNotBlank())
             checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
             file.writeText("fun main() { println(1.5) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean or String", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean, String or dynamic", *args)
             file.writeText("fun main() { println(\"λ\") }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
