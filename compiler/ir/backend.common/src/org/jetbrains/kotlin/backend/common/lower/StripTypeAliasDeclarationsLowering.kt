@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.backend.common.LoweringContext
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrTypeAlias
 
+// TODO: Restore the original LoweringContext constructor once LuaBackendContext implements LoweringContext.
 class StripTypeAliasDeclarationsLowering() : DeclarationTransformer {
     constructor(@Suppress("UNUSED_PARAMETER") context: LoweringContext) : this()
 
