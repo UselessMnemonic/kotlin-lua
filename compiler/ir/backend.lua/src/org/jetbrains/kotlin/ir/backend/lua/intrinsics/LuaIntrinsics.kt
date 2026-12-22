@@ -36,6 +36,14 @@ internal class LuaIntrinsics(private val builtIns: IrBuiltIns) {
         builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.UNARY_MINUS }
     }
 
+    private val intInc: IrSimpleFunctionSymbol by lazy {
+        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.INC }
+    }
+
+    private val intDec: IrSimpleFunctionSymbol by lazy {
+        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.DEC }
+    }
+
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
@@ -48,6 +56,8 @@ internal class LuaIntrinsics(private val builtIns: IrBuiltIns) {
             builtIns.intPlusSymbol -> normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
             intMinus -> normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
             intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
+            intInc -> normalizeInt(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
+            intDec -> normalizeInt(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
             else -> null
         }
     }

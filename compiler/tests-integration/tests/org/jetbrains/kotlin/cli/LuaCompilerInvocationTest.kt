@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import java.util.concurrent.TimeUnit
 
 class LuaCompilerInvocationTest {
     @TestFactory
@@ -36,8 +37,12 @@ class LuaCompilerInvocationTest {
             "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
             "negateTrue.kt", "negateTrueVar.kt",
         ).map { upstream.resolve(it) }
-        return (cases + negationCases).flatMap { source ->
-            val name = if (source in negationCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
+        val jumps = File("compiler/testData/codegen/box/controlStructures/breakContinueInExpressions")
+        val upstreamCases = negationCases + listOf(
+            "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
+        ).map { jumps.resolve(it) }
+        return (cases + upstreamCases).flatMap { source ->
+            val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
             LuaTarget.entries.map { target ->
@@ -169,9 +174,15 @@ class LuaCompilerInvocationTest {
     private fun checkScript(target: LuaTarget, script: File, expected: List<String>) {
         val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
         System.getProperty("lua.test.$tool")?.let { interpreter ->
-            val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).start()
-            val lines = process.inputStream.bufferedReader().use { it.readLines() }
-            assertEquals(0, process.waitFor(), lines.toString())
+            val log = script.resolveSibling("${script.name}.log")
+            val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).redirectOutput(log).start()
+            try {
+                assertTrue(process.waitFor(10, TimeUnit.SECONDS), "$tool timed out running $script")
+            } finally {
+                if (process.isAlive) process.destroyForcibly().waitFor()
+            }
+            val lines = log.readLines()
+            assertEquals(0, process.exitValue(), lines.toString())
             assertEquals(expected, lines)
         }
     }

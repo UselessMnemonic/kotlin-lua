@@ -12,6 +12,23 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class LuaPrinterTest {
+    @Test
+    fun printsNestedLoops() {
+        val done = LuaName("done")
+        val repeat = LuaRepeat(LuaBlock(listOf(LuaBreak)), done)
+        val loop = LuaWhile(LuaUnaryOperation(LuaUnaryOperator.NOT, done), LuaBlock(listOf(repeat)))
+        val expected = """
+            while not done do
+                repeat
+                    break
+                until done
+            end
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(LuaBlock(listOf(loop))))
+        }
+    }
+
     private val a = LuaIntegerLiteral(12)
     private val b = LuaIntegerLiteral(7)
     private val c = LuaIntegerLiteral(2)

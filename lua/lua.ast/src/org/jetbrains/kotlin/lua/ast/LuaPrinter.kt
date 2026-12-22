@@ -27,6 +27,20 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendExpression(statement.initializer)
                 }
                 is LuaCallStatement -> appendExpression(statement.call)
+                is LuaWhile -> {
+                    append("while ")
+                    appendExpression(statement.condition)
+                    append(" do\n")
+                    appendBlock(statement.body, "$indent    ")
+                    append(indent).append("end")
+                }
+                is LuaRepeat -> {
+                    append("repeat\n")
+                    appendBlock(statement.body, "$indent    ")
+                    append(indent).append("until ")
+                    appendExpression(statement.until)
+                }
+                LuaBreak -> append("break")
                 is LuaAssignment -> {
                     append(statement.name.identifier).append(" = ")
                     appendExpression(statement.value)
