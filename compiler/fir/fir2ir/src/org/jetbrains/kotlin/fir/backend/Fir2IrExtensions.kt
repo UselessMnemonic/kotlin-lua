@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
+import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.overrides.IrExternalOverridabilityCondition
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.util.SymbolTable
@@ -49,6 +50,9 @@ interface Fir2IrExtensions {
      * This method is necessary for the Analysis API to inject the required [CodeFragmentConversionData] to [FirCodeFragment]
      */
     fun codeFragmentConversionData(fragment: FirCodeFragment): CodeFragmentConversionData = throw UnsupportedOperationException()
+
+    /** Allows a platform to retain explicit spreads in the flat argument list of a dynamic call. */
+    fun convertDynamicSpreadArgument(argument: IrExpression): IrExpression = argument
 
     fun preserveLocalScope(symbol: IrSymbol, cache: Fir2IrScopeCache) {}
 

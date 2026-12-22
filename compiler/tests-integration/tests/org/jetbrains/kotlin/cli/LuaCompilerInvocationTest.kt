@@ -252,7 +252,7 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun rejectsDynamicSpreadBeforeIrConversion(@TempDir directory: File) {
+    fun expandsDynamicResults(@TempDir directory: File) {
         val file = directory.resolve("Spread.kt").apply {
             writeText("""
                 fun main() {
@@ -262,11 +262,13 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "spread in a Kotlin/Lua dynamic call",
+                ExitCode.OK, "",
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
-                "-output", directory.resolve("$target.lua").path, file.path,
+                "-Xverify-ir=error", "-output", script.path, file.path,
             )
+            checkScript(target, script, listOf("bc"))
         }
     }
 

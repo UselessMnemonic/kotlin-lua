@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 import org.jetbrains.kotlin.backend.common.ir.isPure
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
@@ -252,6 +253,11 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         private fun MutableList<LuaStatement>.dynamicCall(call: IrDynamicOperatorExpression): LuaCall {
             // Resolve the callable before evaluating arguments. A dynamic lookup never binds self.
             val callee = temporary(expression(call.receiver))
+            val last = call.arguments.lastOrNull()
+            if (last is IrComposite && last.origin == LuaStatementOrigin.DYNAMIC_SPREAD) {
+                val prefix = call.arguments.dropLast(1).map { temporary(ordinaryArgument(it)) }
+                return LuaCall(callee, prefix + expression(last.statements.single() as IrExpression))
+            }
             return LuaCall(callee, arguments(call.arguments))
         }
 
