@@ -25,7 +25,7 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
     final override val compilerOptions: KotlinLuaCompilerOptions,
     objectFactory: ObjectFactory,
     private val execOperations: ExecOperations,
-) : AbstractKotlinCompileTool<K2LuaCompilerArguments>(objectFactory), K2MultiplatformCompilationTask {
+) : AbstractKotlinCompileTool<K2LuaCompilerArguments>(objectFactory), K2MultiplatformCompilationTask, KotlinCompilationTask<KotlinLuaCompilerOptions> {
     final override val multiplatformStructure: K2MultiplatformStructure = objectFactory.newInstance()
     final override val localStateDirectories: ConfigurableFileCollection = objectFactory.fileCollection()
 

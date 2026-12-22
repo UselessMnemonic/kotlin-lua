@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
-import org.jetbrains.kotlin.gradle.targets.lua.registerLuaCompilation
+import org.jetbrains.kotlin.gradle.targets.lua.registerLuaTarget
 import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import java.io.ByteArrayOutputStream
@@ -26,6 +26,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LuaFrontendTest {
+    @Test
+    fun singleTargetHierarchy() {
+        val project = buildProjectWithMPP()
+        val target = project.registerLuaTarget("game", LuaTarget.LUAU, project.files())
+        assertFailsWith<IllegalArgumentException> {
+            project.registerLuaTarget("game", LuaTarget.LUA_5_1, project.files())
+        }
+        project.evaluate()
+        val main = target.compilations.getByName("main")
+        val test = target.compilations.getByName("test")
+        assertEquals(setOf("commonMain", "luaMain", "gameMain"), main.allKotlinSourceSets.map { it.name }.toSet())
+        assertEquals(setOf("commonTest", "luaTest", "gameTest"), test.allKotlinSourceSets.map { it.name }.toSet())
+        assertTrue(main in test.associatedCompilations)
+        assertFalse(target.publishable)
+    }
+
     private val errorPattern = Regex("""(?:.*: )?error: (.+)""")
 
     abstract class Services {
@@ -62,13 +78,17 @@ class LuaFrontendTest {
         )
         val exec = project.objects.newInstance<Services>().execOperations
         val metadata = project.files(requireNotNull(System.getProperty("luaCommonMetadata")))
-        val shared = sourceSets.create("luaMain")
-        shared.dependsOn(common)
+        val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
+        val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, metadata) }
+        project.evaluate()
+        val shared = sourceSets.getByName("luaMain")
+        assertTrue(common in shared.dependsOn)
         source(shared.name, "fun seatsLeft(capacity: SeatCount): SeatCount = capacity - reservationCount()")
-        for ((name, target) in listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)) {
-            val leaf = sourceSets.create("${name}Main")
-            leaf.dependsOn(shared)
-            val task = project.registerLuaCompilation(name, leaf, target, metadata).get()
+        for ((name, target) in dialects) {
+            val compilation = targets.getValue(name).compilations.getByName("main")
+            val leaf = compilation.defaultSourceSet
+            assertTrue(shared in leaf.dependsOn)
+            val task = compilation.compileTaskProvider.get() as Kotlin2LuaCompile
             task.exclude("**/Ignored.kt")
             project.file("src/${leaf.name}/kotlin/Ignored.kt").apply {
                 parentFile.mkdirs()
@@ -78,7 +98,7 @@ class LuaFrontendTest {
             task.compilerOptions.freeCompilerArgs.addAll("-Xrender-internal-diagnostic-names", "-Xverify-ir=error")
             val script = task.outputFile.get().asFile
             assertEquals(project.file("build/lua/$name/main.lua"), script)
-            assertEquals(listOf("commonMain", "luaMain", leaf.name), task.createCompilerArguments().fragments.toList())
+            assertEquals(setOf("commonMain", "luaMain", leaf.name), task.createCompilerArguments().fragments.toSet())
 
             source(leaf.name, "actual fun reservationCount(): String = \"two\"")
             val failure = assertFailsWith<GradleException> { task.compile() }
