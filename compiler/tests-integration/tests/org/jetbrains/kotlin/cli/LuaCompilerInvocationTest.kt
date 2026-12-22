@@ -16,6 +16,8 @@ import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
@@ -23,6 +25,31 @@ import java.io.File
 import java.io.PrintStream
 
 class LuaCompilerInvocationTest {
+    @TestFactory
+    fun boxTests(@TempDir directory: File): List<DynamicTest> {
+        val root = File("compiler/tests-integration/testData/lua/box")
+        val cases = root.walkTopDown().filter { it.extension == "kt" }.sorted().toList()
+        check(cases.isNotEmpty()) { "No Lua box tests in $root" }
+        val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
+        return cases.flatMap { source ->
+            val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
+                ?.removePrefix("// EXPECTED: ") ?: "OK"
+            LuaTarget.entries.map { target ->
+                DynamicTest.dynamicTest("${source.relativeTo(root)} [${target.description}]") {
+                    val script = directory.resolve("${source.relativeTo(root)}.$target.lua")
+                    script.parentFile.mkdirs()
+                    checkInvocation(
+                        ExitCode.OK, "",
+                        "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                        "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
+                    )
+                    assertTrue(script.isFile)
+                    checkScript(target, script, listOf(expected))
+                }
+            }
+        }
+    }
+
     private fun checkInvocation(expected: ExitCode, diagnostic: String, vararg args: String) {
         val output = ByteArrayOutputStream()
         val result = PrintStream(output).use { K2LuaCompiler().exec(it, *args) }
@@ -207,7 +234,9 @@ class LuaCompilerInvocationTest {
             assertTrue(original.isNotBlank())
             checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
             file.writeText("fun main() { println(1.5) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "non-Int expression", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int or String", *args)
+            file.writeText("fun main() { println(\"λ\") }")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
             file.writeText("fun cycle(): Int = cycle()\nfun main() { println(cycle()) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "recursive call to cycle", *args)
