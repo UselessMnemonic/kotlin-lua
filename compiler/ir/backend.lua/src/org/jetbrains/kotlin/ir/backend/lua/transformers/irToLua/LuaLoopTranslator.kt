@@ -61,7 +61,7 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         val translated = block(if (body is IrContainerExpression) body.statements else listOfNotNull(body))
         // A direct exit skips the do-while condition. Lua 5.1 also requires break/return
         // to be the last statement in its block. A continue still needs the condition.
-        val exitsBody = translated.returnValue != null || translated.statements.lastOrNull() == LuaBreak
+        val exitsBody = translated.returnStatement != null || translated.statements.lastOrNull() == LuaBreak
         val conditionStatements = mutableListOf<LuaStatement>()
         val condition = if (loop is IrDoWhileLoop && exitsBody && !frame.wrapped) {
             LuaBooleanLiteral(false)

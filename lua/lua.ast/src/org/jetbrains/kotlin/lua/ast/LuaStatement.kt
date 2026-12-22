@@ -7,9 +7,16 @@ package org.jetbrains.kotlin.lua.ast
 
 sealed interface LuaStatement
 
-data class LuaBlock(val statements: List<LuaStatement>, val returnValue: LuaExpression? = null)
+data class LuaBlock(val statements: List<LuaStatement>, val returnStatement: LuaReturn? = null)
 
-data class LuaLocalFunction(val name: LuaName, val parameters: List<LuaName>, val body: LuaBlock) : LuaStatement
+data class LuaReturn(val value: LuaExpression? = null)
+
+data class LuaLocalFunction(
+    val name: LuaName,
+    val parameters: List<LuaName>,
+    val body: LuaBlock,
+    val forwardDeclared: Boolean = false,
+) : LuaStatement
 
 data class LuaLocalVariable(val name: LuaName, val initializer: LuaExpression) : LuaStatement
 
