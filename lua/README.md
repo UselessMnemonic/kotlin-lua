@@ -332,11 +332,28 @@ resolves the callable once before evaluating arguments. Neither call form
 passes an implicit receiver. For example, with `val s: dynamic = "abcd"`,
 `s.sub(s, 2, 3)` returns `"bc"`.
 
-A direct dynamic call returned from a dynamic function can forward all
-results. Storage selects one result. Ordinary arguments select one even
-in final position (KL-016). The Lua FIR checker rejects dynamic call
-spreads while FIR-to-IR drops their spread marker. Dynamic writes,
-operators, destructuring and iteration remain outside this increment.
+### Dynamic results (1C.5)
+
+A dynamic return forwards the producer's results, including through a
+selected conditional branch. Storage and each ordinary argument select
+one result (KL-016). A destructuring declaration binds positions from
+one evaluation. The backend recognizes the synthetic destructuring
+variable by its symbol and uses the generated component indices to keep
+gaps. For example, `val (start, _, text) = s.find(s, "(bc)")` binds the
+first and third native results. Explicit member calls remain ordinary calls.
+
+`Fir2IrExtensions.convertDynamicSpreadArgument` defaults to the converted
+argument. Lua wraps the operand in an `IrComposite` marked
+`LuaStatementOrigin.DYNAMIC_SPREAD` before FIR-to-IR flattens the argument
+list. This marker is internal to the current executable pipeline. Its
+preservation through KLIB serialization and inlining remains unverified.
+
+A single trailing spread of a call can use Lua's native final argument
+expansion. For mixed spreads, `LuaArgumentBuffer` appends each group in
+written order and uses `select("#", ...)` and an explicit `unpack` bound
+to preserve zero results and trailing nils. The buffer is private to that
+call. Statically typed array spreads, typed varargs, dynamic writes,
+arithmetic and iteration remain outside this increment.
 
 Symbols receive local names independent of source spelling. Callees usually
 precede callers. Direct recursion uses Lua's `local function` binding.

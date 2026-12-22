@@ -51,6 +51,10 @@ data class LuaBooleanLiteral(val value: Boolean) : LuaExpression
 
 object LuaNilLiteral : LuaExpression
 
+object LuaEmptyTable : LuaExpression
+
+object LuaVararg : LuaExpression
+
 enum class LuaUnaryOperator(val token: String) {
     NEGATE("-"), NOT("not"), LENGTH("#"),
 }

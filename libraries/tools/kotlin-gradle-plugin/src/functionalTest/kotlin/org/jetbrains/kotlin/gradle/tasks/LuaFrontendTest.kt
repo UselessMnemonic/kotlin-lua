@@ -151,7 +151,18 @@ class LuaFrontendTest {
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
 
-            source(leaf.name, "actual fun reservationCount(): Int = 5\nfun report(n: dynamic) = println(n)\nfun main() { report(seatsLeft(12)) }")
+            source(
+                leaf.name,
+                """
+                    actual fun reservationCount(): Int = 5
+                    fun report(n: dynamic) = println(n)
+                    fun main() {
+                        val s: dynamic = "abcd"
+                        report(seatsLeft(12))
+                        report(s.sub(s, *s.find(s, "bc")))
+                    }
+                """.trimIndent(),
+            )
             task.compile()
             assertTrue(script.isFile)
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
@@ -161,7 +172,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, script.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals("7", stdout.toString().trim())
+                assertEquals(listOf("7", "bc"), stdout.toString().trim().lines())
             }
         }
     }

@@ -163,8 +163,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 return LuaBlock(this)
             }
             if (value is IrBlock) {
-                addAll(block(value.statements.dropLast(1)).statements)
-                return consumeResults(value.statements.last() as IrExpression, consume)
+                return consumeResults(blockResult(value), consume)
             }
             val result = consume(expression(value))
             return LuaBlock(this, result)
@@ -271,15 +270,19 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             return result
         }
 
+        private fun MutableList<LuaStatement>.blockResult(value: IrBlock): IrExpression {
+            val prefix = block(value.statements.dropLast(1))
+            if (prefix.returnStatement != null) unsupported("return before block result")
+            addAll(prefix.statements)
+            return value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block")
+        }
+
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
                 is IrConst -> constant(value)
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
-                is IrBlock -> {
-                    addAll(block(value.statements.dropLast(1)).statements)
-                    expression(value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block"))
-                }
+                is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
                 is IrDynamicMemberExpression -> {
                     val receiver = temporary(expression(value.receiver))
@@ -316,12 +319,37 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         private fun MutableList<LuaStatement>.dynamicCall(call: IrDynamicOperatorExpression): LuaCall {
             // Resolve the callable before evaluating arguments. A dynamic lookup never binds self.
             val callee = temporary(expression(call.receiver))
-            val last = call.arguments.lastOrNull()
-            if (last is IrComposite && last.origin == LuaStatementOrigin.DYNAMIC_SPREAD) {
-                val prefix = call.arguments.dropLast(1).map { temporary(ordinaryArgument(it)) }
-                return LuaCall(callee, prefix + expression(last.statements.single() as IrExpression))
+            val firstSpread = call.arguments.indexOfFirst { it.isSpread() }
+            if (firstSpread < 0) return LuaCall(callee, arguments(call.arguments))
+
+            // The final position naturally forwards an open result list in both dialects.
+            if (firstSpread == call.arguments.lastIndex) {
+                val producer = call.arguments.last().spreadOperand()
+                if (producer !is IrWhen && producer !is IrBlock) {
+                    val prefix = call.arguments.dropLast(1).map { temporary(ordinaryArgument(it)) }
+                    return LuaCall(callee, prefix + expression(producer))
+                }
             }
-            return LuaCall(callee, arguments(call.arguments))
+            val buffer = LuaArgumentBuffer(::freshName)
+            buffer.declare(this)
+            for (argument in call.arguments) {
+                if (argument.isSpread()) {
+                    consumeResults(argument.spreadOperand()) {
+                        add(buffer.append(it))
+                        null
+                    }
+                } else {
+                    add(buffer.append(ordinaryArgument(argument)))
+                }
+            }
+            return LuaCall(callee, listOf(buffer.unpack()))
+        }
+
+        private fun IrExpression.isSpread(): Boolean = this is IrComposite && origin == LuaStatementOrigin.DYNAMIC_SPREAD
+
+        private fun IrExpression.spreadOperand(): IrExpression {
+            if (type !is IrDynamicType) unsupported("spread of a statically typed array")
+            return (this as IrComposite).statements.single() as IrExpression
         }
 
         private fun MutableList<LuaStatement>.ordinaryArgument(value: IrExpression): LuaExpression {

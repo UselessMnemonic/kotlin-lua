@@ -16,6 +16,7 @@ data class LuaLocalFunction(
     val parameters: List<LuaName>,
     val body: LuaBlock,
     val forwardDeclared: Boolean = false,
+    val isVararg: Boolean = false,
 ) : LuaStatement
 
 data class LuaLocalVariable(val name: LuaName, val initializer: LuaExpression) : LuaStatement
@@ -23,6 +24,8 @@ data class LuaLocalVariable(val name: LuaName, val initializer: LuaExpression) :
 data class LuaCallStatement(val call: LuaCall) : LuaStatement
 
 data class LuaAssignment(val name: LuaName, val value: LuaExpression) : LuaStatement
+
+data class LuaIndexAssignment(val target: LuaIndex, val value: LuaExpression) : LuaStatement
 
 data class LuaMultipleAssignment(val names: List<LuaName>, val value: LuaExpression) : LuaStatement
 
