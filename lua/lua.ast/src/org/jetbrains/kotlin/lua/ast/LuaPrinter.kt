@@ -46,6 +46,10 @@ class LuaPrinter(private val target: LuaTarget) {
                     append(statement.name.identifier).append(" = ")
                     appendExpression(statement.value)
                 }
+                is LuaMultipleAssignment -> {
+                    statement.names.joinTo(this, postfix = " = ") { it.identifier }
+                    appendExpression(statement.value)
+                }
                 is LuaIf -> {
                     append("if ")
                     appendExpression(statement.condition)

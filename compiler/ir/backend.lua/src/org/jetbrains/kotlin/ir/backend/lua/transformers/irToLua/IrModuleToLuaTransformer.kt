@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.name.SpecialNames
 
 class LuaCodegenException(message: String) : Exception(message)
 
@@ -98,7 +99,13 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
         private fun block(statements: List<IrStatement>): LuaBlock {
             val output = mutableListOf<LuaStatement>()
-            for (statement in statements) {
+            var index = 0
+            while (index < statements.size) {
+                val statement = statements[index++]
+                if (statement is IrVariable && statement.name == SpecialNames.DESTRUCT && statement.type is IrDynamicType) {
+                    index = output.destructure(statement, statements, index)
+                    continue
+                }
                 if (statement !is IrReturn) {
                     output.statement(statement)
                     if (output.lastOrNull() == LuaBreak) break
@@ -109,12 +116,58 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 val value = if (function.returnType.isUnit()) {
                     output.statement(statement.value)
                     LuaReturn()
+                } else if (function.returnType is IrDynamicType) {
+                    return output.consumeResults(statement.value) { LuaReturn(it) }
                 } else {
                     LuaReturn(output.expression(statement.value))
                 }
                 return LuaBlock(output, value)
             }
             return LuaBlock(output)
+        }
+
+        // FIR emits a synthetic <destruct> variable followed by componentN calls.
+        // Match its symbol so explicit calls on a user variable remain ordinary calls.
+        private fun MutableList<LuaStatement>.destructure(source: IrVariable, statements: List<IrStatement>, start: Int): Int {
+            val names = mutableListOf<LuaName>()
+            var next = start
+            while (next < statements.size) {
+                val variable = statements[next] as? IrVariable
+                val call = variable?.initializer as? IrDynamicOperatorExpression
+                val member = call?.receiver as? IrDynamicMemberExpression
+                if (variable == null || member == null || (member.receiver as? IrGetValue)?.symbol != source.symbol) {
+                    break
+                }
+                val index = member.memberName.removePrefix("component").toIntOrNull()
+                    ?: unsupported("dynamic destructuring component")
+                while (names.size < index - 1) names += freshName()
+                names += declare(variable.symbol)
+                next++
+            }
+            if (names.isEmpty()) names += freshName()
+            for (name in names) add(LuaLocalVariable(name, LuaNilLiteral))
+            consumeResults(source.initializer ?: unsupported("missing destructuring initializer")) {
+                add(LuaMultipleAssignment(names, it))
+                null
+            }
+            return next
+        }
+
+        // Pass the result consumer down to the selected branch before Lua adjusts its arity.
+        private fun MutableList<LuaStatement>.consumeResults(
+            value: IrExpression,
+            consume: MutableList<LuaStatement>.(LuaExpression) -> LuaReturn?,
+        ): LuaBlock {
+            if (value is IrWhen && value.type is IrDynamicType) {
+                conditional(value, null, consume)
+                return LuaBlock(this)
+            }
+            if (value is IrBlock) {
+                addAll(block(value.statements.dropLast(1)).statements)
+                return consumeResults(value.statements.last() as IrExpression, consume)
+            }
+            val result = consume(expression(value))
+            return LuaBlock(this, result)
         }
 
         private fun MutableList<LuaStatement>.statement(statement: IrStatement) {
@@ -133,7 +186,11 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrLoop -> loops.translate(statement, this, ::block) { expression(it) }
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
-                is IrContainerExpression -> statement.statements.forEach { statement(it) }
+                is IrContainerExpression -> {
+                    val nested = block(statement.statements)
+                    if (nested.returnStatement != null) unsupported("nested return")
+                    addAll(nested.statements)
+                }
                 is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
                 is IrDynamicOperatorExpression -> {
                     if (statement.operator != IrDynamicOperator.INVOKE) unsupported("dynamic statement ${statement.operator}")
@@ -161,11 +218,17 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
         // As in K/JS IrWhen.toJsNode, build the else chain from the last branch.
         // A condition's prerequisite statements belong inside its own branch of the chain.
-        private fun MutableList<LuaStatement>.conditional(value: IrWhen, destination: LuaName?) {
+        private fun MutableList<LuaStatement>.conditional(
+            value: IrWhen,
+            destination: LuaName?,
+            consume: (MutableList<LuaStatement>.(LuaExpression) -> LuaReturn?)? = null,
+        ) {
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
             val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
                 val result = branch.result
-                val body = if (destination == null || result is IrBreakContinue) {
+                val body = if (consume != null) {
+                    mutableListOf<LuaStatement>().consumeResults(result, consume)
+                } else if (destination == null || result is IrBreakContinue) {
                     block(if (result is IrContainerExpression) result.statements else listOf(result))
                 } else {
                     val output = mutableListOf<LuaStatement>()
@@ -214,7 +277,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrConst -> constant(value)
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
                 is IrBlock -> {
-                    for (statement in value.statements.dropLast(1)) statement(statement)
+                    addAll(block(value.statements.dropLast(1)).statements)
                     expression(value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block"))
                 }
                 is IrWhen -> whenExpression(value)

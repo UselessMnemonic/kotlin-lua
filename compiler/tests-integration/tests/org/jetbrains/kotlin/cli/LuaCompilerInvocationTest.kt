@@ -255,9 +255,18 @@ class LuaCompilerInvocationTest {
     fun expandsDynamicResults(@TempDir directory: File) {
         val file = directory.resolve("Spread.kt").apply {
             writeText("""
+                fun range(s: dynamic, flag: Boolean): dynamic = if (flag) s.find(s, "bc") else s.find(s, "a")
                 fun main() {
                     val s: dynamic = "abcd"
-                    println(s.sub(s, *s.find(s, "bc")))
+                    val (first, _, capture, missing) = s.find(s, "(bc)")
+                    println(first)
+                    println(capture)
+                    println(missing)
+                    val stored = range(s, true)
+                    val (one, two) = stored
+                    println(one)
+                    println(two)
+                    println(s.sub(s, *range(s, true)))
                 }
             """.trimIndent())
         }
@@ -268,7 +277,7 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 "-Xverify-ir=error", "-output", script.path, file.path,
             )
-            checkScript(target, script, listOf("bc"))
+            checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc"))
         }
     }
 
