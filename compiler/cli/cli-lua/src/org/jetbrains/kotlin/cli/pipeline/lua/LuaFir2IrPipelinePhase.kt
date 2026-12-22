@@ -17,6 +17,9 @@ import org.jetbrains.kotlin.fir.backend.Fir2IrExtensions
 import org.jetbrains.kotlin.fir.backend.Fir2IrVisibilityConverter
 import org.jetbrains.kotlin.fir.pipeline.convertToIrAndActualize
 import org.jetbrains.kotlin.ir.backend.lua.LuaManglerIr
+import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
 
 internal object LuaFir2IrPipelinePhase : PipelinePhase<LuaFrontendPipelineArtifact, LuaFir2IrPipelineArtifact>(
@@ -27,7 +30,7 @@ internal object LuaFir2IrPipelinePhase : PipelinePhase<LuaFrontendPipelineArtifa
     override fun executePhase(input: LuaFrontendPipelineArtifact): LuaFir2IrPipelineArtifact {
         val (frontendOutput, configuration) = input
         val result = frontendOutput.convertToIrAndActualize(
-            Fir2IrExtensions.Default,
+            LuaFir2IrExtensions,
             Fir2IrConfiguration.forKlibCompilation(configuration, configuration.diagnosticsCollector),
             configuration.getCompilerExtensions(IrGenerationExtension),
             irMangler = LuaManglerIr,
@@ -39,4 +42,11 @@ internal object LuaFir2IrPipelinePhase : PipelinePhase<LuaFrontendPipelineArtifa
         )
         return LuaFir2IrPipelineArtifact(result, configuration)
     }
+}
+
+private object LuaFir2IrExtensions : Fir2IrExtensions by Fir2IrExtensions.Default {
+    override fun convertDynamicSpreadArgument(argument: IrExpression): IrExpression =
+        IrCompositeImpl(argument.startOffset, argument.endOffset, argument.type, LuaStatementOrigin.DYNAMIC_SPREAD).apply {
+            statements.add(argument)
+        }
 }

@@ -400,7 +400,9 @@ class CallAndReferenceGenerator(
                             ?: error("Dynamic call must have a single vararg argument: ${qualifiedAccess.render()}")
                         for (argument in dynamicCallVarargArgument.arguments) {
                             val irArgument = convertArgument(argument, null, ConeSubstitutor.Empty)
-                            arguments.add(irArgument)
+                            arguments.add(if (argument is FirSpreadArgumentExpression) {
+                                extensions.convertDynamicSpreadArgument(irArgument)
+                            } else irArgument)
                         }
                     }
                 }

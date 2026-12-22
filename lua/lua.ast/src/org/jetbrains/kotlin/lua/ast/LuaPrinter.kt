@@ -19,7 +19,12 @@ class LuaPrinter(private val target: LuaTarget) {
                 is LuaLocalFunction -> {
                     if (!statement.forwardDeclared) append("local ")
                     append("function ").append(statement.name.identifier)
-                    statement.parameters.joinTo(this, prefix = "(", postfix = ")\n") { it.identifier }
+                    statement.parameters.joinTo(this, prefix = "(") { it.identifier }
+                    if (statement.isVararg) {
+                        if (statement.parameters.isNotEmpty()) append(", ")
+                        append("...")
+                    }
+                    append(")\n")
                     appendBlock(statement.body, "$indent    ")
                     append(indent).append("end")
                 }
@@ -44,6 +49,15 @@ class LuaPrinter(private val target: LuaTarget) {
                 LuaBreak -> append("break")
                 is LuaAssignment -> {
                     append(statement.name.identifier).append(" = ")
+                    appendExpression(statement.value)
+                }
+                is LuaIndexAssignment -> {
+                    appendExpression(statement.target)
+                    append(" = ")
+                    appendExpression(statement.value)
+                }
+                is LuaMultipleAssignment -> {
+                    statement.names.joinTo(this, postfix = " = ") { it.identifier }
                     appendExpression(statement.value)
                 }
                 is LuaIf -> {
@@ -90,6 +104,8 @@ class LuaPrinter(private val target: LuaTarget) {
             is LuaStringLiteral -> appendString(expression.bytes)
             is LuaBooleanLiteral -> append(expression.value)
             LuaNilLiteral -> append("nil")
+            LuaEmptyTable -> append("{}")
+            LuaVararg -> append("...")
             is LuaIndex -> {
                 append(expression.receiver.identifier).append('[')
                 appendExpression(expression.key)

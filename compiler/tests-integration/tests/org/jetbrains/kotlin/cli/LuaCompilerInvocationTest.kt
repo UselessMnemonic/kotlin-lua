@@ -252,21 +252,40 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun rejectsDynamicSpreadBeforeIrConversion(@TempDir directory: File) {
+    fun expandsDynamicResults(@TempDir directory: File) {
         val file = directory.resolve("Spread.kt").apply {
             writeText("""
+                fun mark(i: Int): Int {
+                    println(i)
+                    return i
+                }
+                fun range(s: dynamic, flag: Boolean): dynamic = if (flag) s.find(s, "bc") else s.find(s, "a")
                 fun main() {
                     val s: dynamic = "abcd"
-                    println(s.sub(s, *s.find(s, "bc")))
+                    val (first, _, capture, missing) = s.find(s, "(bc)")
+                    println(first)
+                    println(capture)
+                    println(missing)
+                    val stored = range(s, true)
+                    val (one, two) = stored
+                    println(one)
+                    println(two)
+                    println(s.sub(s, *range(s, true)))
+                    println(s.format("%d:%d:%d:%d:%d", *s.find(s, "bc"), 9, *s.find(s, "a")))
+                    println(s.format("%d", *s.byte(s, 2, 1), 7))
+                    println(s.sub(s, mark(1), *s.find(s, "missing"), mark(2)))
+                    println(s.sub(s, *(if (false) s.find(s, "bc") else s.find(s, "a"))))
                 }
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "spread in a Kotlin/Lua dynamic call",
+                ExitCode.OK, "",
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
-                "-output", directory.resolve("$target.lua").path, file.path,
+                "-Xverify-ir=error", "-output", script.path, file.path,
             )
+            checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc", "2:3:9:1:1", "7", "1", "2", "abcd", "a"))
         }
     }
 
