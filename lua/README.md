@@ -38,7 +38,7 @@ Implemented in this fork:
 
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
-  The Lua preset is internal. There is no public DSL or automatic stdlib dependency.
+  The Lua presets are internal. There is no public DSL or automatic stdlib dependency.
   The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
@@ -156,7 +156,8 @@ also appear for a single named target such as `game`.
 Its standard K2 configurator supplies fragments and refinement edges to
 `Kotlin2LuaCompile`, which reads the same fragments for source inputs.
 Task filters apply to both source arguments and fragment membership.
-For example, `compileKotlinGame` writes `build/lua/game/main.lua`.
+Outputs use `build/lua/<target>/<compilation>/main.lua`. For example,
+`compileKotlinGame` writes `build/lua/game/main/main.lua`.
 Gradle tracks inputs and outputs for up-to-date checks. Build caching
 stays disabled until output relocatability is verified.
 
@@ -411,7 +412,11 @@ requirements such as the module loading mechanism.
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 
-Named Lua targets may share the Lua preset. Target names must be unique.
+Luau and Lua 5.1 share `KotlinPlatformType.lua` and use distinct KGP presets
+(`luau` and `lua51`), following the Wasm targets. A project can declare one
+target per dialect. Reusing a name with the same preset configures the
+existing target. A second name for that preset triggers KGP’s standard
+duplicate-target diagnostic. Compiler spellings remain `luau` and `5.1`.
 UKLIB fragment identity still lacks Lua. Distinguish published variants by
 requirements, never by local target names alone.
 

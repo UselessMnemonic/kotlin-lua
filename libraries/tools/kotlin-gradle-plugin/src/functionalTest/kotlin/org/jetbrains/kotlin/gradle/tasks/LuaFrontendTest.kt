@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.gradle.tasks
 
 import org.gradle.api.GradleException
+import org.gradle.api.InvalidUserCodeException
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.kotlinBuildDeps
@@ -13,8 +14,11 @@ import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRe
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
+import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.KotlinTargetAlreadyDeclaredError
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.targets.lua.registerLuaTarget
+import org.jetbrains.kotlin.gradle.util.assertContainsDiagnostic
+import org.jetbrains.kotlin.gradle.util.assertNoDiagnostics
 import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import java.io.ByteArrayOutputStream
@@ -23,14 +27,41 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class LuaFrontendTest {
     @Test
+    fun duplicateDialectUsesStandardTargetDiagnostic() {
+        for ((dialect, preset) in listOf(LuaTarget.LUAU to "luau", LuaTarget.LUA_5_1 to "lua51")) {
+            val project = buildProjectWithMPP()
+            project.registerLuaTarget("first", dialect, project.files())
+            project.registerLuaTarget("second", dialect, project.files())
+            project.evaluate()
+            project.assertContainsDiagnostic(KotlinTargetAlreadyDeclaredError(preset))
+        }
+    }
+
+    @Test
+    fun targetAndCompilationNamesHaveSeparateOutputDirectories() {
+        val project = buildProjectWithMPP()
+        val game = project.registerLuaTarget("game", LuaTarget.LUAU, project.files())
+        val gameTest = project.registerLuaTarget("gameTest", LuaTarget.LUA_5_1, project.files())
+        project.evaluate()
+        project.assertNoDiagnostics(KotlinTargetAlreadyDeclaredError)
+
+        val test = game.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
+        val main = gameTest.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        assertEquals(project.file("build/lua/game/test/main.lua"), test.outputFile.get().asFile)
+        assertEquals(project.file("build/lua/gameTest/main/main.lua"), main.outputFile.get().asFile)
+    }
+
+    @Test
     fun singleTargetHierarchy() {
         val project = buildProjectWithMPP()
         val target = project.registerLuaTarget("game", LuaTarget.LUAU, project.files())
-        assertFailsWith<IllegalArgumentException> {
+        assertSame(target, project.registerLuaTarget("game", LuaTarget.LUAU, project.files()))
+        assertFailsWith<InvalidUserCodeException> {
             project.registerLuaTarget("game", LuaTarget.LUA_5_1, project.files())
         }
         project.evaluate()
@@ -97,7 +128,7 @@ class LuaFrontendTest {
             assertFalse(task.createCompilerArguments().fragmentSources.any { it.endsWith("Ignored.kt") })
             task.compilerOptions.freeCompilerArgs.addAll("-Xrender-internal-diagnostic-names", "-Xverify-ir=error")
             val script = task.outputFile.get().asFile
-            assertEquals(project.file("build/lua/$name/main.lua"), script)
+            assertEquals(project.file("build/lua/$name/main/main.lua"), script)
             assertEquals(setOf("commonMain", "luaMain", leaf.name), task.createCompilerArguments().fragments.toSet())
 
             source(leaf.name, "actual fun reservationCount(): String = \"two\"")

@@ -14,13 +14,12 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinAndroidTargetPreset
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinMetadataTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.internal
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTargetPreset
-import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
 
 internal object KotlinTargetAlreadyDeclaredChecker : KotlinGradleProjectChecker {
     override suspend fun KotlinGradleProjectCheckerContext.runChecks(collector: KotlinToolingDiagnosticsCollector) {
         val targets = multiplatformExtension?.awaitTargets() ?: return
         val duplicatedTargets = targets
-            .filter { it !is KotlinMetadataTarget && it !is KotlinLuaTarget }
+            .filter { it !is KotlinMetadataTarget }
             .groupBy {
                 it.internal.targetPreset?.name
             }

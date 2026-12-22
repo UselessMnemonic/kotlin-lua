@@ -55,11 +55,10 @@ private fun Project.registerLuaCompilation(
     compilation: KotlinLuaCompilation,
     libraries: FileCollection,
 ): TaskProvider<Kotlin2LuaCompile> {
-    val leaf = compilation.defaultSourceSet
     val name = compilation.target.name
     val taskName = compilation.compileKotlinTaskName
     val options = compilation.options
-    val output = if (compilation.name == KotlinCompilation.MAIN_COMPILATION_NAME) "lua/$name" else "lua/${leaf.name}"
+    val output = "lua/$name/${compilation.name}"
     return tasks.register(taskName, Kotlin2LuaCompile::class.java, options).apply {
         configure { task ->
             task.destinationDirectory.convention(layout.buildDirectory.dir(output))

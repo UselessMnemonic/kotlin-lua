@@ -14,12 +14,14 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinCompilationFactory
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTargetPreset
 import org.jetbrains.kotlin.gradle.utils.newInstance
+import org.jetbrains.kotlin.gradle.utils.projectStoredProperty
 import javax.inject.Inject
 
 internal abstract class KotlinLuaTarget @Inject constructor(
     project: Project,
 ) : KotlinOnlyTarget<KotlinLuaCompilation>(project, KotlinPlatformType.lua),
     HasConfigurableKotlinCompilerOptions<KotlinLuaCompilerOptions> {
+    val commonMetadata = project.files()
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
     override val publishable: Boolean get() = false
     override val kotlinComponents: Set<KotlinTargetComponent> get() = emptySet()
@@ -28,9 +30,11 @@ internal abstract class KotlinLuaTarget @Inject constructor(
 private class KotlinLuaTargetPreset(
     project: Project,
     private val dialect: LuaTarget,
-    private val metadata: FileCollection,
 ) : KotlinOnlyTargetPreset<KotlinLuaTarget, KotlinLuaCompilation>(project) {
-    override val name: String get() = "lua"
+    override val name: String = when (dialect) {
+        LuaTarget.LUAU -> "luau"
+        LuaTarget.LUA_5_1 -> "lua51"
+    }
     override val platformType: KotlinPlatformType get() = KotlinPlatformType.lua
 
     override fun instantiateTarget(name: String): KotlinLuaTarget =
@@ -41,14 +45,17 @@ private class KotlinLuaTargetPreset(
         }
 
     override fun createCompilationFactory(forTarget: KotlinLuaTarget): KotlinCompilationFactory<KotlinLuaCompilation> =
-        KotlinLuaCompilationFactory(forTarget, metadata)
+        KotlinLuaCompilationFactory(forTarget, forTarget.commonMetadata)
 
     override fun createKotlinTargetConfigurator(): AbstractKotlinTargetConfigurator<KotlinLuaTarget> =
         object : KotlinOnlyTargetConfigurator<KotlinLuaCompilation, KotlinLuaTarget>(createTestCompilation = true) {}
 }
 
-internal fun Project.registerLuaTarget(name: String, dialect: LuaTarget, metadata: FileCollection): KotlinLuaTarget {
-    val targets = multiplatformExtension.targets
-    require(name !in targets.names) { "Target '$name' already exists" }
-    return KotlinLuaTargetPreset(this, dialect, metadata).createTargetInternal(name).also { targets.add(it) }
+private val Project.luaPresets by projectStoredProperty {
+    LuaTarget.values().associateWith { KotlinLuaTargetPreset(this, it) }
 }
+
+internal fun Project.registerLuaTarget(name: String, dialect: LuaTarget, metadata: FileCollection): KotlinLuaTarget =
+    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(dialect), this) {
+        commonMetadata.from(metadata)
+    }
