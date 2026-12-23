@@ -10,10 +10,13 @@ import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
+import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.library.KotlinLibrary
 
 internal data class LuaFrontendPipelineArtifact(
     override val frontendOutput: AllModulesFrontendOutput,
     override val configuration: CompilerConfiguration,
+    val libraries: List<KotlinLibrary>,
 ) : FrontendPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFrontendPipelineArtifact {
@@ -27,7 +30,10 @@ internal data class LuaFrontendPipelineArtifact(
 
 internal data class LuaFir2IrPipelineArtifact(
     override val result: Fir2IrActualizedResult,
+    val frontendOutput: AllModulesFrontendOutput,
     override val configuration: CompilerConfiguration,
+    val libraries: List<KotlinLibrary>,
+    val dependencies: List<IrModuleFragment> = emptyList(),
 ) : Fir2IrPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFir2IrPipelineArtifact {

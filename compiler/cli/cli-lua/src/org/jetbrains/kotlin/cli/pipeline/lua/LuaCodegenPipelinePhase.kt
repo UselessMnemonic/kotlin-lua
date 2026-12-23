@@ -37,7 +37,7 @@ internal object LuaCodegenPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifac
         }
         try {
             val symbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins())
-            val script = generateLuaScript(result.irModuleFragment, symbols, requireNotNull(configuration.luaTarget))
+            val script = generateLuaScript(result.irModuleFragment, input.dependencies, symbols, requireNotNull(configuration.luaTarget))
             val directory = Files.createDirectories(output.parentFile.toPath())
             val temporary = Files.createTempFile(directory, ".kotlinc-lua-", ".tmp")
             try {

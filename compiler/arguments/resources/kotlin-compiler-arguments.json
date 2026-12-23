@@ -20146,7 +20146,7 @@
                                 "shortName": null,
                                 "deprecatedName": null,
                                 "description": {
-                                    "current": "Paths to common Kotlin metadata libraries, separated by the system path separator.",
+                                    "current": "Paths to common metadata and Kotlin/Lua libraries, separated by the system path separator.",
                                     "valueInVersions": []
                                 },
                                 "delimiter": null,
@@ -20236,7 +20236,7 @@
                                 "shortName": null,
                                 "deprecatedName": null,
                                 "description": {
-                                    "current": "Write the executable Lua script to this file.",
+                                    "current": "Write a Kotlin/Lua library (.klib) or an executable script (.lua or .luau).",
                                     "valueInVersions": []
                                 },
                                 "delimiter": null,

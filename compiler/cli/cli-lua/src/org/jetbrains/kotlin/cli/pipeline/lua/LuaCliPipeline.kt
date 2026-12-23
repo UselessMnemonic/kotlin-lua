@@ -16,10 +16,11 @@ import org.jetbrains.kotlin.util.PerformanceManager
 class LuaCliPipeline(override val defaultPerformanceManager: PerformanceManager) : AbstractCliPipeline<K2LuaCompilerArguments>() {
     override fun createCompoundPhase(arguments: K2LuaCompilerArguments): CompilerPhase<PipelineContext, ArgumentsPipelineArtifact<K2LuaCompilerArguments>, *> {
         if (arguments.version && arguments.freeArgs.isEmpty()) return LuaConfigurationPipelinePhase
-        val lowering = LuaConfigurationPipelinePhase then
+        val fir2Ir = LuaConfigurationPipelinePhase then
                 LuaFrontendPipelinePhase then
-                LuaFir2IrPipelinePhase then
-                LuaIrLoweringPipelinePhase
+                LuaFir2IrPipelinePhase
+        if (arguments.outputFile?.endsWith(".klib") == true) return fir2Ir then LuaKlibSerializationPipelinePhase
+        val lowering = fir2Ir then LuaIrLoweringPipelinePhase
         return if (arguments.outputFile == null) lowering else lowering then LuaCodegenPipelinePhase
     }
 }

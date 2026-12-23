@@ -11,7 +11,9 @@ import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors
 import org.jetbrains.kotlin.cli.pipeline.PerformanceNotifications
 import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
+import org.jetbrains.kotlin.ir.backend.lua.LuaIrLinker
 import org.jetbrains.kotlin.ir.backend.lua.lowerIr
+import org.jetbrains.kotlin.library.components.ir
 
 internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifact, LuaFir2IrPipelineArtifact>(
     name = "LuaIrLoweringPipelinePhase",
@@ -21,12 +23,17 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
     override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
         val (result, configuration) = input
         val context = LuaBackendContext(configuration, result.irBuiltIns, result.components.configuration.diagnosticReporter)
+        val dependencies = if (input.libraries.any { it.ir != null }) {
+            LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
+                .link(result.irModuleFragment, input.libraries)
+        } else emptyList()
         try {
+            for (dependency in dependencies) context.lowerIr(dependency)
             context.lowerIr(result.irModuleFragment)
         } catch (e: CompilationException) {
             configuration.reportCompilationException(e)
             return null
         }
-        return input
+        return input.copy(dependencies = dependencies)
     }
 }

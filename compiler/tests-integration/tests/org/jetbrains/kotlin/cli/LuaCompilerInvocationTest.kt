@@ -23,7 +23,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import java.util.Properties
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 class LuaCompilerInvocationTest {
     @TestFactory
@@ -421,6 +423,67 @@ class LuaCompilerInvocationTest {
             file.writeText("fun noEntry(): Int = 1")
             checkInvocation(ExitCode.COMPILATION_ERROR, "parameterless fun main()", *args)
             assertEquals(original, script.readText())
+        }
+    }
+
+    @Test
+    fun serializesRuntimeLibrary(@TempDir directory: File) {
+        val library = directory.resolve("kotlin-lua-runtime.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-Xallow-kotlin-package",
+            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+            "-output", library.path, "libraries/stdlib/lua/runtime/varargs.kt",
+        )
+        ZipFile(library).use { archive ->
+            val manifest = Properties()
+            archive.getInputStream(archive.getEntry("default/manifest")).use { manifest.load(it) }
+            assertEquals("LUA", manifest.getProperty("builtins_platform"))
+            assertEquals("kotlin-lua-runtime", manifest.getProperty("unique_name"))
+            assertTrue(archive.getEntry("default/linkdata/module").size > 0)
+            assertTrue(archive.getEntry("default/ir/bodies.knb").size > 0)
+        }
+    }
+
+    @Test
+    fun linksLuaLibraryAcrossDialects(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val source = directory.resolve("Seats.kt").apply {
+            writeText("""
+                package seats
+                typealias Seats = Int
+                fun unused(): Double = 1.5
+                private fun reserved(): Int = 5
+                fun seatsLeft(n: Seats): Seats = n - reserved()
+                fun range(s: dynamic): dynamic = s.sub(s, *s.find(s, "bc"))
+            """.trimIndent())
+        }
+        val library = directory.resolve("seats.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                import seats.*
+                fun main() {
+                    val count: Seats = seatsLeft(12)
+                    println(count)
+                    println(range("abcd"))
+                }
+            """.trimIndent())
+        }
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "common standard library metadata", "-lua-target", "luau",
+            "-libraries", library.path, main.path,
+        )
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description,
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-Xverify-ir=error", "-output", script.path, main.path,
+            )
+            checkScript(target, script, listOf("7", "bc"))
         }
     }
 

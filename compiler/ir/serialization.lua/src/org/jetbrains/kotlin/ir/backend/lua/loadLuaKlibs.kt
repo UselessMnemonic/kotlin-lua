@@ -13,15 +13,18 @@ import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.zipFileSystemAccessor
 import org.jetbrains.kotlin.library.KLIB_PROPERTY_BUILTINS_PLATFORM
+import org.jetbrains.kotlin.library.KotlinAbiVersion
 import org.jetbrains.kotlin.library.components.ir
 import org.jetbrains.kotlin.library.impl.BuiltInsPlatform
 import org.jetbrains.kotlin.library.loader.KlibLoader
 import org.jetbrains.kotlin.lua.config.libraries
 
-/** Only common metadata is supported until Kotlin/Lua has a platform KLIB format. */
+/** A Lua KLIB carries IR. Common metadata supplies only frontend declarations. */
 fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
     val result = KlibLoader {
         libraryPaths(configuration.libraries)
+        minPermittedAbiVersion(KotlinAbiVersion.FIRST_SUPPORTED, KotlinAbiVersion.FIRST_SUPPORTED_COMPILER_VERSION)
+        maxPermittedAbiVersion(KotlinAbiVersion.CURRENT)
         configuration.zipFileSystemAccessor?.let { zipFileSystemAccessor(it) }
     }.load()
         .apply { reportLoadingProblemsIfAny(configuration, allAsErrors = true) }
@@ -30,9 +33,17 @@ fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
     for (library in result.librariesStdlibFirst) {
         // Common metadata normally omits the platform marker. Reject unknown markers too.
         val platform = library.manifestProperties.getProperty(KLIB_PROPERTY_BUILTINS_PLATFORM)
-        if (library.ir != null || platform != null && platform != BuiltInsPlatform.COMMON.name) {
-            configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Expected a common metadata library: ${library.path}")
+        val compatible = when (platform) {
+            null, BuiltInsPlatform.COMMON.name -> library.ir == null
+            BuiltInsPlatform.LUA.name -> library.ir != null
+            else -> false
         }
+        if (!compatible) {
+            configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Expected a common metadata library or Lua KLIB: ${library.path}")
+        }
+    }
+    if (result.librariesStdlibFirst.none { it.ir == null }) {
+        configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Specify the common standard library metadata with -libraries")
     }
     return LoadedKlibs(all = result.librariesStdlibFirst)
 }

@@ -29,8 +29,13 @@ import org.jetbrains.kotlin.name.SpecialNames
 
 class LuaCodegenException(message: String) : Exception(message)
 
-fun generateLuaScript(module: IrModuleFragment, symbols: BackendLuaSymbols, target: LuaTarget): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(symbols)).translate(module))
+fun generateLuaScript(
+    module: IrModuleFragment,
+    dependencies: List<IrModuleFragment>,
+    symbols: BackendLuaSymbols,
+    target: LuaTarget,
+): String =
+    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(symbols)).translate(module, dependencies))
 
 private const val MAX_LOCALS = 200
 
@@ -43,12 +48,15 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val statements = mutableListOf<LuaStatement>()
 
-    fun translate(module: IrModuleFragment): LuaBlock {
-        val functions = module.files.flatMap { file ->
+    fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
+        val sourceFunctions = module.files.flatMap { file ->
             file.declarations.map { it as? IrSimpleFunction ?: unsupported("declaration in ${file.fileEntry.name}") }
         }
-        val main = functions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
+        val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
+        val functions = sourceFunctions + dependencies.flatMap { dependency ->
+            dependency.files.flatMap { it.declarations.filterIsInstance<IrSimpleFunction>() }
+        }
         // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
         if (functions.size > MAX_LOCALS) {
             throw LuaCodegenException("Kotlin/Lua supports at most $MAX_LOCALS top-level functions including main, found ${functions.size}")

@@ -40,7 +40,7 @@ internal object LuaFir2IrPipelinePhase : PipelinePhase<LuaFrontendPipelineArtifa
             createSpecialAnnotationsProvider = null,
             extraActualDeclarationExtractorsInitializer = { emptyList() },
         )
-        return LuaFir2IrPipelineArtifact(result, configuration)
+        return LuaFir2IrPipelineArtifact(result, frontendOutput, configuration, input.libraries)
     }
 }
 
