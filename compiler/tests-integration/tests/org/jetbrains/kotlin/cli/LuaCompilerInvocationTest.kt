@@ -427,6 +427,25 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun doesNotSpecializeUserDefinedUntil(@TempDir directory: File) {
+        val source = directory.resolve("Custom.kt").apply {
+            writeText("""
+                fun main() {
+                    for (i in 1 until 3) println(i)
+                }
+                infix fun Int.until(end: Int): IntRange = end..this
+            """.trimIndent())
+        }
+        val script = directory.resolve("custom.lua")
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "for-loop range", "-lua-target", "luau",
+            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+            "-output", script.path, source.path,
+        )
+        assertTrue(!script.exists())
+    }
+
+    @Test
     fun serializesRuntimeLibrary(@TempDir directory: File) {
         val library = directory.resolve("kotlin-lua-runtime.klib")
         checkInvocation(
@@ -461,6 +480,12 @@ class LuaCompilerInvocationTest {
                         println(digit)
                     }
                 }
+                fun printRanges() {
+                    for (i in 1..2) println(i)
+                    for (i in 2 downTo 1) println(i)
+                    for (i in 1 until 2) println(i)
+                    for (i in 2..<3) println(i)
+                }
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
                 fun seatsLeft(n: Seats): Seats = n - reserved()
@@ -482,6 +507,7 @@ class LuaCompilerInvocationTest {
                     println(range("abcd"))
                     println(mixed("abcd"))
                     report("a1b2")
+                    printRanges()
                 }
             """.trimIndent())
         }
@@ -496,7 +522,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2"))
+            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2"))
         }
     }
 

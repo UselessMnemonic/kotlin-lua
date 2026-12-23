@@ -30,6 +30,26 @@ class LuaPrinterTest {
     }
 
     @Test
+    fun printsNumericLoops() {
+        val one = LuaIntegerLiteral(1)
+        val ten = LuaIntegerLiteral(10)
+        val body = LuaBlock(listOf(LuaBreak))
+        val up = LuaNumericFor(LuaName("i"), one, ten, null, body)
+        val down = LuaNumericFor(LuaName("j"), ten, one, LuaUnaryOperation(LuaUnaryOperator.NEGATE, one), body)
+        val expected = """
+            for i = 1, 10 do
+                break
+            end
+            for j = 10, 1, - 1 do
+                break
+            end
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(LuaBlock(listOf(up, down))))
+        }
+    }
+
+    @Test
     fun printsNestedLoops() {
         val done = LuaName("done")
         val repeat = LuaRepeat(LuaBlock(listOf(LuaBreak)), done)

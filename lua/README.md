@@ -407,6 +407,25 @@ The original inner while remains the target for labeled jumps.
 Destructuring uses the same component positions as dynamic declarations.
 Explicit method calls and typed iteration do not use this translation.
 
+### Numeric iteration (1C.9)
+
+Direct loops over the standard `Int` operations `..`, `..<`, `until` and
+`downTo` emit native numeric loops on both dialects. For example,
+`for (i in 1..10)` becomes `for i = 1, 10 do`. Descending loops use a
+step of −1. The header evaluates the bounds once in Kotlin argument order.
+Labeled jumps use the same loop frames as dynamic iteration.
+
+The common range handlers require a full `CommonBackendContext` and
+`ForLoopsLowering` constructs while-based IR. Lua matches the standard
+operations on the original IR header so the printer can emit numeric
+`for` directly. An exclusive end becomes an inclusive limit by subtracting
+one in Lua. Both VMs represent the full Int range and the extra termination
+step exactly. In particular, an exclusive end of `Int.MIN_VALUE` stays
+below every possible starting value. This reasoning does not extend to Long.
+
+Stored progressions, `step`, `reversed()`, arbitrary iterables and array
+traversal still require separate lowering.
+
 ### Intrinsics and runtime helpers (1C.6)
 
 The CLI and KMP share a code generation phase that creates
@@ -456,7 +475,7 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Default arguments, typed `for` loops, `try/finally`, general `when` matching, classes, general
+Default arguments, general typed iteration, `try/finally`, general `when` matching, classes, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
@@ -573,7 +592,9 @@ requirements such as the module loading mechanism.
    tests for incompatible variants. Neither path alone completes this gate.
 7. **1C.8 – dynamic iteration.** Exercise native generic-for headers,
    stored iterators, positional results and structured jumps on both dialects.
-8. **Library and publication coverage.** Round-trip a local Maven publication
+8. **1C.9 – direct Int ranges.** Check numeric loop bounds, empty ranges,
+   side effects, labeled jumps and extreme endpoints across both dialects.
+9. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 

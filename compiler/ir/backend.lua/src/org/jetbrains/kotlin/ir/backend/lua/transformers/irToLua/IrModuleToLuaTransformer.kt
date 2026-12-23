@@ -175,9 +175,9 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             return next
         }
 
-        private fun MutableList<LuaStatement>.dynamicFor(loop: IrWhileLoop, source: IrExpression) {
+        private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
-            val element = statements.firstOrNull() as? IrVariable ?: unsupported("dynamic loop binding")
+            val element = statements.firstOrNull() as? IrVariable ?: unsupported("loop binding")
             val names = mutableListOf<LuaName>()
             val start = if (element.name == SpecialNames.DESTRUCT) {
                 componentNames(element, statements, 1, names)
@@ -187,9 +187,25 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             }
             val body = statements.drop(start)
             val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
-            consumeResults(source) { iterator ->
-                loops.translateGenericFor(loop, this, names, iterator) { block(userStatements) }
-                null
+            if (source.type is IrDynamicType) {
+                consumeResults(source) { iterator ->
+                    loops.translateFor(loop, this, { block(userStatements) }) { LuaGenericFor(names, iterator, it) }
+                    null
+                }
+                return
+            }
+
+            val range = source as? IrCall ?: unsupported("for-loop source")
+            val kind = range.intRangeKind() ?: unsupported("for-loop range")
+            val bounds = arguments(range.arguments)
+            // Both VMs represent Int endpoints and the extra termination step exactly.
+            // Keep MIN_VALUE - 1 outside Kotlin Int arithmetic so the open range stays empty.
+            val last = if (kind == IntRangeKind.OPEN_END) {
+                LuaBinaryOperation(LuaBinaryOperator.SUB, bounds[1], LuaIntegerLiteral(1))
+            } else bounds[1]
+            val step = if (kind == IntRangeKind.DESCENDING) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1)) else null
+            loops.translateFor(loop, this, { block(userStatements) }) {
+                LuaNumericFor(names.single(), bounds[0], last, step, it)
             }
         }
 
@@ -226,10 +242,10 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> {
-                    val source = statement.dynamicLoopSource()
+                    val source = statement.forLoopSource()
                     if (source != null) {
-                        val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("dynamic loop header")
-                        return dynamicFor(loop, source)
+                        val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("loop header")
+                        return forLoop(loop, source)
                     }
                     val nested = block(statement.statements)
                     if (nested.returnStatement != null) unsupported("nested return")

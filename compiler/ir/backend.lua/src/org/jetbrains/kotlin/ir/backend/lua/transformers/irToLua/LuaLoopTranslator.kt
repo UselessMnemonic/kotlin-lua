@@ -11,7 +11,10 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
@@ -52,17 +55,15 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         error("Jump outside its enclosing loop")
     }
 
-    fun translateGenericFor(
+    fun translateFor(
         loop: IrWhileLoop,
         output: MutableList<LuaStatement>,
-        names: List<LuaName>,
-        source: LuaExpression,
         body: () -> LuaBlock,
+        statement: (LuaBlock) -> LuaStatement,
     ) {
         val frame = Frame(loop)
         active += frame
-        val translated = body()
-        frame.emit(output, translated) { LuaGenericFor(names, source, it) }
+        frame.emit(output, body(), statement)
     }
 
     private fun Frame.emit(output: MutableList<LuaStatement>, body: LuaBlock, statement: (LuaBlock) -> LuaStatement) {
@@ -140,12 +141,31 @@ internal fun IrStatement?.asBodyStatements(): List<IrStatement> =
 
 // Match the synthetic header used by ForLoopsLowering. HeaderProcessor expects
 // an Iterator and an IrCall, but dynamic invocation has neither.
-internal fun IrContainerExpression.dynamicLoopSource(): IrExpression? {
+internal fun IrContainerExpression.forLoopSource(): IrExpression? {
     if (origin != IrStatementOrigin.FOR_LOOP) return null
     val iterator = statements.firstOrNull() as? IrVariable ?: return null
     if (iterator.origin != IrDeclarationOrigin.FOR_LOOP_ITERATOR) return null
-    val call = iterator.initializer as? IrDynamicOperatorExpression ?: return null
+    val initializer = iterator.initializer
+    if (initializer is IrCall && initializer.origin == IrStatementOrigin.FOR_LOOP_ITERATOR) {
+        return initializer.arguments.singleOrNull()
+    }
+    val call = initializer as? IrDynamicOperatorExpression ?: return null
     if (call.operator != IrDynamicOperator.INVOKE) return null
     val member = call.receiver as? IrDynamicMemberExpression ?: return null
     return member.receiver.takeIf { member.memberName == "iterator" && it.type is IrDynamicType }
+}
+
+// Follow the common range handlers, retaining the original bounds for Lua's numeric for.
+internal enum class IntRangeKind { CLOSED, OPEN_END, DESCENDING }
+
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal fun IrCall.intRangeKind(): IntRangeKind? {
+    val callee = symbol.owner
+    if (callee.parameters.size != 2 || !callee.parameters.all { it.type.isInt() }) return null
+    return when (callee.kotlinFqName.asString()) {
+        "kotlin.Int.rangeTo" -> IntRangeKind.CLOSED
+        "kotlin.Int.rangeUntil", "kotlin.ranges.until" -> IntRangeKind.OPEN_END
+        "kotlin.ranges.downTo" -> IntRangeKind.DESCENDING
+        else -> null
+    }
 }
