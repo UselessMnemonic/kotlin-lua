@@ -423,8 +423,19 @@ one in Lua. Both VMs represent the full Int range and the extra termination
 step exactly. In particular, an exclusive end of `Int.MIN_VALUE` stays
 below every possible starting value. This reasoning does not extend to Long.
 
-Stored progressions, `step`, `reversed()`, arbitrary iterables and array
-traversal still require separate lowering.
+Direct Int progressions support chained `reversed()` and positive constant
+`step` calls. A final step goes straight into the numeric loop. Before a
+reversal or another step, align the last element to the previous stride.
+For example, `(1..10 step 2).reversed()` starts at 9, and
+`(1..10 step 4) step 3` visits 1, 4 and 7. Bounds are captured in source
+order before swapping or reusing them.
+
+A nonconstant or nonpositive stride currently produces a compiler
+diagnostic. Kotlin requires a runtime `IllegalArgumentException` for
+nonpositive steps even on empty progressions. Supporting runtime strides
+requires Kotlin exception identity (KL-038) and ordered validation at each
+`step` call. Stored progressions, arbitrary iterables and array traversal
+still require separate lowering.
 
 ### Intrinsics and runtime helpers (1C.6)
 

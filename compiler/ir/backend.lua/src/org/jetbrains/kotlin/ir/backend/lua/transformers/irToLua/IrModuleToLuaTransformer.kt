@@ -195,18 +195,36 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 return
             }
 
+            val progression = intProgression(source)
+            loops.translateFor(loop, this, { block(userStatements) }) {
+                progression.loop(names.single(), it)
+            }
+        }
+
+        private fun MutableList<LuaStatement>.intProgression(source: IrExpression, nested: Boolean = false): LuaIntProgression {
             val range = source as? IrCall ?: unsupported("for-loop source")
-            val kind = range.intRangeKind() ?: unsupported("for-loop range")
-            val bounds = arguments(range.arguments)
-            // Both VMs represent Int endpoints and the extra termination step exactly.
+            val operation = range.intProgressionOperation() ?: unsupported("for-loop range")
+            if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
+                val receiver = intProgression(requireNotNull(range.arguments[0]), nested = true)
+                if (operation == IntProgressionOperation.REVERSED) {
+                    return LuaIntProgression(receiver.last, receiver.first, -receiver.step)
+                }
+                val stride = (range.arguments[1] as? IrConst)?.value as? Int
+                if (stride == null || stride <= 0) unsupported("progression: expected a positive constant Int step")
+                val result = receiver.copy(step = if (receiver.step > 0) stride else -stride)
+                return if (nested && stride != 1) result.copy(last = temporary(result.alignedLast())) else result
+            }
+
+            // Capture in source order before reversing or reusing either bound.
+            val bounds = if (nested) range.arguments.map { bound ->
+                val value = expression(requireNotNull(bound))
+                if (bound is IrConst) value else temporary(value)
+            } else arguments(range.arguments)
             // Keep MIN_VALUE - 1 outside Kotlin Int arithmetic so the open range stays empty.
-            val last = if (kind == IntRangeKind.OPEN_END) {
+            val last = if (operation == IntProgressionOperation.OPEN_END) {
                 LuaBinaryOperation(LuaBinaryOperator.SUB, bounds[1], LuaIntegerLiteral(1))
             } else bounds[1]
-            val step = if (kind == IntRangeKind.DESCENDING) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1)) else null
-            loops.translateFor(loop, this, { block(userStatements) }) {
-                LuaNumericFor(names.single(), bounds[0], last, step, it)
-            }
+            return LuaIntProgression(bounds[0], last, if (operation == IntProgressionOperation.DESCENDING) -1 else 1)
         }
 
         // Pass the result consumer down to the selected branch before Lua adjusts its arity.

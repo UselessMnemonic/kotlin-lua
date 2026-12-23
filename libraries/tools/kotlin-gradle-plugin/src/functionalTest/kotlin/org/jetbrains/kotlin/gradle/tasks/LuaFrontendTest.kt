@@ -106,7 +106,7 @@ class LuaFrontendTest {
                 typealias SeatCount = Int
                 fun total(n: Int): Int {
                     var sum = 0
-                    for (i in 1..n) sum += i
+                    for (i in (1..n step 2).reversed()) sum += i
                     return sum
                 }
                 expect fun reservationCount(): Int
@@ -181,7 +181,7 @@ class LuaFrontendTest {
                             report(b)
                         }
                         report(seatsLeft(12))
-                        report(total(3))
+                        report(total(6))
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
                     }
@@ -196,7 +196,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, script.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("a", "b", "c", "d", "7", "6", "bc", "2:3:9"), stdout.toString().trim().lines())
+                assertEquals(listOf("a", "b", "c", "d", "7", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }

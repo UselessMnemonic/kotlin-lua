@@ -156,16 +156,41 @@ internal fun IrContainerExpression.forLoopSource(): IrExpression? {
 }
 
 // Follow the common range handlers, retaining the original bounds for Lua's numeric for.
-internal enum class IntRangeKind { CLOSED, OPEN_END, DESCENDING }
+internal enum class IntProgressionOperation { CLOSED, OPEN_END, DESCENDING, STEP, REVERSED }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrCall.intRangeKind(): IntRangeKind? {
+internal fun IrCall.intProgressionOperation(): IntProgressionOperation? {
     val callee = symbol.owner
-    if (callee.parameters.size != 2 || !callee.parameters.all { it.type.isInt() }) return null
-    return when (callee.kotlinFqName.asString()) {
-        "kotlin.Int.rangeTo" -> IntRangeKind.CLOSED
-        "kotlin.Int.rangeUntil", "kotlin.ranges.until" -> IntRangeKind.OPEN_END
-        "kotlin.ranges.downTo" -> IntRangeKind.DESCENDING
+    val name = callee.kotlinFqName.asString()
+    // The receiver is checked recursively down to the two Int operands of the base range.
+    if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return IntProgressionOperation.REVERSED
+    if (callee.parameters.size != 2 || !callee.parameters[1].type.isInt()) return null
+    if (name == "kotlin.ranges.step") return IntProgressionOperation.STEP
+    if (!callee.parameters[0].type.isInt()) return null
+    return when (name) {
+        "kotlin.Int.rangeTo" -> IntProgressionOperation.CLOSED
+        "kotlin.Int.rangeUntil", "kotlin.ranges.until" -> IntProgressionOperation.OPEN_END
+        "kotlin.ranges.downTo" -> IntProgressionOperation.DESCENDING
         else -> null
+    }
+}
+
+internal data class LuaIntProgression(val first: LuaExpression, val last: LuaExpression, val step: Int) {
+    fun loop(name: LuaName, body: LuaBlock): LuaNumericFor {
+        val stride = when {
+            step == 1 -> null
+            step > 0 -> LuaIntegerLiteral(step.toLong())
+            else -> LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-step.toLong()))
+        }
+        return LuaNumericFor(name, first, last, stride, body)
+    }
+
+    // Lua can stop at an unaligned limit. A following step or reversed needs the
+    // actual last element. The distance between any two Int bounds is exact here.
+    fun alignedLast(): LuaExpression {
+        val distance = if (step > 0) LuaBinaryOperation(LuaBinaryOperator.SUB, last, first)
+        else LuaBinaryOperation(LuaBinaryOperator.SUB, first, last)
+        val remainder = LuaBinaryOperation(LuaBinaryOperator.MOD, distance, LuaIntegerLiteral(kotlin.math.abs(step.toLong())))
+        return LuaBinaryOperation(if (step > 0) LuaBinaryOperator.SUB else LuaBinaryOperator.ADD, last, remainder)
     }
 }

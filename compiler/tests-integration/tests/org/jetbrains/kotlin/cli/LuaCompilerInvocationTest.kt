@@ -427,6 +427,26 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsUnvalidatedProgressionSteps(@TempDir directory: File) {
+        val source = directory.resolve("Step.kt")
+        val script = directory.resolve("step.lua")
+        for (step in listOf("0", "-1", "stride")) {
+            source.writeText("""
+                fun run(stride: Int) {
+                    for (i in 3..1 step $step) println(i)
+                }
+                fun main() = run(2)
+            """.trimIndent())
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "positive constant Int step", "-lua-target", "luau",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            assertTrue(!script.exists())
+        }
+    }
+
+    @Test
     fun doesNotSpecializeUserDefinedUntil(@TempDir directory: File) {
         val source = directory.resolve("Custom.kt").apply {
             writeText("""
@@ -485,6 +505,7 @@ class LuaCompilerInvocationTest {
                     for (i in 2 downTo 1) println(i)
                     for (i in 1 until 2) println(i)
                     for (i in 2..<3) println(i)
+                    for (i in (1..6 step 2).reversed()) println(i)
                 }
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
@@ -522,7 +543,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2"))
+            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2", "5", "3", "1"))
         }
     }
 
