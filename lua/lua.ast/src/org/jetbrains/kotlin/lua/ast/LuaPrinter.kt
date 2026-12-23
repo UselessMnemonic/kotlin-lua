@@ -33,6 +33,13 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendExpression(statement.initializer)
                 }
                 is LuaCallStatement -> appendExpression(statement.call)
+                is LuaGenericFor -> {
+                    statement.names.joinTo(this, prefix = "for ", postfix = " in ") { it.identifier }
+                    appendExpression(statement.source)
+                    append(" do\n")
+                    appendBlock(statement.body, "$indent    ")
+                    append(indent).append("end")
+                }
                 is LuaWhile -> {
                     append("while ")
                     appendExpression(statement.condition)

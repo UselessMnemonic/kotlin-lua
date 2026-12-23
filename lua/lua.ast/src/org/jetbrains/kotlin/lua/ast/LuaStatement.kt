@@ -31,6 +31,12 @@ data class LuaMultipleAssignment(val names: List<LuaName>, val value: LuaExpress
 
 data class LuaIf(val condition: LuaExpression, val thenBlock: LuaBlock, val elseBlock: LuaBlock? = null) : LuaStatement
 
+data class LuaGenericFor(val names: List<LuaName>, val source: LuaExpression, val body: LuaBlock) : LuaStatement {
+    init {
+        require(names.isNotEmpty())
+    }
+}
+
 data class LuaWhile(val condition: LuaExpression, val body: LuaBlock) : LuaStatement
 
 data class LuaRepeat(val body: LuaBlock, val until: LuaExpression) : LuaStatement

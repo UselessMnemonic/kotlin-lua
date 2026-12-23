@@ -451,6 +451,16 @@ class LuaCompilerInvocationTest {
             writeText("""
                 package seats
                 typealias Seats = Int
+                fun records(s: dynamic): dynamic {
+                    println("records")
+                    return s.gmatch(s, "(%a)()(%d)")
+                }
+                fun report(s: dynamic) {
+                    for ((letter, _, digit) in records(s)) {
+                        println(letter)
+                        println(digit)
+                    }
+                }
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
                 fun seatsLeft(n: Seats): Seats = n - reserved()
@@ -471,6 +481,7 @@ class LuaCompilerInvocationTest {
                     println(count)
                     println(range("abcd"))
                     println(mixed("abcd"))
+                    report("a1b2")
                 }
             """.trimIndent())
         }
@@ -485,7 +496,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("7", "bc", "2:3:9"))
+            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2"))
         }
     }
 

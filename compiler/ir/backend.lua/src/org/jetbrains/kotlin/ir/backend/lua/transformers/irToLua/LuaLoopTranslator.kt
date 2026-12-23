@@ -7,8 +7,11 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
@@ -49,6 +52,26 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         error("Jump outside its enclosing loop")
     }
 
+    fun translateGenericFor(
+        loop: IrWhileLoop,
+        output: MutableList<LuaStatement>,
+        names: List<LuaName>,
+        source: LuaExpression,
+        body: () -> LuaBlock,
+    ) {
+        val frame = Frame(loop)
+        active += frame
+        val translated = body()
+        frame.emit(output, translated) { LuaGenericFor(names, source, it) }
+    }
+
+    private fun Frame.emit(output: MutableList<LuaStatement>, body: LuaBlock, statement: (LuaBlock) -> LuaStatement) {
+        active.removeAt(active.lastIndex)
+        if (propagate.isInitialized()) output += LuaLocalVariable(propagate.value, LuaBooleanLiteral(false))
+        output += statement(if (wrapped) wrap(body) else body)
+        if (propagate.isInitialized()) output += breakIf(propagate.value)
+    }
+
     fun translate(
         loop: IrLoop,
         output: MutableList<LuaStatement>,
@@ -57,8 +80,7 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
     ) {
         val frame = Frame(loop)
         active += frame
-        val body = loop.body
-        val translated = block(if (body is IrContainerExpression) body.statements else listOfNotNull(body))
+        val translated = block(loop.body.asBodyStatements())
         // A direct exit skips the do-while condition. Lua 5.1 also requires break/return
         // to be the last statement in its block. A continue still needs the condition.
         val exitsBody = translated.returnStatement != null || translated.statements.lastOrNull() == LuaBreak
@@ -68,28 +90,26 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         } else {
             conditionStatements.expression(loop.condition)
         }
-        active.removeAt(active.lastIndex)
-
-        if (frame.propagate.isInitialized()) output += LuaLocalVariable(frame.propagate.value, LuaBooleanLiteral(false))
-        val iteration = if (frame.wrapped) frame.wrap(translated) else translated
         val stop = if (condition is LuaBooleanLiteral) LuaBooleanLiteral(!condition.value)
         else LuaUnaryOperation(LuaUnaryOperator.NOT, condition)
-        when (loop) {
-            is IrWhileLoop -> {
-                if (conditionStatements.isEmpty()) {
-                    output += LuaWhile(condition, iteration)
-                } else {
-                    // As in K/JS block decomposition, evaluate condition statements on every test.
-                    conditionStatements += breakIf(stop)
-                    output += LuaWhile(LuaBooleanLiteral(true), iteration.copy(statements = conditionStatements + iteration.statements))
+        frame.emit(output, translated) { iteration ->
+            when (loop) {
+                is IrWhileLoop -> {
+                    if (conditionStatements.isEmpty()) {
+                        LuaWhile(condition, iteration)
+                    } else {
+                        // As in K/JS block decomposition, evaluate condition statements on every test.
+                        conditionStatements += breakIf(stop)
+                        LuaWhile(LuaBooleanLiteral(true), iteration.copy(statements = conditionStatements + iteration.statements))
+                    }
                 }
-            }
-            is IrDoWhileLoop -> {
-                val statements = iteration.statements + conditionStatements
-                output += LuaRepeat(iteration.copy(statements = statements), stop)
+                is IrDoWhileLoop -> {
+                    val statements = iteration.statements + conditionStatements
+                    LuaRepeat(iteration.copy(statements = statements), stop)
+                }
+                else -> error("Unexpected IR loop: $loop")
             }
         }
-        if (frame.propagate.isInitialized()) output += breakIf(frame.propagate.value)
     }
 
     // Breaking a one-shot repeat skips the rest of the body but still tests the loop condition.
@@ -112,4 +132,20 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
     }
 
     private fun breakIf(condition: LuaExpression): LuaIf = LuaIf(condition, LuaBlock(listOf(LuaBreak)))
+}
+
+// A for-loop block carries its iterator and inner while as a single unit.
+internal fun IrStatement?.asBodyStatements(): List<IrStatement> =
+    if (this is IrContainerExpression && origin != IrStatementOrigin.FOR_LOOP) statements else listOfNotNull(this)
+
+// Match the synthetic header used by ForLoopsLowering. HeaderProcessor expects
+// an Iterator and an IrCall, but dynamic invocation has neither.
+internal fun IrContainerExpression.dynamicLoopSource(): IrExpression? {
+    if (origin != IrStatementOrigin.FOR_LOOP) return null
+    val iterator = statements.firstOrNull() as? IrVariable ?: return null
+    if (iterator.origin != IrDeclarationOrigin.FOR_LOOP_ITERATOR) return null
+    val call = iterator.initializer as? IrDynamicOperatorExpression ?: return null
+    if (call.operator != IrDynamicOperator.INVOKE) return null
+    val member = call.receiver as? IrDynamicMemberExpression ?: return null
+    return member.receiver.takeIf { member.memberName == "iterator" && it.type is IrDynamicType }
 }

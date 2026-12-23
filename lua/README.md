@@ -381,6 +381,32 @@ to preserve zero results and trailing nils. The buffer is private to that
 call. Statically typed array spreads, typed varargs, dynamic writes,
 arithmetic and iteration remain outside this increment.
 
+### Dynamic iteration (1C.8)
+
+A `for` over a dynamic expression uses native generic iteration in both
+dialects. For example, this code prints the first and third captures.
+
+```kotlin
+val s: dynamic = "a1b2"
+for ((letter, _, digit) in s.gmatch(s, "(%a)()(%d)")) {
+    println(letter)
+    println(digit)
+}
+```
+
+The generic-for header evaluates the source once and takes the iterator,
+state and initial control directly from the expression. A stored dynamic
+value already holds one result (KL-016). Each step binds native results by
+position, including gaps. Only a nil first result terminates iteration.
+
+As in Kotlin's `ForLoopsLowering`, the backend recognizes the synthetic
+`FOR_LOOP` block and iterator variable. The common `HeaderProcessor`
+expects a typed iterator call. Lua recognizes the dynamic invocation
+instead and recovers its receiver before emitting the synthetic calls.
+The original inner while remains the target for labeled jumps.
+Destructuring uses the same component positions as dynamic declarations.
+Explicit method calls and typed iteration do not use this translation.
+
 ### Intrinsics and runtime helpers (1C.6)
 
 The CLI and KMP share a code generation phase that creates
@@ -430,7 +456,7 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Default arguments, `for` loops, `try/finally`, general `when` matching, classes, general
+Default arguments, typed `for` loops, `try/finally`, general `when` matching, classes, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
@@ -545,7 +571,9 @@ requirements such as the module loading mechanism.
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.
    Assert the same output with the matching interpreter. Include negative
    tests for incompatible variants. Neither path alone completes this gate.
-7. **Library and publication coverage.** Round-trip a local Maven publication
+7. **1C.8 – dynamic iteration.** Exercise native generic-for headers,
+   stored iterators, positional results and structured jumps on both dialects.
+8. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 

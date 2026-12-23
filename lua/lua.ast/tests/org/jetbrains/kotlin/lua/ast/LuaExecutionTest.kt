@@ -23,6 +23,31 @@ class LuaExecutionTest {
     }
 
     @Test
+    fun genericForPreservesIteratorTripleAndFalseControl(@TempDir directory: File) {
+        val names = listOf(LuaName("key"), LuaName("_"), LuaName("value"))
+        val body = LuaBlock(listOf(LuaCallStatement(LuaCall(LuaName("print"), listOf(names.first(), names.last())))))
+        val loop = LuaGenericFor(names, LuaCall(LuaName("records"), emptyList()), body)
+        for (target in LuaTarget.entries) {
+            val file = directory.resolve("iterator.lua")
+            file.writeText("""
+                local calls = 0
+                local function step(state, control)
+                    assert(state == "state")
+                    if control == 0 then return false, nil, "first" end
+                    if control == false then return 1, nil, "second" end
+                    return nil, nil, "stop"
+                end
+                local function records()
+                    calls = calls + 1
+                    return step, "state", 0
+                end
+            """.trimIndent() + "\n" + LuaPrinter(target).print(LuaBlock(listOf(loop))) + "assert(calls == 1)\n")
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            assertEquals(listOf("false", "first", "1", "second"), runTool(tool, file.path).split(Regex("\\s+")))
+        }
+    }
+
+    @Test
     fun checkAndExecute(@TempDir directory: File) {
         for (target in LuaTarget.entries) {
             val printer = LuaPrinter(target)
