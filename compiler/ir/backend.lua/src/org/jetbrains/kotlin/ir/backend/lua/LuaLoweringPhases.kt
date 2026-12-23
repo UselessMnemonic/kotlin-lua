@@ -19,7 +19,7 @@ import org.jetbrains.kotlin.ir.validation.withBasicChecks
 
 fun LuaBackendContext.lowerIr(module: IrModuleFragment) {
     val phases = listOf<ModuleLoweringPass>(
-        StripTypeAliasDeclarationsLowering(),
+        StripTypeAliasDeclarationsLowering(this),
     )
     for (phase in phases) {
         phase.lower(module)

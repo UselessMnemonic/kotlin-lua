@@ -22,7 +22,7 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
 ) {
     override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
         val (result, configuration) = input
-        val context = LuaBackendContext(configuration, result.irBuiltIns, result.components.configuration.diagnosticReporter)
+        val context = LuaBackendContext(configuration, input.symbols, result.components.configuration.diagnosticReporter)
         val dependencies = if (input.libraries.any { it.ir != null }) {
             LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
                 .link(result.irModuleFragment, input.libraries)

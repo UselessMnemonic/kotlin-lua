@@ -257,11 +257,13 @@ during frontend checking.
 
 ## Initial shared lowering (1B.3)
 
-`LuaBackendContext` carries the compiler configuration, IR built-ins and
-diagnostic reporter for one compilation. The full `CommonBackendContext`
-requires backend symbols and runtime support for features such as shared
-variables and inner classes. Introduce those services as their implementations
-become available.
+`LuaBackendContext` implements Kotlin's `LoweringContext`. Lowering and
+code generation share one `BackendLuaSymbols` instance. It implements
+`PreSerializationKlibSymbols` and resolves runtime declarations on demand
+so the type-alias pass works with common metadata alone. The context uses
+`KlibSharedVariablesManager`. Passes that need shared variable boxes,
+exception helpers or coroutine intrinsics still require the corresponding
+runtime declarations and execution support.
 
 Both dialects run the ordered `ModuleLoweringPass` list in
 `LuaLoweringPhases.kt`. Create each pass per compilation and add a box case
@@ -272,9 +274,8 @@ test checks that `SeatCount` disappears while the parameter and result
 remain `Int` and the call still targets the actual function. The post-pass
 validator honors `-Xverify-ir` and the common checker selection flags.
 
-This is the executable path. Future library compilation must preserve
-aliases in Kotlin metadata before any destructive lowering. The phase
-does not choose numeric semantics or emit Lua.
+Library compilation serializes type aliases before this executable-only
+pass. The CLI tests consume an alias from a KLIB on both dialects.
 
 ## Lua syntax and printing (1B.4a)
 

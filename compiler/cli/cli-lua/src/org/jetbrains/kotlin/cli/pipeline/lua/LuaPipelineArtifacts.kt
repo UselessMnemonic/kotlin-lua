@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
+import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.library.KotlinLibrary
 
@@ -33,6 +34,7 @@ internal data class LuaFir2IrPipelineArtifact(
     val frontendOutput: AllModulesFrontendOutput,
     override val configuration: CompilerConfiguration,
     val libraries: List<KotlinLibrary>,
+    val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
     val dependencies: List<IrModuleFragment> = emptyList(),
 ) : Fir2IrPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
