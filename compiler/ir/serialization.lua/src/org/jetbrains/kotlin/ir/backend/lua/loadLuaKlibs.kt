@@ -33,14 +33,12 @@ fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
     for (library in result.librariesStdlibFirst) {
         // Common metadata normally omits the platform marker. Reject unknown markers too.
         val platform = library.manifestProperties.getProperty(KLIB_PROPERTY_BUILTINS_PLATFORM)
-        val compatible = when (platform) {
-            null, BuiltInsPlatform.COMMON.name -> library.ir == null
-            BuiltInsPlatform.LUA.name -> library.ir != null
-            else -> false
+        val problem = when (platform) {
+            null, BuiltInsPlatform.COMMON.name -> if (library.ir != null) "Common metadata cannot contain IR" else continue
+            BuiltInsPlatform.LUA.name -> if (library.ir == null) "Lua KLIB has no IR" else continue
+            else -> "Expected a common metadata library or Lua KLIB, found $platform"
         }
-        if (!compatible) {
-            configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Expected a common metadata library or Lua KLIB: ${library.path}")
-        }
+        configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "$problem: ${library.path}")
     }
     if (result.librariesStdlibFirst.none { it.ir == null }) {
         configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Specify the common standard library metadata with -libraries")
