@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.gradle.tasks
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
@@ -29,8 +30,11 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
     final override val multiplatformStructure: K2MultiplatformStructure = objectFactory.newInstance()
     final override val localStateDirectories: ConfigurableFileCollection = objectFactory.fileCollection()
 
+    @get:Input
+    val outputFileName = objectFactory.property(String::class.java).convention("main.lua")
+
     @get:Internal
-    val outputFile = destinationDirectory.file("main.lua")
+    val outputFile = destinationDirectory.file(outputFileName)
 
     init {
         // Lua has no Build Tools API compilation operation yet.
