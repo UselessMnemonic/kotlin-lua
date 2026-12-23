@@ -325,6 +325,54 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun dynamicWrites(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun mutate(t: dynamic) {
+                    t.receiver()[t.key()] = t.value()
+                    t.child.end = false
+                    t[-1] = t[0]
+                    t[0] = null
+                    t.name = t.value()
+                    var key = 4
+                    t[key] = key++
+                    t.child.after = key
+                }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            // Supply a native table to the only unary function without assuming its generated name.
+            val code = script.readText()
+            val mutate = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val runner = directory.resolve("$target-run.lua")
+            runner.writeText(code + """
+                local t = { child = {} }
+                t.receiver = function() print("receiver") return t end
+                t.key = function() print("key") return 0 end
+                t.value = function() print("value") return 42, 99 end
+                setmetatable(t, {
+                    __index = function() error("unexpected read") end,
+                    __newindex = function(self, key, value)
+                        print(key)
+                        rawset(self, key, value)
+                    end
+                })
+                $mutate(t)
+                assert(t.child["end"] == false and t.child.after == 5 and t.name == 42)
+                assert(t[-1] == 42 and rawget(t, 0) == nil and t[4] == 4)
+            """.trimIndent())
+            checkScript(target, runner, listOf("receiver", "key", "value", "0", "-1", "value", "name", "4"))
+        }
+    }
+
+    @Test
     fun dynamicCalls(@TempDir directory: File) {
         val file = directory.resolve("Dynamic.kt").apply {
             writeText("""

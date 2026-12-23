@@ -270,9 +270,15 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     addAll(nested.statements)
                 }
                 is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
-                is IrDynamicOperatorExpression -> {
-                    if (statement.operator != IrDynamicOperator.INVOKE) unsupported("dynamic statement ${statement.operator}")
-                    add(LuaCallStatement(dynamicCall(statement)))
+                is IrDynamicOperatorExpression -> when (statement.operator) {
+                    IrDynamicOperator.INVOKE -> add(LuaCallStatement(dynamicCall(statement)))
+                    IrDynamicOperator.EQ -> {
+                        val target = dynamicIndex(statement.receiver, forWrite = true)
+                        val value = statement.arguments.single()
+                        val result = if (value is IrConst && value.value == null) LuaNilLiteral else expression(value)
+                        add(LuaIndexAssignment(target, result))
+                    }
+                    else -> unsupported("dynamic statement ${statement.operator}")
                 }
                 is IrCall -> {
                     val invocation = if (statement.symbol in names) {
@@ -357,16 +363,9 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
                 is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
-                is IrDynamicMemberExpression -> {
-                    val receiver = temporary(expression(value.receiver))
-                    LuaIndex(receiver, LuaStringLiteral(value.memberName.encodeToByteArray()))
-                }
+                is IrDynamicMemberExpression -> dynamicIndex(value)
                 is IrDynamicOperatorExpression -> when (value.operator) {
-                    IrDynamicOperator.ARRAY_ACCESS -> {
-                        val receiver = temporary(expression(value.receiver))
-                        val key = value.arguments.singleOrNull() ?: unsupported("dynamic index arity")
-                        LuaIndex(receiver, expression(key))
-                    }
+                    IrDynamicOperator.ARRAY_ACCESS -> dynamicIndex(value)
                     IrDynamicOperator.INVOKE -> dynamicCall(value)
                     else -> unsupported("dynamic operator ${value.operator}")
                 }
@@ -388,6 +387,25 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
         private fun MutableList<LuaStatement>.temporary(value: LuaExpression): LuaName =
             freshName().also { add(LuaLocalVariable(it, value)) }
+
+        // Keep the destination as an index, without reading it. The right-hand side
+        // can emit statements that change either the receiver or the computed key.
+        private fun MutableList<LuaStatement>.dynamicIndex(access: IrExpression, forWrite: Boolean = false): LuaIndex {
+            return when (access) {
+                is IrDynamicMemberExpression -> {
+                    val receiver = temporary(expression(access.receiver))
+                    LuaIndex(receiver, LuaStringLiteral(access.memberName.encodeToByteArray()))
+                }
+                is IrDynamicOperatorExpression -> {
+                    if (access.operator != IrDynamicOperator.ARRAY_ACCESS) unsupported("dynamic assignment target")
+                    val receiver = temporary(expression(access.receiver))
+                    val key = access.arguments.singleOrNull() ?: unsupported("dynamic index arity")
+                    val index = expression(key)
+                    LuaIndex(receiver, if (forWrite && key !is IrConst) temporary(index) else index)
+                }
+                else -> unsupported("dynamic assignment target")
+            }
+        }
 
         private fun MutableList<LuaStatement>.dynamicCall(call: IrDynamicOperatorExpression): LuaCall {
             // Resolve the callable before evaluating arguments. A dynamic lookup never binds self.

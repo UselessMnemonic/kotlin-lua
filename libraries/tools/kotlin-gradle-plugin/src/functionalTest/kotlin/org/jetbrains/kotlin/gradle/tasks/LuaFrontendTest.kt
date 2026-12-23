@@ -121,7 +121,14 @@ class LuaFrontendTest {
         producer.evaluate()
         producer.file("src/libraryMain/kotlin/Reservations.kt").apply {
             parentFile.mkdirs()
-            writeText("package reservations\nfun reserved(): Int = 5")
+            writeText("""
+                package reservations
+                fun reserved(): Int = 5
+                fun record(t: dynamic, n: Int) {
+                    t[0] = n
+                    t.count = t[0]
+                }
+            """.trimIndent())
         }
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
@@ -173,6 +180,10 @@ class LuaFrontendTest {
                 leaf.name,
                 """
                     actual fun reservationCount(): Int = reservations.reserved()
+                    fun recordSeats(t: dynamic, capacity: Int, key: Int) {
+                        reservations.record(t, seatsLeft(capacity))
+                        t[key] = t.count
+                    }
                     fun report(n: dynamic) = println(n)
                     fun main() {
                         val s: dynamic = "abcd"
@@ -192,8 +203,13 @@ class LuaFrontendTest {
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
+                // Invoke the three-parameter Kotlin entry with a native table in the same chunk.
+                val code = script.readText()
+                val entry = Regex("""local function (\w+)\(\w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
+                val runner = project.file("build/$name-run.lua")
+                runner.writeText(code + "local t = {}\n$entry(t, 12, -1)\nassert(t[0] == 7 and t[-1] == 7)\n")
                 exec.exec {
-                    it.commandLine(interpreter, script.absolutePath)
+                    it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
                 }
                 assertEquals(listOf("a", "b", "c", "d", "7", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
