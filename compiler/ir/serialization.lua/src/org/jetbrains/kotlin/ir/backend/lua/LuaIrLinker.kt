@@ -111,7 +111,7 @@ class LuaIrLinker(
             if (type != null) {
                 symbols[signature(type.owner)] = type
                 for (function in type.functions) {
-                    if (!function.owner.isFakeOverride) symbols[signature(function.owner)] = function
+                    symbols[signature(function.owner)] = function
                 }
             } else {
                 for (function in finder.findFunctions(CallableId(pkg, name))) {

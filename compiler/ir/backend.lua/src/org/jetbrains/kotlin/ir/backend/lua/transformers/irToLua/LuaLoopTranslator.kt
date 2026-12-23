@@ -11,7 +11,10 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
@@ -52,17 +55,15 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         error("Jump outside its enclosing loop")
     }
 
-    fun translateGenericFor(
+    fun translateFor(
         loop: IrWhileLoop,
         output: MutableList<LuaStatement>,
-        names: List<LuaName>,
-        source: LuaExpression,
         body: () -> LuaBlock,
+        statement: (LuaBlock) -> LuaStatement,
     ) {
         val frame = Frame(loop)
         active += frame
-        val translated = body()
-        frame.emit(output, translated) { LuaGenericFor(names, source, it) }
+        frame.emit(output, body(), statement)
     }
 
     private fun Frame.emit(output: MutableList<LuaStatement>, body: LuaBlock, statement: (LuaBlock) -> LuaStatement) {
@@ -140,12 +141,56 @@ internal fun IrStatement?.asBodyStatements(): List<IrStatement> =
 
 // Match the synthetic header used by ForLoopsLowering. HeaderProcessor expects
 // an Iterator and an IrCall, but dynamic invocation has neither.
-internal fun IrContainerExpression.dynamicLoopSource(): IrExpression? {
+internal fun IrContainerExpression.forLoopSource(): IrExpression? {
     if (origin != IrStatementOrigin.FOR_LOOP) return null
     val iterator = statements.firstOrNull() as? IrVariable ?: return null
     if (iterator.origin != IrDeclarationOrigin.FOR_LOOP_ITERATOR) return null
-    val call = iterator.initializer as? IrDynamicOperatorExpression ?: return null
+    val initializer = iterator.initializer
+    if (initializer is IrCall && initializer.origin == IrStatementOrigin.FOR_LOOP_ITERATOR) {
+        return initializer.arguments.singleOrNull()
+    }
+    val call = initializer as? IrDynamicOperatorExpression ?: return null
     if (call.operator != IrDynamicOperator.INVOKE) return null
     val member = call.receiver as? IrDynamicMemberExpression ?: return null
     return member.receiver.takeIf { member.memberName == "iterator" && it.type is IrDynamicType }
+}
+
+// Follow the common range handlers, retaining the original bounds for Lua's numeric for.
+internal enum class IntProgressionOperation { CLOSED, OPEN_END, DESCENDING, STEP, REVERSED }
+
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal fun IrCall.intProgressionOperation(): IntProgressionOperation? {
+    val callee = symbol.owner
+    val name = callee.kotlinFqName.asString()
+    // The receiver is checked recursively down to the two Int operands of the base range.
+    if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return IntProgressionOperation.REVERSED
+    if (callee.parameters.size != 2 || !callee.parameters[1].type.isInt()) return null
+    if (name == "kotlin.ranges.step") return IntProgressionOperation.STEP
+    if (!callee.parameters[0].type.isInt()) return null
+    return when (name) {
+        "kotlin.Int.rangeTo" -> IntProgressionOperation.CLOSED
+        "kotlin.Int.rangeUntil", "kotlin.ranges.until" -> IntProgressionOperation.OPEN_END
+        "kotlin.ranges.downTo" -> IntProgressionOperation.DESCENDING
+        else -> null
+    }
+}
+
+internal data class LuaIntProgression(val first: LuaExpression, val last: LuaExpression, val step: Int) {
+    fun loop(name: LuaName, body: LuaBlock): LuaNumericFor {
+        val stride = when {
+            step == 1 -> null
+            step > 0 -> LuaIntegerLiteral(step.toLong())
+            else -> LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-step.toLong()))
+        }
+        return LuaNumericFor(name, first, last, stride, body)
+    }
+
+    // Lua can stop at an unaligned limit. A following step or reversed needs the
+    // actual last element. The distance between any two Int bounds is exact here.
+    fun alignedLast(): LuaExpression {
+        val distance = if (step > 0) LuaBinaryOperation(LuaBinaryOperator.SUB, last, first)
+        else LuaBinaryOperation(LuaBinaryOperator.SUB, first, last)
+        val remainder = LuaBinaryOperation(LuaBinaryOperator.MOD, distance, LuaIntegerLiteral(kotlin.math.abs(step.toLong())))
+        return LuaBinaryOperation(if (step > 0) LuaBinaryOperator.SUB else LuaBinaryOperator.ADD, last, remainder)
+    }
 }

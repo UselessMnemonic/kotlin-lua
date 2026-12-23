@@ -175,9 +175,9 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             return next
         }
 
-        private fun MutableList<LuaStatement>.dynamicFor(loop: IrWhileLoop, source: IrExpression) {
+        private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
-            val element = statements.firstOrNull() as? IrVariable ?: unsupported("dynamic loop binding")
+            val element = statements.firstOrNull() as? IrVariable ?: unsupported("loop binding")
             val names = mutableListOf<LuaName>()
             val start = if (element.name == SpecialNames.DESTRUCT) {
                 componentNames(element, statements, 1, names)
@@ -187,10 +187,44 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             }
             val body = statements.drop(start)
             val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
-            consumeResults(source) { iterator ->
-                loops.translateGenericFor(loop, this, names, iterator) { block(userStatements) }
-                null
+            if (source.type is IrDynamicType) {
+                consumeResults(source) { iterator ->
+                    loops.translateFor(loop, this, { block(userStatements) }) { LuaGenericFor(names, iterator, it) }
+                    null
+                }
+                return
             }
+
+            val progression = intProgression(source)
+            loops.translateFor(loop, this, { block(userStatements) }) {
+                progression.loop(names.single(), it)
+            }
+        }
+
+        private fun MutableList<LuaStatement>.intProgression(source: IrExpression, nested: Boolean = false): LuaIntProgression {
+            val range = source as? IrCall ?: unsupported("for-loop source")
+            val operation = range.intProgressionOperation() ?: unsupported("for-loop range")
+            if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
+                val receiver = intProgression(requireNotNull(range.arguments[0]), nested = true)
+                if (operation == IntProgressionOperation.REVERSED) {
+                    return LuaIntProgression(receiver.last, receiver.first, -receiver.step)
+                }
+                val stride = (range.arguments[1] as? IrConst)?.value as? Int
+                if (stride == null || stride <= 0) unsupported("progression: expected a positive constant Int step")
+                val result = receiver.copy(step = if (receiver.step > 0) stride else -stride)
+                return if (nested && stride != 1) result.copy(last = temporary(result.alignedLast())) else result
+            }
+
+            // Capture in source order before reversing or reusing either bound.
+            val bounds = if (nested) range.arguments.map { bound ->
+                val value = expression(requireNotNull(bound))
+                if (bound is IrConst) value else temporary(value)
+            } else arguments(range.arguments)
+            // Keep MIN_VALUE - 1 outside Kotlin Int arithmetic so the open range stays empty.
+            val last = if (operation == IntProgressionOperation.OPEN_END) {
+                LuaBinaryOperation(LuaBinaryOperator.SUB, bounds[1], LuaIntegerLiteral(1))
+            } else bounds[1]
+            return LuaIntProgression(bounds[0], last, if (operation == IntProgressionOperation.DESCENDING) -1 else 1)
         }
 
         // Pass the result consumer down to the selected branch before Lua adjusts its arity.
@@ -226,10 +260,10 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> {
-                    val source = statement.dynamicLoopSource()
+                    val source = statement.forLoopSource()
                     if (source != null) {
-                        val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("dynamic loop header")
-                        return dynamicFor(loop, source)
+                        val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("loop header")
+                        return forLoop(loop, source)
                     }
                     val nested = block(statement.statements)
                     if (nested.returnStatement != null) unsupported("nested return")
