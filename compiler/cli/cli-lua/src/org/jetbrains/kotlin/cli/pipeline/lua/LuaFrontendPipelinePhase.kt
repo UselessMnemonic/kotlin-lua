@@ -68,6 +68,6 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
             buildResolveAndCheckFirViaLightTree(session, files, diagnostics, configuration.perfManager?.let { it::addSourcesStats })
         }
         outputs.runPlatformCheckers(diagnostics)
-        return LuaFrontendPipelineArtifact(AllModulesFrontendOutput(outputs), configuration)
+        return LuaFrontendPipelineArtifact(AllModulesFrontendOutput(outputs), configuration, libraries.all)
     }
 }

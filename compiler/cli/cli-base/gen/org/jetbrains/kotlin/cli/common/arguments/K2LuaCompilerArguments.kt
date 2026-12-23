@@ -14,7 +14,7 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
         value = "-libraries",
         valueDescription = "<path>",
-        description = "Paths to common Kotlin metadata libraries, separated by the system path separator.",
+        description = "Paths to common metadata and Kotlin/Lua libraries, separated by the system path separator.",
     )
     var libraries: String? = null
         set(value) {
@@ -36,7 +36,7 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
         value = "-output",
         valueDescription = "<file>",
-        description = "Write the executable Lua script to this file.",
+        description = "Write a Kotlin/Lua library (.klib) or an executable script (.lua or .luau).",
     )
     var outputFile: String? = null
         set(value) {

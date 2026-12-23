@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_ERROR
 import org.jetbrains.kotlin.cli.pipeline.PerformanceNotifications
 import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.cli.report
-import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaCodegenException
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.generateLuaScript
 import org.jetbrains.kotlin.lua.config.luaTarget
@@ -36,8 +35,7 @@ internal object LuaCodegenPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifac
             return null
         }
         try {
-            val symbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins())
-            val script = generateLuaScript(result.irModuleFragment, symbols, requireNotNull(configuration.luaTarget))
+            val script = generateLuaScript(result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget))
             val directory = Files.createDirectories(output.parentFile.toPath())
             val temporary = Files.createTempFile(directory, ".kotlinc-lua-", ".tmp")
             try {

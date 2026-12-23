@@ -109,8 +109,21 @@ class LuaFrontendTest {
         )
         val exec = project.objects.newInstance<Services>().execOperations
         val metadata = project.files(requireNotNull(System.getProperty("luaCommonMetadata")))
+        val producer = buildProjectWithMPP()
+        producer.repositories.kotlinBuildDeps()
+        producer.repositories.mavenCentralCacheRedirector()
+        val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, metadata)
+        producer.evaluate()
+        producer.file("src/libraryMain/kotlin/Reservations.kt").apply {
+            parentFile.mkdirs()
+            writeText("package reservations\nfun reserved(): Int = 5")
+        }
+        val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        libraryTask.outputFileName.set("reservations.klib")
+        libraryTask.compile()
+        val libraries = project.files(metadata, libraryTask.outputFile)
         val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
-        val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, metadata) }
+        val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, libraries) }
         project.evaluate()
         val shared = sourceSets.getByName("luaMain")
         assertTrue(common in shared.dependsOn)
@@ -154,7 +167,7 @@ class LuaFrontendTest {
             source(
                 leaf.name,
                 """
-                    actual fun reservationCount(): Int = 5
+                    actual fun reservationCount(): Int = reservations.reserved()
                     fun report(n: dynamic) = println(n)
                     fun main() {
                         val s: dynamic = "abcd"

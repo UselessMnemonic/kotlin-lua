@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
     api(project(":compiler:ir.serialization.common"))
+    implementation(project(":compiler:ir.backend.common"))
+    implementation(project(":core:descriptors"))
     implementation(project(":compiler:cli-base"))
     implementation(project(":lua:lua.config"))
 }

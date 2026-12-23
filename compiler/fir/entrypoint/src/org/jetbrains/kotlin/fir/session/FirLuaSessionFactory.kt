@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.fir.session
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.SessionConfiguration
+import org.jetbrains.kotlin.fir.deserialization.FirTypeDeserializer
 import org.jetbrains.kotlin.fir.lua.FirLuaTarget
 import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
 import org.jetbrains.kotlin.fir.scopes.impl.FirEnumEntriesSupport
@@ -25,6 +26,8 @@ sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<FirLuaTarget?>
         override val isFactoryForMetadataCompilation: Boolean
             get() = true
     }
+
+    override fun createFlexibleTypeFactory(session: FirSession): FirTypeDeserializer.FlexibleTypeFactory = LuaFlexibleTypeFactory(session)
 
     override fun createLibraryContext(configuration: CompilerConfiguration): FirLuaTarget? = createContext(configuration)
 

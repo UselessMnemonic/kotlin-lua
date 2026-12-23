@@ -17,7 +17,7 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
     compilerArgument {
         name = "output"
         compilerName = "outputFile"
-        description = "Write the executable Lua script to this file.".asReleaseDependent()
+        description = "Write a Kotlin/Lua library (.klib) or an executable script (.lua or .luau).".asReleaseDependent()
         valueType = StringType.defaultNull
         valueDescription = "<file>".asReleaseDependent()
 
@@ -40,7 +40,7 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
     @OptIn(ExperimentalArgumentApi::class)
     compilerArgument {
         name = "libraries"
-        description = "Paths to common Kotlin metadata libraries, separated by the system path separator.".asReleaseDependent()
+        description = "Paths to common metadata and Kotlin/Lua libraries, separated by the system path separator.".asReleaseDependent()
         valueType = StringType.defaultNull
         valueDescription = "<path>".asReleaseDependent()
         argumentType = SearchPathType.defaultNull

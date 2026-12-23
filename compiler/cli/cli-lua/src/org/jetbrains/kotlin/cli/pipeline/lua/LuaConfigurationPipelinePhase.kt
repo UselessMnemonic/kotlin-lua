@@ -49,7 +49,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         }
         configuration.luaTarget = target
         arguments.outputFile?.let { configuration.outputFile = it }
-        configuration.moduleName = "main"
+        configuration.moduleName = arguments.outputFile?.let { File(it) }?.takeIf { it.extension == "klib" }?.nameWithoutExtension ?: "main"
         configuration.allowKotlinPackage = arguments.allowKotlinPackage
         configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar).orEmpty().filter { it.isNotBlank() }
         val commonSources = arguments.commonSources.toSet()

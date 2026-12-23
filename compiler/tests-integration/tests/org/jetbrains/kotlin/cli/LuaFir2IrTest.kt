@@ -78,6 +78,7 @@ class LuaFir2IrTest {
         }) { output ->
             val result = output.result
             val symbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins())
+            assertTrue(symbols.coroutineContextGetter.isBound)
             val helper = result.irModuleFragment.files.single().declarations.filterIsInstance<IrSimpleFunction>()
                 .single { it.name.asString() == "appendResults" }
             assertNotNull(helper.body)

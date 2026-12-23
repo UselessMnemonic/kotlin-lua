@@ -71,7 +71,7 @@ only when a compatible runtime and linker exist.
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
 Choose `-lua-target luau` or `-lua-target 5.1` explicitly. Pass the common
-standard library metadata with `-libraries`. Separate multiple paths with
+standard library metadata and any Lua KLIBs with `-libraries`. Separate multiple paths with
 the system path separator. The frontend currently requires the default
 light tree parser. Save this example as `Seating.kt` in a scratch directory.
 
@@ -92,7 +92,7 @@ dist/kotlinc/bin/kotlinc-lua -lua-target luau -libraries "$stdlib" -output /tmp/
 luau /tmp/seating.luau
 ```
 
-Each script prints `7`. Supply an explicit `-output` ending in `.lua` or
+Each script prints `7`. For a script, supply an explicit `-output` ending in `.lua` or
 `.luau`. Only `-lua-target` selects the dialect. Frontend errors and
 unsupported constructs leave any existing output untouched. The launcher
 rejects `-Xdump-perf` before the common pipeline can write a report.
@@ -102,14 +102,38 @@ five phases for script compilation.
 
 1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
    through `LuaTarget.fromString` and registers libraries and source roots.
-2. `LuaFrontendPipelinePhase` collects files, loads common metadata and runs
+2. `LuaFrontendPipelinePhase` collects files, loads dependency metadata and runs
    FIR resolution and checkers.
 3. `LuaFir2IrPipelinePhase` converts checked FIR to in-memory IR and
    binds common calls to their actual declarations.
-4. `LuaIrLoweringPipelinePhase` runs shared backend lowerings in place
+4. `LuaIrLoweringPipelinePhase` links reachable library functions and runs shared lowerings
    and validates the resulting module when IR verification is enabled.
 5. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
    the script and replaces the destination after writing a temporary file.
+
+### Separate compilation
+
+An `-output` ending in `.klib` selects `LuaKlibSerializationPipelinePhase`
+after FIR-to-IR. A library needs no entry point. Its filename stem is the
+module name. The shared serializer writes FIR metadata and IR before script
+lowerings remove type aliases. The manifest records `builtins_platform=LUA`.
+The producer still selects a dialect for analysis.
+
+For example, put a top-level function in `Seats.kt` and call it from
+`main` in `Main.kt`. On Unix, using the metadata path above, run
+
+```sh
+dist/kotlinc/bin/kotlinc-lua -lua-target luau -libraries "$stdlib" -output /tmp/seats.klib Seats.kt
+dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -libraries "$stdlib:/tmp/seats.klib" -output /tmp/main.lua Main.kt
+lua5.1 /tmp/main.lua
+```
+
+The consumer resolves declarations from metadata. `LuaIrLinker` matches
+external top-level calls by IR signature and uses `KotlinIrLinker` to load
+reachable bodies, including private callees. Common metadata has no IR.
+The linker reuses FIR symbols for those declarations. Only the consuming
+module supplies the script entry point. Supply all dependencies explicitly.
+This supports the existing script subset and same-version compiler builds.
 
 ### Generated options
 
@@ -135,7 +159,7 @@ compilation into `K2LuaCompilerArguments`. It uses the generated options
 helper for dialect selection and KGP's `K2MultiplatformStructure` for
 fragment names, refinement edges and source membership. Tooling can request
 primitive options without resolving files. The dependency contribution
-passes common metadata paths via `-libraries`. The source contribution
+passes metadata and Lua KLIB paths via `-libraries`. The source contribution
 adds source paths and their fragment assignments.
 
 `KotlinLuaCompilerArgumentsProducerTest` round-trips named main and test
@@ -168,9 +192,10 @@ invokes each task action. It checks an incompatible actual before compiling
 the valid sources and running each script when interpreter paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
-Registration and the common metadata input are internal. Main produces a
-script. Test-to-main friend access, separate compilation, library dependency
-resolution and publication require further work.
+Registration and library inputs are internal. The compile task defaults
+to `main.lua`. The functional test sets `outputFileName` to produce one
+KLIB and passes it to both consumers. Test-to-main friend access, automatic
+dependency resolution and publication require further work.
 
 ### Compiler resolution and Build Tools API
 
@@ -232,11 +257,13 @@ during frontend checking.
 
 ## Initial shared lowering (1B.3)
 
-`LuaBackendContext` carries the compiler configuration, IR built-ins and
-diagnostic reporter for one compilation. The full `CommonBackendContext`
-requires backend symbols and runtime support for features such as shared
-variables and inner classes. Introduce those services as their implementations
-become available.
+`LuaBackendContext` implements Kotlin's `LoweringContext`. Lowering and
+code generation share one `BackendLuaSymbols` instance. It implements
+`PreSerializationKlibSymbols` and resolves runtime declarations on demand
+so the type-alias pass works with common metadata alone. The context uses
+`KlibSharedVariablesManager`. Passes that need shared variable boxes,
+exception helpers or coroutine intrinsics still require the corresponding
+runtime declarations and execution support.
 
 Both dialects run the ordered `ModuleLoweringPass` list in
 `LuaLoweringPhases.kt`. Create each pass per compilation and add a box case
@@ -247,9 +274,8 @@ test checks that `SeatCount` disappears while the parameter and result
 remain `Int` and the call still targets the actual function. The post-pass
 validator honors `-Xverify-ir` and the common checker selection flags.
 
-This is the executable path. Future library compilation must preserve
-aliases in Kotlin metadata before any destructive lowering. The phase
-does not choose numeric semantics or emit Lua.
+Library compilation serializes type aliases before this executable-only
+pass. The CLI tests consume an alias from a KLIB on both dialects.
 
 ## Lua syntax and printing (1B.4a)
 
@@ -345,8 +371,8 @@ first and third native results. Explicit member calls remain ordinary calls.
 `Fir2IrExtensions.convertDynamicSpreadArgument` defaults to the converted
 argument. Lua wraps the operand in an `IrComposite` marked
 `LuaStatementOrigin.DYNAMIC_SPREAD` before FIR-to-IR flattens the argument
-list. This marker is internal to the current executable pipeline. Its
-preservation through KLIB serialization and inlining remains unverified.
+list. The CLI round-trip test verifies this marker across a Lua KLIB
+boundary. Preservation through inlining remains unverified.
 
 A single trailing spread of a call can use Lua's native final argument
 expansion. For mixed spreads, `LuaArgumentBuffer` appends each group in
@@ -380,24 +406,18 @@ through IR verification for both dialects and checks that the lazy
 Applications still use the AST helper. Their inputs contain no runtime
 source and require only common metadata.
 
-### Runtime migration (proposed 1C.7)
+### Runtime migration
 
-1. Serialize Kotlin metadata and IR before executable-only lowerings
-   strip type aliases. Follow the JS module and file serializer pattern
-   using the common `serializeModuleIntoKlib` entry point. Round-trip the
-   Lua spread origin and check symbol signatures across modules.
-2. Define a Lua platform marker. `BuiltInsPlatform` has no Lua entry and
-   `loadLuaKlibs` currently rejects all IR payloads. Keep common metadata
-   readable and reject incompatible platform libraries. Resolve dependency
-   IR through a Lua linker based on `KotlinIrLinker`.
-3. Link a small Kotlin function from both CLI and KMP before migrating
-   `appendResults`. Its Kotlin vararg is an `Array<out dynamic>`. Lower
-   array size and zero-based reads, native indexed writes and vararg
-   packing with explicit counts, including trailing nils. Packing must
-   work independently of the helper to avoid recursion.
-4. Generate calls to the linked symbol and retire the AST implementation
-   once the same mixed-spread tests pass on both interpreters. Keep
-   native result selection and expansion in the compiler.
+The runtime source now serializes to a Lua KLIB in the CLI test. Executing
+`appendResults` still requires independent vararg packing. Its Kotlin vararg
+is an `Array<out dynamic>`. Lower
+array size and zero-based reads, native indexed writes and vararg
+packing with explicit counts, including trailing nils. Packing must
+work independently of the helper to avoid recursion.
+
+Generate calls to the linked symbol and retire the AST implementation
+once the same mixed-spread tests pass on both interpreters. Keep
+native result selection and expansion in the compiler.
 
 ### Script layout
 
@@ -456,7 +476,7 @@ Gradle type.
 | `core/compiler.common.lua` | Supply common imports through `LuaDefaultImportsProvider`. No Lua-specific imports are added yet. |
 | `compiler/fir/fir-lua` | Expose the session dialect through `FirSession.luaTarget`. The session factory stays in the shared FIR entrypoint. |
 | `compiler/fir/checkers/checkers.lua` | Define and register Lua diagnostics and checkers. |
-| `compiler/ir/serialization.lua` | Load common metadata with `loadLuaKlibs`. Lua KLIB writing and linking remain future work. |
+| `compiler/ir/serialization.lua` | Load common metadata with `loadLuaKlibs`. Serialize Lua KLIBs and link dependency IR. |
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Lower actualized IR and verify it. Future dialect-specific transformations follow shared lowering and precede AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
@@ -470,14 +490,13 @@ numbers, equality, object layout and imports before reuse.
 
 ## Proposed compatibility boundary
 
-Investigate a shared Lua KLIB containing Kotlin metadata and pre-dialect IR.
-Reuse `IrModuleSerializer` and `KotlinIrLinker` infrastructure where possible.
+Lua KLIBs currently contain shared metadata and pre-dialect IR.
 Late dialect selection is viable only if resolution, signatures, inline bodies,
 intrinsics and serialized IR retain equivalent meaning. An inline function can
 use a dialect-specific intrinsic even when its public signature mentions
 only Kotlin types.
 
-Before enabling cross-dialect consumption, specify manifest requirements,
+Before accepting dialect-specific libraries, specify manifest requirements,
 built-ins identity and `KlibPlatformChecker` rules. Check transitive requirements
 before linking. Reject incompatible libraries or produce specialized variants
 when a common representation loses information. Prove this with one neutral
@@ -520,7 +539,7 @@ requirements such as the module loading mechanism.
    adds pre-test and post-test loops, labeled jumps and integer counters.
    1C.3–1C.5 cover calls, dynamic access and multiple results. 1C.6
    establishes runtime declarations and symbol lookup.
-6. **1C.7 – library compilation.** Introduce KLIB writing,
+6. **1C.7 – library compilation.** Exercise KLIB writing,
    metadata and dependency IR linking before dynamic iteration (1C.8).
    For each enabled dialect, run a standalone source and a
    KMP project containing `commonMain`, Lua sources and an expect/actual pair.

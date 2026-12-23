@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":compiler:fir:entrypoint"))
     implementation(project(":compiler:ir.backend.common"))
     implementation(project(":compiler:ir.serialization.lua"))
+    implementation(project(":kotlin-util-klib-metadata"))
     implementation(project(":lua:lua.config"))
     implementation(project(":core:descriptors"))
 
