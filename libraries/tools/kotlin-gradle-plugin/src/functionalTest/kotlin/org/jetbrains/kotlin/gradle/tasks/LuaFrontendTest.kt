@@ -171,6 +171,10 @@ class LuaFrontendTest {
                     fun report(n: dynamic) = println(n)
                     fun main() {
                         val s: dynamic = "abcd"
+                        for ((a, b) in s.gmatch(s, "(%a)(%a)")) {
+                            report(a)
+                            report(b)
+                        }
                         report(seatsLeft(12))
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
@@ -186,7 +190,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, script.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("7", "bc", "2:3:9"), stdout.toString().trim().lines())
+                assertEquals(listOf("a", "b", "c", "d", "7", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }

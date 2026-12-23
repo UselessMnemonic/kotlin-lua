@@ -145,6 +145,18 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         // Match its symbol so explicit calls on a user variable remain ordinary calls.
         private fun MutableList<LuaStatement>.destructure(source: IrVariable, statements: List<IrStatement>, start: Int): Int {
             val names = mutableListOf<LuaName>()
+            val next = componentNames(source, statements, start, names)
+            for (name in names) add(LuaLocalVariable(name, LuaNilLiteral))
+            consumeResults(source.initializer ?: unsupported("missing destructuring initializer")) {
+                add(LuaMultipleAssignment(names, it))
+                null
+            }
+            return next
+        }
+
+        private fun componentNames(
+            source: IrVariable, statements: List<IrStatement>, start: Int, names: MutableList<LuaName>,
+        ): Int {
             var next = start
             while (next < statements.size) {
                 val variable = statements[next] as? IrVariable
@@ -160,12 +172,25 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 next++
             }
             if (names.isEmpty()) names += freshName()
-            for (name in names) add(LuaLocalVariable(name, LuaNilLiteral))
-            consumeResults(source.initializer ?: unsupported("missing destructuring initializer")) {
-                add(LuaMultipleAssignment(names, it))
+            return next
+        }
+
+        private fun MutableList<LuaStatement>.dynamicFor(loop: IrWhileLoop, source: IrExpression) {
+            val statements = loop.body.asBodyStatements()
+            val element = statements.firstOrNull() as? IrVariable ?: unsupported("dynamic loop binding")
+            val names = mutableListOf<LuaName>()
+            val start = if (element.name == SpecialNames.DESTRUCT) {
+                componentNames(element, statements, 1, names)
+            } else {
+                names += declare(element.symbol)
+                1
+            }
+            val body = statements.drop(start)
+            val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
+            consumeResults(source) { iterator ->
+                loops.translateGenericFor(loop, this, names, iterator) { block(userStatements) }
                 null
             }
-            return next
         }
 
         // Pass the result consumer down to the selected branch before Lua adjusts its arity.
@@ -201,6 +226,11 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> {
+                    val source = statement.dynamicLoopSource()
+                    if (source != null) {
+                        val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("dynamic loop header")
+                        return dynamicFor(loop, source)
+                    }
                     val nested = block(statement.statements)
                     if (nested.returnStatement != null) unsupported("nested return")
                     addAll(nested.statements)
@@ -237,7 +267,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                 val body = if (consume != null) {
                     mutableListOf<LuaStatement>().consumeResults(result, consume)
                 } else if (destination == null || result is IrBreakContinue) {
-                    block(if (result is IrContainerExpression) result.statements else listOf(result))
+                    block(result.asBodyStatements())
                 } else {
                     val output = mutableListOf<LuaStatement>()
                     val expression = output.expression(result)
