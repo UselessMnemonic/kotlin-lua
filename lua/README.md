@@ -378,8 +378,8 @@ A single trailing spread of a call can use Lua's native final argument
 expansion. For mixed spreads, `LuaArgumentBuffer` appends each group in
 written order and uses `select("#", ...)` and an explicit `unpack` bound
 to preserve zero results and trailing nils. The buffer is private to that
-call. Statically typed array spreads, typed varargs, dynamic writes,
-arithmetic and iteration remain outside this increment.
+call. Statically typed array spreads, typed varargs and dynamic arithmetic
+remain outside this subset.
 
 ### Dynamic iteration (1C.8)
 
@@ -437,6 +437,20 @@ requires Kotlin exception identity (KL-038) and ordered validation at each
 `step` call. Stored progressions, arbitrary iterables and array traversal
 still require separate lowering.
 
+### Dynamic writes (1C.10)
+
+Simple assignments such as `obj.name = value`, `obj.child.end = false`
+and `obj[key] = value` use the same native keys as reads (KL-031).
+The backend saves the receiver and computed key before evaluating the
+right-hand side. It emits a single indexed assignment without reading the
+destination. Lua applies `__newindex` normally. A dynamic call supplies one
+value (KL-016). A literal `null` writes `nil`, deleting an ordinary table entry.
+
+The CLI and KMP tests supply tables from a Lua harness in the same chunk
+as the generated functions. This exercises native mutation without defining
+a Kotlin table constructor or export convention. Compound assignments
+and typed Kotlin array writes remain separate work.
+
 ### Intrinsics and runtime helpers (1C.6)
 
 The CLI and KMP share a code generation phase that creates
@@ -466,10 +480,10 @@ source and require only common metadata.
 
 The runtime source now serializes to a Lua KLIB in the CLI test. Executing
 `appendResults` still requires independent vararg packing. Its Kotlin vararg
-is an `Array<out dynamic>`. Lower
-array size and zero-based reads, native indexed writes and vararg
-packing with explicit counts, including trailing nils. Packing must
-work independently of the helper to avoid recursion.
+is an `Array<out dynamic>`. The backend can emit the native buffer write.
+It still needs array size, zero-based reads and vararg packing with an
+explicit count that includes trailing nils. Packing must work independently
+of the helper to avoid recursion.
 
 Generate calls to the linked symbol and retire the AST implementation
 once the same mixed-spread tests pass on both interpreters. Keep
@@ -605,7 +619,9 @@ requirements such as the module loading mechanism.
    stored iterators, positional results and structured jumps on both dialects.
 8. **1C.9 – direct Int ranges.** Check numeric loop bounds, empty ranges,
    side effects, labeled jumps and extreme endpoints across both dialects.
-9. **Library and publication coverage.** Round-trip a local Maven publication
+9. **1C.10 – dynamic writes.** Check native keys, evaluation order and
+   assignment metamethods, including writes from linked Kotlin code.
+10. **Library and publication coverage.** Round-trip a local Maven publication
    with Gradle module metadata and verify transitive selection, incremental
    invalidation, compiler version compatibility and dialect matching.
 
