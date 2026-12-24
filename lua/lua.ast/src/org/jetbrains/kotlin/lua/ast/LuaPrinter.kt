@@ -12,6 +12,17 @@ class LuaPrinter(private val target: LuaTarget) {
 
     fun print(block: LuaBlock): String = buildString { appendBlock(block, "") }
 
+    private fun StringBuilder.appendFunctionBody(parameters: List<LuaName>, isVararg: Boolean, body: LuaBlock, indent: String) {
+        parameters.joinTo(this, prefix = "(") { it.identifier }
+        if (isVararg) {
+            if (parameters.isNotEmpty()) append(", ")
+            append("...")
+        }
+        append(")\n")
+        appendBlock(body, "$indent    ")
+        append(indent).append("end")
+    }
+
     private fun StringBuilder.appendBlock(block: LuaBlock, indent: String) {
         for (statement in block.statements) {
             append(indent)
@@ -19,14 +30,12 @@ class LuaPrinter(private val target: LuaTarget) {
                 is LuaLocalFunction -> {
                     if (!statement.forwardDeclared) append("local ")
                     append("function ").append(statement.name.identifier)
-                    statement.parameters.joinTo(this, prefix = "(") { it.identifier }
-                    if (statement.isVararg) {
-                        if (statement.parameters.isNotEmpty()) append(", ")
-                        append("...")
-                    }
-                    append(")\n")
-                    appendBlock(statement.body, "$indent    ")
-                    append(indent).append("end")
+                    appendFunctionBody(statement.parameters, statement.isVararg, statement.body, indent)
+                }
+                is LuaFunctionAssignment -> {
+                    appendExpression(statement.target)
+                    append(" = function")
+                    appendFunctionBody(statement.parameters, statement.isVararg, statement.body, indent)
                 }
                 is LuaLocalVariable -> {
                     append("local ").append(statement.name.identifier).append(" = ")
@@ -132,7 +141,9 @@ class LuaPrinter(private val target: LuaTarget) {
                 append(']')
             }
             is LuaCall -> {
-                append(expression.callee.identifier).append('(')
+                append(expression.callee.identifier)
+                expression.method?.let { append(':').append(it.identifier) }
+                append('(')
                 expression.arguments.forEachIndexed { index, argument ->
                     if (index > 0) append(", ")
                     appendExpression(argument)

@@ -13,6 +13,24 @@ import kotlin.test.assertFailsWith
 
 class LuaPrinterTest {
     @Test
+    fun printsSharedMethodAndReceiverCall() {
+        val receiver = LuaName("self")
+        val key = LuaStringLiteral("read".encodeToByteArray())
+        val body = LuaBlock(emptyList(), LuaReturn(LuaIndex(receiver, LuaStringLiteral("value".encodeToByteArray()))))
+        val method = LuaFunctionAssignment(LuaIndex(LuaName("mt"), key), listOf(receiver), body)
+        val call = LuaCall(LuaName("item"), emptyList(), LuaName("read"))
+        val expected = """
+            mt["read"] = function(self)
+                return self["value"]
+            end
+            return item:read()
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target).print(LuaBlock(listOf(method), LuaReturn(call))))
+        }
+    }
+
+    @Test
     fun definesForwardDeclaredFunctionWithoutShadowing() {
         val name = LuaName("f")
         val declaration = LuaLocalVariable(name, LuaNilLiteral)
