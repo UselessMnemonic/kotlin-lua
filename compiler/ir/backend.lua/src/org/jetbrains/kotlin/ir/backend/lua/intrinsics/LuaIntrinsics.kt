@@ -8,12 +8,15 @@ package org.jetbrains.kotlin.ir.backend.lua.intrinsics
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
-internal class LuaIntrinsics(private val symbols: BackendLuaSymbols) {
+internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val classes: Set<IrClassSymbol>) {
     fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
         if (symbol in symbols.printlnSymbols) LuaBuiltIns.print else null
 
@@ -30,8 +33,12 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols) {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
         return when (symbol) {
-            symbols.builtIns.eqeqSymbol -> {
-                if (!call.arguments.all { it?.type?.isInt() == true }) return null
+            symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
+                // Emitted classes are final and cannot yet override Any.equals.
+                if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
+                val nullCheck = call.arguments.any { it is IrConst && it.value == null }
+                val intEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.isInt() == true }
+                if (!nullCheck && !intEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
             symbols.builtIns.booleanNotSymbol -> LuaUnaryOperation(LuaUnaryOperator.NOT, arguments.single())

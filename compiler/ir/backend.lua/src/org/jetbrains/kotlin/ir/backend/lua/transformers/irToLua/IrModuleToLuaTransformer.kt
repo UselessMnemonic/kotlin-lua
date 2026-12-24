@@ -10,18 +10,15 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
-import org.jetbrains.kotlin.ir.types.IrDynamicType
-import org.jetbrains.kotlin.ir.types.IrType
-import org.jetbrains.kotlin.ir.types.isBoolean
-import org.jetbrains.kotlin.ir.types.isInt
-import org.jetbrains.kotlin.ir.types.isString
-import org.jetbrains.kotlin.ir.types.isUnit
+import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -35,12 +32,14 @@ fun generateLuaScript(
     symbols: BackendLuaSymbols,
     target: LuaTarget,
 ): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(LuaIntrinsics(symbols)).translate(module, dependencies))
+    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols).translate(module, dependencies))
 
 private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
+private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
+    private val classes = LuaClassGenerator()
+    private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -50,19 +49,34 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
     fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
         val sourceFunctions = module.files.flatMap { file ->
-            file.declarations.map { it as? IrSimpleFunction ?: unsupported("declaration in ${file.fileEntry.name}") }
+            file.declarations.mapNotNull {
+                when (it) {
+                    is IrSimpleFunction -> it
+                    is IrClass -> {
+                        classes.declare(it)
+                        null
+                    }
+                    else -> unsupported("declaration in ${file.fileEntry.name}")
+                }
+            }
         }
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
         val functions = sourceFunctions + dependencies.flatMap { dependency ->
-            dependency.files.flatMap { it.declarations.filterIsInstance<IrSimpleFunction>() }
+            dependency.files.flatMap { file ->
+                file.declarations.filterIsInstance<IrClass>().forEach(classes::declare)
+                file.declarations.filterIsInstance<IrSimpleFunction>()
+            }
         }
         // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
         if (functions.size > MAX_LOCALS) {
             throw LuaCodegenException("Kotlin/Lua supports at most $MAX_LOCALS top-level functions including main, found ${functions.size}")
         }
+        if (functions.size + classes.localCount > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
+        statements += classes.declarations
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
         for (function in functions) emit(function)
+        statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         return LuaBlock(runtime.declarations + statements)
     }
@@ -76,27 +90,35 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             if (forwardDeclared.add(symbol)) statements += LuaLocalVariable(names.getValue(symbol), LuaNilLiteral)
             return
         }
-        if (function.isSuspend || function.typeParameters.isNotEmpty() || (!function.returnType.isUnit() && !function.returnType.isSupported())) {
-            unsupported("function signature of ${function.name}")
-        }
-        val body = FunctionBody(function)
-        val parameters = function.parameters.map { parameter ->
-            if (parameter.kind != IrParameterKind.Regular || !parameter.type.isSupported() || parameter.defaultValue != null) {
-                unsupported("parameter of ${function.name}")
-            }
-            body.declare(parameter.symbol)
-        }
-        val block = body.translate()
+        val [parameters, block] = translateFunction(function, null)
         statements += LuaLocalFunction(names.getValue(symbol), parameters, block, forwardDeclared = symbol in forwardDeclared)
         visiting.remove(symbol)
         emitted.add(symbol)
     }
 
-    private fun IrType.isSupported(): Boolean = isInt() || isBoolean() || isString() || this is IrDynamicType
+    private fun translateFunction(function: IrFunction, mt: LuaName?): Pair<List<LuaName>, LuaBlock> {
+        if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.isNotEmpty() ||
+            (!function.returnType.isUnit() && !function.returnType.isSupported())
+        ) unsupported("function signature of ${function.name}")
+        val body = FunctionBody(function)
+        val parameters = function.parameters.map { parameter ->
+            if ((parameter.kind != IrParameterKind.Regular && parameter.kind != IrParameterKind.DispatchReceiver) ||
+                !parameter.type.isSupported() || parameter.defaultValue != null
+            ) unsupported("parameter of ${function.name}")
+            body.declare(parameter.symbol)
+        }
+        return parameters to body.translate(mt)
+    }
 
-    private inner class FunctionBody(private val function: IrSimpleFunction) {
+    private fun IrType.isSupported(): Boolean {
+        if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
+        val type = makeNotNull()
+        return type.isInt() || type.isBoolean() || type.isString()
+    }
+
+    private inner class FunctionBody(private val function: IrFunction) {
         // At the chunk limit, keep the helper in the consuming function's scope.
-        private val localRuntime = if (names.size == MAX_LOCALS) LuaRuntime() else null
+        private val localRuntime = if (names.size + classes.localCount == MAX_LOCALS) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
@@ -105,9 +127,14 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
 
         fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
 
-        fun translate(): LuaBlock {
+        fun translate(mt: LuaName?): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
-            val translated = block(body.statements)
+            val translated = if (function is IrConstructor) {
+                val self = declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
+                val allocate = LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, requireNotNull(mt)))
+                val init = block(body.statements)
+                LuaBlock(listOf(LuaLocalVariable(self, allocate)) + init.statements, LuaReturn(self))
+            } else block(body.statements)
             val declarations = localRuntime?.declarations ?: return translated
             return translated.copy(statements = declarations + translated.statements)
         }
@@ -250,6 +277,15 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
                     add(LuaLocalVariable(declare(statement.symbol), initial))
                 }
+                is IrDelegatingConstructorCall -> {
+                    if (!statement.symbol.owner.constructedClass.symbol.defaultType.isAny()) unsupported("constructor delegation")
+                }
+                is IrInstanceInitializerCall -> initialize(statement.classSymbol.owner)
+                is IrConstructorCall -> add(LuaCallStatement(construct(statement)))
+                is IrSetField -> {
+                    val receiver = receiver(statement.receiver)
+                    add(LuaIndexAssignment(LuaIndex(receiver, classes.field(statement.symbol)), expression(statement.value)))
+                }
                 is IrSetValue -> add(LuaAssignment(locals.getValue(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
                     if (statement.operator != IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) unsupported("type operator ${statement.operator}")
@@ -281,7 +317,17 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
                     else -> unsupported("dynamic statement ${statement.operator}")
                 }
                 is IrCall -> {
-                    val invocation = if (statement.symbol in names) {
+                    val key = classes.directField(statement.symbol)
+                    if (key != null) {
+                        val receiver = receiver(statement.dispatchReceiver)
+                        if (statement.arguments.size == 2) {
+                            add(LuaIndexAssignment(LuaIndex(receiver, key), expression(requireNotNull(statement.arguments[1]))))
+                        }
+                        return
+                    }
+                    val invocation = if (classes.method(statement.symbol) != null) {
+                        methodCall(statement)
+                    } else if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
@@ -360,6 +406,8 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
                 is IrConst -> constant(value)
+                is IrConstructorCall -> construct(value)
+                is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
                 is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
@@ -375,9 +423,45 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
+            if (classes.method(call.symbol) != null) return methodCall(call)
             val name = names[call.symbol]
             if (name != null) return functionCall(call, name)
             return intrinsics.translate(call, arguments(call.arguments)) ?: unsupported("call to ${call.symbol.owner.name}")
+        }
+
+        // As in InitializersLowering, splice field initializers and init blocks in declaration order.
+        private fun MutableList<LuaStatement>.initialize(klass: IrClass) {
+            val self = locals.getValue(requireNotNull(klass.thisReceiver).symbol)
+            for (member in klass.declarations) {
+                when (member) {
+                    is IrProperty -> {
+                        val field = member.backingField ?: continue
+                        val initializer = field.initializer ?: continue
+                        add(LuaIndexAssignment(LuaIndex(self, classes.field(field.symbol)), expression(initializer.expression)))
+                    }
+                    is IrAnonymousInitializer -> addAll(block(member.body.statements).statements)
+                    else -> Unit
+                }
+            }
+        }
+
+        private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaCall =
+            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments))
+
+        private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
+            val result = expression(value ?: unsupported("missing receiver"))
+            return if (result is LuaName && value.isPure(anyVariable = false)) result else temporary(result)
+        }
+
+        private fun MutableList<LuaStatement>.methodCall(call: IrCall): LuaCall {
+            val self = receiver(call.dispatchReceiver)
+            val method = requireNotNull(classes.method(call.symbol))
+            val args = call.arguments.drop(1)
+            if (method.name != null) return LuaCall(self, arguments(args), method.name)
+            // Private keys and Lua keywords cannot appear after a colon.
+            val callee = temporary(LuaIndex(self, method.key))
+            return LuaCall(callee, listOf(self) + arguments(args))
         }
 
         private fun MutableList<LuaStatement>.functionCall(call: IrCall, name: LuaName): LuaCall {
@@ -462,6 +546,7 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
     }
 
     private fun constant(value: IrConst): LuaExpression = when (val literal = value.value) {
+        null -> LuaNilLiteral
         is Boolean -> LuaBooleanLiteral(literal)
         is String -> {
             if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
@@ -473,6 +558,6 @@ private class IrModuleToLuaTransformer(private val intrinsics: LuaIntrinsics) {
         }
         else -> unsupported("constant")
     }
-
-    private fun unsupported(feature: String): Nothing = throw LuaCodegenException("Unsupported Kotlin/Lua $feature")
 }
+
+internal fun unsupported(feature: String): Nothing = throw LuaCodegenException("Unsupported Kotlin/Lua $feature")

@@ -17,12 +17,19 @@ import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.IdSignature
+import org.jetbrains.kotlin.ir.util.SimpleTypeRemapper
+import org.jetbrains.kotlin.ir.util.SymbolRemapper
 import org.jetbrains.kotlin.ir.util.SymbolTable
+import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.toIdSignature
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -74,21 +81,69 @@ class LuaIrLinker(
         }
         // Common metadata provides FIR declarations but no serialized built-in bodies.
         deserializeIrModuleHeader(DefaultBuiltIns.Instance.builtInsModule, libraries.first { it.ir == null })
+        // FIR creates external stubs for library classes. Queue their top-level declarations
+        // before resolving individual constructors, accessors and methods by signature.
+        val classes = mutableMapOf<IrClassSymbol, IrClassSymbol>()
+        module.remapTypes(SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+            override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
+                if (symbol.owner.parent !is IrExternalPackageFragment) return symbol
+                return classes.getOrPut(symbol) {
+                    getSymbolAndPutIntoQueue(signature(symbol.owner), TopLevelSymbolKind.CLASS_SYMBOL) as? IrClassSymbol ?: symbol
+                }
+            }
+        }))
+        val members = mutableListOf<IrFunctionAccessExpression>()
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitFunctionAccess(expression: IrFunctionAccessExpression) {
+                val owner = expression.symbol.owner.parent
+                if (owner is IrClass && classes[owner.symbol]?.let { it != owner.symbol } == true) {
+                    members += expression
+                }
+                expression.acceptChildrenVoid(this)
+            }
 
             override fun visitCall(expression: IrCall) {
                 val target = expression.symbol.owner
                 if (target.parent is IrExternalPackageFragment) {
                     val symbol = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.FUNCTION_SYMBOL)
                     if (symbol is IrSimpleFunctionSymbol) expression.symbol = symbol
+                    expression.acceptChildrenVoid(this)
+                    return
                 }
-                expression.acceptChildrenVoid(this)
+                visitFunctionAccess(expression)
             }
         })
         deserializeAllReachableTopLevels()
+        bindClassMembers(classes, members)
         postProcess(builtIns, inOrAfterLinkageStep = true)
         return dependencies
+    }
+
+    private fun bindClassMembers(classes: Map<IrClassSymbol, IrClassSymbol>, members: List<IrFunctionAccessExpression>) {
+        val functions = mutableMapOf<IdSignature, IrFunction>()
+        for ([stub, linked] in classes) {
+            if (stub == linked) continue
+            for (declaration in linked.owner.declarations) {
+                when (declaration) {
+                    is IrFunction -> functions[signature(declaration)] = declaration
+                    is IrProperty -> {
+                        declaration.getter?.let { functions[signature(it)] = it }
+                        declaration.setter?.let { functions[signature(it)] = it }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        for (call in members) {
+            val target = functions[signature(call.symbol.owner)] ?: continue
+            when (call) {
+                is IrConstructorCall -> call.symbol = (target as IrConstructor).symbol
+                is IrCall -> call.symbol = (target as IrSimpleFunction).symbol
+                else -> Unit
+            }
+        }
     }
 
     // Like the metadata module in JKlibIrLinker, reuse symbols from the compilation's
@@ -110,6 +165,9 @@ class LuaIrLinker(
             val type = finder.findClass(ClassId(pkg, name))
             if (type != null) {
                 symbols[signature(type.owner)] = type
+                for (constructor in type.constructors) {
+                    symbols[signature(constructor.owner)] = constructor
+                }
                 for (function in type.functions) {
                     symbols[signature(function.owner)] = function
                 }

@@ -1,0 +1,8 @@
+class Token(val id: Int)
+
+fun box(): String {
+    val first = Token(1)
+    val alias = first
+    val second = Token(1)
+    return if (alias === first && first !== second && first != second) "OK" else "FAIL"
+}

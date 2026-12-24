@@ -123,6 +123,9 @@ class LuaFrontendTest {
             parentFile.mkdirs()
             writeText("""
                 package reservations
+                class Reservation(val count: Int) {
+                    fun remaining(capacity: Int) = capacity - count
+                }
                 fun reserved(): Int = 5
                 fun record(t: dynamic, n: Int) {
                     t[0] = n
@@ -192,6 +195,7 @@ class LuaFrontendTest {
                             report(b)
                         }
                         report(seatsLeft(12))
+                        report(reservations.Reservation(reservationCount()).remaining(15))
                         report(total(6))
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
@@ -212,7 +216,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("a", "b", "c", "d", "7", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
+                assertEquals(listOf("a", "b", "c", "d", "7", "10", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }

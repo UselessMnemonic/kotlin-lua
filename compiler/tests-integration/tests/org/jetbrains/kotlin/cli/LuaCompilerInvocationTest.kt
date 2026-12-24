@@ -325,6 +325,124 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsUnsupportedClassLayouts(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt")
+        val script = directory.resolve("main.lua")
+        for ([declaration, diagnostic] in listOf(
+            "class C(val __index: Int)" to "conflicting member C.__index",
+            "class C { val x get() = 1; fun getX() = 2 }" to "conflicting member C.getX",
+            "open class C" to "class C",
+            "class C() { constructor(n: Int) : this() }" to "secondary constructor",
+        )) {
+            source.writeText("$declaration\nfun main() {}")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "unsupported Kotlin/Lua $diagnostic", "-lua-target", "5.1",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            assertTrue(!script.exists())
+        }
+    }
+
+    @Test
+    fun linksClassMembersAcrossDialects(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val source = directory.resolve("Meter.kt").apply {
+            writeText("""
+                package library
+                class Meter(start: Int) {
+                    var value = start
+                        set(n) { field = n + 1 }
+                    val doubled get() = value + value
+                    fun read() = doubled
+                }
+            """.trimIndent())
+        }
+        val library = directory.resolve("meter.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                import library.Meter
+                fun advance(meter: Meter): Meter {
+                    meter.value++
+                    return meter
+                }
+                fun main() {
+                    val meter = Meter(5)
+                    println(meter.value)
+                    println(advance(meter).read())
+                    println(meter.doubled)
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description,
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-Xverify-ir=error", "-output", script.path, main.path,
+            )
+            checkScript(target, script, listOf("5", "14", "14"))
+        }
+    }
+
+    @Test
+    fun classLayout(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                class Person(var age: Int?) {
+                    fun hasAge() = age != null
+                    val isKnown get() = hasAge()
+                    var count = 0
+                        set(n) { field = n + 1 }
+                }
+                fun inspect(check: dynamic) {
+                    val a = Person(1)
+                    val b = Person(null)
+                    check(a, b)
+                    a.age = null
+                    b.age = 2
+                    check(b, a)
+                }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            val inspect = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val runner = directory.resolve("$target-run.lua")
+            runner.writeText(code + """
+                $inspect(function(a, b)
+                    local Person = getmetatable(a)
+                    assert(rawequal(Person, getmetatable(b)))
+                    assert(rawequal(a.__index, b.__index) and not rawequal(a.__index, Person))
+                    assert(rawequal(a.hasAge, b.hasAge))
+                    assert(not pcall(setmetatable, a, {}))
+                    assert(not pcall(function() a() end))
+                    Person.age = 99
+                    assert(a:hasAge() and not b:hasAge() and rawget(b, "age") == nil)
+                    assert(rawequal(getmetatable(Person(3)), Person))
+                    assert(a:isKnown() and not b:isKnown())
+                    a:setCount(1)
+                    a:setCount(a:getCount())
+                    assert(a:getCount() == 3 and rawget(a, "count") == nil)
+                    print(a.age)
+                end)
+            """.trimIndent())
+            checkScript(target, runner, listOf("1", "2"))
+        }
+    }
+
+    @Test
     fun dynamicWrites(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
