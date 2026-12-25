@@ -12,6 +12,7 @@ internal object LuaBuiltIns {
     val type = LuaName("type")
     val getmetatable = LuaName("getmetatable")
     val rawget = LuaName("rawget")
+    val rawset = LuaName("rawset")
     val print = LuaName("print")
     val error = LuaName("error")
     val pcall = LuaName("pcall")

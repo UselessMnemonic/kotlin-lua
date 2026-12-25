@@ -19,6 +19,8 @@ import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.getPropertyGetter
+import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -75,6 +77,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                     parameters[2].varargElementType is IrDynamicType && it.owner.returnType.isInt()
         }
     }
+
+    // Match the generic Array members used by K/JS PrimitiveContainerMemberCallTransformer.
+    val arraySize: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getPropertyGetter("size")) }
+    val arrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("get")) }
+    val arraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("set")) }
 
     val intMinus: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single {

@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
@@ -45,6 +46,7 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
+    private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -74,7 +76,10 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         for (function in functions) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        return LuaBlock(runtime.declarations + statements)
+        val arrayDeclarations = arrays.declarations()
+        val locals = functions.size + classes.localCount + runtime.declarations.size + arrayDeclarations.count { it is LuaLocalVariable }
+        if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
+        return LuaBlock(arrayDeclarations + runtime.declarations + statements)
     }
 
     // Local functions must be declared before any caller that captures them.
@@ -110,7 +115,7 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull == symbols.builtIns.arrayClass || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
@@ -337,6 +342,14 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
                 }
                 is IrCall -> {
                     when (statement.symbol) {
+                        symbols.arraySet, symbols.arrayGet -> {
+                            arrayAccess(statement)
+                            return
+                        }
+                        symbols.builtIns.arrayOf, symbols.builtIns.arrayOfNulls, symbols.arraySize -> {
+                            call(statement)
+                            return
+                        }
                         symbols.builtIns.checkNotNullSymbol -> {
                             checkNotNullCall(statement)
                             return
@@ -479,6 +492,49 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             }
         }
 
+        private fun MutableList<LuaStatement>.arrayOfElements(call: IrCall): LuaName {
+            val argument = call.arguments.single()
+            val elements = when (argument) {
+                null -> emptyList()
+                is IrVararg -> argument.elements
+                else -> unsupported("arrayOf argument")
+            }
+            val array = temporary(LuaEmptyTable)
+            for ([index, element] in elements.withIndex()) {
+                if (element !is IrExpression) unsupported("array spread")
+                if (!element.isNullConst()) {
+                    val slot = LuaIndex(array, LuaIntegerLiteral(index + 1L))
+                    add(LuaIndexAssignment(slot, expression(element)))
+                }
+            }
+            addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong())))
+            return array
+        }
+
+        private fun MutableList<LuaStatement>.arrayOfNullsCall(call: IrCall): LuaName {
+            val size = receiver(call.arguments.single())
+            failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
+            val array = temporary(LuaEmptyTable)
+            addAll(arrays.initialize(array, size))
+            return array
+        }
+
+        private fun MutableList<LuaStatement>.arrayAccess(call: IrCall): LuaIndex {
+            // A set call evaluates its value before checking the index, even on failure.
+            val array = receiver(call.dispatchReceiver)
+            val index = receiver(call.arguments[1])
+            val value = if (call.symbol == symbols.arraySet) receiver(call.arguments[2]) else null
+            val outside = LuaBinaryOperation(
+                LuaBinaryOperator.OR,
+                LuaBinaryOperation(LuaBinaryOperator.LT, index, LuaIntegerLiteral(0)),
+                LuaBinaryOperation(LuaBinaryOperator.GE, index, arrays.length(array)),
+            )
+            failIf(outside, LuaExceptionClass.INDEX_OUT_OF_BOUNDS)
+            val slot = LuaIndex(array, LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1)))
+            if (value != null) add(LuaIndexAssignment(slot, value))
+            return slot
+        }
+
         private fun MutableList<LuaStatement>.checkNotNullCall(call: IrCall): LuaName {
             val value = receiver(call.arguments.single())
             failIf(LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), LuaExceptionClass.NULL_POINTER)
@@ -529,7 +585,13 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
-            if (call.symbol == symbols.builtIns.checkNotNullSymbol) return checkNotNullCall(call)
+            when (call.symbol) {
+                symbols.builtIns.arrayOf -> return arrayOfElements(call)
+                symbols.builtIns.arrayOfNulls -> return arrayOfNullsCall(call)
+                symbols.arraySize -> return arrays.length(receiver(call.dispatchReceiver))
+                symbols.arrayGet -> return arrayAccess(call)
+                symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
+            }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
             classes.method(call)?.let { return methodCall(call, it) }
             val name = names[call.symbol]

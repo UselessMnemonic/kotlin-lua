@@ -37,6 +37,9 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
             symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
                 // Emitted classes cannot yet override Any.equals.
                 if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
+                if (call.arguments.all { it?.type?.classOrNull == symbols.builtIns.arrayClass }) {
+                    return LuaCall(LuaBuiltIns.rawequal, arguments)
+                }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
                 val intEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.makeNotNull()?.isInt() == true }
                 if (!nullCheck && !intEquality) return null

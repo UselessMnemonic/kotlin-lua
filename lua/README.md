@@ -448,8 +448,8 @@ value (KL-016). A literal `null` writes `nil`, deleting an ordinary table entry.
 
 The CLI and KMP tests supply tables from a Lua harness in the same chunk
 as the generated functions. This exercises native mutation without defining
-a Kotlin table constructor or export convention. Compound assignments
-and typed Kotlin array writes remain separate work.
+a Kotlin table constructor or export convention. Compound dynamic assignments
+remain separate work.
 
 ### Protected calls and error identity (KL-038)
 
@@ -502,7 +502,7 @@ source and require only common metadata.
 The runtime source now serializes to a Lua KLIB in the CLI test. Executing
 `appendResults` still requires independent vararg packing. Its Kotlin vararg
 is an `Array<out dynamic>`. The backend can emit the native buffer write.
-It still needs array size, zero-based reads and vararg packing with an
+It still needs vararg packing with an
 explicit count that includes trailing nils. Packing must work independently
 of the helper to avoid recursion.
 
@@ -643,6 +643,20 @@ nil and preserves false. The one-argument standard library `require` and
 respectively. Recognition uses compiler symbols. Lazy message overloads
 still need function value support.
 
+### Generic arrays (1C.16)
+
+Generic Kotlin arrays use one shared KArray metatable per script. The raw
+field `n` fixes the logical size. Native reads of `size` expose that count
+and ordinary writes to `size` fail. Absent in-range keys represent null,
+including trailing holes. Native callers must preserve `n` and the metatable.
+
+`arrayOf` accepts individual elements in evaluation order. `arrayOfNulls`
+checks for a negative size and requires the runtime KLIB. Kotlin reads and
+writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
+failure, then use key `i + 1`. A write evaluates the receiver, index and
+value before the check. Dynamic indexing keeps native keys. Primitive
+arrays, initializer lambdas, spreads and iteration remain separate work.
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -768,7 +782,9 @@ requirements such as the module loading mechanism.
     and throwing casts against linked exception classes.
 13. **1C.15 – runtime checks.** Validate assertions, preconditions and
     runtime steps on both dialects.
-14. **Library and publication coverage.** Round-trip a local Maven publication
+14. **1C.16 – generic arrays.** Check storage, nullable slots, mutation,
+    bounds and native access on each dialect.
+15. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
