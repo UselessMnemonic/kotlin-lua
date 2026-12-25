@@ -530,10 +530,11 @@ fun main() {
 metatable before translating bodies (KL-017). Calling a concrete class allocates
 one state table and installs its metatable. Each constructor runs its own
 initializers in declaration order. Method calls use colon syntax when possible.
-Final properties with default accessors and no overrides
-use fields. Private members and backing storage for custom accessors use
-mangled string keys (KL-018). The linker can regenerate these names from
-IR. Their spelling is internal. Public member names take precedence.
+Final stored properties with default accessors and no overrides use fields.
+The linker can regenerate internal names from IR. Kotlin visibility does
+not imply Lua export. A source name, even a Lua protocol name, is only a
+hint when allocating internal keys. Stable native names and their conflict
+checks belong to explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 
 All emitted classes share one `__eq` function that calls `self:equals(other)`
@@ -553,8 +554,20 @@ derived fields have been initialized.
 The backend visits supertypes first. After installing method bodies it copies
 references to inherited implementations selected by Kotlin IR fake overrides,
 including interface defaults. A qualified `super` call invokes the selected
-body directly with the current receiver. Overridable properties dispatch
-through accessors. Each declaration keeps its own backing storage.
+body directly with the current receiver. A call selecting `Any.equals`
+uses `rawequal` directly.
+
+Kotlin declarations determine override relationships. Each new virtual
+operation receives a dispatch key. An override joining several operations
+installs the same function under all their keys. Field storage has its own
+keys, allocated alongside method keys because Lua looks up both on the
+same receiver.
+
+A property declared as an override keeps its inherited accessor contracts
+(KL-018). A subclass can also satisfy an interface with a final field it
+inherits from a base class. In that case the backend uses the original
+field's default getter or setter as a bridge for each required operation.
+Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. Runtime type tests, external interfaces,
 equality overrides, public exports, overloads, secondary constructors,

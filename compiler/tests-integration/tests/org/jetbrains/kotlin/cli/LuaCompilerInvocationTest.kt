@@ -334,10 +334,21 @@ class LuaCompilerInvocationTest {
                     fun read(): Int
                     fun next() = read() + 1
                 }
+                interface Counter {
+                    var count: Int
+                    fun advance(): Int
+                }
                 open class Base(open val n: Int) : Named {
+                    var count = 1
+                    protected open fun advance() = count
+                    fun viaBase() = advance()
                     override fun read() = n
                 }
                 fun evaluate(x: Named) = x.next()
+                fun viaCounter(x: Counter): Int {
+                    x.count = x.count + 1
+                    return x.advance()
+                }
             """.trimIndent())
         }
         val library = directory.resolve("base.klib")
@@ -348,7 +359,8 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import library.*
-                class Child : Base(4) {
+                class Child : Base(4), Counter {
+                    public override fun advance() = super.advance() + 1
                     override val n get() = super.n + 2
                     override fun read() = super.read() + 3
                 }
@@ -356,6 +368,9 @@ class LuaCompilerInvocationTest {
                     val child = Child()
                     println(evaluate(child))
                     println(child.next())
+                    println(viaCounter(child))
+                    println(child.viaBase())
+                    println(child.count)
                 }
             """.trimIndent())
         }
@@ -366,7 +381,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("10", "10"))
+            checkScript(target, script, listOf("10", "10", "3", "3", "2"))
         }
     }
 
@@ -375,9 +390,6 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Main.kt")
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
-            "class C(val __index: Int)" to "conflicting member C.__index",
-            "class C { val x get() = 1; fun getX() = 2 }" to "conflicting member C.getX",
-            "open class A(val x: Int); class C : A(1) { fun x() = 2 }" to "conflicting member C.x",
             "class C<T>" to "class C",
             "class C() { constructor(n: Int) : this() }" to "secondary constructor",
         )) {

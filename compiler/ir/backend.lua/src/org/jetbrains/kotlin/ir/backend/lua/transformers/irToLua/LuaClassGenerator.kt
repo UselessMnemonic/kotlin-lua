@@ -27,7 +27,7 @@ private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLit
 /** Allocate class identities before emitting any bodies, including mutually recursive references. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
-    class Method(val spelling: String, val isPrivate: Boolean = false) {
+    class Method(spelling: String, val isPrivate: Boolean = false) {
         val key = LuaStringLiteral(spelling.encodeToByteArray())
         val name = if (LuaName.isValid(spelling)) LuaName(spelling) else null
     }
@@ -36,13 +36,13 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     private val equalsMethod = Method("equals")
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
-    private val reserved = mutableSetOf<String>()
+    private val reserved = protocolKeys.toMutableSet().apply { add("equals") }
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
     private val fields = mutableMapOf<IrFieldSymbol, LuaExpression>()
     private val directAccessors = mutableMapOf<IrSimpleFunctionSymbol, LuaExpression>()
-    private val methods = mutableMapOf<IrSimpleFunctionSymbol, Method>()
+    private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
     private val functions = mutableMapOf<IrFunction, LuaIndex>()
     val declarations = mutableListOf<LuaStatement>()
     val localCount: Int get() = declarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
@@ -52,14 +52,17 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     fun initializer(symbol: IrConstructorSymbol): LuaIndex =
         functions[symbol.owner] ?: unsupported("superclass constructor")
 
-    fun implementation(symbol: IrSimpleFunctionSymbol): LuaIndex =
-        symbol.owner.resolveFakeOverride()?.let { functions[it] } ?: unsupported("super call to ${symbol.owner.name}")
+    fun implementation(symbol: IrSimpleFunctionSymbol): LuaExpression {
+        val target = symbol.owner.resolveFakeOverride()
+        if (target != null && target.parent == anyClass.owner && target.isEquals()) return LuaBuiltIns.rawequal
+        return target?.let { functions[it] } ?: unsupported("super call to ${symbol.owner.name}")
+    }
 
     fun field(symbol: IrFieldSymbol): LuaExpression = fields.getValue(symbol)
     fun directField(symbol: IrSimpleFunctionSymbol): LuaExpression? = directAccessors[symbol]
 
     fun method(call: IrCall): Method? {
-        methods[call.symbol]?.let { return it }
+        dispatchSlots[call.symbol]?.firstOrNull()?.let { return it }
         if (call.dispatchReceiver?.type?.classOrNull !in classes) return null
         val function = call.symbol.owner
         return if (function.isEquals() && function.resolveFakeOverride()?.parent == anyClass.owner) equalsMethod else null
@@ -91,11 +94,6 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     fun declareAll(declarations: List<IrClass>) {
         if (declarations.isEmpty()) return
         declareSharedDispatch()
-        // Reserve public spellings across the link before assigning backing keys. A subclass
-        // may introduce a member whose name would otherwise shadow a base class's storage.
-        for (klass in declarations) {
-            for (member in klass.declarations) if (member is IrDeclarationWithName) reserved += member.name.asString()
-        }
         val available = declarations.toSet()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
@@ -108,6 +106,15 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             declare(klass)
         }
         declarations.forEach(::visit)
+    }
+
+    // Instance fields and methods share Lua lookup. Allocate fresh keys across the link so a
+    // subclass cannot shadow inherited storage. Source spellings are hints, even for public members.
+    private fun freshKey(hint: String): String {
+        var candidate = hint
+        var suffix = 0
+        while (!reserved.add(candidate)) candidate = "${hint}_${suffix++}"
+        return candidate
     }
 
     private fun declare(klass: IrClass) {
@@ -128,45 +135,31 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         declarations += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), LuaBuiltIns.rawequal)
         declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
 
-        // As in Kotlin/JS NameTable, reserve stable spellings before assigning fresh names.
-        // The underscore prefix also keeps these separate from generated get/set/is accessors.
-        val used = mutableSetOf("equals")
-        fun memberName(member: IrDeclarationWithVisibility, spelling: String): String {
-            if (member is IrField || member.visibility != DescriptorVisibilities.PUBLIC) {
-                val base = "_${klass.name.asString()}_$spelling"
-                var candidate = base
-                var suffix = 0
-                while (!reserved.add(candidate)) candidate = "${base}_${suffix++}"
-                return candidate
-            }
-            if (spelling in protocolKeys || !used.add(spelling)) unsupported("conflicting member ${klass.name}.$spelling")
-            return spelling
-        }
-
-        fun method(function: IrSimpleFunction, spelling: String) {
-            val overridden = function.overriddenSymbols.mapNotNull { methods[it] }.distinctBy { it.spelling }
-            if (overridden.size > 1) unsupported("incompatible inherited names for ${function.name}")
-            val method = overridden.singleOrNull()?.also {
-                if (!used.add(it.spelling)) unsupported("conflicting member ${klass.name}.${it.spelling}")
-            } ?: Method(memberName(function, spelling), function.visibility == DescriptorVisibilities.PRIVATE)
-            methods[function.symbol] = method
-            if (function.modality != Modality.ABSTRACT) functions[function] = LuaIndex(mt, method.key)
-        }
-
-        // Kotlin IR has already selected the effective implementation, including interface defaults.
-        // Copy the shared function reference only after all bodies have been installed.
-        fun inherit(function: IrSimpleFunction) {
+        fun method(function: IrSimpleFunction, hint: String) {
+            // Keep all inherited dispatch operations, including those joined by a fake override.
+            val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
             if (target.parent == anyClass.owner) return
-            directAccessors[target.symbol]?.let {
-                directAccessors[function.symbol] = it
-                return
+            if (target.isEquals()) unsupported("equals override in ${klass.name}")
+
+            val field = directAccessors[target.symbol]
+            if (field != null) {
+                directAccessors[function.symbol] = field
+                if (overridden.isEmpty()) return
             }
-            val method = methods[target.symbol] ?: unsupported("inherited method ${function.name}")
-            if (!used.add(method.spelling)) unsupported("conflicting member ${klass.name}.${method.spelling}")
-            methods[function.symbol] = method
-            if (target.modality != Modality.ABSTRACT) {
-                inherited += LuaIndexAssignment(LuaIndex(mt, method.key), implementation(target.symbol))
+
+            val slots = overridden.ifEmpty {
+                listOf(Method(freshKey(hint), function.visibility == DescriptorVisibilities.PRIVATE))
+            }
+            dispatchSlots[function.symbol] = slots
+            if (target.modality == Modality.ABSTRACT) return
+
+            // A final field can acquire an interface obligation in a subclass. Emit its original
+            // IR accessor once as a bridge, retaining direct access for concrete receivers.
+            val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
+            for (slot in slots) {
+                val destination = LuaIndex(mt, slot.key)
+                if (destination != body) inherited += LuaIndexAssignment(destination, body)
             }
         }
 
@@ -177,29 +170,20 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
                     if (concrete && member.visibility != DescriptorVisibilities.PUBLIC) unsupported("non-public constructor")
                     functions[member] = LuaIndex(name, constructorKey)
                 }
-                is IrSimpleFunction -> if (member.isFakeOverride) inherit(member) else method(member, member.name.asString())
+                is IrSimpleFunction -> method(member, member.name.asString())
                 is IrAnonymousInitializer -> Unit // Emitted at the instance initializer call.
                 is IrProperty -> {
-                    if (member.isFakeOverride) {
-                        val target = member.resolveFakeOverride()
-                        if (target?.getter?.symbol in directAccessors && target?.visibility == DescriptorVisibilities.PUBLIC &&
-                            !used.add(member.name.asString())
-                        ) unsupported("conflicting member ${klass.name}.${member.name}")
-                        member.getter?.let(::inherit)
-                        member.setter?.let(::inherit)
-                        continue
-                    }
                     if (member.isDelegated || member.isLateinit) unsupported("property ${member.name}")
                     val property = member.name.asString()
                     val field = member.backingField
                     if (member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
-                        val key = LuaStringLiteral(memberName(member, property).encodeToByteArray())
+                        val key = LuaStringLiteral(freshKey(property).encodeToByteArray())
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }
                         member.setter?.let { directAccessors[it.symbol] = key }
                     } else {
-                        if (field != null) fields[field.symbol] = LuaStringLiteral(memberName(field, property).encodeToByteArray())
-                        // JVM-style accessor names (KL-018), including Boolean-style isX names.
+                        if (field != null) fields[field.symbol] = LuaStringLiteral(freshKey("_${klass.name}_$property").encodeToByteArray())
+                        // Use familiar accessor spellings as hints for new dispatch slots.
                         val isPrefixed = property.startsWith("is") && property.length > 2 && property[2] !in 'a'..'z'
                         val suffix = if (isPrefixed) property.drop(2) else property.capitalizeAsciiOnly()
                         member.getter?.let { method(it, if (isPrefixed) property else "get$suffix") }

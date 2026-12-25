@@ -452,7 +452,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             val args = call.arguments.drop(1)
             // A qualified super call selects a body statically but retains the actual receiver.
             if (call.superQualifierSymbol != null || method.isPrivate) {
-                val callee = temporary(classes.implementation(call.symbol))
+                val target = classes.implementation(call.symbol)
+                val callee = if (target is LuaName) target else temporary(target)
                 return LuaCall(callee, listOf(self) + arguments(args))
             }
             if (method.name != null) return LuaCall(self, arguments(args), method.name)
