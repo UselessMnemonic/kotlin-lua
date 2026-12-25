@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.library.KotlinLibrary
 
 internal data class LuaFrontendPipelineArtifact(
@@ -36,6 +37,7 @@ internal data class LuaFir2IrPipelineArtifact(
     val libraries: List<KotlinLibrary>,
     val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
     val dependencies: List<IrModuleFragment> = emptyList(),
+    val appendResults: IrSimpleFunctionSymbol? = null,
 ) : Fir2IrPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFir2IrPipelineArtifact {

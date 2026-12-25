@@ -24,6 +24,18 @@ internal class LuaArrayRuntime {
         )
     }
 
+    // Native result adjustment must happen before calling Kotlin. Neither # nor
+    // the contents of the table can distinguish zero results from one nil.
+    private val pack = lazy {
+        val values = LuaName("values")
+        val count = LuaCall(LuaBuiltIns.select, listOf(LuaStringLiteral("#".encodeToByteArray()), LuaVararg))
+        val table = LuaLocalVariable(values, LuaTableLiteral(listOf(LuaVararg)))
+        val body = LuaBlock(listOf(table) + initialize(values, count), LuaReturn(values))
+        LuaLocalFunction(LuaName("packResults"), emptyList(), body, isVararg = true)
+    }
+
+    fun packResults(value: LuaExpression): LuaCall = LuaCall(pack.value.name, listOf(value))
+
     fun declarations(): List<LuaStatement> {
         if (!used) return emptyList()
         val self = LuaName("self")
@@ -39,6 +51,6 @@ internal class LuaArrayRuntime {
             LuaLocalVariable(metatable, LuaEmptyTable),
             LuaFunctionAssignment(slot("__index"), listOf(self, key), LuaBlock(listOf(read))),
             LuaFunctionAssignment(slot("__newindex"), listOf(self, key, value), LuaBlock(listOf(reject, write))),
-        )
+        ) + if (pack.isInitialized()) listOf(pack.value) else emptyList()
     }
 }

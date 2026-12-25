@@ -24,9 +24,14 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
     override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
         val (result, configuration) = input
         val context = LuaBackendContext(configuration, input.symbols, result.components.configuration.diagnosticReporter)
+        var appendResults = input.symbols.appendResults
         val dependencies = if (input.libraries.any { it.ir != null }) {
-            LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
-                .link(result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId })
+            val linker = LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
+            val modules = linker.link(
+                result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId }, listOfNotNull(appendResults)
+            )
+            appendResults = appendResults?.let(linker::linkedFunction)
+            modules
         } else emptyList()
         try {
             for (dependency in dependencies) context.lowerIr(dependency)
@@ -35,6 +40,6 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             configuration.reportCompilationException(e)
             return null
         }
-        return input.copy(dependencies = dependencies)
+        return input.copy(dependencies = dependencies, appendResults = appendResults)
     }
 }

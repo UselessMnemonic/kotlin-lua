@@ -72,7 +72,7 @@ class LuaCompilerInvocationTest {
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-output", runtime.path, "libraries/stdlib/lua/runtime/exceptions.kt",
+            "-output", runtime.path, "libraries/stdlib/lua/runtime",
         )
         return runtime
     }
@@ -277,7 +277,7 @@ class LuaCompilerInvocationTest {
             appendLine("""
                 fun main() {
                     val s: dynamic = "abc"
-                    println(s.format("%d", *s.byte(s, 2, 1), helper7()))
+                    println(s.format("%d", helper7(), *s.byte(s, 2, 1)))
                 }
             """.trimIndent())
         }
@@ -300,6 +300,9 @@ class LuaCompilerInvocationTest {
     fun expandsDynamicResults(@TempDir directory: File) {
         val file = directory.resolve("Spread.kt").apply {
             writeText("""
+                fun forward(send: dynamic, read: dynamic, a: Int, b: Int) {
+                    send(a, *read(), b, *read())
+                }
                 fun mark(i: Int): Int {
                     println(i)
                     return i
@@ -324,16 +327,32 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "missing appendResults", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", directory.resolve("missing.lua").path, file.path,
+        )
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "",
-                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-lua-target", target.description, "-libraries", libraries,
                 "-Xverify-ir=error", "-output", script.path, file.path,
             )
             val helpers = script.readLines().filter { "local function" in it && "..." in it }
             assertEquals(1, helpers.size)
-            assertTrue(helpers.single().startsWith("local function"))
+            assertTrue("packResults" in helpers.single())
+            val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+, \w+\)""").findAll(script.readText()).single().groupValues[1]
+            script.appendText("""
+                local function send(...)
+                    assert(select("#", ...) == 10)
+                    local a, b, c, d, e, f, g, h, i, j = ...
+                    assert(a == 7 and b == false and c == nil and d == 3 and e == nil)
+                    assert(f == 8 and g == false and h == nil and i == 3 and j == nil)
+                end
+                $entry(send, function() return false, nil, 3, nil end, 7, 8)
+            """.trimIndent())
             checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc", "2:3:9:1:1", "7", "2:3:1:1:9", "1", "2", "abcd", "a"))
         }
     }
@@ -976,6 +995,13 @@ class LuaCompilerInvocationTest {
                     for (i in 2..<3) println(i)
                     for (i in (1..6 step 2).reversed()) println(i)
                 }
+                fun sum(vararg values: Int?): Int {
+                    var result = 0
+                    for ((i, v) in values.withIndex()) if (v != null) result += i + v
+                    for (i in values.indices.reversed()) result += i
+                    for (v in values) if (v != null) result += v
+                    return result
+                }
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
                 fun seatsLeft(n: Seats): Seats = n - reserved()
@@ -998,6 +1024,7 @@ class LuaCompilerInvocationTest {
                     println(mixed("abcd"))
                     report("a1b2")
                     printRanges()
+                    println(sum(1, null, 3))
                 }
             """.trimIndent())
         }
@@ -1005,14 +1032,15 @@ class LuaCompilerInvocationTest {
             ExitCode.COMPILATION_ERROR, "common standard library metadata", "-lua-target", "luau",
             "-libraries", library.path, main.path,
         )
+        val runtime = compileRuntime(directory)
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description,
-                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-libraries", listOf(metadata, library, runtime).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2", "5", "3", "1"))
+            checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2", "5", "3", "1", "13"))
         }
     }
 

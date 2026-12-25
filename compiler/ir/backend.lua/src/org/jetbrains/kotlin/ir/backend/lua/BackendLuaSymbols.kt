@@ -70,8 +70,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
-    val appendResults: IrSimpleFunctionSymbol by lazy {
-        finder.findFunctions(luaInternal("appendResults")).single {
+    val appendResults: IrSimpleFunctionSymbol? by lazy {
+        finder.findFunctions(luaInternal("appendResults")).singleOrNull {
             val parameters = it.owner.parameters
             parameters.size == 3 && parameters[0].type is IrDynamicType && parameters[1].type.isInt() &&
                     parameters[2].varargElementType is IrDynamicType && it.owner.returnType.isInt()

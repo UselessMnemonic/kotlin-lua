@@ -54,6 +54,7 @@ data class LuaBooleanLiteral(val value: Boolean) : LuaExpression
 object LuaNilLiteral : LuaExpression
 
 object LuaEmptyTable : LuaExpression
+data class LuaTableLiteral(val elements: List<LuaExpression>) : LuaExpression
 
 object LuaVararg : LuaExpression
 

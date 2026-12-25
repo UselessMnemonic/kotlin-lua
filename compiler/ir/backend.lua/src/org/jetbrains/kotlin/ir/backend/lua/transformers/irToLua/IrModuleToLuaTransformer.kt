@@ -36,13 +36,17 @@ fun generateLuaScript(
     dependencies: List<IrModuleFragment>,
     symbols: BackendLuaSymbols,
     target: LuaTarget,
+    appendResults: IrSimpleFunctionSymbol?,
 ): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols).translate(module, dependencies))
+    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols, appendResults).translate(module, dependencies))
 
 private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
+private class IrModuleToLuaTransformer(
+    private val symbols: BackendLuaSymbols,
+    private val appendResults: IrSimpleFunctionSymbol?,
+) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
@@ -74,11 +78,12 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         if (functions.size + classes.localCount > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
         statements += classes.declarations
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
-        for (function in functions) emit(function)
+        for (function in functions) if (function.symbol != appendResults) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val arrayDeclarations = arrays.declarations()
-        val locals = functions.size + classes.localCount + runtime.declarations.size + arrayDeclarations.count { it is LuaLocalVariable }
+        val locals = functions.size + classes.localCount + runtime.declarations.size +
+                arrayDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
         if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
         return LuaBlock(arrayDeclarations + runtime.declarations + statements)
     }
@@ -778,7 +783,9 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             } else operand
             when {
                 value.type is IrDynamicType -> consumeResults(value) {
-                    add(buffer.appendResults((localRuntime ?: runtime).appendResults, it))
+                    val helper = appendResults ?: unsupported("missing appendResults. Supply the Lua runtime KLIB with -libraries")
+                    emit(helper.owner)
+                    add(buffer.appendResults(names.getValue(helper), arrays.packResults(it)))
                     null
                 }
                 value.type.classOrNull == symbols.builtIns.arrayClass -> {
