@@ -38,7 +38,7 @@ private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
-    private val classes = LuaClassGenerator()
+    private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
@@ -68,6 +68,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                 file.declarations.filterIsInstance<IrSimpleFunction>()
             }
         }
+        // TODO: Check per-function upvalue limits when lowering closures and captured top-level references.
         // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
         if (functions.size > MAX_LOCALS) {
             throw LuaCodegenException("Kotlin/Lua supports at most $MAX_LOCALS top-level functions including main, found ${functions.size}")
@@ -325,8 +326,9 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                         }
                         return
                     }
-                    val invocation = if (classes.method(statement.symbol) != null) {
-                        methodCall(statement)
+                    val method = classes.method(statement)
+                    val invocation = if (method != null) {
+                        methodCall(statement, method)
                     } else if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
@@ -424,7 +426,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
-            if (classes.method(call.symbol) != null) return methodCall(call)
+            classes.method(call)?.let { return methodCall(call, it) }
             val name = names[call.symbol]
             if (name != null) return functionCall(call, name)
             return intrinsics.translate(call, arguments(call.arguments)) ?: unsupported("call to ${call.symbol.owner.name}")
@@ -454,12 +456,11 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             return if (result is LuaName && value.isPure(anyVariable = false)) result else temporary(result)
         }
 
-        private fun MutableList<LuaStatement>.methodCall(call: IrCall): LuaCall {
+        private fun MutableList<LuaStatement>.methodCall(call: IrCall, method: LuaClassGenerator.Method): LuaCall {
             val self = receiver(call.dispatchReceiver)
-            val method = requireNotNull(classes.method(call.symbol))
             val args = call.arguments.drop(1)
             if (method.name != null) return LuaCall(self, arguments(args), method.name)
-            // Private keys and Lua keywords cannot appear after a colon.
+            // Non-identifiers and Lua keywords cannot appear after a colon.
             val callee = temporary(LuaIndex(self, method.key))
             return LuaCall(callee, listOf(self) + arguments(args))
         }

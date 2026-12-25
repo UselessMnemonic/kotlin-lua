@@ -530,9 +530,16 @@ fun main() {
 metatable before translating bodies (KL-017). Each constructor allocates one
 state table, installs its metatable and runs initializers in declaration
 order. Method calls use colon syntax when possible. Default final properties
-use fields. Custom accessors use shared methods and separate backing keys
-(KL-018). Class tables and compiler-owned keys count toward the chunk's
-200-local limit. Instances use raw identity for `===` and default `Any.equals`.
+use fields. Private members and backing storage for custom accessors use
+mangled string keys (KL-018). The linker can regenerate these names from
+IR. Their spelling is internal. Public member names take precedence.
+Class tables and shared helpers count toward the chunk's 200-local limit.
+
+All emitted classes share one `__eq` function that calls `self:equals(other)`
+(KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` and
+`==` on these final classes can use raw identity directly because the
+subset excludes equality overrides. Comparing nullable and non-nullable
+`Int` values uses native `==` and `~=`, with `nil` representing null.
 
 These are script-local bindings. Public module exports, inheritance,
 interfaces, overloads, secondary constructors, generic classes, delegated

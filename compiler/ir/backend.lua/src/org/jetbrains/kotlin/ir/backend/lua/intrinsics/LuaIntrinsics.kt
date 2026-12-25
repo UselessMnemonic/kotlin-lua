@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
@@ -37,11 +38,15 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
                 // Emitted classes are final and cannot yet override Any.equals.
                 if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
-                val intEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.isInt() == true }
+                val intEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.makeNotNull()?.isInt() == true }
                 if (!nullCheck && !intEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
-            symbols.builtIns.booleanNotSymbol -> LuaUnaryOperation(LuaUnaryOperator.NOT, arguments.single())
+            symbols.builtIns.booleanNotSymbol -> {
+                val operand = arguments.single()
+                if (operand is LuaBinaryOperation && operand.operator == EQ) operand.copy(operator = NEQ)
+                else LuaUnaryOperation(LuaUnaryOperator.NOT, operand)
+            }
             symbols.builtIns.intPlusSymbol -> normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
             symbols.intMinus -> normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
             symbols.intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
