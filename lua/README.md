@@ -424,19 +424,18 @@ one in Lua. Both VMs represent the full Int range and the extra termination
 step exactly. In particular, an exclusive end of `Int.MIN_VALUE` stays
 below every possible starting value. This reasoning does not extend to Long.
 
-Direct Int progressions support chained `reversed()` and positive constant
+Direct Int progressions support chained `reversed()` and checked
 `step` calls. A final step goes straight into the numeric loop. Before a
 reversal or another step, align the last element to the previous stride.
 For example, `(1..10 step 2).reversed()` starts at 9, and
 `(1..10 step 4) step 3` visits 1, 4 and 7. Bounds are captured in source
 order before swapping or reusing them.
 
-A nonconstant or nonpositive stride currently produces a compiler
-diagnostic. Kotlin requires a runtime `IllegalArgumentException` for
-nonpositive steps even on empty progressions. Supporting runtime strides
-requires Kotlin exception identity (KL-038) and ordered validation at each
-`step` call. Stored progressions, arbitrary iterables and array traversal
-still require separate lowering.
+Each `step` validates its stride before evaluating the next one.
+A nonpositive stride throws `IllegalArgumentException` even for an empty
+progression. Positive constants need no validation or runtime dependency.
+Stored progressions, arbitrary iterables and array traversal still require
+separate lowering.
 
 ### Dynamic writes (1C.10)
 
@@ -636,6 +635,14 @@ argument lowering. Throwing casts to linked classes and interfaces return
 the original value on success, throw `NullPointerException` for null at
 a non-null target and `ClassCastException` for other mismatches.
 
+### Runtime checks (1C.15)
+
+With the same runtime KLIB, `!!` checks a single evaluated operand against
+nil and preserves false. The one-argument standard library `require` and
+`check` calls throw `IllegalArgumentException` and `IllegalStateException`
+respectively. Recognition uses compiler symbols. Lazy message overloads
+still need function value support.
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -759,7 +766,9 @@ requirements such as the module loading mechanism.
     targets, smart casts, single evaluation and cross-module identity.
 12. **1C.14 – throwable runtime.** Exercise typed catches, rethrow identity
     and throwing casts against linked exception classes.
-13. **Library and publication coverage.** Round-trip a local Maven publication
+13. **1C.15 – runtime checks.** Validate assertions, preconditions and
+    runtime steps on both dialects.
+14. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

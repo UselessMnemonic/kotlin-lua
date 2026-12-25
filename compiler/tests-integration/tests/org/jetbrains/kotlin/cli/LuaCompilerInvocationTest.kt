@@ -52,7 +52,7 @@ class LuaCompilerInvocationTest {
             LuaTarget.entries.map { target ->
                 DynamicTest.dynamicTest("$name [${target.description}]") {
                     val script = directory.resolve("$name.$target.lua")
-                    val libraries = if (name.startsWith("exceptions/")) listOf(metadata, runtime) else listOf(metadata)
+                    val libraries = if (name.substringBefore('/') in setOf("exceptions", "checks")) listOf(metadata, runtime) else listOf(metadata)
                     script.parentFile.mkdirs()
                     checkInvocation(
                         ExitCode.OK, "",
@@ -862,7 +862,7 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun rejectsUnvalidatedProgressionSteps(@TempDir directory: File) {
+    fun requiresRuntimeForCheckedProgressionSteps(@TempDir directory: File) {
         val source = directory.resolve("Step.kt")
         val script = directory.resolve("step.lua")
         for (step in listOf("0", "-1", "stride")) {
@@ -873,7 +873,7 @@ class LuaCompilerInvocationTest {
                 fun main() = run(2)
             """.trimIndent())
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "positive constant Int step", "-lua-target", "luau",
+                ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", "-lua-target", "luau",
                 "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
                 "-output", script.path, source.path,
             )
