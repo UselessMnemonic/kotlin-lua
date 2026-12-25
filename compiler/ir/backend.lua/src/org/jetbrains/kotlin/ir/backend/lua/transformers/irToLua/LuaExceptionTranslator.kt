@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.expressions.*
-import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
@@ -22,16 +21,11 @@ internal class LuaExceptionTranslator(private val freshName: () -> LuaName) {
         expression: IrTry,
         output: MutableList<LuaStatement>,
         tailPosition: Boolean,
-        declareCatch: (IrCatch) -> LuaName,
+        bindCatch: (IrCatch, LuaName) -> LuaExpression?,
         body: (IrExpression) -> LuaBlock,
         cleanup: (IrExpression) -> LuaBlock,
     ): LuaCall {
         checkJumps(expression, tailPosition)
-        val handler = expression.catches.singleOrNull()
-        if (expression.catches.isNotEmpty() && handler?.catchParameter?.type !is IrDynamicType) {
-            unsupported("typed or multiple catches")
-        }
-
         fun protect(operation: LuaBlock, finish: (LuaName) -> LuaBlock): LuaCall {
             val run = freshName()
             val resume = freshName()
@@ -42,13 +36,16 @@ internal class LuaExceptionTranslator(private val freshName: () -> LuaName) {
         }
 
         val operation = body(expression.tryResult)
-        val handled = handler?.let {
-            val error = declareCatch(it)
-            val catchBody = body(it.result)
-            protect(operation) { ok ->
-                val success = LuaIf(ok, LuaBlock(emptyList(), LuaReturn(LuaVararg)))
-                catchBody.copy(statements = listOf(success, LuaLocalVariable(error, LuaVararg)) + catchBody.statements)
+        val handled = if (expression.catches.isEmpty()) null else protect(operation) { ok ->
+            val success = LuaIf(ok, LuaBlock(emptyList(), LuaReturn(LuaVararg)))
+            val error = freshName()
+            val rethrow = LuaBlock(listOf(LuaCallStatement(raise(error))))
+            val dispatch = expression.catches.foldRight(rethrow) { handler, otherwise ->
+                val matches = bindCatch(handler, error)
+                val branch = body(handler.result)
+                if (matches == null) branch else LuaBlock(listOf(LuaIf(matches, branch, otherwise)))
             }
+            dispatch.copy(statements = listOf(success, LuaLocalVariable(error, LuaVararg)) + dispatch.statements)
         }
 
         val finalizer = expression.finallyExpression ?: return requireNotNull(handled)

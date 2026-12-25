@@ -459,7 +459,7 @@ The level argument suppresses a new source prefix and adjusts a dynamic call
 to one result. Native errors keep their original value, including false and
 nil. Ordinary calls outside a protected region have no extra wrapper.
 
-`LuaExceptionTranslator` lowers a synchronous `try` with one dynamic catch,
+`LuaExceptionTranslator` lowers a synchronous `try` with ordered catches,
 a finalizer, or both. A local function receives the status and remaining
 results of `pcall`. On success it forwards all results, including trailing
 nils. On failure the catch runs outside the original protected call. Where
@@ -470,9 +470,8 @@ original error. An error from cleanup supersedes the pending outcome.
 An explicit return can cross a protected statement at the end of a function.
 Other escaping returns and loop jumps across a protected boundary are
 rejected until the backend can propagate their destinations independently
-of user errors. Typed catches require nominal throwable checks and runtime
-classes. Constructing exceptions, traceback capture and suspension across
-protected calls remain outside this subset.
+of user errors. Traceback capture and suspension across protected calls
+remain outside this subset.
 
 ### Intrinsics and runtime helpers (1C.6)
 
@@ -614,8 +613,28 @@ These checks assume intact compiler-owned tables and are not a security
 boundary against native code.
 
 Primitive target predicates, external interface casts, native implementations
-of exported interfaces and reflection remain out of scope. A throwing `as`
-cast requires the Kotlin exception runtime and is rejected during emission.
+of exported interfaces and reflection remain out of scope.
+
+### Throwable runtime and throwing casts (1C.14)
+
+Build the Kotlin exception hierarchy as an ordinary Lua KLIB. Supply the
+same KLIB alongside common metadata on either dialect, including in the
+KMP compilation libraries. Platform declarations precede common metadata
+regardless of input order. Runtime provisioning is still explicit.
+
+```sh
+kotlinc-lua -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
+    -output runtime.klib libraries/stdlib/lua/runtime/exceptions.kt
+kotlinc-lua -lua-target 5.1 -libraries "$metadata:runtime.klib" -output main.lua Main.kt
+```
+
+Typed catches use nominal class membership in source order. A dynamic
+catch accepts any remaining Lua payload. An unmatched failure propagates
+unchanged. Message and cause are ordinary Kotlin properties. Constructors
+support explicit arguments and null defaults, without general default
+argument lowering. Throwing casts to linked classes and interfaces return
+the original value on success, throw `NullPointerException` for null at
+a non-null target and `ClassCastException` for other mismatches.
 
 ### Adding a box test
 
@@ -738,7 +757,9 @@ requirements such as the module loading mechanism.
     standalone and multiplatform builds.
 11. **1C.13 – nominal type checks.** Check transitive membership, nullable
     targets, smart casts, single evaluation and cross-module identity.
-12. **Library and publication coverage.** Round-trip a local Maven publication
+12. **1C.14 – throwable runtime.** Exercise typed catches, rethrow identity
+    and throwing casts against linked exception classes.
+13. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

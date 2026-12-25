@@ -43,5 +43,6 @@ fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
     if (result.librariesStdlibFirst.none { it.ir == null }) {
         configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "Specify the common standard library metadata with -libraries")
     }
-    return LoadedKlibs(all = result.librariesStdlibFirst)
+    // Prefer platform implementations over common declarations regardless of -libraries order.
+    return LoadedKlibs(all = result.librariesStdlibFirst.sortedBy { it.ir == null })
 }
