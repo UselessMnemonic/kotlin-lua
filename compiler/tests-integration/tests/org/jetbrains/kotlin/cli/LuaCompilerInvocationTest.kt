@@ -325,13 +325,60 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun inheritsAcrossDialects(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val source = directory.resolve("Base.kt").apply {
+            writeText("""
+                package library
+                interface Named {
+                    fun read(): Int
+                    fun next() = read() + 1
+                }
+                open class Base(open val n: Int) : Named {
+                    override fun read() = n
+                }
+                fun evaluate(x: Named) = x.next()
+            """.trimIndent())
+        }
+        val library = directory.resolve("base.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                import library.*
+                class Child : Base(4) {
+                    override val n get() = super.n + 2
+                    override fun read() = super.read() + 3
+                }
+                fun main() {
+                    val child = Child()
+                    println(evaluate(child))
+                    println(child.next())
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description,
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-Xverify-ir=error", "-output", script.path, main.path,
+            )
+            checkScript(target, script, listOf("10", "10"))
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedClassLayouts(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
             "class C(val __index: Int)" to "conflicting member C.__index",
             "class C { val x get() = 1; fun getX() = 2 }" to "conflicting member C.getX",
-            "open class C" to "class C",
+            "open class A(val x: Int); class C : A(1) { fun x() = 2 }" to "conflicting member C.x",
+            "class C<T>" to "class C",
             "class C() { constructor(n: Int) : this() }" to "secondary constructor",
         )) {
             source.writeText("$declaration\nfun main() {}")

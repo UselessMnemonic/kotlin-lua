@@ -123,9 +123,10 @@ class LuaFrontendTest {
             parentFile.mkdirs()
             writeText("""
                 package reservations
-                class Reservation(val count: Int) {
-                    fun remaining(capacity: Int) = capacity - count
+                open class Reservation(val count: Int) {
+                    open fun remaining(capacity: Int) = capacity - count
                 }
+                fun available(r: Reservation) = r.remaining(15)
                 fun reserved(): Int = 5
                 fun record(t: dynamic, n: Int) {
                     t[0] = n
@@ -183,6 +184,9 @@ class LuaFrontendTest {
                 leaf.name,
                 """
                     actual fun reservationCount(): Int = reservations.reserved()
+                    class Group : reservations.Reservation(reservationCount()) {
+                        override fun remaining(capacity: Int) = super.remaining(capacity) - 2
+                    }
                     fun recordSeats(t: dynamic, capacity: Int, key: Int) {
                         reservations.record(t, seatsLeft(capacity))
                         t[key] = t.count
@@ -195,7 +199,7 @@ class LuaFrontendTest {
                             report(b)
                         }
                         report(seatsLeft(12))
-                        report(reservations.Reservation(reservationCount()).remaining(15))
+                        report(reservations.available(Group()))
                         report(total(6))
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
@@ -216,7 +220,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("a", "b", "c", "d", "7", "10", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
+                assertEquals(listOf("a", "b", "c", "d", "7", "8", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }
