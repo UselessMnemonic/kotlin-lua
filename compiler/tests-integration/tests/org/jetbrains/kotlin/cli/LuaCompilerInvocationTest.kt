@@ -375,6 +375,7 @@ class LuaCompilerInvocationTest {
                     println(meter.value)
                     println(advance(meter).read())
                     println(meter.doubled)
+                    println(meter.equals(meter))
                 }
             """.trimIndent())
         }
@@ -385,7 +386,31 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("5", "14", "14"))
+            checkScript(target, script, listOf("5", "14", "14", "true"))
+        }
+    }
+
+    @Test
+    fun privateFieldsDoNotCaptureKeys(@TempDir directory: File) {
+        // Capturing one key per field plus the metatable exceeds Lua 5.1's 60-upvalue limit.
+        val source = directory.resolve("Wide.kt").apply {
+            writeText(buildString {
+                appendLine("class Wide {")
+                for (i in 1..60) appendLine("    private val v$i = $i")
+                appendLine("    val _Wide_v1 = 100")
+                appendLine("    fun sum() = v1 + v60 + _Wide_v1")
+                appendLine("}")
+                appendLine("fun main() = println(Wide().sum())")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("161"))
         }
     }
 
@@ -393,6 +418,7 @@ class LuaCompilerInvocationTest {
     fun classLayout(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
+                class Other
                 class Person(var age: Int?) {
                     fun hasAge() = age != null
                     val isKnown get() = hasAge()
@@ -402,10 +428,10 @@ class LuaCompilerInvocationTest {
                 fun inspect(check: dynamic) {
                     val a = Person(1)
                     val b = Person(null)
-                    check(a, b)
+                    check(a, b, Other())
                     a.age = null
                     b.age = 2
-                    check(b, a)
+                    check(b, a, Other())
                 }
                 fun main() {}
             """.trimIndent())
@@ -421,7 +447,11 @@ class LuaCompilerInvocationTest {
             val inspect = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
             val runner = directory.resolve("$target-run.lua")
             runner.writeText(code + """
-                $inspect(function(a, b)
+                $inspect(function(a, b, other)
+                    assert(type(a.__eq) == "function" and rawequal(a.__eq, other.__eq))
+                    assert(a:equals(a) and not a:equals(b) and not a:equals(other))
+                    assert(a.__eq(a, a) and not a.__eq(a, b) and a ~= other)
+                    assert(a.__eq({equals = function(self, x) return x == 17 end}, 17))
                     local Person = getmetatable(a)
                     assert(rawequal(Person, getmetatable(b)))
                     assert(rawequal(a.__index, b.__index) and not rawequal(a.__index, Person))
