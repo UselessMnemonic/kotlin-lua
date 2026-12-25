@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
@@ -40,11 +41,12 @@ fun generateLuaScript(
 private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
+private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
+    private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -74,7 +76,10 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         for (function in functions) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        return LuaBlock(runtime.declarations + statements)
+        val arrayDeclarations = arrays.declarations()
+        val locals = functions.size + classes.localCount + runtime.declarations.size + arrayDeclarations.count { it is LuaLocalVariable }
+        if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
+        return LuaBlock(arrayDeclarations + runtime.declarations + statements)
     }
 
     // Local functions must be declared before any caller that captures them.
@@ -110,7 +115,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull == symbols.builtIns.arrayClass || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
@@ -237,11 +242,21 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
                 val receiver = intProgression(requireNotNull(range.arguments[0]), nested = true)
                 if (operation == IntProgressionOperation.REVERSED) {
-                    return LuaIntProgression(receiver.last, receiver.first, -receiver.step)
+                    return receiver.copy(first = receiver.last, last = receiver.first, descending = !receiver.descending)
                 }
-                val stride = (range.arguments[1] as? IrConst)?.value as? Int
-                if (stride == null || stride <= 0) unsupported("progression: expected a positive constant Int step")
-                val result = receiver.copy(step = if (receiver.step > 0) stride else -stride)
+                val argument = requireNotNull(range.arguments[1])
+                val stride = (argument as? IrConst)?.value as? Int
+                val magnitude = if (stride != null && stride > 0) LuaIntegerLiteral(stride.toLong()) else {
+                    // Validate each step before evaluating the next, even when the range is empty.
+                    val value = temporary(expression(argument))
+                    val message = LuaBinaryOperation(
+                        LuaBinaryOperator.CONCAT, LuaStringLiteral("Step must be positive, was: ".encodeToByteArray()),
+                        LuaBinaryOperation(LuaBinaryOperator.CONCAT, value, LuaStringLiteral(".".encodeToByteArray())),
+                    )
+                    failIf(LuaBinaryOperation(LuaBinaryOperator.LE, value, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT, message)
+                    value
+                }
+                val result = receiver.copy(magnitude = magnitude)
                 return if (nested && stride != 1) result.copy(last = temporary(result.alignedLast())) else result
             }
 
@@ -254,7 +269,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             val last = if (operation == IntProgressionOperation.OPEN_END) {
                 LuaBinaryOperation(LuaBinaryOperator.SUB, bounds[1], LuaIntegerLiteral(1))
             } else bounds[1]
-            return LuaIntProgression(bounds[0], last, if (operation == IntProgressionOperation.DESCENDING) -1 else 1)
+            return LuaIntProgression(bounds[0], last, operation == IntProgressionOperation.DESCENDING)
         }
 
         // Pass the result consumer down to the selected branch before Lua adjusts its arity.
@@ -326,6 +341,22 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                     else -> unsupported("dynamic statement ${statement.operator}")
                 }
                 is IrCall -> {
+                    when (statement.symbol) {
+                        symbols.arraySet, symbols.arrayGet -> {
+                            arrayAccess(statement)
+                            return
+                        }
+                        symbols.builtIns.arrayOf, symbols.builtIns.arrayOfNulls, symbols.arraySize -> {
+                            call(statement)
+                            return
+                        }
+                        symbols.builtIns.checkNotNullSymbol -> {
+                            checkNotNullCall(statement)
+                            return
+                        }
+                        symbols.requireSymbol -> return precondition(statement, LuaExceptionClass.ILLEGAL_ARGUMENT, "Failed requirement.")
+                        symbols.checkSymbol -> return precondition(statement, LuaExceptionClass.ILLEGAL_STATE, "Check failed.")
+                    }
                     val key = classes.directField(statement.symbol)
                     if (key != null) {
                         val receiver = receiver(statement.dispatchReceiver)
@@ -461,8 +492,67 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             }
         }
 
-        private fun MutableList<LuaStatement>.failIf(condition: LuaExpression, type: LuaExceptionClass) {
-            add(LuaIf(condition, LuaBlock(listOf(LuaCallStatement(exceptions.raise(classes.exception(type)))))))
+        private fun MutableList<LuaStatement>.arrayOfElements(call: IrCall): LuaName {
+            val argument = call.arguments.single()
+            val elements = when (argument) {
+                null -> emptyList()
+                is IrVararg -> argument.elements
+                else -> unsupported("arrayOf argument")
+            }
+            val array = temporary(LuaEmptyTable)
+            for ([index, element] in elements.withIndex()) {
+                if (element !is IrExpression) unsupported("array spread")
+                if (!element.isNullConst()) {
+                    val slot = LuaIndex(array, LuaIntegerLiteral(index + 1L))
+                    add(LuaIndexAssignment(slot, expression(element)))
+                }
+            }
+            addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong())))
+            return array
+        }
+
+        private fun MutableList<LuaStatement>.arrayOfNullsCall(call: IrCall): LuaName {
+            val size = receiver(call.arguments.single())
+            failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
+            val array = temporary(LuaEmptyTable)
+            addAll(arrays.initialize(array, size))
+            return array
+        }
+
+        private fun MutableList<LuaStatement>.arrayAccess(call: IrCall): LuaIndex {
+            // A set call evaluates its value before checking the index, even on failure.
+            val array = receiver(call.dispatchReceiver)
+            val index = receiver(call.arguments[1])
+            val value = if (call.symbol == symbols.arraySet) receiver(call.arguments[2]) else null
+            val outside = LuaBinaryOperation(
+                LuaBinaryOperator.OR,
+                LuaBinaryOperation(LuaBinaryOperator.LT, index, LuaIntegerLiteral(0)),
+                LuaBinaryOperation(LuaBinaryOperator.GE, index, arrays.length(array)),
+            )
+            failIf(outside, LuaExceptionClass.INDEX_OUT_OF_BOUNDS)
+            val slot = LuaIndex(array, LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1)))
+            if (value != null) add(LuaIndexAssignment(slot, value))
+            return slot
+        }
+
+        private fun MutableList<LuaStatement>.checkNotNullCall(call: IrCall): LuaName {
+            val value = receiver(call.arguments.single())
+            failIf(LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), LuaExceptionClass.NULL_POINTER)
+            return value
+        }
+
+        private fun MutableList<LuaStatement>.precondition(call: IrCall, type: LuaExceptionClass, message: String) {
+            val condition = expression(requireNotNull(call.arguments.single()))
+            failIf(LuaUnaryOperation(LuaUnaryOperator.NOT, condition), type, LuaStringLiteral(message.encodeToByteArray()))
+        }
+
+        private fun MutableList<LuaStatement>.failIf(
+            condition: LuaExpression,
+            type: LuaExceptionClass,
+            message: LuaExpression = LuaNilLiteral,
+        ) {
+            val failure = exceptions.raise(classes.exception(type, message))
+            add(LuaIf(condition, LuaBlock(listOf(LuaCallStatement(failure)))))
         }
 
         private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
@@ -495,6 +585,13 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            when (call.symbol) {
+                symbols.builtIns.arrayOf -> return arrayOfElements(call)
+                symbols.builtIns.arrayOfNulls -> return arrayOfNullsCall(call)
+                symbols.arraySize -> return arrays.length(receiver(call.dispatchReceiver))
+                symbols.arrayGet -> return arrayAccess(call)
+                symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
+            }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
             classes.method(call)?.let { return methodCall(call, it) }
             val name = names[call.symbol]

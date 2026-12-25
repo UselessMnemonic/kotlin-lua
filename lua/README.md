@@ -424,19 +424,18 @@ one in Lua. Both VMs represent the full Int range and the extra termination
 step exactly. In particular, an exclusive end of `Int.MIN_VALUE` stays
 below every possible starting value. This reasoning does not extend to Long.
 
-Direct Int progressions support chained `reversed()` and positive constant
+Direct Int progressions support chained `reversed()` and checked
 `step` calls. A final step goes straight into the numeric loop. Before a
 reversal or another step, align the last element to the previous stride.
 For example, `(1..10 step 2).reversed()` starts at 9, and
 `(1..10 step 4) step 3` visits 1, 4 and 7. Bounds are captured in source
 order before swapping or reusing them.
 
-A nonconstant or nonpositive stride currently produces a compiler
-diagnostic. Kotlin requires a runtime `IllegalArgumentException` for
-nonpositive steps even on empty progressions. Supporting runtime strides
-requires Kotlin exception identity (KL-038) and ordered validation at each
-`step` call. Stored progressions, arbitrary iterables and array traversal
-still require separate lowering.
+Each `step` validates its stride before evaluating the next one.
+A nonpositive stride throws `IllegalArgumentException` even for an empty
+progression. Positive constants need no validation or runtime dependency.
+Stored progressions, arbitrary iterables and array traversal still require
+separate lowering.
 
 ### Dynamic writes (1C.10)
 
@@ -449,8 +448,8 @@ value (KL-016). A literal `null` writes `nil`, deleting an ordinary table entry.
 
 The CLI and KMP tests supply tables from a Lua harness in the same chunk
 as the generated functions. This exercises native mutation without defining
-a Kotlin table constructor or export convention. Compound assignments
-and typed Kotlin array writes remain separate work.
+a Kotlin table constructor or export convention. Compound dynamic assignments
+remain separate work.
 
 ### Protected calls and error identity (KL-038)
 
@@ -503,7 +502,7 @@ source and require only common metadata.
 The runtime source now serializes to a Lua KLIB in the CLI test. Executing
 `appendResults` still requires independent vararg packing. Its Kotlin vararg
 is an `Array<out dynamic>`. The backend can emit the native buffer write.
-It still needs array size, zero-based reads and vararg packing with an
+It still needs vararg packing with an
 explicit count that includes trailing nils. Packing must work independently
 of the helper to avoid recursion.
 
@@ -636,6 +635,28 @@ argument lowering. Throwing casts to linked classes and interfaces return
 the original value on success, throw `NullPointerException` for null at
 a non-null target and `ClassCastException` for other mismatches.
 
+### Runtime checks (1C.15)
+
+With the same runtime KLIB, `!!` checks a single evaluated operand against
+nil and preserves false. The one-argument standard library `require` and
+`check` calls throw `IllegalArgumentException` and `IllegalStateException`
+respectively. Recognition uses compiler symbols. Lazy message overloads
+still need function value support.
+
+### Generic arrays (1C.16)
+
+Generic Kotlin arrays use one shared KArray metatable per script. The raw
+field `n` fixes the logical size. Native reads of `size` expose that count
+and ordinary writes to `size` fail. Absent in-range keys represent null,
+including trailing holes. Native callers must preserve `n` and the metatable.
+
+`arrayOf` accepts individual elements in evaluation order. `arrayOfNulls`
+checks for a negative size and requires the runtime KLIB. Kotlin reads and
+writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
+failure, then use key `i + 1`. A write evaluates the receiver, index and
+value before the check. Dynamic indexing keeps native keys. Primitive
+arrays, initializer lambdas, spreads and iteration remain separate work.
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -759,7 +780,11 @@ requirements such as the module loading mechanism.
     targets, smart casts, single evaluation and cross-module identity.
 12. **1C.14 – throwable runtime.** Exercise typed catches, rethrow identity
     and throwing casts against linked exception classes.
-13. **Library and publication coverage.** Round-trip a local Maven publication
+13. **1C.15 – runtime checks.** Validate assertions, preconditions and
+    runtime steps on both dialects.
+14. **1C.16 – generic arrays.** Check storage, nullable slots, mutation,
+    bounds and native access on each dialect.
+15. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

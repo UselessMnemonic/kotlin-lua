@@ -15,9 +15,12 @@ import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.getPropertyGetter
+import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -25,7 +28,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 @OptIn(UnsafeDuringIrConstructionAPI::class, InternalSymbolFinderAPI::class)
-class BackendLuaSymbols(val builtIns: IrBuiltIns, finder: DeclarationFinder) :
+class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: DeclarationFinder) :
     PreSerializationSymbols.Impl(builtIns), PreSerializationKlibSymbols {
     // Metadata-only compilations need no runtime classes. Resolve each symbol when a pass requests it.
     override val genericSharedVariableBox: PreSerializationKlibSymbols.SharedVariableBoxClassInfo by lazy {
@@ -51,6 +54,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, finder: DeclarationFinder) :
 
     private fun luaInternal(name: String): CallableId = CallableId(FqName("kotlin.lua.internal"), Name.identifier(name))
 
+    private fun precondition(name: String): Lazy<IrSimpleFunctionSymbol?> = lazy {
+        finder.findFunctions(CallableId(FqName("kotlin"), Name.identifier(name))).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.isBoolean() == true
+        }
+    }
+
+    val requireSymbol: IrSimpleFunctionSymbol? by precondition("require")
+    val checkSymbol: IrSimpleFunctionSymbol? by precondition("check")
+
     val printlnSymbols: Set<IrSimpleFunctionSymbol> by lazy {
         finder.findFunctions(CallableId(FqName("kotlin.io"), Name.identifier("println"))).filterTo(mutableSetOf()) {
             val parameters = it.owner.parameters
@@ -65,6 +77,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, finder: DeclarationFinder) :
                     parameters[2].varargElementType is IrDynamicType && it.owner.returnType.isInt()
         }
     }
+
+    // Match the generic Array members used by K/JS PrimitiveContainerMemberCallTransformer.
+    val arraySize: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getPropertyGetter("size")) }
+    val arrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("get")) }
+    val arraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("set")) }
 
     val intMinus: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single {
