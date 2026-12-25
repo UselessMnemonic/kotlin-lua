@@ -20,3 +20,5 @@ public open class NullPointerException(message: String? = null) : RuntimeExcepti
 public open class IllegalArgumentException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
 
 public open class IllegalStateException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
+
+public open class IndexOutOfBoundsException(message: String? = null) : RuntimeException(message)

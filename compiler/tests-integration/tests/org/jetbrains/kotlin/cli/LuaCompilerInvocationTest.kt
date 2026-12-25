@@ -45,6 +45,7 @@ class LuaCompilerInvocationTest {
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
+        val runtimeSuites = setOf("exceptions", "checks", "arrays")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
@@ -52,7 +53,7 @@ class LuaCompilerInvocationTest {
             LuaTarget.entries.map { target ->
                 DynamicTest.dynamicTest("$name [${target.description}]") {
                     val script = directory.resolve("$name.$target.lua")
-                    val libraries = if (name.substringBefore('/') in setOf("exceptions", "checks")) listOf(metadata, runtime) else listOf(metadata)
+                    val libraries = if (name.substringBefore('/') in runtimeSuites) listOf(metadata, runtime) else listOf(metadata)
                     script.parentFile.mkdirs()
                     checkInvocation(
                         ExitCode.OK, "",
@@ -488,6 +489,39 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, source.path,
             )
             checkScript(target, script, listOf("161"))
+        }
+    }
+
+    @Test
+    fun arrayStorageBoundary(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun create() = arrayOf<Int?>(1, null, 3, null)
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            val create = Regex("""local function (f\d+)\(\)""").find(code)!!.groupValues[1]
+            val runner = directory.resolve("$target-run.lua")
+            runner.writeText(code + """
+                local a = $create()
+                assert(getmetatable(a) == getmetatable($create()))
+                assert(rawget(a, "n") == 4 and a.size == 4)
+                assert(rawget(a, 1) == 1 and rawget(a, 3) == 3)
+                assert(rawget(a, 2) == nil and rawget(a, 4) == nil)
+                assert(not pcall(function() a.size = 1 end))
+                a[-1], a[0], a[2], a[3] = 7, 8, false, nil
+                assert(a[-1] == 7 and a[0] == 8 and a[2] == false and a[3] == nil and a.size == 4)
+                print("OK")
+            """.trimIndent())
+            checkScript(target, runner, listOf("OK"))
         }
     }
 
