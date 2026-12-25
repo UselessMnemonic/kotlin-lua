@@ -43,6 +43,8 @@ class LuaCompilerInvocationTest {
         val upstreamCases = negationCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val runtime by lazy { compileRuntime(directory) }
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
@@ -50,10 +52,11 @@ class LuaCompilerInvocationTest {
             LuaTarget.entries.map { target ->
                 DynamicTest.dynamicTest("$name [${target.description}]") {
                     val script = directory.resolve("$name.$target.lua")
+                    val libraries = if (name.startsWith("exceptions/")) listOf(metadata, runtime) else listOf(metadata)
                     script.parentFile.mkdirs()
                     checkInvocation(
                         ExitCode.OK, "",
-                        "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                        "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
                         "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
                     )
                     assertTrue(script.isFile)
@@ -61,6 +64,16 @@ class LuaCompilerInvocationTest {
                 }
             }
         }
+    }
+
+    private fun compileRuntime(directory: File): File {
+        val runtime = directory.resolve("lua-runtime.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
+            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+            "-output", runtime.path, "libraries/stdlib/lua/runtime/exceptions.kt",
+        )
+        return runtime
     }
 
     private fun checkInvocation(expected: ExitCode, diagnostic: String, vararg args: String) {
@@ -685,7 +698,7 @@ class LuaCompilerInvocationTest {
             checkScript(target, script, listOf("1", "false", "2", "3", "4"))
             val original = script.readText()
             for ([body, diagnostic] in listOf(
-                "try { println(1) } catch (t: Throwable) {}" to "typed or multiple catches",
+                "try { println(1) } catch (t: Throwable) {}" to "type check for Throwable",
                 "while (true) { try { break } finally { println(1) } }" to "loop jump across a protected call",
                 "try { if (b) return } finally { println(1) }; println(2)" to "return across a non-tail protected call",
             )) {
@@ -836,7 +849,7 @@ class LuaCompilerInvocationTest {
             assertTrue(original.isNotBlank())
             checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
             file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "type operator CAST", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(1.5) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean, String or dynamic", *args)
             file.writeText("fun main() { println(\"λ\") }")

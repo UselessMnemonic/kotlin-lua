@@ -74,12 +74,15 @@ class LuaIrLinker(
         ) {}
     }
 
-    fun link(module: IrModuleFragment, libraries: List<KotlinLibrary>): List<IrModuleFragment> {
+    fun link(module: IrModuleFragment, libraries: List<KotlinLibrary>, runtimeClasses: List<ClassId>): List<IrModuleFragment> {
         val dependencies = libraries.filter { it.ir != null }.map { library ->
             val descriptor = ModuleDescriptorImpl(
                 Name.special("<${library.uniqueName}>"), LockBasedStorageManager("Lua KLIB"), DefaultBuiltIns.Instance
             )
             deserializeIrModuleHeader(descriptor, library)
+        }
+        for (classId in runtimeClasses) {
+            getSymbolAndPutIntoQueue(classId.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL)
         }
         // Common metadata provides FIR declarations but no serialized built-in bodies.
         deserializeIrModuleHeader(DefaultBuiltIns.Instance.builtInsModule, libraries.first { it.ir == null })

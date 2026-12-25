@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
@@ -19,7 +20,9 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
+import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
+import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.SpecialNames
@@ -98,7 +101,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
             if ((parameter.kind != IrParameterKind.Regular && parameter.kind != IrParameterKind.DispatchReceiver) ||
-                !parameter.type.isSupported() || parameter.defaultValue != null
+                !parameter.type.isSupported() ||
+                parameter.defaultValue != null && (function !is IrConstructor || parameter.defaultValue?.expression?.isNullConst() != true)
             ) unsupported("parameter of ${function.name}")
             parameters += body.declare(parameter.symbol)
         }
@@ -281,7 +285,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                     val klass = (function as IrConstructor).constructedClass
                     val self = locals.getValue(requireNotNull(klass.thisReceiver).symbol)
                     val init = temporary(classes.initializer(statement.symbol))
-                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments))))
+                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, statement.symbol.owner))))
                 }
                 is IrInstanceInitializerCall -> initialize(statement.classSymbol.owner)
                 is IrConstructorCall -> add(LuaCallStatement(construct(statement)))
@@ -291,8 +295,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                 }
                 is IrSetValue -> add(LuaAssignment(locals.getValue(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
-                    if (statement.operator != IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) unsupported("type operator ${statement.operator}")
-                    statement(statement.argument)
+                    if (statement.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) statement(statement.argument)
+                    else typeOperator(statement)
                 }
                 is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))
@@ -412,7 +416,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             // FIR-to-IR adapts dynamic operands to Throwable. KL-038 raises the original payload.
             val operand = value.value
             val payload = if (operand is IrTypeOperatorCall && operand.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST &&
-                operand.typeOperand.classOrNull == throwableClass
+                operand.typeOperand.isThrowable()
             ) operand.argument else operand
             return exceptions.raise(expression(payload))
         }
@@ -420,7 +424,13 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         private fun MutableList<LuaStatement>.protectedCall(value: IrTry, discard: Boolean): LuaCall =
             exceptions.translate(
                 value, this, tailPosition = value === tailTry,
-                declareCatch = { declare(it.catchParameter.symbol) },
+                bindCatch = { handler, error ->
+                    val parameter = handler.catchParameter
+                    locals[parameter.symbol] = error
+                    if (parameter.type is IrDynamicType) null else classes.instanceCheck(
+                        (localRuntime ?: runtime).isInstance, error, parameter.type.classOrNull ?: unsupported("catch type")
+                    )
+                },
                 body = { branch ->
                     if (discard || branch.type.isUnit()) block(branch.asBodyStatements())
                     else mutableListOf<LuaStatement>().consumeResults(branch) { LuaReturn(it) }
@@ -451,6 +461,10 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             }
         }
 
+        private fun MutableList<LuaStatement>.failIf(condition: LuaExpression, type: LuaExceptionClass) {
+            add(LuaIf(condition, LuaBlock(listOf(LuaCallStatement(exceptions.raise(classes.exception(type)))))))
+        }
+
         private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
             // Smart casts carry a frontend proof. Dynamic conversions require a separate contract.
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
@@ -464,6 +478,13 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             return when (call.operator) {
                 IrTypeOperator.INSTANCEOF -> matches
                 IrTypeOperator.NOT_INSTANCEOF -> LuaUnaryOperation(LuaUnaryOperator.NOT, matches)
+                IrTypeOperator.CAST -> {
+                    if (!call.typeOperand.isNullable()) {
+                        failIf(LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), LuaExceptionClass.NULL_POINTER)
+                    }
+                    failIf(LuaUnaryOperation(LuaUnaryOperator.NOT, matches), LuaExceptionClass.CLASS_CAST)
+                    value
+                }
                 IrTypeOperator.SAFE_CAST -> {
                     val result = temporary(LuaNilLiteral)
                     add(LuaIf(matches, LuaBlock(listOf(LuaAssignment(result, value)))))
@@ -498,7 +519,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         }
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaCall =
-            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments))
+            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, call.symbol.owner))
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
             val result = expression(value ?: unsupported("missing receiver"))
@@ -589,9 +610,12 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             return if (value.type is IrDynamicType && result is LuaCall) LuaSingleResult(result) else result
         }
 
-        private fun MutableList<LuaStatement>.arguments(arguments: List<IrExpression?>): List<LuaExpression> {
+        private fun MutableList<LuaStatement>.arguments(arguments: List<IrExpression?>, constructor: IrConstructor? = null): List<LuaExpression> {
             val lastEffect = arguments.indexOfLast { !it.isPure(anyVariable = true) }
             return arguments.mapIndexed { index, argument ->
+                if (argument == null && constructor?.parameters?.get(index)?.defaultValue?.expression?.isNullConst() == true) {
+                    return@mapIndexed LuaNilLiteral
+                }
                 val value = ordinaryArgument(argument ?: unsupported("omitted argument"))
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {

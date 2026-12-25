@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
 import org.jetbrains.kotlin.ir.backend.lua.LuaIrLinker
 import org.jetbrains.kotlin.ir.backend.lua.lowerIr
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.library.components.ir
 
 internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifact, LuaFir2IrPipelineArtifact>(
@@ -25,7 +26,7 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
         val context = LuaBackendContext(configuration, input.symbols, result.components.configuration.diagnosticReporter)
         val dependencies = if (input.libraries.any { it.ir != null }) {
             LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
-                .link(result.irModuleFragment, input.libraries)
+                .link(result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId })
         } else emptyList()
         try {
             for (dependency in dependencies) context.lowerIr(dependency)

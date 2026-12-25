@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.gradle.util.assertNoDiagnostics
 import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import java.io.ByteArrayOutputStream
+import java.io.File
 import javax.inject.Inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -140,6 +141,10 @@ class LuaFrontendTest {
             """.trimIndent())
         }
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        val runtime = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { it.resolve("libraries/stdlib/lua/runtime/exceptions.kt") }.first { it.isFile }
+        runtime.copyTo(producer.file("src/libraryMain/kotlin/Exceptions.kt"))
+        libraryTask.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
         val libraries = project.files(metadata, libraryTask.outputFile)
@@ -196,6 +201,11 @@ class LuaFrontendTest {
                         reservations.record(t, seatsLeft(capacity))
                         t[key] = t.count
                     }
+                    fun checked(value: Any?): Int = try {
+                        (value as reservations.Reservation).count
+                    } catch (e: RuntimeException) {
+                        -1
+                    }
                     fun report(n: dynamic) = println(n)
                     fun main() {
                         val s: dynamic = "abcd"
@@ -206,6 +216,8 @@ class LuaFrontendTest {
                         report(seatsLeft(12))
                         report(reservations.available(Group()))
                         report(total(6))
+                        report(checked(Group()))
+                        report(checked(1))
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
                     }
@@ -225,7 +237,7 @@ class LuaFrontendTest {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
                 }
-                assertEquals(listOf("a", "b", "c", "d", "7", "8", "9", "bc", "2:3:9"), stdout.toString().trim().lines())
+                assertEquals(listOf("a", "b", "c", "d", "7", "8", "9", "5", "-1", "bc", "2:3:9"), stdout.toString().trim().lines())
             }
         }
     }

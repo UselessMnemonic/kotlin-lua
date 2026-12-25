@@ -9,11 +9,13 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.symbols.*
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
@@ -55,6 +57,12 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         val classifier = classes[target] ?: unsupported("type check for ${target.owner.name}")
         testedClasses += target
         return LuaCall(helper, listOf(value, classifier, metatableKey))
+    }
+
+    fun exception(type: LuaExceptionClass, message: LuaExpression = LuaNilLiteral): LuaCall {
+        val klass = classes.entries.singleOrNull { it.key.owner.classId == type.classId }?.value
+            ?: unsupported("missing ${type.classId.asSingleFqName()}. Supply the Lua runtime KLIB with -libraries")
+        return LuaCall(klass, listOf(message))
     }
 
     fun constructor(symbol: IrConstructorSymbol): LuaName? = classes[symbol.owner.constructedClass.symbol]
