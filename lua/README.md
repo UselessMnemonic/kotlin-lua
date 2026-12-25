@@ -452,6 +452,28 @@ as the generated functions. This exercises native mutation without defining
 a Kotlin table constructor or export convention. Compound assignments
 and typed Kotlin array writes remain separate work.
 
+### Protected calls and error identity (KL-038)
+
+`throw` passes an existing `Throwable` or dynamic payload to `error(value, 0)`.
+The level argument suppresses a new source prefix and adjusts a dynamic call
+to one result. Native errors keep their original value, including false and
+nil. Ordinary calls outside a protected region have no extra wrapper.
+
+`LuaExceptionTranslator` lowers a synchronous `try` with one dynamic catch,
+a finalizer, or both. A local function receives the status and remaining
+results of `pcall`. On success it forwards all results, including trailing
+nils. On failure the catch runs outside the original protected call. Where
+cleanup is required, an outer protected call also covers the handler.
+Cleanup runs before forwarding the pending results or rethrowing the
+original error. An error from cleanup supersedes the pending outcome.
+
+An explicit return can cross a protected statement at the end of a function.
+Other escaping returns and loop jumps across a protected boundary are
+rejected until the backend can propagate their destinations independently
+of user errors. Typed catches require nominal throwable checks and runtime
+classes. Constructing exceptions, traceback capture and suspension across
+protected calls remain outside this subset.
+
 ### Intrinsics and runtime helpers (1C.6)
 
 The CLI and KMP share a code generation phase that creates
@@ -501,7 +523,7 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Default arguments, general typed iteration, `try/finally`, general `when` matching, general
+Default arguments, general typed iteration, general `when` matching, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.

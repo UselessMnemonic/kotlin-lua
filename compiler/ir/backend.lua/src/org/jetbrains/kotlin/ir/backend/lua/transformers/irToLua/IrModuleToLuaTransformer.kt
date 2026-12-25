@@ -37,6 +37,7 @@ private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
+    private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
@@ -104,6 +105,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
     }
 
     private fun IrType.isSupported(): Boolean {
+        if (classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isInt() || type.isBoolean() || type.isString()
@@ -113,6 +115,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         // At the chunk limit, keep the helper in the consuming function's scope.
         private val localRuntime = if (names.size + classes.localCount == MAX_LOCALS) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
+        private val tailTry = (function.body as? IrBlockBody)?.statements?.lastOrNull() as? IrTry
+        private val exceptions = LuaExceptionTranslator(::freshName)
         private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
 
@@ -135,6 +139,12 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                 if (statement is IrVariable && statement.name == SpecialNames.DESTRUCT && statement.type is IrDynamicType) {
                     index = output.destructure(statement, statements, index)
                     continue
+                }
+                // At function exit, a return from the protected operation can pass straight
+                // through cleanup. There is no enclosing continuation to skip.
+                if (statement is IrTry && statement === tailTry) {
+                    val result = output.protectedCall(statement, discard = true)
+                    return LuaBlock(output, LuaReturn(result))
                 }
                 if (statement !is IrReturn) {
                     output.statement(statement)
@@ -284,6 +294,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                     statement(statement.argument)
                 }
                 is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
+                is IrThrow -> add(LuaCallStatement(throwCall(statement)))
+                is IrTry -> add(LuaCallStatement(protectedCall(statement, discard = true)))
                 is IrLoop -> loops.translate(statement, this, ::block) { expression(it) }
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
@@ -395,6 +407,26 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
             return value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block")
         }
 
+        private fun MutableList<LuaStatement>.throwCall(value: IrThrow): LuaCall {
+            // FIR-to-IR adapts dynamic operands to Throwable. KL-038 raises the original payload.
+            val operand = value.value
+            val payload = if (operand is IrTypeOperatorCall && operand.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST &&
+                operand.typeOperand.classOrNull == throwableClass
+            ) operand.argument else operand
+            return exceptions.raise(expression(payload))
+        }
+
+        private fun MutableList<LuaStatement>.protectedCall(value: IrTry, discard: Boolean): LuaCall =
+            exceptions.translate(
+                value, this, tailPosition = value === tailTry,
+                declareCatch = { declare(it.catchParameter.symbol) },
+                body = { branch ->
+                    if (discard || branch.type.isUnit()) block(branch.asBodyStatements())
+                    else mutableListOf<LuaStatement>().consumeResults(branch) { LuaReturn(it) }
+                },
+                cleanup = { block(it.asBodyStatements()) },
+            )
+
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
@@ -404,6 +436,8 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                 is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
                 is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
+                is IrThrow -> throwCall(value)
+                is IrTry -> protectedCall(value, discard = false)
                 is IrDynamicMemberExpression -> dynamicIndex(value)
                 is IrDynamicOperatorExpression -> when (value.operator) {
                     IrDynamicOperator.ARRAY_ACCESS -> dynamicIndex(value)
