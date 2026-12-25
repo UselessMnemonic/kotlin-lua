@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
+import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
@@ -40,6 +41,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
+    private val instanceMetatables = mutableMapOf<IrClassSymbol, LuaName>()
+    private val testedClasses = mutableSetOf<IrClassSymbol>()
     private val fields = mutableMapOf<IrFieldSymbol, LuaExpression>()
     private val directAccessors = mutableMapOf<IrSimpleFunctionSymbol, LuaExpression>()
     private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
@@ -48,6 +51,12 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     val localCount: Int get() = declarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
 
     val symbols: Set<IrClassSymbol> get() = classes.keys
+    fun instanceCheck(helper: LuaName, value: LuaName, target: IrClassSymbol): LuaCall {
+        val classifier = classes[target] ?: unsupported("type check for ${target.owner.name}")
+        testedClasses += target
+        return LuaCall(helper, listOf(value, classifier, metatableKey))
+    }
+
     fun constructor(symbol: IrConstructorSymbol): LuaName? = classes[symbol.owner.constructedClass.symbol]
     fun initializer(symbol: IrConstructorSymbol): LuaIndex =
         functions[symbol.owner] ?: unsupported("superclass constructor")
@@ -128,7 +137,10 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         val classValue = if (concrete) LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT)) else LuaEmptyTable
         declarations += LuaLocalVariable(name, classValue)
         declarations += LuaLocalVariable(mt, LuaEmptyTable)
-        if (concrete) declarations += LuaIndexAssignment(LuaIndex(name, metatableKey), mt)
+        if (concrete) {
+            instanceMetatables[klass.symbol] = mt
+            declarations += LuaIndexAssignment(LuaIndex(name, metatableKey), mt)
+        }
         declarations += LuaIndexAssignment(mt.member("__index"), mt)
         declarations += LuaIndexAssignment(mt.member("__metatable"), name)
 
@@ -199,7 +211,18 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         functions.map { [function, target] ->
             val [parameters, body] = translate(function)
             LuaFunctionAssignment(target, parameters, body)
-        } + inherited
+        } + inherited + typeMarkers()
+
+    // All bodies have now been translated. Retain only membership queried by this link.
+    private fun typeMarkers(): List<LuaStatement> = buildList {
+        for (target in testedClasses) {
+            for ([klass, mt] in instanceMetatables) {
+                if (klass.owner.isSubclassOf(target.owner)) {
+                    add(LuaIndexAssignment(LuaIndex(mt, classes.getValue(target)), LuaBooleanLiteral(true)))
+                }
+            }
+        }
+    }
 
     private companion object {
         val protocolKeys = setOf(

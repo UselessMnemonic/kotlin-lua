@@ -488,9 +488,9 @@ the executable subset. Full Kotlin formatting still needs library support.
 `LuaRuntime` builds private Lua AST declarations on demand. The first
 helper, `appendResults(values, size, ...)`, writes into the caller's table
 and returns its updated size. Nested calls use independent buffers.
-Scripts without mixed or conditional spreads need no helper. A script
-normally declares it once, before any caller. At the 200-function limit
-each consuming function declares its own helper to conserve chunk locals.
+Only scripts with mixed or conditional spreads need this helper. A script
+normally declares each helper once, before any caller. Near the 200-local
+limit each consuming function declares its helpers locally.
 
 The first Kotlin implementation lives in `libraries/stdlib/lua/runtime/varargs.kt`.
 `LuaFir2IrTest.resolvesRuntimeDeclaration` compiles this source independently
@@ -591,10 +591,31 @@ inherits from a base class. In that case the backend uses the original
 field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
-These bindings are script-local. Runtime type tests, external interfaces,
+These bindings are script-local. External interfaces,
 equality overrides, public exports, overloads, secondary constructors,
 generic and sealed classes, delegated properties and singleton initialization
 remain outside the executable subset.
+
+### Nominal type checks and safe casts (1C.13)
+
+An `Any` or `Any?` parameter can carry values from the executable subset.
+Use `is`, `!is` and `as?` with a linked Kotlin class or interface. Nullable
+targets accept null. Smart casts reuse the frontend's proof. A safe cast
+evaluates its operand once and returns the original value or null.
+
+The linker provides one class symbol per classifier. For each tested
+classifier the backend uses Kotlin IR's subtype relation to mark matching
+concrete instance metatables, including transitive interfaces. The key is
+the classifier table itself. Names and member shapes do not establish
+membership. The script-local `isInstance` helper checks the protected
+class and its private metatable key before looking up the marker on the
+receiver. This avoids invoking ordinary foreign tables' lookup hooks.
+These checks assume intact compiler-owned tables and are not a security
+boundary against native code.
+
+Primitive target predicates, external interface casts, native implementations
+of exported interfaces and reflection remain out of scope. A throwing `as`
+cast requires the Kotlin exception runtime and is rejected during emission.
 
 ### Adding a box test
 
@@ -715,7 +736,9 @@ requirements such as the module loading mechanism.
 10. **1C.11–12 – classes and inheritance.** Exercise initialization, virtual
     dispatch, interface defaults and qualified super calls across KLIBs in
     standalone and multiplatform builds.
-11. **Library and publication coverage.** Round-trip a local Maven publication
+11. **1C.13 – nominal type checks.** Check transitive membership, nullable
+    targets, smart casts, single evaluation and cross-module identity.
+12. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

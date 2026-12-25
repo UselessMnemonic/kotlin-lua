@@ -345,6 +345,7 @@ class LuaCompilerInvocationTest {
                     override fun read() = n
                 }
                 fun evaluate(x: Named) = x.next()
+                fun named(x: Any?) = x is Named
                 fun viaCounter(x: Counter): Int {
                     x.count = x.count + 1
                     return x.advance()
@@ -370,6 +371,10 @@ class LuaCompilerInvocationTest {
                     println(child.next())
                     println(viaCounter(child))
                     println(child.viaBase())
+                    println(named(child))
+                    val erased: Any? = child
+                    println(erased is Base)
+                    println((erased as? Named) === child)
                     println(child.count)
                 }
             """.trimIndent())
@@ -381,7 +386,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("10", "10", "3", "3", "2"))
+            checkScript(target, script, listOf("10", "10", "3", "3", "true", "true", "true", "2"))
         }
     }
 
@@ -470,6 +475,39 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, source.path,
             )
             checkScript(target, script, listOf("161"))
+        }
+    }
+
+    @Test
+    fun nominalChecksRejectForeignTables(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                class Item(val count: Int)
+                fun inspect(value: Any?) = value is Item
+                fun create() = Item(1)
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            val inspect = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val create = Regex("""local function (\w+)\(\)""").find(code)!!.groupValues[1]
+            val runner = directory.resolve("$target-run.lua")
+            runner.writeText(code + """
+                local item = $create()
+                assert($inspect(item))
+                assert(not $inspect({count = 1}))
+                assert(not $inspect(setmetatable({}, {__index = function() error("unexpected lookup") end})))
+                assert(not $inspect(setmetatable({}, {__metatable = getmetatable(item)})))
+                print("OK")
+            """.trimIndent())
+            checkScript(target, runner, listOf("OK"))
         }
     }
 
@@ -797,6 +835,8 @@ class LuaCompilerInvocationTest {
             val original = script.readText()
             assertTrue(original.isNotBlank())
             checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
+            file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "type operator CAST", *args)
             file.writeText("fun main() { println(1.5) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean, String or dynamic", *args)
             file.writeText("fun main() { println(\"λ\") }")

@@ -126,7 +126,7 @@ class LuaFrontendTest {
                 open class Reservation(val count: Int) {
                     open fun remaining(capacity: Int) = capacity - count
                 }
-                fun available(r: Reservation) = r.remaining(15)
+                fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun reserved(): Int = 5
                 fun record(t: dynamic, n: Int) {
                     try {
@@ -218,7 +218,7 @@ class LuaFrontendTest {
                 val stdout = ByteArrayOutputStream()
                 // Invoke the three-parameter Kotlin entry with a native table in the same chunk.
                 val code = script.readText()
-                val entry = Regex("""local function (\w+)\(\w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
+                val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
                 val runner = project.file("build/$name-run.lua")
                 runner.writeText(code + "local t = {}\n$entry(t, 12, -1)\nassert(t[0] == 7 and t[-1] == 7)\n")
                 exec.exec {

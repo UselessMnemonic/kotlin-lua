@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
+import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.SpecialNames
@@ -108,12 +109,12 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         if (classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isInt() || type.isBoolean() || type.isString()
+        return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
     }
 
     private inner class FunctionBody(private val function: IrFunction) {
         // At the chunk limit, keep the helper in the consuming function's scope.
-        private val localRuntime = if (names.size + classes.localCount == MAX_LOCALS) LuaRuntime() else null
+        private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private val tailTry = (function.body as? IrBlockBody)?.statements?.lastOrNull() as? IrTry
         private val exceptions = LuaExceptionTranslator(::freshName)
@@ -430,6 +431,7 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
+                is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
@@ -446,6 +448,28 @@ private class IrModuleToLuaTransformer(symbols: BackendLuaSymbols) {
                 }
                 is IrCall -> call(value)
                 else -> unsupported("expression ${value::class.simpleName}")
+            }
+        }
+
+        private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
+            // Smart casts carry a frontend proof. Dynamic conversions require a separate contract.
+            if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
+            val target = call.typeOperand.classOrNull ?: unsupported("type operand")
+            // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
+            val value = receiver(call.argument)
+            val check = classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+            val matches = if (call.typeOperand.isNullable()) {
+                LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
+            } else check
+            return when (call.operator) {
+                IrTypeOperator.INSTANCEOF -> matches
+                IrTypeOperator.NOT_INSTANCEOF -> LuaUnaryOperation(LuaUnaryOperator.NOT, matches)
+                IrTypeOperator.SAFE_CAST -> {
+                    val result = temporary(LuaNilLiteral)
+                    add(LuaIf(matches, LuaBlock(listOf(LuaAssignment(result, value)))))
+                    result
+                }
+                else -> unsupported("type operator ${call.operator}")
             }
         }
 
