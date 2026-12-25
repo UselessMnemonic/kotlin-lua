@@ -11,7 +11,9 @@ import org.jetbrains.kotlin.name.FqName
 /** Runtime classes referenced by generated code even without an explicit constructor call. */
 enum class LuaExceptionClass(name: String) {
     CLASS_CAST("ClassCastException"),
-    NULL_POINTER("NullPointerException");
+    NULL_POINTER("NullPointerException"),
+    ILLEGAL_ARGUMENT("IllegalArgumentException"),
+    ILLEGAL_STATE("IllegalStateException");
 
     val classId: ClassId = ClassId.topLevel(FqName("kotlin.$name"))
 }

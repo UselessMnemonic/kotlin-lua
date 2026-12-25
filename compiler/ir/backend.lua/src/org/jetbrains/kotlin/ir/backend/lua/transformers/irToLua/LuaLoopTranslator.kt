@@ -175,12 +175,17 @@ internal fun IrCall.intProgressionOperation(): IntProgressionOperation? {
     }
 }
 
-internal data class LuaIntProgression(val first: LuaExpression, val last: LuaExpression, val step: Int) {
+internal data class LuaIntProgression(
+    val first: LuaExpression,
+    val last: LuaExpression,
+    val descending: Boolean,
+    val magnitude: LuaExpression = LuaIntegerLiteral(1),
+) {
     fun loop(name: LuaName, body: LuaBlock): LuaNumericFor {
         val stride = when {
-            step == 1 -> null
-            step > 0 -> LuaIntegerLiteral(step.toLong())
-            else -> LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-step.toLong()))
+            descending -> LuaUnaryOperation(LuaUnaryOperator.NEGATE, magnitude)
+            magnitude == LuaIntegerLiteral(1) -> null
+            else -> magnitude
         }
         return LuaNumericFor(name, first, last, stride, body)
     }
@@ -188,9 +193,9 @@ internal data class LuaIntProgression(val first: LuaExpression, val last: LuaExp
     // Lua can stop at an unaligned limit. A following step or reversed needs the
     // actual last element. The distance between any two Int bounds is exact here.
     fun alignedLast(): LuaExpression {
-        val distance = if (step > 0) LuaBinaryOperation(LuaBinaryOperator.SUB, last, first)
-        else LuaBinaryOperation(LuaBinaryOperator.SUB, first, last)
-        val remainder = LuaBinaryOperation(LuaBinaryOperator.MOD, distance, LuaIntegerLiteral(kotlin.math.abs(step.toLong())))
-        return LuaBinaryOperation(if (step > 0) LuaBinaryOperator.SUB else LuaBinaryOperator.ADD, last, remainder)
+        val distance = if (descending) LuaBinaryOperation(LuaBinaryOperator.SUB, first, last)
+        else LuaBinaryOperation(LuaBinaryOperator.SUB, last, first)
+        val remainder = LuaBinaryOperation(LuaBinaryOperator.MOD, distance, magnitude)
+        return LuaBinaryOperation(if (descending) LuaBinaryOperator.ADD else LuaBinaryOperator.SUB, last, remainder)
     }
 }

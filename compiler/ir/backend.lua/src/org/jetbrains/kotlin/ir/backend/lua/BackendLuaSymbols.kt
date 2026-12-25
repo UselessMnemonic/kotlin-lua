@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.util.functions
@@ -25,7 +26,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 @OptIn(UnsafeDuringIrConstructionAPI::class, InternalSymbolFinderAPI::class)
-class BackendLuaSymbols(val builtIns: IrBuiltIns, finder: DeclarationFinder) :
+class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: DeclarationFinder) :
     PreSerializationSymbols.Impl(builtIns), PreSerializationKlibSymbols {
     // Metadata-only compilations need no runtime classes. Resolve each symbol when a pass requests it.
     override val genericSharedVariableBox: PreSerializationKlibSymbols.SharedVariableBoxClassInfo by lazy {
@@ -50,6 +51,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, finder: DeclarationFinder) :
         CallableId(StandardNames.KOTLIN_INTERNAL_FQ_NAME, Name.identifier(name)).functionSymbol()
 
     private fun luaInternal(name: String): CallableId = CallableId(FqName("kotlin.lua.internal"), Name.identifier(name))
+
+    private fun precondition(name: String): Lazy<IrSimpleFunctionSymbol?> = lazy {
+        finder.findFunctions(CallableId(FqName("kotlin"), Name.identifier(name))).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.isBoolean() == true
+        }
+    }
+
+    val requireSymbol: IrSimpleFunctionSymbol? by precondition("require")
+    val checkSymbol: IrSimpleFunctionSymbol? by precondition("check")
 
     val printlnSymbols: Set<IrSimpleFunctionSymbol> by lazy {
         finder.findFunctions(CallableId(FqName("kotlin.io"), Name.identifier("println"))).filterTo(mutableSetOf()) {
