@@ -9,6 +9,9 @@ import org.jetbrains.kotlin.lua.ast.LuaName
 
 /** Native functions available in both target dialects. */
 internal object LuaBuiltIns {
+    val type = LuaName("type")
+    val getmetatable = LuaName("getmetatable")
+    val rawget = LuaName("rawget")
     val print = LuaName("print")
     val rawequal = LuaName("rawequal")
     val setmetatable = LuaName("setmetatable")
