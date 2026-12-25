@@ -129,8 +129,13 @@ class LuaFrontendTest {
                 fun available(r: Reservation) = r.remaining(15)
                 fun reserved(): Int = 5
                 fun record(t: dynamic, n: Int) {
-                    t[0] = n
-                    t.count = t[0]
+                    try {
+                        throw t
+                    } catch (e: dynamic) {
+                        e[0] = n
+                    } finally {
+                        t.count = t[0]
+                    }
                 }
             """.trimIndent())
         }

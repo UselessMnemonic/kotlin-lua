@@ -42,7 +42,7 @@ class LuaCompilerInvocationTest {
         val jumps = File("compiler/testData/codegen/box/controlStructures/breakContinueInExpressions")
         val upstreamCases = negationCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
-        ).map { jumps.resolve(it) }
+        ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
@@ -528,6 +528,133 @@ class LuaCompilerInvocationTest {
                 end)
             """.trimIndent())
             checkScript(target, runner, listOf("1", "2"))
+        }
+    }
+
+    @Test
+    fun protectedCallsPreserveErrorsAndResults(@TempDir directory: File) {
+        val source = directory.resolve("Errors.kt").apply {
+            writeText("""
+                fun raise(producer: dynamic): Nothing = throw producer()
+                fun relay(operation: dynamic, cleanup: dynamic): dynamic = try {
+                    operation()
+                } catch (e: dynamic) {
+                    throw e
+                } finally {
+                    cleanup()
+                }
+                fun attempt(operation: dynamic, handle: dynamic, cleanup: dynamic): dynamic = try {
+                    operation()
+                } catch (e: dynamic) {
+                    handle(e)
+                } finally {
+                    cleanup()
+                }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            fun entry(arity: Int): String {
+                val parameters = List(arity) { """\w+""" }.joinToString()
+                return Regex("""^local function (\w+)\($parameters\)""", RegexOption.MULTILINE).findAll(code).single().groupValues[1]
+            }
+            val runner = directory.resolve("$target-run.lua")
+            runner.writeText(code + """
+                local raise, relay, attempt = ${entry(1)}, ${entry(2)}, ${entry(3)}
+                local original, replacement = {}, {}
+                local function fails(expected, f, ...)
+                    local ok, value = pcall(f, ...)
+                    assert(not ok and rawequal(value, expected))
+                end
+                fails(nil, raise, function() end)
+                fails(false, raise, function() return false, 2 end)
+                fails("exact", raise, function() return "exact" end)
+                fails(original, raise, function() return original, 2 end)
+
+                local trace = ""
+                local function fail() error(original, 0) end
+                local function clean() trace = trace .. "c" return 42 end
+                local function recover(e)
+                    assert(rawequal(e, original))
+                    trace = trace .. "h"
+                    return false, nil, 3, nil
+                end
+                local function check(...)
+                    assert(select("#", ...) == 4)
+                    local a, b, c, d = ...
+                    assert(a == false and b == nil and c == 3 and d == nil)
+                end
+                check(attempt(function() return false, nil, 3, nil end, fail, clean))
+                check(attempt(fail, recover, clean))
+                assert(select("#", attempt(function() end, fail, clean)) == 0)
+                assert(select("#", attempt(function() return nil end, fail, clean)) == 1)
+                fails(original, relay, fail, clean)
+                fails(nil, relay, function() error(nil, 0) end, clean)
+                fails(false, relay, function() error(false, 0) end, clean)
+                fails(replacement, attempt, fail, function() error(replacement, 0) end, clean)
+                fails(replacement, relay, fail, function() error(replacement, 0) end)
+                assert(trace == "chccccccc")
+                print("OK")
+            """.trimIndent())
+            checkScript(target, runner, listOf("OK"))
+        }
+    }
+
+    @Test
+    fun protectedControlFlow(@TempDir directory: File) {
+        val source = directory.resolve("Cleanup.kt")
+        val script = directory.resolve("cleanup.lua")
+        for (target in LuaTarget.entries) {
+            val args = arrayOf(
+                "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            source.writeText("""
+                fun propagate(t: Throwable): Nothing = throw t
+                fun nested(payload: dynamic): Int = try {
+                    try {
+                        throw payload
+                    } finally {
+                        println(1)
+                    }
+                } catch (e: dynamic) {
+                    println(e)
+                    3
+                } finally {
+                    println(2)
+                }
+                fun replace(payload: dynamic): Int {
+                    try {
+                        throw payload
+                    } finally {
+                        return 4
+                    }
+                }
+                fun main() {
+                    println(nested(false))
+                    println(replace(null))
+                }
+            """.trimIndent())
+            checkInvocation(ExitCode.OK, "", *args)
+            checkScript(target, script, listOf("1", "false", "2", "3", "4"))
+            val original = script.readText()
+            for ([body, diagnostic] in listOf(
+                "try { println(1) } catch (t: Throwable) {}" to "typed or multiple catches",
+                "while (true) { try { break } finally { println(1) } }" to "loop jump across a protected call",
+                "try { if (b) return } finally { println(1) }; println(2)" to "return across a non-tail protected call",
+            )) {
+                source.writeText("fun run(b: Boolean) { $body }\nfun main() = run(true)")
+                checkInvocation(ExitCode.COMPILATION_ERROR, diagnostic, *args)
+                assertEquals(original, script.readText())
+            }
         }
     }
 
