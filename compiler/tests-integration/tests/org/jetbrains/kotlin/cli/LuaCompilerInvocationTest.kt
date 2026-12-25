@@ -325,13 +325,72 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun inheritsAcrossDialects(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val source = directory.resolve("Base.kt").apply {
+            writeText("""
+                package library
+                interface Named {
+                    fun read(): Int
+                    fun next() = read() + 1
+                }
+                interface Counter {
+                    var count: Int
+                    fun advance(): Int
+                }
+                open class Base(open val n: Int) : Named {
+                    var count = 1
+                    protected open fun advance() = count
+                    fun viaBase() = advance()
+                    override fun read() = n
+                }
+                fun evaluate(x: Named) = x.next()
+                fun viaCounter(x: Counter): Int {
+                    x.count = x.count + 1
+                    return x.advance()
+                }
+            """.trimIndent())
+        }
+        val library = directory.resolve("base.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                import library.*
+                class Child : Base(4), Counter {
+                    public override fun advance() = super.advance() + 1
+                    override val n get() = super.n + 2
+                    override fun read() = super.read() + 3
+                }
+                fun main() {
+                    val child = Child()
+                    println(evaluate(child))
+                    println(child.next())
+                    println(viaCounter(child))
+                    println(child.viaBase())
+                    println(child.count)
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description,
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-Xverify-ir=error", "-output", script.path, main.path,
+            )
+            checkScript(target, script, listOf("10", "10", "3", "3", "2"))
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedClassLayouts(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
-            "class C(val __index: Int)" to "conflicting member C.__index",
-            "class C { val x get() = 1; fun getX() = 2 }" to "conflicting member C.getX",
-            "open class C" to "class C",
+            "class C<T>" to "class C",
             "class C() { constructor(n: Int) : this() }" to "secondary constructor",
         )) {
             source.writeText("$declaration\nfun main() {}")

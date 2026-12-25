@@ -501,7 +501,7 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Default arguments, general typed iteration, `try/finally`, general `when` matching, inheritance, general
+Default arguments, general typed iteration, `try/finally`, general `when` matching, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
@@ -527,23 +527,52 @@ fun main() {
 ```
 
 `LuaClassGenerator` declares the class table and self-indexing instance
-metatable before translating bodies (KL-017). Each constructor allocates one
-state table, installs its metatable and runs initializers in declaration
-order. Method calls use colon syntax when possible. Default final properties
-use fields. Private members and backing storage for custom accessors use
-mangled string keys (KL-018). The linker can regenerate these names from
-IR. Their spelling is internal. Public member names take precedence.
+metatable before translating bodies (KL-017). Calling a concrete class allocates
+one state table and installs its metatable. Each constructor runs its own
+initializers in declaration order. Method calls use colon syntax when possible.
+Final stored properties with default accessors and no overrides use fields.
+The linker can regenerate internal names from IR. Kotlin visibility does
+not imply Lua export. A source name, even a Lua protocol name, is only a
+hint when allocating internal keys. Stable native names and their conflict
+checks belong to explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 
 All emitted classes share one `__eq` function that calls `self:equals(other)`
 (KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` and
-`==` on these final classes can use raw identity directly because the
+`==` on these classes can use raw identity directly because the
 subset excludes equality overrides. Comparing nullable and non-nullable
 `Int` values uses native `==` and `~=`, with `nil` representing null.
 
-These are script-local bindings. Public module exports, inheritance,
-interfaces, overloads, secondary constructors, generic classes, delegated
-properties and singleton initialization require further work.
+### Inheritance and virtual dispatch (1C.12)
+
+Classes can extend an open or abstract class and implement Kotlin interfaces
+from source or a Lua KLIB. The most-derived metatable is in place before
+base initialization. A delegated constructor receives the same instance,
+so virtual calls from a base initializer can reach an override before the
+derived fields have been initialized.
+
+The backend visits supertypes first. After installing method bodies it copies
+references to inherited implementations selected by Kotlin IR fake overrides,
+including interface defaults. A qualified `super` call invokes the selected
+body directly with the current receiver. A call selecting `Any.equals`
+uses `rawequal` directly.
+
+Kotlin declarations determine override relationships. Each new virtual
+operation receives a dispatch key. An override joining several operations
+installs the same function under all their keys. Field storage has its own
+keys, allocated alongside method keys because Lua looks up both on the
+same receiver.
+
+A property declared as an override keeps its inherited accessor contracts
+(KL-018). A subclass can also satisfy an interface with a final field it
+inherits from a base class. In that case the backend uses the original
+field's default getter or setter as a bridge for each required operation.
+Concrete accesses still use the same field directly. No value is copied.
+
+These bindings are script-local. Runtime type tests, external interfaces,
+equality overrides, public exports, overloads, secondary constructors,
+generic and sealed classes, delegated properties and singleton initialization
+remain outside the executable subset.
 
 ### Adding a box test
 
@@ -661,9 +690,12 @@ requirements such as the module loading mechanism.
    side effects, labeled jumps and extreme endpoints across both dialects.
 9. **1C.10 – dynamic writes.** Check native keys, evaluation order and
    assignment metamethods, including writes from linked Kotlin code.
-10. **Library and publication coverage.** Round-trip a local Maven publication
-   with Gradle module metadata and verify transitive selection, incremental
-   invalidation, compiler version compatibility and dialect matching.
+10. **1C.11–12 – classes and inheritance.** Exercise initialization, virtual
+    dispatch, interface defaults and qualified super calls across KLIBs in
+    standalone and multiplatform builds.
+11. **Library and publication coverage.** Round-trip a local Maven publication
+    with Gradle module metadata and verify transitive selection, incremental
+    invalidation, compiler version compatibility and dialect matching.
 
 Luau and Lua 5.1 share `KotlinPlatformType.lua` and use distinct KGP presets
 (`luau` and `lua51`), following the Wasm targets. A project can declare one

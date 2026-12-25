@@ -18,8 +18,10 @@ import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
+import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
+import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
+import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -92,58 +94,86 @@ class LuaIrLinker(
                 }
             }
         }))
-        val members = mutableListOf<IrFunctionAccessExpression>()
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
-
-            override fun visitFunctionAccess(expression: IrFunctionAccessExpression) {
-                val owner = expression.symbol.owner.parent
-                if (owner is IrClass && classes[owner.symbol]?.let { it != owner.symbol } == true) {
-                    members += expression
-                }
-                expression.acceptChildrenVoid(this)
-            }
 
             override fun visitCall(expression: IrCall) {
                 val target = expression.symbol.owner
                 if (target.parent is IrExternalPackageFragment) {
                     val symbol = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.FUNCTION_SYMBOL)
                     if (symbol is IrSimpleFunctionSymbol) expression.symbol = symbol
-                    expression.acceptChildrenVoid(this)
-                    return
                 }
-                visitFunctionAccess(expression)
+                expression.acceptChildrenVoid(this)
             }
         })
         deserializeAllReachableTopLevels()
-        bindClassMembers(classes, members)
         postProcess(builtIns, inOrAfterLinkageStep = true)
+        bindClassMembers(module, dependencies, classes)
         return dependencies
     }
 
-    private fun bindClassMembers(classes: Map<IrClassSymbol, IrClassSymbol>, members: List<IrFunctionAccessExpression>) {
-        val functions = mutableMapOf<IdSignature, IrFunction>()
-        for ([stub, linked] in classes) {
-            if (stub == linked) continue
-            for (declaration in linked.owner.declarations) {
+    // Wait for the linker's fake overrides. A source class may inherit a method from an
+    // indirect supertype which never occurs explicitly in any type in the source module.
+    private fun bindClassMembers(
+        module: IrModuleFragment,
+        dependencies: List<IrModuleFragment>,
+        classes: Map<IrClassSymbol, IrClassSymbol>,
+    ) {
+        val members = mutableMapOf<IdSignature, IrSymbol>()
+        val linkedClasses = dependencies.asSequence()
+            .flatMap { it.files }
+            .flatMap { it.declarations }
+            .filterIsInstance<IrClass>()
+        for (klass in linkedClasses) {
+            for (declaration in klass.declarations) {
                 when (declaration) {
-                    is IrFunction -> functions[signature(declaration)] = declaration
+                    is IrFunction -> members[signature(declaration)] = declaration.symbol
                     is IrProperty -> {
-                        declaration.getter?.let { functions[signature(it)] = it }
-                        declaration.setter?.let { functions[signature(it)] = it }
+                        members[signature(declaration)] = declaration.symbol
+                        declaration.getter?.let { members[signature(it)] = it.symbol }
+                        declaration.setter?.let { members[signature(it)] = it.symbol }
                     }
                     else -> Unit
                 }
             }
         }
-        for (call in members) {
-            val target = functions[signature(call.symbol.owner)] ?: continue
-            when (call) {
-                is IrConstructorCall -> call.symbol = (target as IrConstructor).symbol
-                is IrCall -> call.symbol = (target as IrSimpleFunction).symbol
-                else -> Unit
-            }
+        if (members.isEmpty()) return
+
+        fun linked(declaration: IrDeclaration): IrSymbol? {
+            val owner = declaration.parent as? IrClass ?: return null
+            if (owner.parent !is IrExternalPackageFragment) return null
+            return members[signature(declaration)]
         }
+
+        module.acceptChildrenVoid(object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitSimpleFunction(declaration: IrSimpleFunction) {
+                declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrSimpleFunctionSymbol ?: it }
+                declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitProperty(declaration: IrProperty) {
+                declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
+                declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitConstructorCall(expression: IrConstructorCall) {
+                expression.symbol = linked(expression.symbol.owner) as? IrConstructorSymbol ?: expression.symbol
+                expression.acceptChildrenVoid(this)
+            }
+
+            override fun visitDelegatingConstructorCall(expression: IrDelegatingConstructorCall) {
+                expression.symbol = linked(expression.symbol.owner) as? IrConstructorSymbol ?: expression.symbol
+                expression.acceptChildrenVoid(this)
+            }
+
+            override fun visitCall(expression: IrCall) {
+                expression.symbol = linked(expression.symbol.owner) as? IrSimpleFunctionSymbol ?: expression.symbol
+                expression.superQualifierSymbol?.let { expression.superQualifierSymbol = classes[it] ?: it }
+                expression.acceptChildrenVoid(this)
+            }
+        })
     }
 
     // Like the metadata module in JKlibIrLinker, reuse symbols from the compilation's
