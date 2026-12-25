@@ -379,8 +379,7 @@ A single trailing spread of a call can use Lua's native final argument
 expansion. For mixed spreads, `LuaArgumentBuffer` appends each group in
 written order and uses `select("#", ...)` and an explicit `unpack` bound
 to preserve zero results and trailing nils. The buffer is private to that
-call. Statically typed array spreads, typed varargs and dynamic arithmetic
-remain outside this subset.
+call. Dynamic arithmetic remains outside this subset.
 
 ### Dynamic iteration (1C.8)
 
@@ -655,7 +654,7 @@ checks for a negative size and requires the runtime KLIB. Kotlin reads and
 writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
 failure, then use key `i + 1`. A write evaluates the receiver, index and
 value before the check. Dynamic indexing keeps native keys. Primitive
-arrays, initializer lambdas and spreads remain separate work.
+arrays and initializer lambdas remain separate work.
 
 ### Array traversal (1C.17)
 
@@ -670,6 +669,19 @@ path, including `step` and `reversed()`. Keep checks on explicit subscripts
 because the indexed array can differ from the receiver of `indices`.
 The matcher follows common ForLoopsLowering and its array handlers while
 retaining numeric loop headers for emission.
+
+### Varargs and explicit spread (1C.18)
+
+A Kotlin vararg backed by a generic array occupies one parameter. As in
+K/JS VarargLowering, omitted varargs get an empty array. Each spread of an
+existing array copies its full logical domain at the point of evaluation.
+This includes holes and preserves isolation from later writes. Primitive
+varargs still need specialized array support.
+
+KL-016 distinguishes an ordinary dynamic argument (one value), a spread
+of an open dynamic result (every result) and a spread of a stored dynamic
+value (one value). Mixed arguments use an explicit count. A Kotlin call
+receives the finished KArray. A dynamic call unpacks the counted buffer.
 
 ### Adding a box test
 
