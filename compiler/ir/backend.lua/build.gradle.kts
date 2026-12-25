@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     api(project(":compiler:ir.backend.common"))
+    implementation(project(":core:descriptors"))
     implementation(project(":lua:lua.ast"))
 }
 

@@ -50,3 +50,10 @@ data class LuaWhile(val condition: LuaExpression, val body: LuaBlock) : LuaState
 data class LuaRepeat(val body: LuaBlock, val until: LuaExpression) : LuaStatement
 
 object LuaBreak : LuaStatement
+
+data class LuaFunctionAssignment(
+    val target: LuaIndex,
+    val parameters: List<LuaName>,
+    val body: LuaBlock,
+    val isVararg: Boolean = false,
+) : LuaStatement

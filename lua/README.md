@@ -129,8 +129,9 @@ lua5.1 /tmp/main.lua
 ```
 
 The consumer resolves declarations from metadata. `LuaIrLinker` matches
-external top-level calls by IR signature and uses `KotlinIrLinker` to load
-reachable bodies, including private callees. Common metadata has no IR.
+external functions, classes and their members by IR signature and uses
+`KotlinIrLinker` to load reachable bodies, including private callees.
+Common metadata has no IR.
 The linker reuses FIR symbols for those declarations. Only the consuming
 module supplies the script entry point. Supply all dependencies explicitly.
 This supports the existing script subset and same-version compiler builds.
@@ -500,10 +501,49 @@ Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
 functions per script, including `main`, for both dialects. It rejects larger
 inputs before writing output.
 
-Default arguments, general typed iteration, `try/finally`, general `when` matching, classes, general
+Default arguments, general typed iteration, `try/finally`, general `when` matching, inheritance, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
+
+### Classes and instance members (1C.11)
+
+The script backend accepts ordinary final classes with a public primary constructor,
+stored properties, custom accessors, initializer blocks and instance methods.
+A class can come from source or a linked Lua KLIB. For example:
+
+```kotlin
+class Counter(var value: Int) {
+    init { value++ }
+    val next get() = value + 1
+    fun increment() { value++ }
+}
+
+fun main() {
+    val counter = Counter(1)
+    counter.increment()
+    println(counter.next) // 4
+}
+```
+
+`LuaClassGenerator` declares the class table and self-indexing instance
+metatable before translating bodies (KL-017). Each constructor allocates one
+state table, installs its metatable and runs initializers in declaration
+order. Method calls use colon syntax when possible. Default final properties
+use fields. Private members and backing storage for custom accessors use
+mangled string keys (KL-018). The linker can regenerate these names from
+IR. Their spelling is internal. Public member names take precedence.
+Class tables and shared helpers count toward the chunk's 200-local limit.
+
+All emitted classes share one `__eq` function that calls `self:equals(other)`
+(KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` and
+`==` on these final classes can use raw identity directly because the
+subset excludes equality overrides. Comparing nullable and non-nullable
+`Int` values uses native `==` and `~=`, with `nil` representing null.
+
+These are script-local bindings. Public module exports, inheritance,
+interfaces, overloads, secondary constructors, generic classes, delegated
+properties and singleton initialization require further work.
 
 ### Adding a box test
 

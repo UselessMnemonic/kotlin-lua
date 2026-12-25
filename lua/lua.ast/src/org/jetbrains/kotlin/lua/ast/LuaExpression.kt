@@ -30,12 +30,14 @@ data class LuaBinaryOperation(
 
 data class LuaName(val identifier: String) : LuaExpression {
     init {
-        require(identifier.matches(pattern) && identifier !in keywords) { "Invalid Lua identifier: $identifier" }
+        require(isValid(identifier)) { "Invalid Lua identifier: $identifier" }
     }
 
-    private companion object {
-        val pattern = Regex("[a-zA-Z_][a-zA-Z_0-9]*")
-        val keywords = setOf(
+    companion object {
+        fun isValid(identifier: String): Boolean = identifier.matches(pattern) && identifier !in keywords
+
+        private val pattern = Regex("[a-zA-Z_][a-zA-Z_0-9]*")
+        private val keywords = setOf(
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in",
             "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
         )
@@ -63,7 +65,7 @@ data class LuaUnaryOperation(val operator: LuaUnaryOperator, val operand: LuaExp
 
 data class LuaIndex(val receiver: LuaName, val key: LuaExpression) : LuaExpression
 
-data class LuaCall(val callee: LuaName, val arguments: List<LuaExpression>) : LuaExpression
+data class LuaCall(val callee: LuaName, val arguments: List<LuaExpression>, val method: LuaName? = null) : LuaExpression
 
 /** Parentheses force one result even in the final argument or return position. */
 data class LuaSingleResult(val call: LuaCall) : LuaExpression
