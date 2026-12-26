@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -18,6 +19,7 @@ import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEquals
+import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.primaryConstructor
@@ -30,7 +32,7 @@ private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLit
 
 /** Allocate class identities before emitting any bodies, including mutually recursive references. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
+internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private val runtime: LuaRuntime) {
     class Method(spelling: String, val isPrivate: Boolean = false) {
         val key = LuaStringLiteral(spelling.encodeToByteArray())
         val name = if (LuaName.isValid(spelling)) LuaName(spelling) else null
@@ -49,7 +51,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
-    private val reserved = protocolKeys.toMutableSet().apply { add("equals") }
+    val hashMethod = Method("hashCode")
+    private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode")) }
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
@@ -180,7 +183,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             declare(klass)
         }
         available.forEach(::visit)
-        if (overriddenMethods.isNotEmpty()) declareObjectMethod()
+        if (hasOverrides(equalsMethod)) declareObjectMethod()
     }
 
     // Read the dispatch slot from the protected Kotlin class. Never invoke a
@@ -230,6 +233,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         declarations += LuaIndexAssignment(mt.member("__metatable"), name)
 
         declarations += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), LuaBuiltIns.rawequal)
+        declarations += LuaIndexAssignment(LuaIndex(mt, hashMethod.key), runtime.identityHashCode)
         declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
 
         fun method(function: IrSimpleFunction, hint: String) {
@@ -237,7 +241,11 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
             if (target.parent == anyClass.owner) return
-            val anyMethod = if (target.isEquals()) equalsMethod else null
+            val anyMethod = when {
+                target.isEquals() -> equalsMethod
+                target.isHashCode() -> hashMethod
+                else -> null
+            }
             if (anyMethod != null) overriddenMethods += anyMethod
 
             val field = directAccessors[target.symbol]
