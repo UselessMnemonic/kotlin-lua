@@ -66,6 +66,19 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
         }
     }
 
+    // Lua floor division and modulo disagree with Kotlin on negative operands.
+    // modf truncates toward zero. Normalization selects its first result and
+    // handles MIN_VALUE / -1. Adding zero canonicalizes the sign of a zero remainder.
+    fun divideInt(left: LuaExpression, right: LuaExpression, remainder: Boolean): LuaExpression {
+        val math = LuaName("math")
+        if (remainder) {
+            val result = LuaCall(LuaName("fmod"), listOf(left, right), qualifier = math)
+            return LuaBinaryOperation(ADD, result, LuaIntegerLiteral(0))
+        }
+        val quotient = LuaBinaryOperation(DIV, left, right)
+        return normalizeInt(LuaCall(LuaName("modf"), listOf(quotient), qualifier = math))
+    }
+
     // Drop the high-by-high term, a multiple of 2^32. Each retained
     // product is at most 2^47 in magnitude, so their sum is exact in binary64.
     fun multiplyInt(left: LuaName, right: LuaName): LuaExpression {

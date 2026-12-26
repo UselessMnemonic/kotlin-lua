@@ -288,8 +288,9 @@ operators. `LuaSingleResult` forces a call to yield one value where Lua
 would otherwise expand multiple results.
 
 The printer preserves grouping, including right-associative power and
-concatenation. It accepts native floor division only for Luau. Kotlin
-integer division still requires its own lowering. Names must already be
+concatenation. It accepts native floor division only for Luau. Kotlin Int
+division truncates toward zero via `math.modf`, wraps the quotient to 32
+bits and uses `math.fmod` for dividend-signed remainder. Names must already be
 valid portable ASCII identifiers. The backend will allocate names and
 handle collisions. String literals take bytes and use fixed-width decimal
 escapes for non-printable and non-ASCII bytes. Kotlin string encoding
@@ -1017,7 +1018,9 @@ requirements such as the module loading mechanism.
     evaluation of operands, including in a KMP array initializer.
 36. **1C.38 – opt-in array checks.** Compare checked and unchecked indexing,
     explicit lookup contracts and safe check elimination.
-37. **Library and publication coverage.** Round-trip a local Maven publication
+37. **1C.39 – signed Int division.** Verify truncation, remainder signs,
+    overflow and operand evaluation order on both dialects.
+38. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

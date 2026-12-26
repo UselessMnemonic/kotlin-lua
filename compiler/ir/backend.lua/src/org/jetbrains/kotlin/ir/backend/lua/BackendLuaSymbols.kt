@@ -90,11 +90,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol == builtIns.arrayClass || symbol == builtIns.intArray
 
-    val intMinus: IrSimpleFunctionSymbol by lazy {
+    private fun intBinaryOperator(name: Name): Lazy<IrSimpleFunctionSymbol> = lazy {
         builtIns.intClass.functions.single {
-            it.owner.name == OperatorNameConventions.MINUS && it.owner.parameters[1].type.isInt()
+            it.owner.name == name && it.owner.parameters.size == 2 && it.owner.parameters[1].type.isInt()
         }
     }
+
+    val intMinus: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.MINUS)
+    val intDiv: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.DIV)
+    val intRem: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.REM)
 
     val intUnaryMinus: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.UNARY_MINUS }
