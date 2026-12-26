@@ -271,6 +271,10 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         check(squares[3] == 9)
+                        val bytes = ByteArray(3) { (126 + it).toByte() }
+                        val shorts = shortArrayOf(32767, -1)
+                        check(bytes[2] + shorts[0] == 32639)
+                        check(shorts.getOrNull(2) == null)
                         val ratio = try {
                             reservations.divide(9, squares[0])
                         } catch (e: ArithmeticException) {
