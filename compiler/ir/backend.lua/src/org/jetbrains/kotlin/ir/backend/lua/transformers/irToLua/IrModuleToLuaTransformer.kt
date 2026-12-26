@@ -1455,6 +1455,11 @@ private class IrModuleToLuaTransformer(
         // As in K/JS, FIR-to-IR selects dynamic operations from the left operand.
         // Use ordinary arguments so each operand supplies exactly one value.
         private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
+            // A dynamic equals(self, other) call can arrive as EQEQ on the member.
+            // A real comparison (including t.equals == f) always has Boolean type.
+            if (value.operator == IrDynamicOperator.EQEQ && value.type is IrDynamicType &&
+                (value.receiver as? IrDynamicMemberExpression)?.memberName == OperatorNameConventions.EQUALS.asString()
+            ) return dynamicCall(value)
             if (value.operator.isAssignmentOperator) return dynamicUpdate(value)
             when (value.operator) {
                 IrDynamicOperator.EXCL -> return LuaUnaryOperation(LuaUnaryOperator.NOT, expression(value.receiver))
