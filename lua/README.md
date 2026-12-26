@@ -586,8 +586,21 @@ Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
 equality overrides, public exports, overloaded methods,
-generic and sealed classes, delegated properties and singleton initialization
+generic and sealed classes, delegated properties and object expressions
 remain outside the executable subset.
+
+### Object declarations and companions (1C.31)
+
+Under KL-039 each linked object declaration owns its initialization state
+on its internal class table. First access allocates the instance and records
+it before running the initializer under `pcall`. Recursive reads reuse that
+instance. A failed initializer records failure and rethrows the original
+payload on subsequent access without retrying.
+
+Constructing the enclosing class enters the same guard as reading its
+companion. Regular nested objects initialize independently. The shared
+accessor is emitted only for programs with objects. Native exports, file
+initialization and yielding across initialization remain separate work.
 
 ### Nominal type checks and safe casts (1C.13)
 
@@ -942,7 +955,9 @@ requirements such as the module loading mechanism.
     explicit nulls and virtual dispatch across a KLIB boundary.
 28. **1C.30 – secondary constructors.** Verify delegation with and without
     a primary constructor, base receiver identity and initialization order.
-29. **Library and publication coverage.** Round-trip a local Maven publication
+29. **1C.31 – objects and companions.** Exercise lazy initialization, recursive
+    access, failure and cross-module companion identity.
+30. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

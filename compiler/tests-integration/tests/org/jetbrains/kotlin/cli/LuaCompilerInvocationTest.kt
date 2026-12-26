@@ -386,6 +386,7 @@ class LuaCompilerInvocationTest {
                     fun advance(): Int
                 }
                 open class Base(open val n: Int) : Named {
+                    companion object { val start = 4 }
                     var count = 1
                     protected open fun advance() = count
                     fun viaBase() = advance()
@@ -407,7 +408,7 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import library.*
-                class Child : Base(4), Counter {
+                class Child : Base(Base.start), Counter {
                     public override fun advance() = super.advance() + 1
                     override val n get() = super.n + 2
                     override fun read() = super.read() + 3

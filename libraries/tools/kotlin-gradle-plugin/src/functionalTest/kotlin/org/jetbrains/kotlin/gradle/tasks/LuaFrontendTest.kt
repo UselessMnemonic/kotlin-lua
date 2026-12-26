@@ -158,6 +158,7 @@ class LuaFrontendTest {
             writeText("""
                 package reservations
                 open class Reservation(val count: Int) {
+                    companion object { val defaultCount = 5 }
                     open fun remaining(capacity: Int = count + 10) = capacity - count
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
@@ -167,7 +168,7 @@ class LuaFrontendTest {
                 inline fun <T, R> T.mapSeat(action: (T) -> R): R = action(this)
                 fun adder(n: Int): (Int) -> Int = { it + n }
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
-                fun reserved(): Int = 5
+                fun reserved(): Int = Reservation.defaultCount
                 fun record(t: dynamic, n: Int) {
                     try {
                         throw t
@@ -265,6 +266,7 @@ class LuaFrontendTest {
                         check(remaining(-1) == 0 && remaining(5) == 6)
                         check(5.mapSeat { it + 2 } == 7)
                         check(Group().remaining() == 8)
+                        check(reservations.Reservation.defaultCount == reservationCount())
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)
