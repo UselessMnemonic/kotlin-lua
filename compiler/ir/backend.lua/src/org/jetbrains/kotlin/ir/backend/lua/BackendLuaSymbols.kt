@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
@@ -109,9 +110,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
-    val intMinus: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.MINUS)
-    val intDiv: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.DIV)
-    val intRem: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.REM)
+    // Select primitive overloads only. A Long or floating-point operand changes the result semantics.
+    internal val integerOperators by lazy {
+        integerWidths.keys.flatMap { it.functions.toList() }
+            .filter { function -> function.owner.parameters.all { it.type.classOrNull in integerWidths } }
+            .associateWith { it.owner.name }
+    }
+
     val intOr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.OR)
     val intShl: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHL)
     val intShr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHR)
@@ -120,15 +125,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.INV }
     }
 
-    val intUnaryMinus: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.UNARY_MINUS }
-    }
-
     val intInc: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.INC }
-    }
-
-    val intDec: IrSimpleFunctionSymbol by lazy {
-        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.DEC }
     }
 }

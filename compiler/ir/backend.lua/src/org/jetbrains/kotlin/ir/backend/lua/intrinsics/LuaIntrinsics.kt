@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.util.OperatorNameConventions
 
 internal class LuaIntrinsics(
     private val symbols: BackendLuaSymbols,
@@ -28,12 +29,14 @@ internal class LuaIntrinsics(
         if (symbol in symbols.printlnSymbols) LuaBuiltIns.print else null
 
     private val comparisons = with(symbols.builtIns) {
-        mapOf(
-            lessFunByOperandType.getValue(intClass) to LT,
-            lessOrEqualFunByOperandType.getValue(intClass) to LE,
-            greaterFunByOperandType.getValue(intClass) to GT,
-            greaterOrEqualFunByOperandType.getValue(intClass) to GE,
-        )
+        buildMap {
+            for (type in symbols.integerWidths.keys) {
+                put(lessFunByOperandType.getValue(type), LT)
+                put(lessOrEqualFunByOperandType.getValue(type), LE)
+                put(greaterFunByOperandType.getValue(type), GT)
+                put(greaterOrEqualFunByOperandType.getValue(type), GE)
+            }
+        }
     }
 
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
@@ -42,6 +45,17 @@ internal class LuaIntrinsics(
         symbols.integerConversions[symbol]?.let { [sourceWidth, width] ->
             val value = arguments.single()
             return if (width >= sourceWidth) value else normalizeInt(value, width)
+        }
+        when (symbols.integerOperators[symbol]) {
+            OperatorNameConventions.PLUS -> return normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
+            OperatorNameConventions.MINUS -> return normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
+            OperatorNameConventions.UNARY_PLUS -> return arguments.single()
+            OperatorNameConventions.UNARY_MINUS -> return normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
+            OperatorNameConventions.INC, OperatorNameConventions.DEC -> {
+                val op = if (symbols.integerOperators[symbol] == OperatorNameConventions.INC) ADD else SUB
+                val width = symbols.integerWidths.getValue(requireNotNull(call.type.classOrNull))
+                return normalizeInt(LuaBinaryOperation(op, arguments.single(), LuaIntegerLiteral(1)), width)
+            }
         }
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
@@ -67,15 +81,18 @@ internal class LuaIntrinsics(
                 if (operand is LuaBinaryOperation && operand.operator == EQ) operand.copy(operator = NEQ)
                 else LuaUnaryOperation(LuaUnaryOperator.NOT, operand)
             }
-            symbols.builtIns.intPlusSymbol -> normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
-            symbols.intMinus -> normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
-            symbols.intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
-            symbols.intInc -> normalizeInt(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
-            symbols.intDec -> normalizeInt(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
             symbols.intInv -> LuaBinaryOperation(SUB, LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1)), arguments.single())
             symbols.intShl, symbols.intShr, symbols.intUshr -> shift(symbol, arguments[0], arguments[1])
             else -> null
         }
+    }
+
+    // Zero is truthy in both Lua dialects. Compare directly to avoid overflowing subtraction.
+    fun compareIntegers(left: LuaName, right: LuaName): LuaExpression {
+        val equal = LuaBinaryOperation(AND, LuaBinaryOperation(EQ, left, right), LuaIntegerLiteral(0))
+        val minusOne = LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1))
+        val less = LuaBinaryOperation(AND, LuaBinaryOperation(LT, left, right), minusOne)
+        return LuaBinaryOperation(OR, equal, LuaBinaryOperation(OR, less, LuaIntegerLiteral(1)))
     }
 
     // Lua floor division and modulo disagree with Kotlin on negative operands.
@@ -139,6 +156,7 @@ internal class LuaIntrinsics(
     // For |k| < 2^22, |k * n| + 2^31 <= 2^53 for every Int n. The product
     // and the bias used by normalizeInt are both exact in binary64.
     fun canMultiplyDirectly(call: IrCall): Boolean = call.arguments.any { argument ->
+        if (argument?.type?.classOrNull in listOf(symbols.builtIns.byteClass, symbols.builtIns.shortClass)) return@any true
         val factor = (argument as? IrConst)?.value as? Int ?: return@any false
         val limit = (1 shl 22) - 1
         factor in -limit..limit

@@ -709,6 +709,12 @@ class LuaCompilerInvocationTest {
             source.writeText(operations + "\n" + """
                 fun test(zero: Int): Int {
                     try {
+                        return 1.toShort() / zero.toByte()
+                    } catch (e: ArithmeticException) {}
+                    try {
+                        return 1.toByte() % zero.toShort()
+                    } catch (e: ArithmeticException) {}
+                    try {
                         @Suppress("RETURN_VALUE_NOT_USED") // A discarded result must still check the divisor.
                         1 / zero
                         return 1

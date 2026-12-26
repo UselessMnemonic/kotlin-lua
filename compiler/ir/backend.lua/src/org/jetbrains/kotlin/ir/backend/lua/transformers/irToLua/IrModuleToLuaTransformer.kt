@@ -504,11 +504,13 @@ private class IrModuleToLuaTransformer(
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
                     }
-                    when (statement.symbol) {
-                        symbols.intDiv, symbols.intRem -> {
+                    when (symbols.integerOperators[statement.symbol]) {
+                        OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                             temporary(call(statement))
                             return
                         }
+                    }
+                    when (statement.symbol) {
                         symbols.arraySet, symbols.arrayGet, symbols.intArraySet, symbols.intArrayGet -> {
                             arrayAccess(statement)
                             return
@@ -910,31 +912,34 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
-            when (call.symbol) {
-                symbols.intDiv, symbols.intRem -> {
+            when (val operator = symbols.integerOperators[call.symbol]) {
+                OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                     val left = receiver(call.arguments[0])
                     val right = receiver(call.arguments[1])
-                    val divisor = (call.arguments[1] as? IrConst)?.value as? Int
-                    if (integerDivisionCheck && (divisor == null || divisor == 0)) {
+                    val divisor = (call.arguments[1] as? IrConst)?.value as? Number
+                    if (integerDivisionCheck && (divisor == null || divisor.toInt() == 0)) {
                         failIf(
                             LuaBinaryOperation(LuaBinaryOperator.EQ, right, LuaIntegerLiteral(0)),
                             LuaExceptionClass.ARITHMETIC,
                             LuaStringLiteral("/ by zero".encodeToByteArray()),
                         )
                     }
-                    return intrinsics.divideInt(left, right, remainder = call.symbol == symbols.intRem)
+                    return intrinsics.divideInt(left, right, remainder = operator == OperatorNameConventions.REM)
                 }
-                symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
-                    val left = receiver(call.arguments[0])
-                    val right = receiver(call.arguments[1])
-                    return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
-                }
-                symbols.builtIns.intTimesSymbol -> {
+                OperatorNameConventions.TIMES -> {
                     if (intrinsics.canMultiplyDirectly(call)) {
                         val operands = arguments(call.arguments)
                         return intrinsics.directProduct(operands[0], operands[1])
                     }
                     return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
+                }
+                OperatorNameConventions.COMPARE_TO -> return intrinsics.compareIntegers(receiver(call.arguments[0]), receiver(call.arguments[1]))
+            }
+            when (call.symbol) {
+                symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
+                    val left = receiver(call.arguments[0])
+                    val right = receiver(call.arguments[1])
+                    return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
                 }
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
