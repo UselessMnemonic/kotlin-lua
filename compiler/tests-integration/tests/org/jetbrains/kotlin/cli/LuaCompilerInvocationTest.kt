@@ -1107,6 +1107,9 @@ class LuaCompilerInvocationTest {
                     t.verify(t.a == t.b, t.a !== t.b, t.a === t.a, t.a < t.b)
                     t.difference(t.next() - t.next())
                     t.a + t.b
+                    t.target()[t.key()] += t.rhs()
+                    t.before = t.target()[t.key()]++
+                    t.after = --t.target().n
                 }
                 fun main() {}
             """.trimIndent())
@@ -1134,7 +1137,18 @@ class LuaCompilerInvocationTest {
                 local next = 0
                 t.next = function() next = next + 1 if next == 1 then return t.a else return t.b end end
                 t.difference = function(d) assert(d == -1 and next == 2) end
+                local events, number = {}, 5
+                local function event(name) events[#events + 1] = name end
+                local proxy = setmetatable({}, {
+                    __index = function(_, k) assert(k == "n") event("read") return number end,
+                    __newindex = function(_, k, v) assert(k == "n") event("write") number = v end,
+                })
+                t.target = function() event("target") return proxy end
+                t.key = function() event("key") return "n" end
+                t.rhs = function() event("rhs") return 2, 88 end
                 $entry(t)
+                assert(table.concat(events, ",") == "target,key,read,rhs,write,target,key,read,write,target,read,write")
+                assert(t.before == 7 and t.after == 7 and number == 7)
                 assert(calls == 2)
                 print("OK")
             """.trimIndent())
