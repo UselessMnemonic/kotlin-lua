@@ -6,14 +6,40 @@
 package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 import org.jetbrains.kotlin.lua.ast.*
-import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.AND
-import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.EQ
-import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.NEQ
+import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
 /** Declare only helpers referenced by this script, in first-use order. */
 internal class LuaRuntime {
     private val functions = mutableListOf<LuaLocalFunction>()
     val declarations: List<LuaLocalFunction> get() = functions
+
+    // PUC-Lua 5.1 has no bit library. Modulo by twice the current weight
+    // isolates the low bits even for negative (two's complement) operands.
+    val bitAnd: LuaName by lazy {
+        val name = LuaName("bitAnd")
+        val a = LuaName("a")
+        val b = LuaName("b")
+        val result = LuaName("result")
+        val weight = LuaName("weight")
+        val limit = LuaName("limit")
+        fun hasBit(value: LuaName) = LuaBinaryOperation(GE, LuaBinaryOperation(MOD, value, limit), weight)
+        val accumulate = LuaAssignment(result, LuaBinaryOperation(ADD, result, weight))
+        val step = LuaBlock(listOf(
+            LuaLocalVariable(limit, LuaBinaryOperation(MUL, weight, LuaIntegerLiteral(2))),
+            LuaIf(LuaBinaryOperation(AND, hasBit(a), hasBit(b)), LuaBlock(listOf(accumulate))),
+            LuaAssignment(weight, limit),
+        ))
+        val body = LuaBlock(
+            listOf(
+                LuaLocalVariable(result, LuaIntegerLiteral(0)),
+                LuaLocalVariable(weight, LuaIntegerLiteral(1)),
+                LuaNumericFor(LuaName("_"), LuaIntegerLiteral(1), LuaIntegerLiteral(32), null, step),
+            ),
+            LuaReturn(result),
+        )
+        functions += LuaLocalFunction(name, listOf(a, b), body)
+        name
+    }
 
     val isInstance: LuaName by lazy {
         val name = LuaName("isInstance")

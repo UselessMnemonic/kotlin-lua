@@ -99,6 +99,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     val intMinus: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.MINUS)
     val intDiv: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.DIV)
     val intRem: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.REM)
+    val intOr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.OR)
+    val intShl: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHL)
+    val intShr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHR)
+    val intUshr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.USHR)
+    val intInv: IrSimpleFunctionSymbol by lazy {
+        builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.INV }
+    }
 
     val intUnaryMinus: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single { it.owner.name == OperatorNameConventions.UNARY_MINUS }

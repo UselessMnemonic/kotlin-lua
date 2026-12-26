@@ -50,7 +50,8 @@ fun generateLuaScript(
     integerDivisionCheck: Boolean,
 ): String =
     LuaPrinter(target).print(
-        IrModuleToLuaTransformer(symbols, appendResults, enableArrayRangeChecks, integerDivisionCheck).translate(module, dependencies)
+        IrModuleToLuaTransformer(symbols, target, appendResults, enableArrayRangeChecks, integerDivisionCheck)
+            .translate(module, dependencies)
     )
 
 private const val MAX_LOCALS = 200
@@ -58,13 +59,14 @@ private const val MAX_LOCALS = 200
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
+    target: LuaTarget,
     private val appendResults: IrSimpleFunctionSymbol?,
     private val enableArrayRangeChecks: Boolean,
     private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
-    private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
+    private val intrinsics = LuaIntrinsics(symbols, classes.symbols, target)
     private val runtime = LuaRuntime()
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
@@ -920,6 +922,11 @@ private class IrModuleToLuaTransformer(
                         )
                     }
                     return intrinsics.divideInt(left, right, remainder = call.symbol == symbols.intRem)
+                }
+                symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
+                    val left = receiver(call.arguments[0])
+                    val right = receiver(call.arguments[1])
+                    return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
                 }
                 symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
