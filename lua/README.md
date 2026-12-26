@@ -584,6 +584,10 @@ would skip `__eq` (1C.68). Erased receivers use the protected Kotlin class
 to find the implementation without triggering a foreign table lookup. Comparing nullable and non-nullable
 `Int` values uses native `==` and `~=`, with `nil` representing null.
 
+Overridden `hashCode` methods remain virtual through `Any`, nullable and
+generic receivers (1C.69). A qualified `Any.hashCode` uses the existing
+weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
+
 ### Inheritance and virtual dispatch (1C.12)
 
 Classes can extend an open or abstract class and implement Kotlin interfaces

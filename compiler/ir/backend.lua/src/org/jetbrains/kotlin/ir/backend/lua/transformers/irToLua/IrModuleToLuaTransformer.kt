@@ -31,11 +31,13 @@ import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
+import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.Name
@@ -1310,9 +1312,18 @@ private class IrModuleToLuaTransformer(
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
             if (structural || explicit) return objectEquals(arguments(call.arguments), erased = true)
+            if (call.symbol.owner.isHashCode() && call.dispatchReceiver?.type?.classOrNull in classes.symbols &&
+                call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.anyClass.owner
+            ) {
+                return LuaCall(runtime.identityHashCode, arguments(call.arguments))
+            }
             if (call.symbol == symbols.anyHashCode || call.symbol == symbols.nullableHashCode) {
+                val value = receiver(call.arguments.single())
+                val fallback = if (classes.hasOverrides(classes.hashMethod)) {
+                    classes.lookup(value, classes.hashMethod, runtime.identityHashCode)
+                } else runtime.identityHashCode
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
-                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, arguments(call.arguments) + listOf(byteAt, runtime.identityHashCode))
+                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, fallback))
             }
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))

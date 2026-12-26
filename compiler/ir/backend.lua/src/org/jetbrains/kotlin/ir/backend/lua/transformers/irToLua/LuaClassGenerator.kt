@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEquals
+import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.primaryConstructor
@@ -50,6 +51,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     private val reserved = protocolKeys.toMutableSet().apply { add("equals") }
+    val hashMethod = Method(freshKey("hashCode"))
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
@@ -237,7 +239,11 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
             if (target.parent == anyClass.owner) return
-            val anyMethod = if (target.isEquals()) equalsMethod else null
+            val anyMethod = when {
+                target.isEquals() -> equalsMethod
+                target.isHashCode() -> hashMethod
+                else -> null
+            }
             if (anyMethod != null) overriddenMethods += anyMethod
 
             val field = directAccessors[target.symbol]
