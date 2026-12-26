@@ -573,19 +573,26 @@ declaration order before the delegating constructor bodies resume. Method calls 
 Final stored properties with default accessors and no overrides use fields.
 The linker can regenerate internal names from IR. Kotlin visibility does
 not imply Lua export. A source name, even a Lua protocol name, is only a
-hint when allocating internal keys. Stable native names and their conflict
-checks belong to explicit exports (KL-035, KL-037, KL-046).
+hint when allocating internal keys. The `Any` protocol reserves `equals`,
+`hashCode` and `toString` even for unexported classes (KL-019). Other stable native names
+require explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 
 All emitted classes share one `__eq` function that calls `self:equals(other)`
 (KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` keeps raw
 identity. Kotlin `==` dispatches on a non-null left operand even when Lua
 would skip `__eq` (1C.68). Erased receivers use the protected Kotlin class
-to find the implementation without triggering a foreign table lookup. Comparing nullable and non-nullable
+to find the implementation without triggering a foreign table lookup.
+Foreign tables use native `==`, including eligible `__eq` handlers. A foreign
+field named `equals` has no special meaning. Comparing nullable and non-nullable
 `Int` values uses native `==` and `~=`, with `nil` representing null.
 
 Overridden `hashCode` methods remain virtual through `Any`, nullable and
-generic receivers (1C.69). A qualified `Any.hashCode` uses the existing
+generic receivers (1C.69). Erased table hashing reads `value.hashCode` once,
+including `__index`. A function receives the table and supplies its first
+result. Other values use identity hashing. Foreign tables with a shared
+`__eq` must provide compatible hashes for Kotlin collections. This foreign
+table convention is experimental. A qualified `Any.hashCode` uses the existing
 weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
 
 ### Object strings (1C.70)
