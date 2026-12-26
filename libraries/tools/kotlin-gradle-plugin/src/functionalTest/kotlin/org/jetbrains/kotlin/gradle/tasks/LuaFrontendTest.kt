@@ -158,7 +158,7 @@ class LuaFrontendTest {
             writeText("""
                 package reservations
                 open class Reservation(val count: Int) {
-                    open fun remaining(capacity: Int) = capacity - count
+                    open fun remaining(capacity: Int = count + 10) = capacity - count
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun seats(vararg values: Int?): Int = values.size
@@ -264,6 +264,7 @@ class LuaFrontendTest {
                         check(5.convert { this + 1 } == 6)
                         check(remaining(-1) == 0 && remaining(5) == 6)
                         check(5.mapSeat { it + 2 } == 7)
+                        check(Group().remaining() == 8)
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)
