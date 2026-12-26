@@ -27,9 +27,13 @@ internal class LuaArgumentBuffer(private val freshName: () -> LuaName) {
         LuaIndexAssignment(LuaIndex(values, size), value),
     )
 
-    fun appendArray(array: LuaName, length: LuaExpression): LuaNumericFor {
+    fun appendArray(
+        array: LuaName,
+        length: LuaExpression,
+        transform: (LuaExpression) -> LuaExpression = { it },
+    ): LuaNumericFor {
         val slot = freshName()
-        return LuaNumericFor(slot, LuaIntegerLiteral(1), length, null, LuaBlock(append(LuaIndex(array, slot))))
+        return LuaNumericFor(slot, LuaIntegerLiteral(1), length, null, LuaBlock(append(transform(LuaIndex(array, slot)))))
     }
 
     fun appendResults(helper: LuaName, value: LuaExpression): LuaAssignment =

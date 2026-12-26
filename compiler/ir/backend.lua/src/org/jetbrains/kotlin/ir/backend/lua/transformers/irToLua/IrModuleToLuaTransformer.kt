@@ -763,14 +763,17 @@ private class IrModuleToLuaTransformer(
             return packVararg(elements, call.type.arrayKind())
         }
 
+        private fun storedElement(kind: LuaArrayKind, value: LuaExpression): LuaExpression =
+            if (kind == LuaArrayKind.FLOAT) LuaCall((localRuntime ?: runtime).roundFloat, listOf(value)) else value
+
         private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, kind: LuaArrayKind): LuaName {
             if (elements.any { it is IrSpreadElement }) {
                 val buffer = LuaArgumentBuffer(::freshName)
                 buffer.declare(this)
                 for (element in elements) {
                     when (element) {
-                        is IrSpreadElement -> appendSpread(buffer, element.expression)
-                        is IrExpression -> addAll(buffer.append(ordinaryArgument(element)))
+                        is IrSpreadElement -> appendSpread(buffer, element.expression, kind)
+                        is IrExpression -> addAll(buffer.append(storedElement(kind, ordinaryArgument(element))))
                         else -> unsupported("vararg element")
                     }
                 }
@@ -782,7 +785,7 @@ private class IrModuleToLuaTransformer(
                 if (element !is IrExpression) unsupported("array spread")
                 if (!element.isNullConst()) {
                     val slot = LuaIndex(array, LuaIntegerLiteral(index + 1L))
-                    add(LuaIndexAssignment(slot, expression(element)))
+                    add(LuaIndexAssignment(slot, storedElement(kind, expression(element))))
                 }
             }
             addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong()), kind))
@@ -810,7 +813,8 @@ private class IrModuleToLuaTransformer(
                 val statements = mutableListOf<LuaStatement>()
                 statements += LuaLocalVariable(declare(current.symbol), LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one))
                 val value = statements.expression(requireNotNull(store.arguments[2]))
-                statements += LuaIndexAssignment(LuaIndex(array, slot), value)
+                val kind = requireNotNull(store.dispatchReceiver).type.arrayKind()
+                statements += LuaIndexAssignment(LuaIndex(array, slot), storedElement(kind, value))
                 LuaBlock(statements)
             }) { LuaNumericFor(slot, one, size, null, it) }
         }
@@ -835,7 +839,10 @@ private class IrModuleToLuaTransformer(
                 }
             }
             val slot = LuaIndex(array, LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1)))
-            if (value != null) add(LuaIndexAssignment(slot, value))
+            if (value != null) {
+                val kind = requireNotNull(call.dispatchReceiver).type.arrayKind()
+                add(LuaIndexAssignment(slot, storedElement(kind, value)))
+            }
             return slot
         }
 
@@ -1080,7 +1087,11 @@ private class IrModuleToLuaTransformer(
         private fun IrExpression.spreadOperand(): IrExpression =
             (this as IrComposite).statements.single() as IrExpression
 
-        private fun MutableList<LuaStatement>.appendSpread(buffer: LuaArgumentBuffer, operand: IrExpression) {
+        private fun MutableList<LuaStatement>.appendSpread(
+            buffer: LuaArgumentBuffer,
+            operand: IrExpression,
+            kind: LuaArrayKind? = null,
+        ) {
             // FIR may adapt a dynamic spread to the vararg array type. Only an explicit
             // spread restores the open result list of the original dynamic expression.
             val value = if (operand is IrTypeOperatorCall && operand.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) {
@@ -1088,9 +1099,16 @@ private class IrModuleToLuaTransformer(
             } else operand
             when {
                 value.type is IrDynamicType -> consumeResults(value) {
-                    val helper = appendResults ?: unsupported("missing appendResults. Supply the Lua runtime KLIB with -libraries")
-                    emit(helper.owner)
-                    add(buffer.appendResults(names.getValue(helper), arrays.packResults(it)))
+                    val packed = arrays.packResults(it)
+                    if (kind == LuaArrayKind.FLOAT) {
+                        // Unlike an existing FloatArray, native results have not yet been rounded.
+                        val results = temporary(packed)
+                        add(buffer.appendArray(results, arrays.length(results)) { element -> storedElement(kind, element) })
+                    } else {
+                        val helper = appendResults ?: unsupported("missing appendResults. Supply the Lua runtime KLIB with -libraries")
+                        emit(helper.owner)
+                        add(buffer.appendResults(names.getValue(helper), packed))
+                    }
                     null
                 }
                 symbols.isSupportedArray(value.type.classOrNull) -> {

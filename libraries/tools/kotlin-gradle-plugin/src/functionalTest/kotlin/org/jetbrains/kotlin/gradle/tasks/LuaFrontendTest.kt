@@ -274,6 +274,10 @@ class LuaFrontendTest {
                         val bytes = ByteArray(3) { (126 + it).toByte() }
                         val shorts = shortArrayOf(32767, -1)
                         check(bytes[2] + shorts[0] == 32639)
+                        val scalar = 16777217.toFloat()
+                        check(scalar.toDouble() == 16777217.0)
+                        check(floatArrayOf(scalar)[0].toInt() == 16777216)
+                        check(doubleArrayOf(1.0, 0.0)[0] / 0.0 == Double.POSITIVE_INFINITY)
                         check(shorts.getOrNull(2) == null)
                         val ratio = try {
                             reservations.divide(9, squares[0])
