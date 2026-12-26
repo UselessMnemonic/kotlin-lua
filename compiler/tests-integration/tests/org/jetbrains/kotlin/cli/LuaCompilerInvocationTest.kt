@@ -515,19 +515,26 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun rejectsFunctionInterfaceImplementations(@TempDir directory: File) {
-        val source = directory.resolve("Main.kt")
-        val stdlib = ForTestCompileRuntime.stdlibCommonForTests().path
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                abstract class Callback : (Int) -> Int
+                abstract class Derived : Callback()
+                object Action : Function0<Int> { override fun invoke() = 1 }
+                interface Async : suspend () -> Unit
+                typealias Handler = () -> Unit
+                abstract class Aliased : Handler
+            """.trimIndent())
+        }
         for (target in LuaTarget.entries) {
-            val args = arrayOf("-lua-target", target.description, "-libraries", stdlib, source.path)
-            for (declaration in listOf(
-                "abstract class Callback : (Int) -> Int",
-                "object Callback : Function0<Int> { override fun invoke() = 1 }",
-                "interface Callback : suspend () -> Unit",
-                "typealias Action = () -> Unit; abstract class Callback : Action",
-            )) {
-                source.writeText(declaration)
-                checkInvocation(ExitCode.COMPILATION_ERROR, "Implementing a function interface is prohibited in Kotlin/Lua.", *args)
+            val output = ByteArrayOutputStream()
+            val result = PrintStream(output).use {
+                K2LuaCompiler().exec(
+                    it, "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path, source.path
+                )
             }
+            assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
+            val errors = output.toString().lines().filter { "implementing a function interface is prohibited in Kotlin/Lua." in it }
+            assertEquals(5, errors.size, output.toString())
         }
     }
 

@@ -5,6 +5,11 @@ plugins {
     id("require-explicit-types")
 }
 
+dependencies {
+    api(project(":compiler:fir:checkers"))
+    compileOnly(intellijCore())
+}
+
 sourceSets {
     "main" { projectDefault() }
     "test" {}
