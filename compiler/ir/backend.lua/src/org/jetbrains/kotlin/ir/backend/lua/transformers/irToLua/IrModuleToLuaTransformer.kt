@@ -158,7 +158,7 @@ private class IrModuleToLuaTransformer(
         if (symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
+        return type.isAny() || type.classOrNull in symbols.integerClasses || type.isBoolean() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -720,7 +720,7 @@ private class IrModuleToLuaTransformer(
                 add(LuaLocalFunction(result, parameters.drop(value.boundValues.size), body))
                 return result
             }
-            if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
+            if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
                 is IrVararg -> packVararg(value.elements, value.type.classOrNull == symbols.builtIns.intArray)
                 is IrTypeOperatorCall -> typeOperator(value)
@@ -873,7 +873,7 @@ private class IrModuleToLuaTransformer(
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
-                type.isInt() -> nativeType("number")
+                type.classOrNull in symbols.integerClasses -> nativeType("number")
                 type.isFunctionMarker() || type.isFunction() -> nativeType("function")
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
@@ -1145,9 +1145,10 @@ private class IrModuleToLuaTransformer(
             if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
             LuaStringLiteral(literal.encodeToByteArray())
         }
-        is Int -> {
-            if (literal < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-literal.toLong()))
-            else LuaIntegerLiteral(literal.toLong())
+        is Byte, is Short, is Int -> {
+            val number = (literal as Number).toLong()
+            if (number < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-number))
+            else LuaIntegerLiteral(number)
         }
         else -> unsupported("constant")
     }

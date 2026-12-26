@@ -13,8 +13,6 @@ import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
-import org.jetbrains.kotlin.ir.types.isInt
-import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
@@ -41,6 +39,7 @@ internal class LuaIntrinsics(
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
+        if (symbol in symbols.integerToInt) return arguments.single()
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
                 if (symbol == symbols.builtIns.eqeqeqSymbol && call.arguments.any {
@@ -54,8 +53,10 @@ internal class LuaIntrinsics(
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
-                val intEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.makeNotNull()?.isInt() == true }
-                if (!nullCheck && !intEquality) return null
+                val integerEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
+                    it?.type?.classOrNull in symbols.integerClasses
+                }
+                if (!nullCheck && !integerEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
             symbols.builtIns.booleanNotSymbol -> {
