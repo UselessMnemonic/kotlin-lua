@@ -12,7 +12,6 @@ import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
-import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaFunctionRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
@@ -56,7 +55,6 @@ private class IrModuleToLuaTransformer(
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
     private val arrays = LuaArrayRuntime()
-    private val callables = LuaFunctionRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -86,7 +84,7 @@ private class IrModuleToLuaTransformer(
         for (function in functions) if (function.symbol != appendResults) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        val runtimeDeclarations = arrays.declarations() + callables.declarations() + runtime.declarations
+        val runtimeDeclarations = arrays.declarations() + runtime.declarations
         val locals = emitted.size + classes.localCount +
                 runtimeDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
         if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
@@ -551,8 +549,8 @@ private class IrModuleToLuaTransformer(
                 is IrFunctionExpression -> {
                     // As in K/JS visitFunctionExpression, reuse the normal function body translator.
                     val [parameters, body] = translateFunction(value.function, this@FunctionBody)
-                    val result = temporary(LuaEmptyTable)
-                    addAll(callables.initialize(result, parameters, body))
+                    val result = freshName()
+                    add(LuaLocalFunction(result, parameters, body))
                     result
                 }
                 is IrVararg -> packVararg(value.elements)
@@ -662,10 +660,13 @@ private class IrModuleToLuaTransformer(
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
-            val check = when {
-                call.typeOperand.isFunctionMarker() -> callables.instanceCheck(value, null)
-                call.typeOperand.isFunction() -> callables.instanceCheck(value, (call.typeOperand as IrSimpleType).arguments.size - 1)
-                else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+            val check = if (call.typeOperand.isFunctionMarker() || call.typeOperand.isFunction()) {
+                // Ordinary FunctionN checks erase arity, as in Kotlin/JS (KL-014).
+                LuaBinaryOperation(
+                    LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral("function".encodeToByteArray())
+                )
+            } else {
+                classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
