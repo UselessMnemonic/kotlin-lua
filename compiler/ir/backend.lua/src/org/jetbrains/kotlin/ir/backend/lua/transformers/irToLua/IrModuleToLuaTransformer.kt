@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
@@ -109,14 +110,14 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun translateFunction(function: IrFunction, parent: FunctionBody? = null): Pair<List<LuaName>, LuaBlock> {
-        if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.isNotEmpty() ||
+        if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.any { it.isReified } ||
             (!function.returnType.isUnit() && !function.returnType.isSupported())
         ) unsupported("function signature of ${function.name}")
         val body = FunctionBody(function, parent)
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
-            if ((parameter.kind != IrParameterKind.Regular && parameter.kind != IrParameterKind.DispatchReceiver) ||
+            if (parameter.kind == IrParameterKind.Context ||
                 !parameter.type.isSupported() ||
                 parameter.defaultValue != null && (function !is IrConstructor || parameter.defaultValue?.expression?.isNullConst() != true)
             ) unsupported("parameter of ${function.name}")
@@ -126,7 +127,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (isFunction() || isFunctionMarker()) return true
+        if (classifierOrNull is IrTypeParameterSymbol || isFunction() || isFunctionMarker()) return true
         if (classOrNull == symbols.builtIns.arrayClass || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()

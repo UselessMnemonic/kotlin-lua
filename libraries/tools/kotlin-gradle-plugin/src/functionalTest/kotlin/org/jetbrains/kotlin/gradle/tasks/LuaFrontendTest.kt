@@ -145,6 +145,7 @@ class LuaFrontendTest {
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun seats(vararg values: Int?): Int = values.size
                 fun generate(n: Int, init: (Int) -> Int): Array<Int> = Array(n, init)
+                fun <T, R> T.convert(action: T.() -> R): R = action()
                 fun adder(n: Int): (Int) -> Int = { it + n }
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
                 fun reserved(): Int = 5
@@ -208,6 +209,8 @@ class LuaFrontendTest {
             source(
                 leaf.name,
                 """
+                    import reservations.convert
+
                     actual fun reservationCount(): Int = reservations.reserved()
                     class Group : reservations.Reservation(reservationCount()) {
                         override fun remaining(capacity: Int) = super.remaining(capacity) - 2
@@ -235,6 +238,7 @@ class LuaFrontendTest {
                         report(checked(1))
                         require(checked(null) == -1)
                         check(total(2) == 1)
+                        check(5.convert { this + 1 } == 6)
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)
