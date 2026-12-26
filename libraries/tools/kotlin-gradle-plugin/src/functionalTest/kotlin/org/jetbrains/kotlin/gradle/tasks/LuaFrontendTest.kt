@@ -175,6 +175,9 @@ class LuaFrontendTest {
                 fun unsignedRatio(value: ULong) = value / 3uL
                 @OptIn(ExperimentalUnsignedTypes::class)
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
+                class Ticket(val number: Int) {
+                    override fun equals(other: Any?) = other is Ticket && number == other.number
+                }
                 fun parseWord(text: String): UInt = text.toUInt(16)
                 fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
                 fun fromNative(value: dynamic): UInt = value
@@ -265,6 +268,36 @@ class LuaFrontendTest {
                     }
                     fun remaining(n: Int): Int = 1 + n.mapSeat { if (it < 0) return 0 else it }
                     fun report(n: dynamic) = println(n)
+                    // Keep each consumer below the Lua 5.1 limit of 60 captured upvalues.
+                    fun checkIdentifiers(squares: IntArray) {
+                        val ids = reservations.identifiers(9007199254740992L)
+                        check(ids[1] == 9007199254740993L)
+                        check(reservations.identifier(ids[1].toString()) == ids[1])
+                        check(reservations.identifier("invalid") == Long.MIN_VALUE)
+                        check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
+                        check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
+                        val ticket: Any = reservations.Ticket(7)
+                        check(ticket == reservations.Ticket(7))
+                        val end = reservations.parseWord("ffffffff")
+                        check(end == UInt.MAX_VALUE)
+                        check(reservations.isMaximum(end))
+                        check(reservations.fromNative(end).toInt() == -1)
+                        check(reservations.advance(4) == 6)
+                        var wordCount = 0
+                        for (value in reservations.sequence(end)) {
+                            check(value == end - 2u * wordCount.toUInt())
+                            wordCount++
+                        }
+                        check(wordCount == 3)
+                        check(ids[1] - ids[0] == 1L)
+                        check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
+                        val checkedLong = try {
+                            reservations.ratio(ids[0], squares[0].toLong())
+                        } catch (e: ArithmeticException) {
+                            -1L
+                        }
+                        check(checkedLong == -1L)
+                    }
                     fun main() {
                         val s: dynamic = "abcd"
                         for ((a, b) in s.gmatch(s, "(%a)(%a)")) {
@@ -286,31 +319,7 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
-                        val ids = reservations.identifiers(9007199254740992L)
-                        check(ids[1] == 9007199254740993L)
-                        check(reservations.identifier(ids[1].toString()) == ids[1])
-                        check(reservations.identifier("invalid") == Long.MIN_VALUE)
-                        check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
-                        check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
-                        val end = reservations.parseWord("ffffffff")
-                        check(end == UInt.MAX_VALUE)
-                        check(reservations.isMaximum(end))
-                        check(reservations.fromNative(end).toInt() == -1)
-                        check(reservations.advance(4) == 6)
-                        var wordCount = 0
-                        for (value in reservations.sequence(end)) {
-                            check(value == end - 2u * wordCount.toUInt())
-                            wordCount++
-                        }
-                        check(wordCount == 3)
-                        check(ids[1] - ids[0] == 1L)
-                        check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
-                        val checkedLong = try {
-                            reservations.ratio(ids[0], squares[0].toLong())
-                        } catch (e: ArithmeticException) {
-                            -1L
-                        }
-                        check(checkedLong == -1L)
+                        checkIdentifiers(squares)
                         check(squares[3] == 9)
                         val bytes = ByteArray(3) { (126 + it).toByte() }
                         val shorts = shortArrayOf(32767, -1)

@@ -72,7 +72,7 @@ private class IrModuleToLuaTransformer(
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
-    private val intrinsics = LuaIntrinsics(symbols, classes.symbols, target)
+    private val intrinsics = LuaIntrinsics(symbols, target)
     private val runtime = LuaRuntime()
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
@@ -1201,6 +1201,14 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        private fun MutableList<LuaStatement>.objectEquals(values: List<LuaExpression>, erased: Boolean): LuaCall {
+            val fallback = if (erased) longCall(LuaLongIntrinsic.ERASED_EQUALS, values) else LuaCall(LuaBuiltIns.rawequal, values)
+            if (!classes.hasOverrides(classes.equalsMethod)) return fallback
+            val self = temporary(values.first())
+            val method = temporary(classes.lookup(self, classes.equalsMethod, fallback.callee))
+            return LuaCall(method, listOf(self, values.last()))
+        }
+
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
@@ -1277,12 +1285,21 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull == symbols.builtIns.longClass }) {
                 return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
             }
+            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.first()?.type?.classOrNull in classes.symbols &&
+                call.arguments.none { it?.isNullConst() == true }
+            ) {
+                val values = arguments(call.arguments)
+                if (!requireNotNull(call.arguments.first()).type.isNullable() && classes.hasOverrides(classes.equalsMethod)) {
+                    return LuaCall(temporary(values.first()), listOf(values.last()), classes.equalsMethod.name)
+                }
+                return objectEquals(values, erased = false)
+            }
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments[1]?.type is IrDynamicType) {
                 val left = call.arguments[0]?.type?.classOrNull
                 val values = arguments(call.arguments)
                 return when {
                     left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left == null ->
-                        longCall(LuaLongIntrinsic.ERASED_EQUALS, values)
+                        objectEquals(values, erased = true)
                     else -> LuaCall(LuaBuiltIns.rawequal, values)
                 }
             }
@@ -1292,7 +1309,7 @@ private class IrModuleToLuaTransformer(
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
-            if (structural || explicit) return longCall(LuaLongIntrinsic.ERASED_EQUALS, arguments(call.arguments))
+            if (structural || explicit) return objectEquals(arguments(call.arguments), erased = true)
             if (call.symbol == symbols.anyHashCode || call.symbol == symbols.nullableHashCode) {
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
                 return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, arguments(call.arguments) + listOf(byteAt, runtime.identityHashCode))
@@ -1418,6 +1435,11 @@ private class IrModuleToLuaTransformer(
         // As in K/JS, FIR-to-IR selects dynamic operations from the left operand.
         // Use ordinary arguments so each operand supplies exactly one value.
         private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
+            // A dynamic equals(self, other) call can arrive as EQEQ on the member.
+            // A real comparison (including t.equals == f) always has Boolean type.
+            if (value.operator == IrDynamicOperator.EQEQ && value.type is IrDynamicType &&
+                (value.receiver as? IrDynamicMemberExpression)?.memberName == OperatorNameConventions.EQUALS.asString()
+            ) return dynamicCall(value)
             if (value.operator.isAssignmentOperator) return dynamicUpdate(value)
             when (value.operator) {
                 IrDynamicOperator.EXCL -> return LuaUnaryOperation(LuaUnaryOperator.NOT, expression(value.receiver))

@@ -51,7 +51,7 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long")
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
@@ -582,6 +582,47 @@ class LuaCompilerInvocationTest {
             )
             val code = script.readText()
             assertTrue(!Regex("""(?m)^\s*local v\d+ = v\d+$""").containsMatchIn(code), code)
+        }
+    }
+
+    @Test
+    fun nativeObjectMethods(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                class Probe(val equals: Int) {
+                    fun equals(other: Probe) = false
+                    override fun equals(other: Any?) = other is Probe && equals == other.equals
+                    fun same(a: Any?, b: Any?) = a == b
+                    fun identical(a: Any?, b: Any?) = a === b
+                    fun overload() = equals(this)
+                    fun callEquals(t: dynamic, other: dynamic): dynamic = t.equals(t, other)
+                    fun compareMember(t: dynamic, other: dynamic) = t.equals == other
+                }
+                fun sample() = Probe(42)
+                fun main() {}
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
+                "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            val sample = Regex("""local function (f\d+)\(\)""").find(script.readText())!!.groupValues[1]
+            script.appendText("""
+                local p, q = $sample(), $sample()
+                assert(p:equals(q) and not p:overload() and p == q)
+                assert(p:callEquals(p, q) and p:compareMember(p, p.equals))
+                local mt = {__eq = function(a, b) return a.id == b.id end}
+                local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
+                assert(p:same(a, b) and not p:identical(a, b))
+                assert(not p:same(a, {}) and not p:same(a, p))
+                local fake = {equals = function() error("not a Kotlin method") end}
+                assert(not p:same(fake, {}))
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
         }
     }
 
