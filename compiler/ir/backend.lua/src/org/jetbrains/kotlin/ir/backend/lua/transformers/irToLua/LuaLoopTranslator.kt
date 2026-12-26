@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.lua.ast.*
 internal class LuaLoopTranslator(function: IrFunction, private val freshName: () -> LuaName) {
     private val continued = mutableSetOf<IrLoop>()
     private val active = mutableListOf<Frame>()
+    fun activeLoops(): Set<IrLoop> = active.mapTo(mutableSetOf()) { it.loop }
 
     init {
         function.acceptChildrenVoid(object : IrVisitorVoid() {
