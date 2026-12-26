@@ -624,7 +624,7 @@ receiver. This avoids invoking ordinary foreign tables' lookup hooks.
 These checks assume intact compiler-owned tables and are not a security
 boundary against native code.
 
-Primitive target predicates, external interface casts, native implementations
+External interface casts, native implementations
 of exported interfaces and reflection remain out of scope.
 
 ### Throwable runtime and throwing casts (1C.14)
@@ -753,8 +753,15 @@ with a result variable only for value-producing blocks. Lua uses
 `LoweringContext` and has no boxed Unit value. A Kotlin return that exits
 an enclosing function stays a return. In expression positions, emit exits
 at their evaluation point inside a Lua block. Only branches that complete
-normally supply the expression result. Jumps across protected calls and
-reified operations remain outside this subset. Metadata alone supplies no executable inline bodies.
+normally supply the expression result. Metadata alone supplies no executable
+inline bodies.
+
+The common inliner substitutes reified type operands before code generation
+(1C.33). Use ordinary classifier checks for linked types and native Lua type
+categories for Boolean, String, Int and functions. Int checks use the number
+category under KL-022/032, with no attempt to recover a boxed numeric type.
+Nullable targets admit nil. Nested type arguments remain erased. Class
+literals, reflection and general runtime type tokens remain unsupported.
 
 ### Default arguments (1C.29)
 
@@ -964,7 +971,9 @@ requirements such as the module loading mechanism.
     access, failure and cross-module companion identity.
 30. **1C.32 – generic classes.** Erase ordinary type arguments. Exercise
     substituted method dispatch, linked properties and star projections.
-31. **Library and publication coverage.** Round-trip a local Maven publication
+31. **1C.33 – reified type checks.** Verify direct and linked inline predicates
+    and safe casts, including nullable and erased targets.
+32. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -741,13 +741,19 @@ private class IrModuleToLuaTransformer(
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
-            val check = if (call.typeOperand.isFunctionMarker() || call.typeOperand.isFunction()) {
-                // Ordinary FunctionN checks erase arity, as in Kotlin/JS (KL-014).
-                LuaBinaryOperation(
-                    LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral("function".encodeToByteArray())
-                )
-            } else {
-                classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+            fun nativeType(category: String) = LuaBinaryOperation(
+                LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral(category.encodeToByteArray())
+            )
+            // The common inliner substitutes reified operands. Nested type arguments
+            // remain erased, and KL-014 function predicates ignore arity.
+            val type = call.typeOperand.makeNotNull()
+            val check = when {
+                type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
+                type.isBoolean() -> nativeType("boolean")
+                type.isString() -> nativeType("string")
+                type.isInt() -> nativeType("number")
+                type.isFunctionMarker() || type.isFunction() -> nativeType("function")
+                else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
