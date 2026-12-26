@@ -39,7 +39,10 @@ internal class LuaIntrinsics(
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
-        if (symbol in symbols.integerToInt) return arguments.single()
+        symbols.integerConversions[symbol]?.let { [sourceWidth, width] ->
+            val value = arguments.single()
+            return if (width >= sourceWidth) value else normalizeInt(value, width)
+        }
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
                 if (symbol == symbols.builtIns.eqeqeqSymbol && call.arguments.any {
@@ -54,7 +57,7 @@ internal class LuaIntrinsics(
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
                 val integerEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
-                    it?.type?.classOrNull in symbols.integerClasses
+                    it?.type?.classOrNull in symbols.integerWidths
                 }
                 if (!nullCheck && !integerEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
@@ -157,9 +160,9 @@ internal class LuaIntrinsics(
     }
 
     // Addition, subtraction and negation are exact in binary64 before signed 32-bit normalization.
-    private fun normalizeInt(value: LuaExpression): LuaExpression {
-        val bias = LuaIntegerLiteral(1L shl 31)
+    private fun normalizeInt(value: LuaExpression, width: Int = 32): LuaExpression {
+        val bias = LuaIntegerLiteral(1L shl (width - 1))
         val shifted = LuaBinaryOperation(ADD, value, bias)
-        return LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl 32)), bias)
+        return LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl width)), bias)
     }
 }
