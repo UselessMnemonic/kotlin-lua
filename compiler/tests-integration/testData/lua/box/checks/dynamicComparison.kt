@@ -7,7 +7,8 @@ fun box(): String {
     val erased: Any = max
     if (erased == native) return "boxed"
     val s: dynamic = "abc"
-    if (s.find(s, "bc") !== 2 || s.find(s, "z") !== null) return "one result"
+    val two: dynamic = 2
+    if (s.find(s, "bc") !== two || s.find(s, "z") !== null) return "one result"
     if (s === null || s != "abc" || s == "def") return "identity"
     return "OK"
 }

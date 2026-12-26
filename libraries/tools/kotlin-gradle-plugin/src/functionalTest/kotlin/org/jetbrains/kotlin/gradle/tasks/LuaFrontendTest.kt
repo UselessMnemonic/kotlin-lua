@@ -176,6 +176,7 @@ class LuaFrontendTest {
                 @OptIn(ExperimentalUnsignedTypes::class)
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
                 fun parseWord(text: String): UInt = text.toUInt(16)
+                fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
                 fun sequence(end: UInt): UIntProgression = (end - 4u..end step 2).reversed()
                 fun ratio(a: Long, b: Long) = a / b
                 fun record(t: dynamic, n: Int) {
@@ -287,6 +288,7 @@ class LuaFrontendTest {
                         check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
                         val end = reservations.parseWord("ffffffff")
                         check(end == UInt.MAX_VALUE)
+                        check(reservations.isMaximum(end))
                         var wordCount = 0
                         for (value in reservations.sequence(end)) {
                             check(value == end - 2u * wordCount.toUInt())

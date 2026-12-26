@@ -1100,6 +1100,41 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun dynamicOperators(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun evaluate(t: dynamic) {
+                    t.verify(t.a == t.b, t.a !== t.b, t.a === t.a, t.a < t.b)
+                }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val entry = Regex("""local function (f\d+)\(\w+\)""").findAll(script.readText()).single().groupValues[1]
+            script.appendText("""
+                local calls = 0
+                local mt = {
+                    __eq = function() calls = calls + 1 return true end,
+                    __lt = function(a, b) return a.id < b.id end,
+                }
+                local t = {a = setmetatable({id = 1}, mt), b = setmetatable({id = 2}, mt)}
+                t.verify = function(eq, distinct, same, less)
+                    assert(eq and distinct and same and less and calls == 1)
+                end
+                $entry(t)
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
     fun dynamicWrites(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
