@@ -514,6 +514,24 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsFunctionInterfaceImplementations(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt")
+        val stdlib = ForTestCompileRuntime.stdlibCommonForTests().path
+        for (target in LuaTarget.entries) {
+            val args = arrayOf("-lua-target", target.description, "-libraries", stdlib, source.path)
+            for (declaration in listOf(
+                "abstract class Callback : (Int) -> Int",
+                "object Callback : Function0<Int> { override fun invoke() = 1 }",
+                "interface Callback : suspend () -> Unit",
+                "typealias Action = () -> Unit; abstract class Callback : Action",
+            )) {
+                source.writeText(declaration)
+                checkInvocation(ExitCode.COMPILATION_ERROR, "Implementing a function interface is prohibited in Kotlin/Lua.", *args)
+            }
+        }
+    }
+
+    @Test
     fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
