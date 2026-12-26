@@ -45,6 +45,7 @@ class LuaCompilerInvocationTest {
             "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
             "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
         ).map { closures.resolve(it) }
+        val enumCases = listOf("asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt").map { File("compiler/testData/codegen/box/enum", it) }
         val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
         val upstreamCases = negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
@@ -61,10 +62,11 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "sealed", "dataClasses")
-        return (cases + upstreamCases + sealedCases + dataClassCases).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "enum", "sealed", "dataClasses")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
+                in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
