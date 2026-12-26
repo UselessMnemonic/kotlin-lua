@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
+import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
@@ -99,6 +100,29 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val arrayFactories by lazy { setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf) }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
+
+    internal val floatingClasses = setOf(builtIns.doubleClass)
+    internal val numberClasses = integerWidths.keys + floatingClasses
+
+    internal val floatingConstants by lazy {
+        val companion = requireNotNull(builtIns.doubleClass.owner.companionObject()).symbol
+        mapOf(
+            requireNotNull(companion.getPropertyGetter("MIN_VALUE")) to Double.MIN_VALUE,
+            requireNotNull(companion.getPropertyGetter("MAX_VALUE")) to Double.MAX_VALUE,
+            requireNotNull(companion.getPropertyGetter("POSITIVE_INFINITY")) to Double.POSITIVE_INFINITY,
+            requireNotNull(companion.getPropertyGetter("NEGATIVE_INFINITY")) to Double.NEGATIVE_INFINITY,
+            requireNotNull(companion.getPropertyGetter("NaN")) to Double.NaN,
+        )
+    }
+
+    internal val floatingOperators by lazy {
+        numberClasses.flatMap { it.functions.toList() }
+            .filter { function ->
+                val operands = function.owner.parameters
+                operands.all { it.type.classOrNull in numberClasses } && operands.any { it.type.classOrNull in floatingClasses }
+            }
+            .associateWith { it.owner.name }
+    }
 
     // Like K/JS NumberConversionCallsTransformer, retain the receiver for widening and identity conversions.
     internal val integerConversions by lazy {

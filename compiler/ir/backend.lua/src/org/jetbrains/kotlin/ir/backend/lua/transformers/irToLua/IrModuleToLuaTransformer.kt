@@ -159,7 +159,7 @@ private class IrModuleToLuaTransformer(
         if (symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.classOrNull in symbols.integerWidths || type.isBoolean() || type.isString()
+        return type.isAny() || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -876,7 +876,7 @@ private class IrModuleToLuaTransformer(
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
-                type.classOrNull in symbols.integerWidths -> nativeType("number")
+                type.classOrNull in symbols.numberClasses -> nativeType("number")
                 type.isFunctionMarker() || type.isFunction() -> nativeType("function")
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
@@ -913,6 +913,10 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
+            symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
+            if (symbols.floatingOperators[call.symbol] == OperatorNameConventions.COMPARE_TO) {
+                return LuaCall((localRuntime ?: runtime).compareNumbers, arguments(call.arguments))
+            }
             when (val operator = symbols.integerOperators[call.symbol]) {
                 OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                     val left = receiver(call.arguments[0])
@@ -1152,6 +1156,7 @@ private class IrModuleToLuaTransformer(
             if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
             LuaStringLiteral(literal.encodeToByteArray())
         }
+        is Double -> intrinsics.floatingConstant(literal)
         is Byte, is Short, is Int -> {
             val number = (literal as Number).toLong()
             if (number < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-number))

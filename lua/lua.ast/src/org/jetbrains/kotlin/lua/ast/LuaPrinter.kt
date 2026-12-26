@@ -177,6 +177,7 @@ class LuaPrinter(private val target: LuaTarget) {
                 appendExpression(expression.operand, UNARY_PRECEDENCE)
                 if (wrap) append(')')
             }
+            is LuaNumberLiteral -> append(expression.value)
             is LuaIntegerLiteral -> append(expression.value)
             is LuaBinaryOperation -> {
                 val op = expression.operator

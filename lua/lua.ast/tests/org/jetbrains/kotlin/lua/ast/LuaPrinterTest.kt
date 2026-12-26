@@ -13,6 +13,19 @@ import kotlin.test.assertFailsWith
 
 class LuaPrinterTest {
     @Test
+    fun printsFiniteNumbersWithRoundTripPrecision() {
+        for (target in LuaTarget.entries) {
+            val printer = LuaPrinter(target)
+            for (value in listOf(0.0, Double.MIN_VALUE, 0.1, 1.0000000000000002, Double.MAX_VALUE)) {
+                assertEquals(value, printer.print(LuaNumberLiteral(value)).toDouble())
+            }
+        }
+        for (value in listOf(-0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertFailsWith<IllegalArgumentException> { LuaNumberLiteral(value) }
+        }
+    }
+
+    @Test
     fun printsSharedMethodAndReceiverCall() {
         val receiver = LuaName("self")
         val key = LuaStringLiteral("read".encodeToByteArray())
