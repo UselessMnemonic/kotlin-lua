@@ -13,6 +13,38 @@ internal class LuaRuntime {
     private val functions = mutableListOf<LuaLocalFunction>()
     val declarations: List<LuaLocalFunction> get() = functions
 
+    // Kotlin compareTo orders NaN last and distinguishes signed zeros, unlike IEEE operators.
+    val compareNumbers: LuaName by lazy {
+        val name = LuaName("compareNumbers")
+        val a = LuaName("a")
+        val b = LuaName("b")
+        val zero = LuaIntegerLiteral(0)
+        val one = LuaIntegerLiteral(1)
+        val minusOne = LuaUnaryOperation(LuaUnaryOperator.NEGATE, one)
+        fun result(value: LuaExpression) = LuaBlock(emptyList(), LuaReturn(value))
+        val x = LuaBinaryOperation(DIV, one, a)
+        val y = LuaBinaryOperation(DIV, one, b)
+        val equal = LuaBlock(
+            listOf(
+                LuaIf(LuaBinaryOperation(LT, x, y), result(minusOne)),
+                LuaIf(LuaBinaryOperation(GT, x, y), result(one)),
+            ),
+            LuaReturn(zero),
+        )
+        val body = LuaBlock(
+            listOf(
+                LuaIf(LuaBinaryOperation(LT, a, b), result(minusOne)),
+                LuaIf(LuaBinaryOperation(GT, a, b), result(one)),
+                LuaIf(LuaBinaryOperation(EQ, a, b), equal),
+                LuaIf(LuaBinaryOperation(EQ, a, a), result(minusOne)),
+                LuaIf(LuaBinaryOperation(EQ, b, b), result(one)),
+            ),
+            LuaReturn(zero),
+        )
+        functions += LuaLocalFunction(name, listOf(a, b), body)
+        name
+    }
+
     // PUC-Lua 5.1 has no bit library. Modulo by twice the current weight
     // isolates the low bits even for negative (two's complement) operands.
     val bitAnd: LuaName by lazy {

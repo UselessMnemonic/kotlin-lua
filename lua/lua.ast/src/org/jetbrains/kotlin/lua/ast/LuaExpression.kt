@@ -13,6 +13,12 @@ data class LuaIntegerLiteral(val value: Long) : LuaExpression {
     }
 }
 
+data class LuaNumberLiteral(val value: Double) : LuaExpression {
+    init {
+        require(value.isFinite() && value.toRawBits() >= 0) { "Expected a finite unsigned number literal" }
+    }
+}
+
 enum class LuaBinaryOperator(val token: String, internal val precedence: Int, internal val rightAssociative: Boolean = false) {
     OR("or", 1), AND("and", 2),
     EQ("==", 3), NEQ("~=", 3), LT("<", 3), LE("<=", 3), GT(">", 3), GE(">=", 3),

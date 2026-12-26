@@ -1041,7 +1041,10 @@ requirements such as the module loading mechanism.
     the result width of increments and decrements, and compare without overflow.
 44. **1C.46 – ByteArray and ShortArray.** Verify runtime identity, indexing,
     iteration, spread copies and explicit lookup contracts on both dialects.
-45. **Library and publication coverage.** Round-trip a local Maven publication
+45. **1C.47 – Double arithmetic.** Use binary64 literals, native arithmetic
+    and `math.fmod`. Typed equality follows IEEE rules. Explicit `compareTo`
+    orders negative zero before positive zero and NaN after all numbers.
+46. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
