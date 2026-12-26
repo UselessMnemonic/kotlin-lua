@@ -110,6 +110,13 @@ class LuaFrontendTest {
                     for (i in (1..n step 2).reversed()) sum += i
                     return sum
                 }
+                fun firstReserved(n: Int): Int {
+                    val seats = Array(4) { index ->
+                        if (index == n) return index
+                        index + 1
+                    }
+                    return seats.size
+                }
                 fun sumSeats(values: Array<Int>): Int {
                     var sum = 0
                     values.forEach { sum += it }
@@ -251,6 +258,7 @@ class LuaFrontendTest {
                         report(checked(1))
                         require(checked(null) == -1)
                         check(total(2) == 1)
+                        check(firstReserved(2) == 2 && firstReserved(8) == 4)
                         check(sumSeats(Array(5) { it + 1 }) == 15)
                         check(5.convert { this + 1 } == 6)
                         check(5.mapSeat { it + 2 } == 7)
