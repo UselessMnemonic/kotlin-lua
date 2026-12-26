@@ -34,8 +34,7 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             modules
         } else emptyList()
         try {
-            for (dependency in dependencies) context.lowerIr(dependency)
-            context.lowerIr(result.irModuleFragment)
+            context.lowerIr(dependencies + result.irModuleFragment)
         } catch (e: CompilationException) {
             configuration.reportCompilationException(e)
             return null

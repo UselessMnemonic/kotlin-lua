@@ -84,7 +84,7 @@ private class IrModuleToLuaTransformer(
         if (functions.size + classes.localCount > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
         statements += classes.declarations
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
-        for (function in functions) if (function.symbol != appendResults) emit(function)
+        for (function in functions) if (!function.isInline && function.symbol != appendResults) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = arrays.declarations() + runtime.declarations
@@ -180,7 +180,6 @@ private class IrModuleToLuaTransformer(
                     continue
                 }
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
-                if (statement !== statements.last()) unsupported("statements after return")
                 val value = if (function.returnType.isUnit()) {
                     output.statement(statement.value)
                     LuaReturn()
@@ -402,7 +401,10 @@ private class IrModuleToLuaTransformer(
                         return forLoop(loop, source)
                     }
                     val nested = block(statement.statements)
-                    if (nested.returnStatement != null) unsupported("nested return")
+                    if (nested.returnStatement != null) {
+                        add(LuaDo(nested))
+                        return
+                    }
                     addAll(nested.statements)
                 }
                 is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
@@ -551,28 +553,23 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
-                // Bind the receiver once when constructing the callback. The IR adapter
-                // still performs the ordinary virtual call on each invocation.
+                // UpgradeCallableReferences gives lambdas and bound callbacks the same shape.
                 val target = value.reflectionTargetSymbol?.owner
-                if (target !is IrSimpleFunction || target.name != OperatorNameConventions.INVOKE ||
-                    target.dispatchReceiverParameter == null || value.boundValues.size != 1
-                ) unsupported("function reference")
-                val receiver = expression(value.boundValues.single())
+                if (target != null) {
+                    if (target !is IrSimpleFunction || target.name != OperatorNameConventions.INVOKE ||
+                        target.dispatchReceiverParameter == null || value.boundValues.size != 1
+                    ) unsupported("function reference")
+                }
                 val [parameters, body] = translateFunction(value.invokeFunction, this@FunctionBody)
-                add(LuaLocalVariable(parameters.first(), receiver))
+                for ([index, bound] in value.boundValues.withIndex()) {
+                    add(LuaLocalVariable(parameters[index], expression(bound)))
+                }
                 val result = freshName()
-                add(LuaLocalFunction(result, parameters.drop(1), body))
+                add(LuaLocalFunction(result, parameters.drop(value.boundValues.size), body))
                 return result
             }
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
-                is IrFunctionExpression -> {
-                    // As in K/JS visitFunctionExpression, reuse the normal function body translator.
-                    val [parameters, body] = translateFunction(value.function, this@FunctionBody)
-                    val result = freshName()
-                    add(LuaLocalFunction(result, parameters, body))
-                    result
-                }
                 is IrVararg -> packVararg(value.elements)
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
