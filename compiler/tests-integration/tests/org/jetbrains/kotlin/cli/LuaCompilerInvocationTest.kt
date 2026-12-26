@@ -1105,6 +1105,8 @@ class LuaCompilerInvocationTest {
             writeText("""
                 fun evaluate(t: dynamic) {
                     t.verify(t.a == t.b, t.a !== t.b, t.a === t.a, t.a < t.b)
+                    t.difference(t.next() - t.next())
+                    t.a + t.b
                 }
                 fun main() {}
             """.trimIndent())
@@ -1122,12 +1124,18 @@ class LuaCompilerInvocationTest {
                 local mt = {
                     __eq = function() calls = calls + 1 return true end,
                     __lt = function(a, b) return a.id < b.id end,
+                    __add = function(a, b) calls = calls + 1 return a.id + b.id end,
+                    __sub = function(a, b) return a.id - b.id end,
                 }
                 local t = {a = setmetatable({id = 1}, mt), b = setmetatable({id = 2}, mt)}
                 t.verify = function(eq, distinct, same, less)
                     assert(eq and distinct and same and less and calls == 1)
                 end
+                local next = 0
+                t.next = function() next = next + 1 if next == 1 then return t.a else return t.b end end
+                t.difference = function(d) assert(d == -1 and next == 2) end
                 $entry(t)
+                assert(calls == 2)
                 print("OK")
             """.trimIndent())
             checkScript(target, script, listOf("OK"))
