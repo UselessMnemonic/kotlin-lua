@@ -595,6 +595,8 @@ class LuaCompilerInvocationTest {
                     fun same(a: Any?, b: Any?) = a == b
                     fun identical(a: Any?, b: Any?) = a === b
                     fun overload() = equals(this)
+                    fun callEquals(t: dynamic, other: dynamic): dynamic = t.equals(t, other)
+                    fun compareMember(t: dynamic, other: dynamic) = t.equals == other
                 }
                 fun sample() = Probe(42)
                 fun main() {}
@@ -611,6 +613,7 @@ class LuaCompilerInvocationTest {
             script.appendText("""
                 local p, q = $sample(), $sample()
                 assert(p:equals(q) and not p:overload() and p == q)
+                assert(p:callEquals(p, q) and p:compareMember(p, p.equals))
                 local mt = {__eq = function(a, b) return a.id == b.id end}
                 local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
                 assert(p:same(a, b) and not p:identical(a, b))
