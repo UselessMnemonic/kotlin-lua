@@ -25,4 +25,6 @@ enum class LuaLongIntrinsic(val functionName: String) {
     MULTIPLY("longMultiply"),
     IS_ZERO("longIsZero"),
     DIV_MOD("longDivMod"),
+    FROM_NUMBER("longFromNumber"),
+    TO_NUMBER("longToNumber"),
 }

@@ -14,5 +14,8 @@ fun box(): String {
     val floats = floatArrayOf(0.5f)
     if (floats.getOrNull(1) != null || floats.getOrElse(-1) { 1.5f } != 1.5f) return "float bounds"
     if (doubleArrayOf(0.25).getOrNull(0) != 0.25) return "double bounds"
+    val longs = longArrayOf(9007199254740993L)
+    if (longs.getOrNull(1) != null || longs.getOrNull(0) != 9007199254740993L) return "long bounds"
+    if (longs.getOrElse(-1) { Long.MIN_VALUE } != Long.MIN_VALUE) return "long fallback"
     return "OK"
 }

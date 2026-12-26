@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 internal class LuaIntrinsics(
@@ -74,6 +75,20 @@ internal class LuaIntrinsics(
         return LuaUnaryOperation(LuaUnaryOperator.NEGATE, value)
     }
 
+    fun floatingOperation(operator: Name, arguments: List<LuaExpression>): LuaExpression? =
+        when (operator) {
+            OperatorNameConventions.PLUS -> LuaBinaryOperation(ADD, arguments[0], arguments[1])
+            OperatorNameConventions.MINUS -> LuaBinaryOperation(SUB, arguments[0], arguments[1])
+            OperatorNameConventions.TIMES -> LuaBinaryOperation(MUL, arguments[0], arguments[1])
+            OperatorNameConventions.DIV -> LuaBinaryOperation(DIV, arguments[0], arguments[1])
+            OperatorNameConventions.REM -> LuaCall(LuaName("fmod"), arguments, qualifier = LuaName("math"))
+            OperatorNameConventions.UNARY_PLUS -> arguments.single()
+            OperatorNameConventions.UNARY_MINUS -> negateFloating(arguments.single())
+            OperatorNameConventions.INC -> LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1))
+            OperatorNameConventions.DEC -> LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1))
+            else -> null
+        }
+
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
@@ -82,17 +97,7 @@ internal class LuaIntrinsics(
             val value = arguments.single()
             return if (width >= sourceWidth) value else normalizeInt(value, width)
         }
-        when (symbols.floatingOperators[symbol]) {
-            OperatorNameConventions.PLUS -> return LuaBinaryOperation(ADD, arguments[0], arguments[1])
-            OperatorNameConventions.MINUS -> return LuaBinaryOperation(SUB, arguments[0], arguments[1])
-            OperatorNameConventions.TIMES -> return LuaBinaryOperation(MUL, arguments[0], arguments[1])
-            OperatorNameConventions.DIV -> return LuaBinaryOperation(DIV, arguments[0], arguments[1])
-            OperatorNameConventions.REM -> return LuaCall(LuaName("fmod"), arguments, qualifier = LuaName("math"))
-            OperatorNameConventions.UNARY_PLUS -> return arguments.single()
-            OperatorNameConventions.UNARY_MINUS -> return negateFloating(arguments.single())
-            OperatorNameConventions.INC -> return LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1))
-            OperatorNameConventions.DEC -> return LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1))
-        }
+        symbols.floatingOperators[symbol]?.let { operator -> floatingOperation(operator, arguments)?.let { return it } }
         when (symbols.integerOperators[symbol]) {
             OperatorNameConventions.PLUS -> return normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
             OperatorNameConventions.MINUS -> return normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))

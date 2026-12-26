@@ -170,6 +170,8 @@ class LuaFrontendTest {
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
                 fun reserved(): Int = Reservation.defaultCount
                 fun divide(a: Int, b: Int) = a / b
+                fun identifiers(base: Long): LongArray = LongArray(3) { base + it }
+                fun ratio(a: Long, b: Long) = a / b
                 fun record(t: dynamic, n: Int) {
                     try {
                         throw t
@@ -270,6 +272,16 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
+                        val ids = reservations.identifiers(9007199254740992L)
+                        check(ids[1] == 9007199254740993L)
+                        check(ids[1] - ids[0] == 1L)
+                        check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
+                        val checkedLong = try {
+                            reservations.ratio(ids[0], squares[0].toLong())
+                        } catch (e: ArithmeticException) {
+                            -1L
+                        }
+                        check(checkedLong == -1L)
                         check(squares[3] == 9)
                         val bytes = ByteArray(3) { (126 + it).toByte() }
                         val shorts = shortArrayOf(32767, -1)
