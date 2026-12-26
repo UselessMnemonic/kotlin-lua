@@ -733,6 +733,40 @@ an enclosing function stays a return. Jumps across protected calls,
 reified operations and inlining array constructor initializers remain
 outside this subset. Metadata alone supplies no executable inline bodies.
 
+### Generic array aggregates (1C.25)
+
+The initial standard library KLIB provides `Array<out T>.forEach`,
+`forEachIndexed`, and the predicate overloads of `any`, `all` and `count`.
+They use the common `Aggregates` templates for object arrays. FIR reads
+common metadata and the Lua linker supplies executable inline bodies.
+The compiler has no special cases for these functions.
+
+Compile the checked-in sources separately from the runtime. From the
+repository root, with the compiler distribution and common metadata built:
+
+```sh
+compiler=dist/kotlinc/bin/kotlinc-lua
+metadata=libraries/stdlib/build/classes/kotlin/metadata/commonMain
+"$compiler" -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
+    -output /tmp/stdlib.klib libraries/stdlib/lua/generated
+"$compiler" -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
+    -output /tmp/runtime.klib libraries/stdlib/lua/runtime
+"$compiler" -lua-target 5.1 -libraries "$metadata:/tmp/runtime.klib:/tmp/stdlib.klib" \
+    -output /tmp/main.lua Main.kt
+```
+
+The KMP functional test builds the same two libraries for a common
+source set and both dialects. Consumers must supply them explicitly.
+Automatic distribution, publication and the full standard library remain open.
+
+Regenerate the subset after changing the template selection or upstream bodies:
+
+```sh
+./gradlew :tools:kotlin-stdlib-gen:jar
+dist/kotlinc/bin/kotlinc -classpath libraries/tools/kotlin-stdlib-gen/build/libs/kotlin-stdlib-gen-*.jar \
+    -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt
+```
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -877,7 +911,9 @@ requirements such as the module loading mechanism.
     parameters are erased. Reified parameters and generic classes remain open.
 22. **1C.24 – inline calls.** Check local and non-local returns and a
     cross-module inline extension.
-23. **Library and publication coverage.** Round-trip a local Maven publication
+23. **1C.25 – array aggregates.** Generate the common object array
+    algorithms and execute them through separate CLI and KMP libraries.
+24. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

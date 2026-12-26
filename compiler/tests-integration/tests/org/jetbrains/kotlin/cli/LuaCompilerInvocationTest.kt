@@ -50,6 +50,7 @@ class LuaCompilerInvocationTest {
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
+        val stdlib by lazy { compileStandardLibrary(directory, "generated") }
         val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
@@ -58,7 +59,11 @@ class LuaCompilerInvocationTest {
             LuaTarget.entries.map { target ->
                 DynamicTest.dynamicTest("$name [${target.description}]") {
                     val script = directory.resolve("$name.$target.lua")
-                    val libraries = if (name.substringBefore('/') in runtimeSuites) listOf(metadata, runtime) else listOf(metadata)
+                    val libraries = when (name.substringBefore('/')) {
+                        "stdlib" -> listOf(metadata, runtime, stdlib)
+                        in runtimeSuites -> listOf(metadata, runtime)
+                        else -> listOf(metadata)
+                    }
                     script.parentFile.mkdirs()
                     checkInvocation(
                         ExitCode.OK, "",
@@ -72,14 +77,16 @@ class LuaCompilerInvocationTest {
         }
     }
 
-    private fun compileRuntime(directory: File): File {
-        val runtime = directory.resolve("lua-runtime.klib")
+    private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
+
+    private fun compileStandardLibrary(directory: File, source: String): File {
+        val library = directory.resolve("lua-$source.klib")
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-output", runtime.path, "libraries/stdlib/lua/runtime",
+            "-output", library.path, "libraries/stdlib/lua/$source",
         )
-        return runtime
+        return library
     }
 
     private fun checkInvocation(expected: ExitCode, diagnostic: String, vararg args: String) {
