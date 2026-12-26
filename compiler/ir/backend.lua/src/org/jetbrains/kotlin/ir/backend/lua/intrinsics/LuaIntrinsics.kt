@@ -180,7 +180,7 @@ internal class LuaIntrinsics(
         })
     }
 
-    private fun shift(symbol: IrSimpleFunctionSymbol, value: LuaExpression, count: LuaExpression): LuaExpression {
+    fun shift(symbol: IrSimpleFunctionSymbol, value: LuaExpression, count: LuaExpression): LuaExpression {
         val distance = LuaBinaryOperation(MOD, count, LuaIntegerLiteral(32))
         if (target == LuaTarget.LUAU) {
             val operation = when (symbol) {

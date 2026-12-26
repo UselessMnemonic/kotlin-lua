@@ -719,8 +719,22 @@ Following Kotlin/JS, `LuaUnsignedBoxingLowering` uses the common
 calls, type checks and equality. Native Lua `==` compares boxed values by
 unsigned value and distinguishes signed boxes with identical bits. The
 box layout is private to the runtime.
-Smaller unsigned types, specialized unsigned arrays, unsigned ranges
-and unsigned text parsing remain open.
+
+### Unsigned words and arrays (1C.61)
+
+`UByte`, `UShort` and `UInt` share signed storage with their respective
+counterparts. Unsigned operations recover the magnitude before widening,
+division or comparison. Erased values carry distinct unsigned classifiers.
+
+A statically unsigned value passed to `dynamic` uses its native representation.
+For `UByte`, `UShort` and `UInt`, expose the nonnegative magnitude, including
+`4294967295` for `UInt.MAX_VALUE`. Null stays nil. `ULong` retains its exact
+two-word `KLong` value. This also applies to dynamic call arguments, table
+keys and writes. Existing boxes passed through `Any` keep their identity.
+
+All four unsigned array types use the existing Kotlin array storage,
+logical length and optional bounds checks. Each has a distinct metatable.
+Elements stay unboxed in storage. Unsigned ranges and text parsing remain open.
 
 ### Signed integer arrays (1C.36, 1C.46, 1C.55)
 
@@ -1133,7 +1147,9 @@ requirements such as the module loading mechanism.
     reversal or another step. Check the final element before advancing.
 58. **1C.60 – ULong arithmetic.** Share signed storage and lower unsigned
     operations, conversions and boxing for erased calls.
-59. **Library and publication coverage.** Round-trip a local Maven publication
+59. **1C.61 – Unsigned words and arrays.** Lower smaller unsigned values
+    and specialize arrays for all four unsigned widths.
+60. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

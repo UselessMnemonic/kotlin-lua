@@ -15,11 +15,14 @@ import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
 import org.jetbrains.kotlin.ir.expressions.copyTypeArgumentsFrom
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.util.constructors
 
 /** Adapt ArrayConstructorLowering to evaluate both arguments before allocation and retain the native numeric loop. */
@@ -32,6 +35,16 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
     private inner class Transformer : IrElementTransformerVoidWithContext() {
         override fun visitConstructorCall(expression: IrConstructorCall): IrExpression {
             expression.transformChildrenVoid()
+            return lowerArray(expression)
+        }
+
+        // Unsigned arrays expose the initializer overload as a top-level function.
+        override fun visitCall(expression: IrCall): IrExpression {
+            expression.transformChildrenVoid()
+            return if (expression.symbol in backend.symbols.unsignedArrayInitializers) lowerArray(expression) else expression
+        }
+
+        private fun lowerArray(expression: IrFunctionAccessExpression): IrExpression {
             val builtIns = backend.irBuiltIns
             val arrayClass = expression.type.classOrNull ?: return expression
             if (!backend.symbols.isSupportedArray(arrayClass) || expression.arguments.size != 2) return expression
@@ -40,7 +53,7 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
                 val size = irTemporary(requireNotNull(expression.arguments[0]))
                 val initializer = requireNotNull(expression.arguments[1]).asInlinable(this)
                 val allocation = if (arrayClass != builtIns.arrayClass) {
-                    val ctor = arrayClass.constructors.single { it.owner.parameters.size == 1 }
+                    val ctor = arrayClass.constructors.single { it.owner.parameters.singleOrNull()?.type?.isInt() == true }
                     irCallConstructor(ctor, emptyList()).apply { origin = LuaStatementOrigin.ARRAY_INITIALIZATION }
                 } else {
                     irCall(builtIns.arrayOfNulls, expression.type).apply { copyTypeArgumentsFrom(expression) }

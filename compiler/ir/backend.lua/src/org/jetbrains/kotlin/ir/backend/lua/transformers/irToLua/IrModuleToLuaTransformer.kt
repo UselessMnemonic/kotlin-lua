@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
@@ -104,11 +105,11 @@ private class IrModuleToLuaTransformer(
         for (function in functions) {
             if (!function.isInline && function.symbol != appendResults && function.symbol !in longFunctions.values) emit(function)
         }
-        // Native == goes through the shared __eq dispatcher. Give both boxes
+        // Native == goes through the shared __eq dispatcher. Give numeric boxes
         // the same value semantics as an erased Kotlin comparison.
         longFunctions[LuaLongIntrinsic.ERASED_EQUALS]?.let { equality ->
             emit(equality.owner)
-            for (factory in listOf(LuaLongIntrinsic.FROM_BITS, LuaLongIntrinsic.BOX_UNSIGNED)) {
+            for (factory in LuaUnsignedKind.entries.map { it.box } + LuaLongIntrinsic.FROM_BITS) {
                 val box = longFunctions[factory]?.owner?.returnType?.classOrNull ?: continue
                 classes.bindEquals(box, names.getValue(equality))
             }
@@ -174,7 +175,7 @@ private class IrModuleToLuaTransformer(
         if (classOrNull in symbols.longProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.isLong() || type.isULong() || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
+        return type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -363,7 +364,9 @@ private class IrModuleToLuaTransformer(
             // the unboxing that an ordinary generic Array.get() would perform.
             fun read(type: IrType): LuaExpression {
                 val value = LuaIndex(array, slot)
-                return if (type.makeNotNull().isULong()) longCall(LuaLongIntrinsic.UNBOX_UNSIGNED, listOf(value)) else value
+                val kind = symbols.unsignedKinds[type.classOrNull]
+                return if (source.type.arrayKind() == LuaArrayKind.GENERIC && kind != null)
+                    longCall(kind.unbox, listOf(value)) else value
             }
             val bindings = mutableListOf<LuaStatement>()
             var proof: ArrayIndex? = null
@@ -373,7 +376,12 @@ private class IrModuleToLuaTransformer(
                 // As in ForLoopsLowering, consume only synthetic component calls on this loop element.
                 while (start < statements.size) {
                     val variable = statements[start] as? IrVariable ?: break
-                    val call = variable.initializer as? IrCall ?: break
+                    // IndexedValue.component2 returns a type parameter. We
+                    // replace the entire read, including its unboxing marker.
+                    val initializer = variable.initializer
+                    val call = if (initializer is IrComposite && initializer.origin == LuaStatementOrigin.UNBOX_UNSIGNED) {
+                        initializer.statements.single() as? IrCall ?: break
+                    } else initializer as? IrCall ?: break
                     val component = call.origin as? IrStatementOrigin.COMPONENT_N ?: break
                     if ((call.dispatchReceiver as? IrGetValue)?.symbol != element.symbol) break
                     val value = when (component.index) {
@@ -580,8 +588,9 @@ private class IrModuleToLuaTransformer(
                             ?: unsupported("statement call to ${statement.symbol.owner.name}")
                         val argument = statement.arguments.singleOrNull()
                         val values = arguments(statement.arguments)
-                        if (argument?.type?.makeNotNull()?.isULong() == true) {
-                            LuaCall(callee, listOf(longCall(LuaLongIntrinsic.UNSIGNED_STRING, values)))
+                        val kind = symbols.unsignedKinds[argument?.type?.classOrNull]
+                        if (kind != null) {
+                            LuaCall(callee, listOf(unsignedString(values.single(), kind, requireNotNull(argument).type.isNullable())))
                         } else if (argument?.type?.classOrNull == symbols.builtIns.longClass) {
                             LuaCall(callee, listOf(longCall(LuaLongIntrinsic.TO_STRING, values)))
                         } else LuaCall(callee, values)
@@ -767,15 +776,28 @@ private class IrModuleToLuaTransformer(
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
                 is IrComposite -> when (value.origin) {
-                    LuaStatementOrigin.BOX_ULONG -> longCall(LuaLongIntrinsic.BOX_UNSIGNED, listOf(expression(value.statements.single() as IrExpression)))
-                    LuaStatementOrigin.UNBOX_ULONG -> longCall(LuaLongIntrinsic.UNBOX_UNSIGNED, listOf(expression(value.statements.single() as IrExpression)))
+                    LuaStatementOrigin.UNSIGNED_TO_DYNAMIC -> {
+                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
+                        val bits = expression(value.statements.single() as IrExpression)
+                        if (value.type.isNullable()) {
+                            // Nil propagates through and. Zero is truthy in both dialects.
+                            val saved = temporary(bits)
+                            LuaBinaryOperation(LuaBinaryOperator.AND, saved, magnitude(saved, kind))
+                        } else magnitude(bits, kind)
+                    }
+                    LuaStatementOrigin.BOX_UNSIGNED, LuaStatementOrigin.UNBOX_UNSIGNED -> {
+                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
+                        val conversion = if (value.origin == LuaStatementOrigin.BOX_UNSIGNED) kind.box else kind.unbox
+                        longCall(conversion, listOf(expression(value.statements.single() as IrExpression)))
+                    }
                     else -> unsupported("composite expression")
                 }
                 is IrStringConcatenation -> {
                     val parts = arguments(value.arguments).mapIndexed { index, part ->
                         val type = value.arguments[index].type
+                        val kind = symbols.unsignedKinds[type.classOrNull]
                         when {
-                            type.makeNotNull().isULong() -> longCall(LuaLongIntrinsic.UNSIGNED_STRING, listOf(part))
+                            kind != null -> unsignedString(part, kind, type.isNullable())
                             type.classOrNull == symbols.builtIns.longClass -> longCall(LuaLongIntrinsic.TO_STRING, listOf(part))
                             type.isString() -> part
                             type.isInt() && value.arguments.size > 1 -> part
@@ -942,9 +964,10 @@ private class IrModuleToLuaTransformer(
             val type = call.typeOperand.makeNotNull()
             val check = when {
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
-                type.isULong() -> {
-                    val klass = longFunctions[LuaLongIntrinsic.BOX_UNSIGNED]?.owner?.returnType?.classOrNull
-                        ?: unsupported("missing KULong. Supply the Lua runtime KLIB with -libraries")
+                target in symbols.unsignedKinds -> {
+                    val kind = symbols.unsignedKinds.getValue(target)
+                    val klass = longFunctions[kind.box]?.owner?.returnType?.classOrNull
+                        ?: unsupported("missing K$kind. Supply the Lua runtime KLIB with -libraries")
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
                 }
                 type.isLong() -> {
@@ -993,6 +1016,95 @@ private class IrModuleToLuaTransformer(
             failIf(isZero, LuaExceptionClass.ARITHMETIC, LuaStringLiteral("/ by zero".encodeToByteArray()))
         }
 
+        // Keep signed storage like Kotlin/JS. A binary64 number represents every
+        // UInt exactly, so widen before unsigned comparison, division or conversion.
+        private fun magnitude(value: LuaExpression, kind: LuaUnsignedKind): LuaExpression =
+            LuaBinaryOperation(LuaBinaryOperator.MOD, value, LuaIntegerLiteral(1L shl kind.width))
+
+        private fun unsignedLong(value: LuaExpression, kind: LuaUnsignedKind): LuaExpression {
+            val low = if (kind == LuaUnsignedKind.UInt) value else magnitude(value, kind)
+            return longCall(LuaLongIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
+        }
+
+        private fun MutableList<LuaStatement>.unsignedString(
+            value: LuaExpression, kind: LuaUnsignedKind, nullable: Boolean = false,
+        ): LuaExpression {
+            if (kind == LuaUnsignedKind.ULong) return longCall(LuaLongIntrinsic.UNSIGNED_STRING, listOf(value))
+            val bits = if (nullable) temporary(value) else value
+            val text = LuaCall(LuaName("tostring"), listOf(magnitude(bits, kind)))
+            if (!nullable) return text
+            // Zero is truthy in both dialects, so only nil takes the fallback.
+            val present = LuaBinaryOperation(LuaBinaryOperator.AND, bits, text)
+            return LuaBinaryOperation(LuaBinaryOperator.OR, present, LuaStringLiteral("null".encodeToByteArray()))
+        }
+
+        private fun MutableList<LuaStatement>.unsignedConversion(call: IrCall): LuaExpression {
+            val target = symbols.unsignedKinds.getValue(requireNotNull(call.type.classOrNull))
+            val argument = requireNotNull(call.arguments.single())
+            val source = symbols.unsignedKinds[argument.type.classOrNull]
+            val value = expression(argument)
+            if (target == source) return value
+            if (argument.type.classOrNull in symbols.floatingClasses) {
+                val conversion = if (target == LuaUnsignedKind.ULong) LuaLongIntrinsic.UNSIGNED_FROM_NUMBER else LuaLongIntrinsic.UINT_FROM_NUMBER
+                return longCall(conversion, listOf(value))
+            }
+            if (target == LuaUnsignedKind.ULong) return when {
+                source != null -> unsignedLong(value, source)
+                argument.type.isLong() -> value
+                else -> longCall(LuaLongIntrinsic.FROM_INT, listOf(value))
+            }
+            val low = when {
+                source == LuaUnsignedKind.ULong || argument.type.isLong() -> longCall(LuaLongIntrinsic.TO_INT, listOf(value))
+                source != null && source.width < target.width -> magnitude(value, source)
+                else -> value
+            }
+            return intrinsics.normalizeInt(low, target.width)
+        }
+
+        private fun MutableList<LuaStatement>.unsignedOperation(call: IrCall, op: Name, kind: LuaUnsignedKind): LuaExpression {
+            val args = arguments(call.arguments)
+            val bits = args.first()
+            val width = symbols.unsignedKinds[call.type.classOrNull]?.width ?: kind.width
+            val value = magnitude(bits, kind)
+            when (op) {
+                OperatorNameConventions.TO_STRING -> return unsignedString(bits, kind)
+                OperatorNameConventions.HASH_CODE -> return bits
+                OperatorNameConventions.TO_LONG -> return unsignedLong(bits, kind)
+                OperatorNameConventions.TO_FLOAT, OperatorNameConventions.TO_DOUBLE -> return value
+                OperatorNameConventions.TO_BYTE, OperatorNameConventions.TO_SHORT, OperatorNameConventions.TO_INT ->
+                    return intrinsics.normalizeInt(value, symbols.integerWidths.getValue(requireNotNull(call.type.classOrNull)))
+                OperatorNameConventions.INC -> return intrinsics.normalizeInt(LuaBinaryOperation(LuaBinaryOperator.ADD, bits, LuaIntegerLiteral(1)), width)
+                OperatorNameConventions.DEC -> return intrinsics.normalizeInt(LuaBinaryOperation(LuaBinaryOperator.SUB, bits, LuaIntegerLiteral(1)), width)
+                OperatorNameConventions.INV -> return LuaBinaryOperation(LuaBinaryOperator.SUB, integerConstant(-1), bits)
+                OperatorNameConventions.SHL -> return intrinsics.shift(symbols.intShl, bits, args.last())
+                OperatorNameConventions.SHR -> return intrinsics.shift(symbols.intUshr, bits, args.last())
+            }
+            val other = symbols.unsignedKinds[call.arguments.last()?.type?.classOrNull] ?: unsupported("unsigned operation $op")
+            val right = magnitude(args.last(), other)
+            val result = when (op) {
+                OperatorNameConventions.COMPARE_TO -> return intrinsics.compareIntegers(temporary(value), temporary(right))
+                OperatorNameConventions.PLUS -> LuaBinaryOperation(LuaBinaryOperator.ADD, value, right)
+                OperatorNameConventions.MINUS -> LuaBinaryOperation(LuaBinaryOperator.SUB, value, right)
+                OperatorNameConventions.TIMES -> return intrinsics.multiplyInt(temporary(value), temporary(right))
+                OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
+                    val dividend = temporary(value)
+                    val divisor = temporary(right)
+                    if (integerDivisionCheck) divisionCheck(LuaBinaryOperation(LuaBinaryOperator.EQ, divisor, LuaIntegerLiteral(0)))
+                    intrinsics.divideInt(dividend, divisor, remainder = op == OperatorNameConventions.REM)
+                }
+                OperatorNameConventions.AND, OperatorNameConventions.OR, OperatorNameConventions.XOR -> {
+                    val symbol = when (op) {
+                        OperatorNameConventions.AND -> symbols.builtIns.intAndSymbol
+                        OperatorNameConventions.OR -> symbols.intOr
+                        else -> symbols.builtIns.intXorSymbol
+                    }
+                    intrinsics.bitwise(symbol, temporary(bits), temporary(args.last()), localRuntime ?: runtime)
+                }
+                else -> unsupported("unsigned operation $op")
+            }
+            return intrinsics.normalizeInt(result, width)
+        }
+
         private fun MutableList<LuaStatement>.longOperation(call: IrCall, operator: Name, unsigned: Boolean = false): LuaExpression {
             if (operator == OperatorNameConventions.UNARY_MINUS) {
                 val literal = (call.arguments.single() as? IrConst)?.value as? Long
@@ -1017,7 +1129,12 @@ private class IrModuleToLuaTransformer(
                 OperatorNameConventions.USHR -> return longCall(LuaLongIntrinsic.USHR, arguments(call.arguments))
             }
             val operands = arguments(call.arguments).mapIndexed { index, value ->
-                if (unsigned || call.arguments[index]?.type?.isLong() == true) value else longCall(LuaLongIntrinsic.FROM_INT, listOf(value))
+                val type = requireNotNull(call.arguments[index]).type
+                when {
+                    type.isLong() || type.isULong() -> value
+                    unsigned -> unsignedLong(value, symbols.unsignedKinds.getValue(requireNotNull(type.classOrNull)))
+                    else -> longCall(LuaLongIntrinsic.FROM_INT, listOf(value))
+                }
             }
             return when (operator) {
                 OperatorNameConventions.COMPARE_TO -> longCall(if (unsigned) LuaLongIntrinsic.UNSIGNED_COMPARE else LuaLongIntrinsic.COMPARE, operands)
@@ -1070,27 +1187,27 @@ private class IrModuleToLuaTransformer(
                 }
             }
             symbols.longConstants[call.symbol]?.let { return longConstant(it) }
-            symbols.unsignedConstants[call.symbol]?.let { return longConstant(it) }
-            if (call.symbol in symbols.toULong) {
-                val values = arguments(call.arguments)
-                val type = requireNotNull(call.arguments.single()).type
-                return when {
-                    type.isLong() -> values.single()
-                    type.classOrNull in symbols.floatingClasses -> longCall(LuaLongIntrinsic.UNSIGNED_FROM_NUMBER, values)
-                    else -> longCall(LuaLongIntrinsic.FROM_INT, values)
-                }
+            symbols.unsignedConstants[call.symbol]?.let {
+                return if (call.type.isULong()) longConstant(it.toLong()) else integerConstant(it)
             }
+            if (call.symbol in symbols.unsignedConversions) return unsignedConversion(call)
             symbols.unsignedOperators[call.symbol]?.let { operator ->
-                if (operator == OperatorNameConventions.TO_ULONG) return expression(requireNotNull(call.dispatchReceiver))
+                val kind = symbols.unsignedKinds.getValue(requireNotNull(call.symbol.owner.dispatchReceiverParameter?.type?.classOrNull))
                 if (operator == OperatorNameConventions.EQUALS) {
                     val operands = arguments(call.arguments)
-                    val boxed = longCall(LuaLongIntrinsic.BOX_UNSIGNED, listOf(operands.first()))
+                    val boxed = longCall(kind.box, listOf(operands.first()))
                     return longCall(LuaLongIntrinsic.ERASED_EQUALS, listOf(boxed, operands.last()))
                 }
-                return longOperation(call, operator, unsigned = true)
+                if (operator in OperatorNameConventions.UNSIGNED_CONVERSIONS) return unsignedConversion(call)
+                if (kind == LuaUnsignedKind.ULong || call.arguments.any { it?.type?.isULong() == true }) {
+                    return longOperation(call, operator, unsigned = true)
+                }
+                return unsignedOperation(call, operator, kind)
             }
-            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.makeNotNull()?.isULong() == true }) {
-                return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
+            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull in symbols.unsignedKinds }) {
+                val operands = arguments(call.arguments)
+                if (call.arguments.first()?.type?.makeNotNull()?.isULong() == true) return longCall(LuaLongIntrinsic.EQUALS, operands)
+                return LuaBinaryOperation(LuaBinaryOperator.EQ, operands.first(), operands.last())
             }
             if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
@@ -1185,7 +1302,7 @@ private class IrModuleToLuaTransformer(
                 val array = newArray(size, kind)
                 if (call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION) {
                     val slot = freshName()
-                    val zero = if (kind == LuaArrayKind.LONG) temporary(longConstant(0)) else LuaIntegerLiteral(0)
+                    val zero = if (kind == LuaArrayKind.LONG || kind == LuaArrayKind.ULONG) temporary(longConstant(0)) else LuaIntegerLiteral(0)
                     val store = LuaIndexAssignment(LuaIndex(array, slot), zero)
                     add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
                 }

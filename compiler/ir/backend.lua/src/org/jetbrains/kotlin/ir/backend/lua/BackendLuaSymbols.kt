@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -119,26 +120,43 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
-    internal val uLongClass by lazy { finder.findClass(ClassId.topLevel(FqName("kotlin.ULong"))) }
+    internal val unsignedKinds by lazy {
+        LuaUnsignedKind.entries.mapNotNull { kind ->
+            finder.findClass(ClassId.topLevel(FqName("kotlin.$kind")))?.let { it to kind }
+        }.toMap()
+    }
 
     internal val unsignedOperators by lazy {
-        uLongClass?.functions?.associateWith { it.owner.name }.orEmpty()
+        unsignedKinds.keys.flatMap { it.functions.toList() }.associateWith { it.owner.name }
     }
 
     internal val unsignedConstants by lazy {
-        val companion = uLongClass?.owner?.companionObject()?.symbol
         buildMap {
-            companion?.getPropertyGetter("MIN_VALUE")?.let { put(it, 0L) }
-            companion?.getPropertyGetter("MAX_VALUE")?.let { put(it, -1L) }
+            for (type in unsignedKinds.keys) {
+                val companion = type.owner.companionObject()?.symbol ?: continue
+                companion.getPropertyGetter("MIN_VALUE")?.let { put(it, 0) }
+                companion.getPropertyGetter("MAX_VALUE")?.let { put(it, -1) }
+            }
         }
     }
 
-    internal val toULong by lazy {
-        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_ULONG)).filter {
-            val receiver = it.owner.parameters.singleOrNull()?.type?.classOrNull
-            receiver == builtIns.longClass || receiver in numberClasses
-        }
+    internal val unsignedConversions by lazy {
+        OperatorNameConventions.UNSIGNED_CONVERSIONS.flatMap { name ->
+            finder.findFunctions(CallableId(FqName("kotlin"), name)).filter {
+                val receiver = it.owner.parameters.singleOrNull()?.type?.classOrNull
+                receiver == builtIns.longClass || receiver in numberClasses
+            }
+        }.toSet()
     }
+
+    private fun unsignedArrayFunctions(factory: Boolean): Set<IrSimpleFunctionSymbol> = LuaUnsignedKind.entries.flatMap { kind ->
+        val name = if (factory) "${kind.name.lowercase()}ArrayOf" else "${kind}Array"
+        finder.findFunctions(CallableId(FqName("kotlin"), Name.identifier(name))).filter {
+            it.owner.parameters.size == (if (factory) 1 else 2) && it.owner.returnType.classOrNull in arrayKinds
+        }
+    }.toSet()
+
+    internal val unsignedArrayInitializers by lazy { unsignedArrayFunctions(factory = false) }
 
     internal val longOperators by lazy {
         val types = numberClasses + builtIns.longClass
@@ -149,15 +167,20 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.associateWith { it.owner.name }
     }
 
-    internal val arrayKinds = mapOf(
-        builtIns.arrayClass to LuaArrayKind.GENERIC,
-        builtIns.byteArray to LuaArrayKind.BYTE,
-        builtIns.shortArray to LuaArrayKind.SHORT,
-        builtIns.intArray to LuaArrayKind.INT,
-        builtIns.longArray to LuaArrayKind.LONG,
-        builtIns.floatArray to LuaArrayKind.FLOAT,
-        builtIns.doubleArray to LuaArrayKind.DOUBLE,
-    )
+    internal val arrayKinds by lazy {
+        buildMap {
+            put(builtIns.arrayClass, LuaArrayKind.GENERIC)
+            put(builtIns.byteArray, LuaArrayKind.BYTE)
+            put(builtIns.shortArray, LuaArrayKind.SHORT)
+            put(builtIns.intArray, LuaArrayKind.INT)
+            put(builtIns.longArray, LuaArrayKind.LONG)
+            put(builtIns.floatArray, LuaArrayKind.FLOAT)
+            put(builtIns.doubleArray, LuaArrayKind.DOUBLE)
+            for (kind in LuaUnsignedKind.entries) {
+                finder.findClass(ClassId.topLevel(FqName("kotlin.${kind}Array")))?.let { put(it, kind.array) }
+            }
+        }
+    }
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol in arrayKinds
 
@@ -172,7 +195,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     private val floatArrayOf by CallableId(FqName("kotlin"), Name.identifier("floatArrayOf")).functionSymbol()
     private val doubleArrayOf by CallableId(FqName("kotlin"), Name.identifier("doubleArrayOf")).functionSymbol()
     internal val arrayFactories by lazy {
-        setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf)
+        setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf) + unsignedArrayFunctions(factory = true)
     }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)

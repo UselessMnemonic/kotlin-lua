@@ -228,6 +228,9 @@ private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
 // The remaining supported reference types use identity (no user overrides yet).
 @PublishedApi
 internal fun erasedEquals(a: Any?, b: Any?): Boolean {
+    if (a is KUByte) return b is KUByte && a.bits == b.bits
+    if (a is KUShort) return b is KUShort && a.bits == b.bits
+    if (a is KUInt) return b is KUInt && a.bits == b.bits
     if (a is KULong) return b is KULong && longEquals(a.bits, b.bits)
     if (a is KLong) return b is KLong && longEquals(a, b)
     if (a is Double) {
@@ -244,6 +247,9 @@ internal fun longHashCode(value: KLong): Int = value.low xor value.high
 @PublishedApi
 internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity: (Any) -> Int): Int {
     if (value == null) return 0
+    if (value is KUByte) return value.bits
+    if (value is KUShort) return value.bits
+    if (value is KUInt) return value.bits
     if (value is KULong) return longHashCode(value.bits)
     if (value is KLong) return longHashCode(value)
     if (value is Boolean) return if (value) 1231 else 1237

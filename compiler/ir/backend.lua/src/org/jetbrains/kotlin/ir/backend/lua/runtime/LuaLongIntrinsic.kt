@@ -42,6 +42,25 @@ enum class LuaLongIntrinsic(val functionName: String) {
     UNSIGNED_TO_NUMBER("ulongToNumber"),
     UNSIGNED_COMPARE("ulongCompare"),
     UNSIGNED_STRING("ulongToString"),
-    BOX_UNSIGNED("boxULong"),
-    UNBOX_UNSIGNED("unboxULong"),
+    BOX_UBYTE("boxUByte"),
+    UNBOX_UBYTE("unboxUByte"),
+    BOX_USHORT("boxUShort"),
+    UNBOX_USHORT("unboxUShort"),
+    BOX_UINT("boxUInt"),
+    UNBOX_UINT("unboxUInt"),
+    UINT_FROM_NUMBER("uintFromNumber"),
+    BOX_ULONG("boxULong"),
+    UNBOX_ULONG("unboxULong"),
+}
+
+internal enum class LuaUnsignedKind(
+    val width: Int,
+    val box: LuaLongIntrinsic,
+    val unbox: LuaLongIntrinsic,
+    val array: LuaArrayKind,
+) {
+    UByte(8, LuaLongIntrinsic.BOX_UBYTE, LuaLongIntrinsic.UNBOX_UBYTE, LuaArrayKind.UBYTE),
+    UShort(16, LuaLongIntrinsic.BOX_USHORT, LuaLongIntrinsic.UNBOX_USHORT, LuaArrayKind.USHORT),
+    UInt(32, LuaLongIntrinsic.BOX_UINT, LuaLongIntrinsic.UNBOX_UINT, LuaArrayKind.UINT),
+    ULong(64, LuaLongIntrinsic.BOX_ULONG, LuaLongIntrinsic.UNBOX_ULONG, LuaArrayKind.ULONG),
 }
