@@ -13,6 +13,10 @@ internal enum class LuaArrayKind(val metatable: LuaName) {
     SHORT(LuaName("KShortArray")),
     INT(LuaName("KIntArray")),
     LONG(LuaName("KLongArray")),
+    UBYTE(LuaName("KUByteArray")),
+    USHORT(LuaName("KUShortArray")),
+    UINT(LuaName("KUIntArray")),
+    ULONG(LuaName("KULongArray")),
     FLOAT(LuaName("KFloatArray")),
     DOUBLE(LuaName("KDoubleArray")),
 }

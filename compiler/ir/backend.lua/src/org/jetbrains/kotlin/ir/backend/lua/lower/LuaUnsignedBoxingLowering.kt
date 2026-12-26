@@ -31,7 +31,7 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
         IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
 
     override fun IrExpression.useAs(type: IrType): IrExpression =
-        if (this.type.makeNotNull().isULong() && type.erased()) wrap(LuaStatementOrigin.BOX_ULONG) else this
+        if (this.type.classOrNull in symbols.unsignedKinds && type.erased()) wrap(LuaStatementOrigin.BOX_UNSIGNED) else this
 
     override fun useAsVarargElement(element: IrExpression, expression: IrVararg): IrExpression =
         if (expression.type.classOrNull == irBuiltIns.arrayClass) element.useAs(irBuiltIns.anyNType) else element
@@ -42,20 +42,20 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
 
     override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
         if (expression.symbol in symbols.printlnSymbols) return this
-        if (expression.symbol == irBuiltIns.eqeqSymbol && expression.arguments.all { it?.type?.makeNotNull()?.isULong() == true }) return this
+        if (expression.symbol == irBuiltIns.eqeqSymbol && expression.arguments.all { it?.type?.classOrNull in symbols.unsignedKinds }) return this
         return useAsValue(parameter)
     }
 
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
-        return if (expression.type.makeNotNull().isULong() && expression.symbol.owner.returnType.erased())
-            result.wrap(LuaStatementOrigin.UNBOX_ULONG) else result
+        return if (expression.type.classOrNull in symbols.unsignedKinds && expression.symbol.owner.returnType.erased())
+            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
     }
 
     override fun visitTypeOperator(expression: IrTypeOperatorCall): IrExpression {
         val result = super.visitTypeOperator(expression)
-        return if (expression.type.makeNotNull().isULong() && expression.argument.type.erased())
-            result.wrap(LuaStatementOrigin.UNBOX_ULONG) else result
+        return if (expression.type.classOrNull in symbols.unsignedKinds && expression.argument.type.erased())
+            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
     }
 
     override fun visitStringConcatenation(expression: IrStringConcatenation): IrExpression {

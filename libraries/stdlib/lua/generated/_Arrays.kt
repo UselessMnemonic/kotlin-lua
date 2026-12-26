@@ -148,6 +148,58 @@ public inline fun DoubleArray.getOrElse(index: Int, defaultValue: (Int) -> Doubl
 }
 
 /**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
+@ExperimentalUnsignedTypes
+public inline fun UIntArray.getOrElse(index: Int, defaultValue: (Int) -> UInt): UInt {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
+@ExperimentalUnsignedTypes
+public inline fun ULongArray.getOrElse(index: Int, defaultValue: (Int) -> ULong): ULong {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
+@ExperimentalUnsignedTypes
+public inline fun UByteArray.getOrElse(index: Int, defaultValue: (Int) -> UByte): UByte {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
+@ExperimentalUnsignedTypes
+public inline fun UShortArray.getOrElse(index: Int, defaultValue: (Int) -> UShort): UShort {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
  * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
  *
  * @sample samples.collections.Collections.Elements.getOrNull
@@ -207,5 +259,45 @@ public fun FloatArray.getOrNull(index: Int): Float? {
  * @sample samples.collections.Collections.Elements.getOrNull
  */
 public fun DoubleArray.getOrNull(index: Int): Double? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.getOrNull(index: Int): UInt? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.getOrNull(index: Int): ULong? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.getOrNull(index: Int): UByte? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.getOrNull(index: Int): UShort? {
     return if (index in indices) get(index) else null
 }
