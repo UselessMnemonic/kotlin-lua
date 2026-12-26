@@ -137,6 +137,26 @@ internal class LuaRuntime {
         name
     }
 
+    // KL-019: a table can provide hashCode via __index. Read it once and discard extra results.
+    val tableHashCode: LuaName by lazy {
+        val name = LuaName("tableHashCode")
+        val value = LuaName("value")
+        val method = LuaName("method")
+        fun hasType(input: LuaName, type: String) =
+            LuaBinaryOperation(EQ, LuaCall(LuaBuiltIns.type, listOf(input)), LuaStringLiteral(type.encodeToByteArray()))
+
+        val invoke = LuaBlock(emptyList(), LuaReturn(LuaSingleResult(LuaCall(method, listOf(value)))))
+        val lookup = LuaBlock(listOf(
+            LuaLocalVariable(method, LuaIndex(value, LuaStringLiteral("hashCode".encodeToByteArray()))),
+            LuaIf(hasType(method, "function"), invoke),
+        ))
+        functions += LuaLocalFunction(name, listOf(value), LuaBlock(
+            listOf(LuaIf(hasType(value, "table"), lookup)),
+            LuaReturn(LuaCall(identityHashCode, listOf(value))),
+        ))
+        name
+    }
+
     // Weak keys keep an identity hash stable without retaining its owner.
     val identityHashCode: LuaName by lazy {
         val name = LuaName("identityHashCode")

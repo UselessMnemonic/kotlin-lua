@@ -948,7 +948,7 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, source.path,
             )
             val code = script.readText()
-            val inspect = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val create = Regex("""local function (\w+)\(\)""").find(code)!!.groupValues[1]
             val runner = directory.resolve("$target-run.lua")
             runner.writeText(code + """
@@ -993,7 +993,7 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, source.path,
             )
             val code = script.readText()
-            val inspect = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val runner = directory.resolve("$target-run.lua")
             runner.writeText(code + """
                 $inspect(function(a, b, other)
@@ -1242,7 +1242,7 @@ class LuaCompilerInvocationTest {
             )
             // Supply a native table to the only unary function without assuming its generated name.
             val code = script.readText()
-            val mutate = Regex("""local function (\w+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val mutate = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val runner = directory.resolve("$target-run.lua")
             runner.writeText(code + """
                 local t = { child = {} }

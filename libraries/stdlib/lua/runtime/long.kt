@@ -8,7 +8,9 @@ package kotlin.lua.internal
 // As in Kotlin/JS boxedLong.kt, both words are signed Ints. Only the high
 // word carries the sign of the complete value.
 @PublishedApi
-internal class KLong(val low: Int, val high: Int)
+internal class KLong(val low: Int, val high: Int) {
+    override fun hashCode(): Int = longHashCode(this)
+}
 
 @PublishedApi
 internal fun longFromBits(low: Int, high: Int): KLong = KLong(low, high)
@@ -247,13 +249,8 @@ internal fun erasedEquals(a: Any?, b: Any?): Boolean {
 internal fun longHashCode(value: KLong): Int = value.low xor value.high
 
 @PublishedApi
-internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity: (Any) -> Int): Int {
+internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, tableHash: (Any) -> Int): Int {
     if (value == null) return 0
-    if (value is KUByte) return value.bits
-    if (value is KUShort) return value.bits
-    if (value is KUInt) return value.bits
-    if (value is KULong) return longHashCode(value.bits)
-    if (value is KLong) return longHashCode(value)
     if (value is Boolean) return if (value) 1231 else 1237
     if (value is Double) return value.toInt()
     if (value is String) {
@@ -266,12 +263,14 @@ internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity
         }
         return result
     }
-    return identity(value)
+    return tableHash(value)
 }
 
 // Only erased uses need a distinct Kotlin classifier. Arithmetic and
 // typed parameters keep the same two words as Long.
-internal class KULong(val bits: KLong)
+internal class KULong(val bits: KLong) {
+    override fun hashCode(): Int = longHashCode(bits)
+}
 
 @PublishedApi
 internal fun boxULong(value: KLong?): KULong? = if (value == null) null else KULong(value)

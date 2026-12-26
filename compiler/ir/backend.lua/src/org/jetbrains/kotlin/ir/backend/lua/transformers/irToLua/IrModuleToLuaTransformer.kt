@@ -73,9 +73,9 @@ private class IrModuleToLuaTransformer(
     private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
-    private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
-    private val intrinsics = LuaIntrinsics(symbols, target)
     private val runtime = LuaRuntime()
+    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, runtime)
+    private val intrinsics = LuaIntrinsics(symbols, target)
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val defaultProviders = mutableMapOf<IrValueParameter, LuaName>()
@@ -1315,20 +1315,14 @@ private class IrModuleToLuaTransformer(
             if (call.symbol.owner.isHashCode() && call.dispatchReceiver?.type?.classOrNull in classes.symbols &&
                 call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.anyClass.owner
             ) {
-                // An inherited Any method can still be overridden on the actual receiver.
                 val value = receiver(call.dispatchReceiver)
-                val method = if (call.superQualifierSymbol == null && classes.hasOverrides(classes.hashMethod)) {
-                    temporary(classes.lookup(value, classes.hashMethod, runtime.identityHashCode))
-                } else runtime.identityHashCode
-                return LuaCall(method, listOf(value))
+                if (call.superQualifierSymbol != null) return LuaCall(runtime.identityHashCode, listOf(value))
+                return LuaCall(value, emptyList(), classes.hashMethod.name)
             }
             if (call.symbol in symbols.scalarHashCodes || call.symbol == symbols.nullableHashCode) {
                 val value = receiver(call.arguments.single())
-                val fallback = if (classes.hasOverrides(classes.hashMethod)) {
-                    classes.lookup(value, classes.hashMethod, runtime.identityHashCode)
-                } else runtime.identityHashCode
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
-                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, fallback))
+                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, runtime.tableHashCode))
             }
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
