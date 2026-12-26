@@ -933,6 +933,12 @@ private class IrModuleToLuaTransformer(
                 val literal = (call.arguments.single() as? IrConst)?.value as? Long
                 if (literal != null) return longConstant(-literal)
             }
+            // Shift counts remain Int, including negative and oversized counts.
+            when (operator) {
+                OperatorNameConventions.SHL -> return longCall(LuaLongIntrinsic.SHL, arguments(call.arguments))
+                OperatorNameConventions.SHR -> return longCall(LuaLongIntrinsic.SHR, arguments(call.arguments))
+                OperatorNameConventions.USHR -> return longCall(LuaLongIntrinsic.USHR, arguments(call.arguments))
+            }
             val operands = arguments(call.arguments).mapIndexed { index, value ->
                 if (call.arguments[index]?.type?.isLong() == true) value else longCall(LuaLongIntrinsic.FROM_INT, listOf(value))
             }
@@ -949,6 +955,10 @@ private class IrModuleToLuaTransformer(
                 OperatorNameConventions.MINUS -> longCall(LuaLongIntrinsic.SUBTRACT, operands)
                 OperatorNameConventions.INC -> longCall(LuaLongIntrinsic.ADD, operands + longConstant(1))
                 OperatorNameConventions.DEC -> longCall(LuaLongIntrinsic.SUBTRACT, operands + longConstant(1))
+                OperatorNameConventions.AND -> longCall(LuaLongIntrinsic.AND, operands)
+                OperatorNameConventions.OR -> longCall(LuaLongIntrinsic.OR, operands)
+                OperatorNameConventions.XOR -> longCall(LuaLongIntrinsic.XOR, operands)
+                OperatorNameConventions.INV -> longCall(LuaLongIntrinsic.INV, operands)
                 else -> unsupported("Long operation $operator")
             }
         }

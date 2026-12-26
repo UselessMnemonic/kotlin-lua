@@ -1076,7 +1076,9 @@ requirements such as the module loading mechanism.
     private to the runtime and compiler (KL-022).
 50. **1C.52 – Long arithmetic.** Sign-extend smaller integers, retain low
     bits when narrowing and propagate carry and borrow between words.
-51. **Library and publication coverage.** Round-trip a local Maven publication
+51. **1C.53 – Long bit operations.** Use the low six shift-count bits
+    and transfer bits between words using existing Int operations.
+52. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

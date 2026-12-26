@@ -15,4 +15,11 @@ enum class LuaLongIntrinsic(val functionName: String) {
     ADD("longAdd"),
     SUBTRACT("longSubtract"),
     NEGATE("longNegate"),
+    AND("longAnd"),
+    OR("longOr"),
+    XOR("longXor"),
+    INV("longInv"),
+    SHL("longShl"),
+    SHR("longShr"),
+    USHR("longUshr"),
 }
