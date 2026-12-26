@@ -712,8 +712,14 @@ As in Kotlin/JS, FIR rejects implementing function types directly or
 through supertypes, including suspend function types. Declaring an
 `operator fun invoke` method allows Kotlin call syntax without making
 the instance a function. For an ordinary callback parameter, pass a forwarding lambda or a bound
-`receiver::invoke` reference (1C.21). General callable references,
-reflection and suspend functions remain open.
+`receiver::invoke` reference (1C.21).
+
+Function references use the invoke adapter from `UpgradeCallableReferences`
+(1C.35). Capture bound receivers at reference creation. Unbound receivers
+are supplied at invocation. The adapter retains virtual calls and evaluates
+omitted defaults on invocation. This covers calls through references to
+functions, methods, extensions and constructors. Reference metadata,
+structural reference equality, property references and suspension remain open.
 
 ### Lexical captures (1C.21)
 
@@ -976,7 +982,9 @@ requirements such as the module loading mechanism.
     and safe casts, including nullable and erased targets.
 32. **1C.34 – protected exits.** Exercise non-tail returns, dynamic arity
     and labeled jumps through nested cleanup.
-33. **Library and publication coverage.** Round-trip a local Maven publication
+33. **1C.35 – function references.** Check bound receiver evaluation,
+    virtual dispatch and default argument adaptation.
+34. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
