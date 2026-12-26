@@ -10,4 +10,9 @@ enum class LuaLongIntrinsic(val functionName: String) {
     FROM_BITS("longFromBits"),
     EQUALS("longEquals"),
     COMPARE("longCompare"),
+    FROM_INT("longFromInt"),
+    TO_INT("longToInt"),
+    ADD("longAdd"),
+    SUBTRACT("longSubtract"),
+    NEGATE("longNegate"),
 }

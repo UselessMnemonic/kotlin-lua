@@ -26,3 +26,29 @@ internal fun longCompare(a: KLong, b: KLong): Int {
     // Flip the sign bit to compare the low halves as unsigned integers.
     return (a.low + -2147483648).compareTo(b.low + -2147483648)
 }
+
+@PublishedApi
+internal fun longFromInt(value: Int): KLong = KLong(value, value shr 31)
+
+@PublishedApi
+internal fun longToInt(value: KLong): Int = value.low
+
+// Kotlin/JS boxedLong.kt, algorithms 1 and 2. Compare the low words
+// modulo 2^32, then propagate exactly one carry or borrow.
+@PublishedApi
+internal fun longAdd(a: KLong, b: KLong): KLong {
+    val low = a.low + b.low
+    val carry = if (low + -2147483648 < a.low + -2147483648) 1 else 0
+    return KLong(low, a.high + b.high + carry)
+}
+
+@PublishedApi
+internal fun longSubtract(a: KLong, b: KLong): KLong {
+    val low = a.low - b.low
+    val borrow = if (low + -2147483648 > a.low + -2147483648) 1 else 0
+    return KLong(low, a.high - b.high - borrow)
+}
+
+@PublishedApi
+internal fun longNegate(value: KLong): KLong =
+    KLong(-value.low, -value.high - if (value.low == 0) 0 else 1)
