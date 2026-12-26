@@ -17,6 +17,7 @@ fun box(): String {
     bag.members[0] = null
     if (bag.hashCode() != 961) return "mutation"
     val native: dynamic = x
+    if (!native.equals(native, y) || native.hashCode(native) != x.hashCode() || native.toString(native) != x.toString()) return "methods"
     if (native != y || native === y) return "native"
     return "OK"
 }
