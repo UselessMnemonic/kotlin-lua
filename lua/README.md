@@ -612,7 +612,9 @@ Only primary constructor properties participate. Generated equality on
 floating-point properties distinguishes signed zeros and equates NaNs.
 Array properties compare by reference, while generated hashing and text
 use their shallow contents, including nulls up to the logical length.
-Data objects remain unsupported.
+Data objects (1C.73) use the singleton initialization guard and generated
+type-based equality, hash and name. Explicit and inherited final methods
+retain their ordinary dispatch.
 
 Generated `copy` and `componentN` use ordinary Kotlin calls, including
 when consuming a class from a dependency KLIB. Omitted copy arguments
@@ -647,7 +649,7 @@ field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
-equality overrides, public exports, overloaded methods,
+public exports, overloaded methods,
 sealed classes, delegated properties and object expressions
 remain outside the executable subset.
 

@@ -470,7 +470,6 @@ class LuaCompilerInvocationTest {
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
             "sealed class C" to "class C",
-            "data object C" to "class C",
         )) {
             source.writeText("$declaration\nfun main() {}")
             checkInvocation(
