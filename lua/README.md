@@ -1108,6 +1108,7 @@ requirements such as the module loading mechanism.
     constants referenced by runtime and application KLIBs.
 56. **1C.58 – erased Long equality and hashing.** Compare both words through
     `Any` and generic parameters. Mix the high and low halves with XOR.
+    Native Lua equality dispatches to the same erased comparison for KLong.
     Other supported references retain identity with weakly held hash keys.
 57. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
