@@ -436,7 +436,7 @@ order before swapping or reusing them.
 Each `step` validates its stride before evaluating the next one.
 A nonpositive stride throws `IllegalArgumentException` even for an empty
 progression. Positive constants need no validation or runtime dependency.
-Stored progressions and arbitrary iterables still require
+Stored Int progressions and arbitrary iterables still require
 separate lowering.
 
 ### Dynamic writes (1C.10)
@@ -728,7 +728,22 @@ division or comparison. Erased values carry distinct unsigned classifiers.
 
 All four unsigned array types use the existing Kotlin array storage,
 logical length and optional bounds checks. Each has a distinct metatable.
-Elements stay unboxed in storage. Unsigned ranges and text parsing remain open.
+Elements stay unboxed in storage.
+
+### Unsigned progressions and parsing (1C.62)
+
+Direct and stored unsigned ranges and progressions reuse the exact Long
+loop state for `..`, `..<`, `until`, `downTo`, `step` and `reversed()`.
+Zero-extend UInt bounds, including ranges built from UByte or UShort.
+For ULong, flip the sign bit on both bounds to preserve unsigned order and
+distances in signed arithmetic. Flip it back when binding each loop value.
+This keeps the last-element check exact even at `ULong.MAX_VALUE`.
+
+The four unsigned string conversions and their `OrNull` variants accept
+ASCII digits and letters with an optional leading `+`. The default radix
+is 10. An explicit radix outside 2..36 throws `IllegalArgumentException`.
+Check the destination width before multiplication and addition so malformed
+or overflowing input throws `NumberFormatException` or returns null.
 
 ### Signed integer arrays (1C.36, 1C.46, 1C.55)
 
@@ -1143,7 +1158,9 @@ requirements such as the module loading mechanism.
     operations, conversions and boxing for erased calls.
 59. **1C.61 – Unsigned words and arrays.** Lower smaller unsigned values
     and specialize arrays for all four unsigned widths.
-60. **Library and publication coverage.** Round-trip a local Maven publication
+60. **1C.62 – Unsigned progressions and parsing.** Share exact loop state
+    with Long and parse unsigned integers in bases 2 through 36.
+61. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
