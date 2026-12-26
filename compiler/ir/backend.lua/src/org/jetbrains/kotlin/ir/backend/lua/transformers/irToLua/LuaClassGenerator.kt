@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
+import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
@@ -65,7 +66,16 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         return LuaCall(klass, listOf(message))
     }
 
-    fun constructor(symbol: IrConstructorSymbol): LuaName? = classes[symbol.owner.constructedClass.symbol]
+    private fun IrConstructor.isCallablePrimary(): Boolean = isPrimary && visibility == DescriptorVisibilities.PUBLIC
+
+    fun constructor(symbol: IrConstructorSymbol): LuaName? =
+        if (symbol.owner.isCallablePrimary()) classes[symbol.owner.constructedClass.symbol] else null
+
+    fun allocate(klass: IrClass): LuaCall {
+        val mt = instanceMetatables[klass.symbol] ?: unsupported("allocation of ${klass.name}")
+        return LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, mt))
+    }
+
     fun initializer(symbol: IrConstructorSymbol): LuaIndex =
         functions[symbol.owner] ?: unsupported("superclass constructor")
 
@@ -142,7 +152,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         val name = LuaName("c${classes.size}")
         val mt = LuaName("${name.identifier}MT")
         classes[klass.symbol] = name
-        val classValue = if (concrete) LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT)) else LuaEmptyTable
+        val callable = concrete && klass.primaryConstructor?.isCallablePrimary() == true
+        val classValue = if (callable) LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT)) else LuaEmptyTable
         declarations += LuaLocalVariable(name, classValue)
         declarations += LuaLocalVariable(mt, LuaEmptyTable)
         if (concrete) {
@@ -186,9 +197,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         for (member in klass.declarations) {
             when (member) {
                 is IrConstructor -> {
-                    if (!member.isPrimary) unsupported("secondary constructor")
-                    if (concrete && member.visibility != DescriptorVisibilities.PUBLIC) unsupported("non-public constructor")
-                    functions[member] = LuaIndex(name, constructorKey)
+                    // Delegation calls these initializers on the already allocated receiver.
+                    functions[member] = if (member.isPrimary) LuaIndex(name, constructorKey) else name.member(freshKey("_init"))
                 }
                 is IrSimpleFunction -> method(member, member.name.asString())
                 is IrAnonymousInitializer -> Unit // Emitted at the instance initializer call.

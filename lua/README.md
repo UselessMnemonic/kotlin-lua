@@ -540,8 +540,11 @@ fun main() {
 
 `LuaClassGenerator` declares the class table and self-indexing instance
 metatable before translating bodies (KL-017). Calling a concrete class allocates
-one state table and installs its metatable. Each constructor runs its own
-initializers in declaration order. Method calls use colon syntax when possible.
+one state table and installs its metatable. A public primary constructor uses
+the shared class call hook. Secondary and non-public constructors call the
+selected initializer directly. Delegated constructors reuse that same receiver.
+The IR instance initializer call runs property initializers and init blocks in
+declaration order before the delegating constructor bodies resume. Method calls use colon syntax when possible.
 Final stored properties with default accessors and no overrides use fields.
 The linker can regenerate internal names from IR. Kotlin visibility does
 not imply Lua export. A source name, even a Lua protocol name, is only a
@@ -582,7 +585,7 @@ field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
-equality overrides, public exports, overloads, secondary constructors,
+equality overrides, public exports, overloaded methods,
 generic and sealed classes, delegated properties and singleton initialization
 remain outside the executable subset.
 
@@ -937,7 +940,9 @@ requirements such as the module loading mechanism.
     mutable arguments across lambda calls.
 27. **1C.29 – default arguments.** Check evaluation order, recursive defaults,
     explicit nulls and virtual dispatch across a KLIB boundary.
-28. **Library and publication coverage.** Round-trip a local Maven publication
+28. **1C.30 – secondary constructors.** Verify delegation with and without
+    a primary constructor, base receiver identity and initialization order.
+29. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

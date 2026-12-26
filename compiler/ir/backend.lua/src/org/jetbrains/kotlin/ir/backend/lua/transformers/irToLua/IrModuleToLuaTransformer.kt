@@ -808,7 +808,14 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
-            return LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, constructor.parameters))
+            val args = arguments(call.arguments, constructor.parameters)
+            classes.constructor(call.symbol)?.let { return LuaCall(it, args) }
+
+            // Secondary and non-public constructors do not make the class table callable.
+            val self = temporary(classes.allocate(constructor.constructedClass))
+            val init = temporary(classes.initializer(call.symbol))
+            add(LuaCallStatement(LuaCall(init, listOf(self) + args)))
+            return self
         }
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
