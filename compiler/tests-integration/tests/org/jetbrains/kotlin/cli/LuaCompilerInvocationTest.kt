@@ -742,6 +742,14 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Errors.kt").apply {
             writeText("""
                 fun raise(producer: dynamic): Nothing = throw producer()
+                fun escape(operation: dynamic, clean: dynamic, flag: Boolean, fallback: dynamic): dynamic {
+                    try {
+                        if (flag) return operation()
+                    } finally {
+                        clean()
+                    }
+                    return fallback()
+                }
                 fun relay(operation: dynamic, cleanup: dynamic): dynamic = try {
                     operation()
                 } catch (e: dynamic) {
@@ -799,6 +807,7 @@ class LuaCompilerInvocationTest {
                 end
                 check(attempt(function() return false, nil, 3, nil end, fail, clean))
                 check(attempt(fail, recover, clean))
+                check(${entry(4)}(function() return false, nil, 3, nil end, function() end, true, fail))
                 assert(select("#", attempt(function() end, fail, clean)) == 0)
                 assert(select("#", attempt(function() return nil end, fail, clean)) == 1)
                 fails(original, relay, fail, clean)
@@ -854,8 +863,6 @@ class LuaCompilerInvocationTest {
             val original = script.readText()
             for ([body, diagnostic] in listOf(
                 "try { println(1) } catch (t: Throwable) {}" to "type check for Throwable",
-                "while (true) { try { break } finally { println(1) } }" to "loop jump across a protected call",
-                "try { if (b) return } finally { println(1) }; println(2)" to "return across a non-tail protected call",
             )) {
                 source.writeText("fun run(b: Boolean) { $body }\nfun main() = run(true)")
                 checkInvocation(ExitCode.COMPILATION_ERROR, diagnostic, *args)
