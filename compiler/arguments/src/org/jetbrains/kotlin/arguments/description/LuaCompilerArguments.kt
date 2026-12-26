@@ -41,6 +41,19 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
     }
 
     compilerArgument {
+        name = "Xinteger-division-check"
+        description =
+            "Check for division by zero in integer arithmetic and throw ArithmeticException.".asReleaseDependent()
+        valueType = BooleanType.defaultFalse
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
+    }
+
+    compilerArgument {
         name = "Xlua-enable-array-range-checks"
         description = "Check Kotlin array indices and throw IndexOutOfBoundsException on out-of-range access.".asReleaseDependent()
         valueType = BooleanType.defaultFalse

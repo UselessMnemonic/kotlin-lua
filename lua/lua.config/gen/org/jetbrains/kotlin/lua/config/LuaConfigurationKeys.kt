@@ -23,6 +23,9 @@ object LuaConfigurationKeys {
     @JvmField
     val LUA_ENABLE_ARRAY_RANGE_CHECKS = CompilerConfigurationKey.create<Boolean>("LUA_ENABLE_ARRAY_RANGE_CHECKS")
 
+    @JvmField
+    val INTEGER_DIVISION_CHECK = CompilerConfigurationKey.create<Boolean>("INTEGER_DIVISION_CHECK")
+
     // Lua script output path
     @JvmField
     val OUTPUT_FILE = CompilerConfigurationKey.create<String>("OUTPUT_FILE")
@@ -39,6 +42,10 @@ var CompilerConfiguration.luaTarget: LuaTarget?
 var CompilerConfiguration.luaEnableArrayRangeChecks: Boolean
     get() = getBoolean(LuaConfigurationKeys.LUA_ENABLE_ARRAY_RANGE_CHECKS)
     set(value) { put(LuaConfigurationKeys.LUA_ENABLE_ARRAY_RANGE_CHECKS, value) }
+
+var CompilerConfiguration.integerDivisionCheck: Boolean
+    get() = getBoolean(LuaConfigurationKeys.INTEGER_DIVISION_CHECK)
+    set(value) { put(LuaConfigurationKeys.INTEGER_DIVISION_CHECK, value) }
 
 var CompilerConfiguration.outputFile: String?
     get() = get(LuaConfigurationKeys.OUTPUT_FILE)

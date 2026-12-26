@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.name.FqName
 
 /** Runtime classes referenced by generated code even without an explicit constructor call. */
 enum class LuaExceptionClass(name: String) {
+    ARITHMETIC("ArithmeticException"),
     CLASS_CAST("ClassCastException"),
     NULL_POINTER("NullPointerException"),
     ILLEGAL_ARGUMENT("IllegalArgumentException"),

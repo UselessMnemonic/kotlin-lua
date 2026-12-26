@@ -47,8 +47,11 @@ fun generateLuaScript(
     target: LuaTarget,
     appendResults: IrSimpleFunctionSymbol?,
     enableArrayRangeChecks: Boolean,
+    integerDivisionCheck: Boolean,
 ): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols, appendResults, enableArrayRangeChecks).translate(module, dependencies))
+    LuaPrinter(target).print(
+        IrModuleToLuaTransformer(symbols, appendResults, enableArrayRangeChecks, integerDivisionCheck).translate(module, dependencies)
+    )
 
 private const val MAX_LOCALS = 200
 
@@ -57,6 +60,7 @@ private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
     private val appendResults: IrSimpleFunctionSymbol?,
     private val enableArrayRangeChecks: Boolean,
+    private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
@@ -908,6 +912,13 @@ private class IrModuleToLuaTransformer(
                 symbols.intDiv, symbols.intRem -> {
                     val left = receiver(call.arguments[0])
                     val right = receiver(call.arguments[1])
+                    if (integerDivisionCheck) {
+                        failIf(
+                            LuaBinaryOperation(LuaBinaryOperator.EQ, right, LuaIntegerLiteral(0)),
+                            LuaExceptionClass.ARITHMETIC,
+                            LuaStringLiteral("/ by zero".encodeToByteArray()),
+                        )
+                    }
                     return intrinsics.divideInt(left, right, remainder = call.symbol == symbols.intRem)
                 }
                 symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))

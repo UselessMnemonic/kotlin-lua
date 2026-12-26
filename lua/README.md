@@ -1020,7 +1020,12 @@ requirements such as the module loading mechanism.
     explicit lookup contracts and safe check elimination.
 37. **1C.39 – signed Int division.** Verify truncation, remainder signs,
     overflow and operand evaluation order on both dialects.
-38. **Library and publication coverage.** Round-trip a local Maven publication
+38. **1C.40 – checked Int division.** As on Kotlin/JS, pass
+    `-Xinteger-division-check` at final code generation (KGP
+    `freeCompilerArgs`) to throw `ArithmeticException` on zero divisors
+    for `/` and `%`. Checks are off by default. Unchecked division by
+    zero has no portable result.
+39. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
