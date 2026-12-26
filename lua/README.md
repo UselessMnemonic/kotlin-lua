@@ -621,9 +621,8 @@ kotlinc-lua -lua-target 5.1 -libraries "$metadata:runtime.klib" -output main.lua
 
 Typed catches use nominal class membership in source order. A dynamic
 catch accepts any remaining Lua payload. An unmatched failure propagates
-unchanged. Message and cause are ordinary Kotlin properties. Constructors
-support explicit arguments and null defaults, without general default
-argument lowering. Throwing casts to linked classes and interfaces return
+unchanged. Message and cause are ordinary Kotlin properties.
+Throwing casts to linked classes and interfaces return
 the original value on success, throw `NullPointerException` for null at
 a non-null target and `ClassCastException` for other mismatches.
 
@@ -735,6 +734,19 @@ an enclosing function stays a return. In expression positions, emit exits
 at their evaluation point inside a Lua block. Only branches that complete
 normally supply the expression result. Jumps across protected calls and
 reified operations remain outside this subset. Metadata alone supplies no executable inline bodies.
+
+### Default arguments (1C.29)
+
+Use the IR argument slots left by FIR and common inlining. An absent slot
+requests a default or an empty vararg. An explicit Kotlin null is a supplied
+argument. Evaluate the receiver and supplied arguments first, then compute
+defaults in parameter order before virtual dispatch (KL-036).
+
+Emit a script-local function on demand for each non-null default expression.
+Pass the original receiver and preceding arguments to the provider from the
+declaring function, including when calling an override. These functions count
+toward the chunk local limit. Fully supplied calls bypass them. This internal
+convention does not define exported arities or external argument omission.
 
 ### Generic array aggregates (1C.25)
 
@@ -923,7 +935,9 @@ requirements such as the module loading mechanism.
 26. **1C.28 – inline argument copies.** Reuse a Lua local when an immutable
     binding directly reads another immutable binding. Preserve snapshots of
     mutable arguments across lambda calls.
-27. **Library and publication coverage.** Round-trip a local Maven publication
+27. **1C.29 – default arguments.** Check evaluation order, recursive defaults,
+    explicit nulls and virtual dispatch across a KLIB boundary.
+28. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
