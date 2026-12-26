@@ -293,6 +293,7 @@ class LuaFrontendTest {
                         check(status(Decision.valueOf("APPROVED")) == 1)
                         check(status(Decision.DECLINED) == -1)
                         check(Decision.DECLINED > Decision.APPROVED)
+                        check(Decision.DECLINED.ordinal == 1 && Decision.APPROVED.name == "APPROVED")
                     }
                     fun report(n: dynamic) = println(n)
                     // Keep each consumer below the Lua 5.1 limit of 60 captured upvalues.
