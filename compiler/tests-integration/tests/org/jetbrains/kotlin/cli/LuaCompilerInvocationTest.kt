@@ -586,6 +586,44 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun nativeObjectMethods(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                class Probe(val equals: Int) {
+                    fun equals(other: Probe) = false
+                    override fun equals(other: Any?) = other is Probe && equals == other.equals
+                    fun same(a: Any?, b: Any?) = a == b
+                    fun identical(a: Any?, b: Any?) = a === b
+                    fun overload() = equals(this)
+                }
+                fun sample() = Probe(42)
+                fun main() {}
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
+                "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            val sample = Regex("""local function (f\d+)\(\)""").find(script.readText())!!.groupValues[1]
+            script.appendText("""
+                local p, q = $sample(), $sample()
+                assert(p:equals(q) and not p:overload() and p == q)
+                local mt = {__eq = function(a, b) return a.id == b.id end}
+                local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
+                assert(p:same(a, b) and not p:identical(a, b))
+                assert(not p:same(a, {}) and not p:same(a, p))
+                local fake = {equals = function() error("not a Kotlin method") end}
+                assert(not p:same(fake, {}))
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
     fun nativeLongEquality(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
