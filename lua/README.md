@@ -698,6 +698,22 @@ array factories use the same storage. Runtime checks compare metatable
 identity. Other primitive array families and alternative storage formats
 remain open.
 
+### Floating-point arrays (1C.50)
+
+Following Kotlin/JS and KL-022, scalar Float and Double values use
+binary64. DoubleArray and generic arrays retain that precision. FloatArray
+rounds to binary32 at each storage boundary, including construction,
+indexed writes and Float varargs. A typed spread copies already rounded
+values. A dynamic spread rounds each native result after capturing its
+arity. Each primitive array kind has its own metatable.
+
+Both dialects use the same arithmetic helper on binary64 VMs with
+round-to-nearest, ties-to-even. It computes the binary32 spacing at the
+value's exponent, with a minimum spacing of 2^-149, and rounds the
+scaled magnitude before restoring the sign. This covers subnormals and
+signed underflow. NaN payloads and bit-level APIs remain outside this
+milestone.
+
 ### Array traversal (1C.17)
 
 Direct generic array loops capture their receiver once and traverse physical
@@ -1050,7 +1066,10 @@ requirements such as the module loading mechanism.
 47. **1C.49 – Float and Double to Int.** Truncate toward zero, map NaN
     to zero and saturate out-of-range values at the signed limits.
     Convert through Int for subsequent Byte and Short narrowing.
-48. **Library and publication coverage.** Round-trip a local Maven publication
+48. **1C.50 – floating arrays.** Round FloatArray writes to binary32.
+    Verify halfway cases, subnormals, overflow, signed zero, varargs and
+    DoubleArray precision in the CLI and KMP.
+49. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

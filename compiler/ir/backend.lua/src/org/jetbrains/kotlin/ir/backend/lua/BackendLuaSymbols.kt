@@ -86,6 +86,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         builtIns.byteArray to LuaArrayKind.BYTE,
         builtIns.shortArray to LuaArrayKind.SHORT,
         builtIns.intArray to LuaArrayKind.INT,
+        builtIns.floatArray to LuaArrayKind.FLOAT,
+        builtIns.doubleArray to LuaArrayKind.DOUBLE,
     )
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol in arrayKinds
@@ -97,7 +99,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     private val byteArrayOf by CallableId(FqName("kotlin"), Name.identifier("byteArrayOf")).functionSymbol()
     private val shortArrayOf by CallableId(FqName("kotlin"), Name.identifier("shortArrayOf")).functionSymbol()
     private val intArrayOf by CallableId(FqName("kotlin"), Name.identifier("intArrayOf")).functionSymbol()
-    internal val arrayFactories by lazy { setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf) }
+    private val floatArrayOf by CallableId(FqName("kotlin"), Name.identifier("floatArrayOf")).functionSymbol()
+    private val doubleArrayOf by CallableId(FqName("kotlin"), Name.identifier("doubleArrayOf")).functionSymbol()
+    internal val arrayFactories by lazy { setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf, floatArrayOf, doubleArrayOf) }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
 

@@ -25,7 +25,9 @@ val source = buildString {
     for (template in listOf(Elements.f_getOrElse, Elements.f_getOrNull)) {
         for (member in template.instantiate(listOf(KotlinTarget.Common))) {
             if (member.family == Family.ArraysOfObjects ||
-                member.family == Family.ArraysOfPrimitives && member.primitive in setOf(PrimitiveType.Byte, PrimitiveType.Short, PrimitiveType.Int)
+                member.family == Family.ArraysOfPrimitives && member.primitive in setOf(
+                    PrimitiveType.Byte, PrimitiveType.Short, PrimitiveType.Int, PrimitiveType.Float, PrimitiveType.Double,
+                )
             ) {
                 if (template == Elements.f_getOrElse) member.inline()
                 member.build(this)

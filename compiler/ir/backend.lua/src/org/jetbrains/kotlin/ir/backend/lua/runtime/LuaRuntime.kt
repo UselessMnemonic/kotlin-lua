@@ -13,6 +13,48 @@ internal class LuaRuntime {
     private val functions = mutableListOf<LuaLocalFunction>()
     val declarations: List<LuaLocalFunction> get() = functions
 
+    // Float32Array rounds on storage in K/JS. Scale the magnitude to units
+    // of the last binary32 place (at least 2^-149 for subnormals). Adding
+    // 2^52 gives binary64 unit spacing, rounding halfway cases to even.
+    val roundFloat: LuaName by lazy {
+        val name = LuaName("roundFloat")
+        val x = LuaName("x")
+        val magnitude = LuaName("magnitude")
+        val step = LuaName("step")
+        val rounded = LuaName("rounded")
+        val zero = LuaIntegerLiteral(0)
+        val one = LuaIntegerLiteral(1)
+        val bias = LuaIntegerLiteral(1L shl 52)
+        val negative = LuaBinaryOperation(LT, x, zero)
+        fun math(function: String, vararg args: LuaExpression) = LuaCall(LuaName(function), args.toList(), qualifier = LuaName("math"))
+        fun negate(value: LuaExpression) = LuaUnaryOperation(LuaUnaryOperator.NEGATE, value)
+        fun result(value: LuaExpression) = LuaBlock(emptyList(), LuaReturn(value))
+        val exponent = LuaCall(LuaBuiltIns.select, listOf(LuaIntegerLiteral(2), math("frexp", magnitude)))
+        val scale = math("max", LuaBinaryOperation(SUB, exponent, LuaIntegerLiteral(24)), negate(LuaIntegerLiteral(149)))
+        val units = LuaBinaryOperation(DIV, magnitude, step)
+        val nearest = LuaBinaryOperation(SUB, LuaBinaryOperation(ADD, units, bias), bias)
+        val infinity = LuaBinaryOperation(DIV, one, zero)
+        // Halfway between the largest finite binary32 value and 2^128.
+        val overflow = LuaNumberLiteral(Float.MAX_VALUE.toDouble() + Math.scalb(1.0, 103))
+        val body = LuaBlock(
+            listOf(
+                LuaIf(LuaBinaryOperation(EQ, x, zero), result(x)),
+                LuaIf(LuaBinaryOperation(NEQ, x, x), result(x)),
+                LuaLocalVariable(magnitude, math("abs", x)),
+                LuaIf(
+                    LuaBinaryOperation(GE, magnitude, overflow),
+                    LuaBlock(listOf(LuaIf(negative, result(negate(infinity)))), LuaReturn(infinity)),
+                ),
+                LuaLocalVariable(step, math("ldexp", one, scale)),
+                LuaLocalVariable(rounded, LuaBinaryOperation(MUL, nearest, step)),
+                LuaIf(negative, result(negate(rounded))),
+            ),
+            LuaReturn(rounded),
+        )
+        functions += LuaLocalFunction(name, listOf(x), body)
+        name
+    }
+
     // Match Kotlin/JS doubleToInt. Arithmetic consumes only the integral result
     // of modf and converts a truncated negative fraction to positive zero.
     val numberToInt: LuaName by lazy {

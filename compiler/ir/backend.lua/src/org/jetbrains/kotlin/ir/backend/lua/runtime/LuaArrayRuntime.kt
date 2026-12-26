@@ -12,6 +12,8 @@ internal enum class LuaArrayKind(val metatable: LuaName) {
     BYTE(LuaName("KByteArray")),
     SHORT(LuaName("KShortArray")),
     INT(LuaName("KIntArray")),
+    FLOAT(LuaName("KFloatArray")),
+    DOUBLE(LuaName("KDoubleArray")),
 }
 
 /** One shared metatable per array kind used by the script (KL-009–013). */
