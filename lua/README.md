@@ -1109,7 +1109,10 @@ requirements such as the module loading mechanism.
 56. **1C.58 – erased Long equality and hashing.** Compare both words through
     `Any` and generic parameters. Mix the high and low halves with XOR.
     Other supported references retain identity with weakly held hash keys.
-57. **Library and publication coverage.** Round-trip a local Maven publication
+57. **1C.59 – Long progression loops.** Traverse direct and stored Long ranges
+    and progressions with exact two-word state. Align each step before
+    reversal or another step. Check the final element before advancing.
+58. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

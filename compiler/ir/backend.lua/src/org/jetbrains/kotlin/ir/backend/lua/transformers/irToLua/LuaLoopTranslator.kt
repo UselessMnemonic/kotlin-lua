@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isLong
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -157,21 +158,23 @@ internal fun IrContainerExpression.forLoopSource(): IrExpression? {
 }
 
 // Follow the common range handlers, retaining the original bounds for Lua's numeric for.
-internal enum class IntProgressionOperation { CLOSED, OPEN_END, DESCENDING, STEP, REVERSED }
+internal enum class ProgressionOperation { CLOSED, OPEN_END, DESCENDING, STEP, REVERSED }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrCall.intProgressionOperation(): IntProgressionOperation? {
+internal fun IrCall.progressionOperation(long: Boolean): ProgressionOperation? {
     val callee = symbol.owner
     val name = callee.kotlinFqName.asString()
-    // The receiver is checked recursively down to the two Int operands of the base range.
-    if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return IntProgressionOperation.REVERSED
-    if (callee.parameters.size != 2 || !callee.parameters[1].type.isInt()) return null
-    if (name == "kotlin.ranges.step") return IntProgressionOperation.STEP
-    if (!callee.parameters[0].type.isInt()) return null
+    // Verify the receiver recursively down to the two operands of the base range.
+    fun matches(index: Int) = callee.parameters[index].type.let { if (long) it.isLong() else it.isInt() }
+    val type = if (long) "Long" else "Int"
+    if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return ProgressionOperation.REVERSED
+    if (callee.parameters.size != 2 || !matches(1)) return null
+    if (name == "kotlin.ranges.step") return ProgressionOperation.STEP
+    if (!matches(0)) return null
     return when (name) {
-        "kotlin.Int.rangeTo" -> IntProgressionOperation.CLOSED
-        "kotlin.Int.rangeUntil", "kotlin.ranges.until" -> IntProgressionOperation.OPEN_END
-        "kotlin.ranges.downTo" -> IntProgressionOperation.DESCENDING
+        "kotlin.$type.rangeTo" -> ProgressionOperation.CLOSED
+        "kotlin.$type.rangeUntil", "kotlin.ranges.until" -> ProgressionOperation.OPEN_END
+        "kotlin.ranges.downTo" -> ProgressionOperation.DESCENDING
         else -> null
     }
 }

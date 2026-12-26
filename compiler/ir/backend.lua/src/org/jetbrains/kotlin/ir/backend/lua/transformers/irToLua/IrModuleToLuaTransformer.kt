@@ -162,7 +162,7 @@ private class IrModuleToLuaTransformer(
 
     private fun IrType.isSupported(): Boolean {
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
-        if (symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull in symbols.longProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isAny() || type.isLong() || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
@@ -311,6 +311,22 @@ private class IrModuleToLuaTransformer(
                 return
             }
 
+            if (source.type.classOrNull in symbols.longProgressions) {
+                val range = receiver(source)
+                val current = temporary(longCall(LuaLongIntrinsic.START, listOf(range)))
+                val index = names.single()
+                loops.translateFor(loop, this, { block(userStatements) }) { body ->
+                    // Bind a fresh value for captured iterations. Advance before entering
+                    // user code so every continue path shares the same update.
+                    val bind = LuaLocalVariable(index, current)
+                    val advance = LuaAssignment(current, longCall(LuaLongIntrinsic.NEXT, listOf(range, index)))
+                    LuaWhile(
+                        LuaBinaryOperation(LuaBinaryOperator.NEQ, current, LuaNilLiteral),
+                        body.copy(statements = listOf(bind, advance) + body.statements),
+                    )
+                }
+                return
+            }
             val progression = intProgression(source)
             val index = names.single()
             val proof = progression.indexedArray?.let { ArrayIndex(it, index) }
@@ -372,10 +388,10 @@ private class IrModuleToLuaTransformer(
                 val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
                 return LuaIntProgression(LuaIntegerLiteral(0), last, descending = false, indexedArray = array)
             }
-            val operation = range.intProgressionOperation() ?: unsupported("for-loop range")
-            if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
+            val operation = range.progressionOperation(long = false) ?: unsupported("for-loop range")
+            if (operation == ProgressionOperation.REVERSED || operation == ProgressionOperation.STEP) {
                 val receiver = intProgression(requireNotNull(range.arguments[0]), nested = true)
-                if (operation == IntProgressionOperation.REVERSED) {
+                if (operation == ProgressionOperation.REVERSED) {
                     return receiver.copy(first = receiver.last, last = receiver.first, descending = !receiver.descending)
                 }
                 val argument = requireNotNull(range.arguments[1])
@@ -396,7 +412,7 @@ private class IrModuleToLuaTransformer(
 
             // A nonnegative constant start and the exclusive size describe a
             // subset of array.indices. Use the receiver evaluated for this bound.
-            if (operation == IntProgressionOperation.OPEN_END) {
+            if (operation == ProgressionOperation.OPEN_END) {
                 val first = (range.arguments[0] as? IrConst)?.value as? Int
                 val end = range.arguments[1] as? IrCall
                 if (first != null && first >= 0 && end != null && end.symbol in symbols.arraySizes) {
@@ -412,10 +428,10 @@ private class IrModuleToLuaTransformer(
                 if (bound is IrConst) value else temporary(value)
             } else arguments(range.arguments)
             // Keep MIN_VALUE - 1 outside Kotlin Int arithmetic so the open range stays empty.
-            val last = if (operation == IntProgressionOperation.OPEN_END) {
+            val last = if (operation == ProgressionOperation.OPEN_END) {
                 LuaBinaryOperation(LuaBinaryOperator.SUB, bounds[1], LuaIntegerLiteral(1))
             } else bounds[1]
-            return LuaIntProgression(bounds[0], last, operation == IntProgressionOperation.DESCENDING)
+            return LuaIntProgression(bounds[0], last, operation == ProgressionOperation.DESCENDING)
         }
 
         // Pass the result consumer down to the selected branch before Lua adjusts its arity.
@@ -1011,6 +1027,20 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
+            if (call.type.classOrNull in symbols.longProgressions) {
+                when (val operation = call.progressionOperation(long = true)) {
+                    null -> Unit // A user function can return a range or progression.
+                    ProgressionOperation.REVERSED -> return longCall(LuaLongIntrinsic.REVERSED, arguments(call.arguments))
+                    ProgressionOperation.STEP -> return longCall(LuaLongIntrinsic.STEP, arguments(call.arguments))
+                    else -> return longCall(
+                        LuaLongIntrinsic.RANGE,
+                        arguments(call.arguments) + listOf(
+                            LuaBooleanLiteral(operation == ProgressionOperation.DESCENDING),
+                            LuaBooleanLiteral(operation == ProgressionOperation.OPEN_END),
+                        ),
+                    )
+                }
+            }
             symbols.longConstants[call.symbol]?.let { return longConstant(it) }
             if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
