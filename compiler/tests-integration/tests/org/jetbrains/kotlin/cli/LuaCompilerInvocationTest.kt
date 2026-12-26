@@ -131,6 +131,8 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.COMPILATION_ERROR, "[UNRESOLVED_REFERENCE]", *args)
             file.writeText("fun seatsLeft(): Int = true")
             checkInvocation(ExitCode.COMPILATION_ERROR, "[RETURN_TYPE_MISMATCH]", *args)
+            file.writeText("fun invoke(f: (Int) -> Int) = f(1, 2)")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "[TOO_MANY_ARGUMENTS]", *args)
         }
         assertEquals(listOf(file), directory.listFiles()?.toList())
     }
@@ -520,7 +522,7 @@ class LuaCompilerInvocationTest {
     fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                fun inspect(value: Any?) = value is Function<*> && value is Function1<*, *>
+                fun inspect(value: Any?) = value is Function<*> && value is Function0<*> && value is Function1<*, *> && value is Function2<*, *, *>
                 fun create(): (dynamic) -> dynamic = { producer -> producer() }
                 fun main() {}
             """.trimIndent())
@@ -538,8 +540,8 @@ class LuaCompilerInvocationTest {
             script.appendText("""
                 local f = $create()
                 local function produce() return false, nil, 3, nil end
-                assert($inspect(f))
-                assert(not $inspect(produce))
+                assert(type(f) == "function" and $inspect(f))
+                assert($inspect(produce) and $inspect(print))
                 assert(not $inspect(setmetatable({}, {__call = produce, __index = function() error("lookup") end})))
                 assert(select("#", f(produce)) == 4)
                 local a, b, c = f(produce)
