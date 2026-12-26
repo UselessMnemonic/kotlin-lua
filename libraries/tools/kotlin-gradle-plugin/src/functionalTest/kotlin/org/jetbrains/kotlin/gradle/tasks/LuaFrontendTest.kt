@@ -267,6 +267,8 @@ class LuaFrontendTest {
                         check(5.mapSeat { it + 2 } == 7)
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
+                        val squares = IntArray(4) { it * it }
+                        check(squares[3] == 9)
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)
