@@ -375,7 +375,10 @@ private class IrModuleToLuaTransformer(
                     add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, statement.symbol.owner.parameters))))
                 }
                 is IrInstanceInitializerCall -> initialize(statement.classSymbol.owner)
-                is IrConstructorCall -> add(LuaCallStatement(construct(statement)))
+                is IrConstructorCall -> {
+                    val value = construct(statement)
+                    if (value is LuaCall) add(LuaCallStatement(value))
+                }
                 is IrSetField -> {
                     val receiver = receiver(statement.receiver)
                     add(LuaIndexAssignment(LuaIndex(receiver, classes.field(statement.symbol)), expression(statement.value)))
@@ -612,10 +615,18 @@ private class IrModuleToLuaTransformer(
             return array
         }
 
-        private fun MutableList<LuaStatement>.arrayOfNullsCall(call: IrCall): LuaName {
-            val size = receiver(call.arguments.single())
+        // Follow ArrayConstructorLowering's indexed initialization, retaining the
+        // physical slot for a native numeric loop over the freshly allocated table.
+        private fun MutableList<LuaStatement>.newArray(size: LuaName, initializer: LuaName? = null): LuaName {
             failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
             val array = temporary(LuaEmptyTable)
+            if (initializer != null) {
+                val slot = freshName()
+                val one = LuaIntegerLiteral(1)
+                val index = LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one)
+                val store = LuaIndexAssignment(LuaIndex(array, slot), LuaCall(initializer, listOf(index)))
+                add(LuaNumericFor(slot, one, size, null, LuaBlock(listOf(store))))
+            }
             addAll(arrays.initialize(array, size))
             return array
         }
@@ -701,7 +712,7 @@ private class IrModuleToLuaTransformer(
             if (call.isFunctionInvoke()) return invokeFunction(call)
             when (call.symbol) {
                 symbols.builtIns.arrayOf -> return arrayOfElements(call)
-                symbols.builtIns.arrayOfNulls -> return arrayOfNullsCall(call)
+                symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
                 symbols.arraySize -> return arrays.length(receiver(call.dispatchReceiver))
                 symbols.arrayGet -> return arrayAccess(call)
                 symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
@@ -729,8 +740,16 @@ private class IrModuleToLuaTransformer(
             }
         }
 
-        private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaCall =
-            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, call.symbol.owner.parameters))
+        private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
+            val constructor = call.symbol.owner
+            if (constructor.constructedClass.symbol == symbols.builtIns.arrayClass && constructor.parameters.size == 2) {
+                // Evaluate both arguments once before checking the size, even for zero or negative lengths.
+                val size = receiver(call.arguments[0])
+                val initializer = receiver(call.arguments[1])
+                return newArray(size, initializer)
+            }
+            return LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, constructor.parameters))
+        }
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
             val result = expression(value ?: unsupported("missing receiver"))

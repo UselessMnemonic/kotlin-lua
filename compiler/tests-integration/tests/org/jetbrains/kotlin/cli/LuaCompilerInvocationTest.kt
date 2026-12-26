@@ -40,7 +40,12 @@ class LuaCompilerInvocationTest {
             "negateTrue.kt", "negateTrueVar.kt",
         ).map { upstream.resolve(it) }
         val jumps = File("compiler/testData/codegen/box/controlStructures/breakContinueInExpressions")
-        val upstreamCases = negationCases + listOf(
+        val closures = File("compiler/testData/codegen/box/closures")
+        val closureCases = listOf(
+            "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
+            "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
+        ).map { closures.resolve(it) }
+        val upstreamCases = negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
