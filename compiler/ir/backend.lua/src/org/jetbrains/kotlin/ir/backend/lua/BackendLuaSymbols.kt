@@ -101,18 +101,41 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
 
-    internal val floatingClasses = setOf(builtIns.doubleClass)
+    internal val floatingClasses = setOf(builtIns.floatClass, builtIns.doubleClass)
     internal val numberClasses = integerWidths.keys + floatingClasses
 
     internal val floatingConstants by lazy {
-        val companion = requireNotNull(builtIns.doubleClass.owner.companionObject()).symbol
-        mapOf(
-            requireNotNull(companion.getPropertyGetter("MIN_VALUE")) to Double.MIN_VALUE,
-            requireNotNull(companion.getPropertyGetter("MAX_VALUE")) to Double.MAX_VALUE,
-            requireNotNull(companion.getPropertyGetter("POSITIVE_INFINITY")) to Double.POSITIVE_INFINITY,
-            requireNotNull(companion.getPropertyGetter("NEGATIVE_INFINITY")) to Double.NEGATIVE_INFINITY,
-            requireNotNull(companion.getPropertyGetter("NaN")) to Double.NaN,
-        )
+        buildMap {
+            for (type in floatingClasses) {
+                val companion = requireNotNull(type.owner.companionObject()).symbol
+                fun constant(name: String, value: Double) {
+                    put(requireNotNull(companion.getPropertyGetter(name)), value)
+                }
+                val single = type == builtIns.floatClass
+                constant("MIN_VALUE", if (single) Float.MIN_VALUE.toString().toDouble() else Double.MIN_VALUE)
+                constant("MAX_VALUE", if (single) Float.MAX_VALUE.toString().toDouble() else Double.MAX_VALUE)
+                constant("POSITIVE_INFINITY", Double.POSITIVE_INFINITY)
+                constant("NEGATIVE_INFINITY", Double.NEGATIVE_INFINITY)
+                constant("NaN", Double.NaN)
+            }
+        }
+    }
+
+    // FIR may widen mixed comparison operands before the backend sees them.
+    internal val toFloatingPoint by lazy {
+        numberClasses.flatMap { source ->
+            floatingClasses.map { target -> requireNotNull(source.getSimpleFunction("to${target.owner.name}")) }
+        }.toSet()
+    }
+
+    internal val floatingPredicates by lazy {
+        buildMap {
+            for (name in listOf("isNaN", "isFinite", "isInfinite")) {
+                for (function in finder.findFunctions(CallableId(FqName("kotlin"), Name.identifier(name)))) {
+                    if (function.owner.parameters.singleOrNull()?.type?.classOrNull in floatingClasses) put(function, name)
+                }
+            }
+        }
     }
 
     internal val floatingOperators by lazy {

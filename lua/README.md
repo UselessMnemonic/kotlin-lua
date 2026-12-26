@@ -1044,7 +1044,10 @@ requirements such as the module loading mechanism.
 45. **1C.47 – Double arithmetic.** Use binary64 literals, native arithmetic
     and `math.fmod`. Typed equality follows IEEE rules. Explicit `compareTo`
     orders negative zero before positive zero and NaN after all numbers.
-46. **Library and publication coverage.** Round-trip a local Maven publication
+46. **1C.48 – scalar Float.** Like Kotlin/JS, emit the decimal form of
+    Float literals and compute using binary64. Resolve `isNaN`, `isFinite`
+    and `isInfinite` on Float and Double by their Kotlin symbols.
+47. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

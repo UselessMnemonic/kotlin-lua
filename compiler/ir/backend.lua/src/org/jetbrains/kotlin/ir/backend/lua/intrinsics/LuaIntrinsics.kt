@@ -50,6 +50,12 @@ internal class LuaIntrinsics(
         return if (value.toRawBits() < 0) negateFloating(magnitude) else magnitude
     }
 
+    fun floatingPredicate(predicate: String, value: LuaName): LuaExpression {
+        if (predicate == "isNaN") return LuaBinaryOperation(NEQ, value, value)
+        val magnitude = LuaCall(LuaName("abs"), listOf(value), qualifier = LuaName("math"))
+        return LuaBinaryOperation(if (predicate == "isInfinite") EQ else LT, magnitude, floatingConstant(Double.POSITIVE_INFINITY))
+    }
+
     private fun negateFloating(value: LuaExpression): LuaExpression {
         // Lua 5.1 pools 0 and -0 as one constant. Form negative zero at runtime.
         if (target == LuaTarget.LUA_5_1 && value is LuaNumberLiteral && value.value == 0.0) {
@@ -62,6 +68,7 @@ internal class LuaIntrinsics(
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
+        if (symbol in symbols.toFloatingPoint) return arguments.single()
         symbols.integerConversions[symbol]?.let { [sourceWidth, width] ->
             val value = arguments.single()
             return if (width >= sourceWidth) value else normalizeInt(value, width)

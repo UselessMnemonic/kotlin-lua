@@ -914,6 +914,9 @@ private class IrModuleToLuaTransformer(
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
+            symbols.floatingPredicates[call.symbol]?.let { predicate ->
+                return intrinsics.floatingPredicate(predicate, receiver(call.arguments.single()))
+            }
             if (symbols.floatingOperators[call.symbol] == OperatorNameConventions.COMPARE_TO) {
                 return LuaCall((localRuntime ?: runtime).compareNumbers, arguments(call.arguments))
             }
@@ -1156,6 +1159,8 @@ private class IrModuleToLuaTransformer(
             if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
             LuaStringLiteral(literal.encodeToByteArray())
         }
+        // Match K/JS IrElementToJsExpressionTransformer.toDoubleConst for scalar Float literals.
+        is Float -> intrinsics.floatingConstant(if (literal.isFinite()) literal.toString().toDouble() else literal.toDouble())
         is Double -> intrinsics.floatingConstant(literal)
         is Byte, is Short, is Int -> {
             val number = (literal as Number).toLong()
