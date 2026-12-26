@@ -249,6 +249,7 @@ class LuaFrontendTest {
                     fun recordSeats(t: dynamic, capacity: Int, key: Int, offset: Int) {
                         reservations.record(t, seatsLeft(capacity))
                         t[key + offset] = t.count
+                        t.recordedSeats = t.count
                     }
                     fun checked(value: Any?): Int = try {
                         (value as reservations.Reservation).count
@@ -351,11 +352,12 @@ class LuaFrontendTest {
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
-                // Invoke the four-parameter Kotlin entry with a native table in the same chunk.
+                // Linked runtime helpers can have the same arity as recordSeats.
                 val code = script.readText()
-                val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
+                val entry = Regex("""(?ms)^local function (f\d+)\(.*?^end$""").findAll(code)
+                    .single { "recordedSeats" in it.value }.groupValues[1]
                 val runner = project.file("build/$name-run.lua")
-                runner.writeText(code + "local t = {}\n$entry(t, 12, -1, 0)\nassert(t[0] == 7 and t[-1] == 7)\n")
+                runner.writeText(code + "local t = {}\n$entry(t, 12, -1, 0)\nassert(t[0] == 7 and t[-1] == 7 and t.recordedSeats == 7)\n")
                 exec.exec {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
