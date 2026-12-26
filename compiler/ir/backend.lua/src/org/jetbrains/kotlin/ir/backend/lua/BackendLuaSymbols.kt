@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 @OptIn(UnsafeDuringIrConstructionAPI::class, InternalSymbolFinderAPI::class)
@@ -67,6 +68,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     val requireSymbol: IrSimpleFunctionSymbol? by precondition("require")
     val checkSymbol: IrSimpleFunctionSymbol? by precondition("check")
+    val throwNoWhenBranchMatchedException: IrSimpleFunctionSymbol? by lazy {
+        finder.findFunctions(StandardClassIds.Callables.throwNoWhenBranchMatchedException).singleOrNull()
+    }
 
     val printlnSymbols: Set<IrSimpleFunctionSymbol> by lazy {
         finder.findFunctions(CallableId(FqName("kotlin.io"), Name.identifier("println"))).filterTo(mutableSetOf()) {

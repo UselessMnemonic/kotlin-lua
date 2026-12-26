@@ -578,6 +578,10 @@ private class IrModuleToLuaTransformer(
                             checkNotNullCall(statement)
                             return
                         }
+                        symbols.throwNoWhenBranchMatchedException, symbols.builtIns.noWhenBranchMatchedExceptionSymbol -> {
+                            add(LuaCallStatement(exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))))
+                            return
+                        }
                         symbols.requireSymbol -> return precondition(statement, LuaExceptionClass.ILLEGAL_ARGUMENT, "Failed requirement.")
                         symbols.checkSymbol -> return precondition(statement, LuaExceptionClass.ILLEGAL_STATE, "Check failed.")
                     }
@@ -1213,6 +1217,9 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
+                return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
+            }
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             if (call.type.classOrNull in symbols.wordProgressions) {

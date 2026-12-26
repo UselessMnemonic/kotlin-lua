@@ -45,6 +45,7 @@ class LuaCompilerInvocationTest {
             "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
             "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
         ).map { closures.resolve(it) }
+        val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
         val upstreamCases = negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
@@ -60,10 +61,11 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "dataClasses")
-        return (cases + upstreamCases + dataClassCases).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "sealed", "dataClasses")
+        return (cases + upstreamCases + sealedCases + dataClassCases).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
+                in sealedCases -> "sealed/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
             }
@@ -461,23 +463,6 @@ class LuaCompilerInvocationTest {
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
             checkScript(target, script, listOf("10", "10", "3", "3", "true", "true", "true", "true", "true", "2"))
-        }
-    }
-
-    @Test
-    fun rejectsUnsupportedClassLayouts(@TempDir directory: File) {
-        val source = directory.resolve("Main.kt")
-        val script = directory.resolve("main.lua")
-        for ([declaration, diagnostic] in listOf(
-            "sealed class C" to "class C",
-        )) {
-            source.writeText("$declaration\nfun main() {}")
-            checkInvocation(
-                ExitCode.COMPILATION_ERROR, "unsupported Kotlin/Lua $diagnostic", "-lua-target", "5.1",
-                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-                "-output", script.path, source.path,
-            )
-            assertTrue(!script.exists())
         }
     }
 

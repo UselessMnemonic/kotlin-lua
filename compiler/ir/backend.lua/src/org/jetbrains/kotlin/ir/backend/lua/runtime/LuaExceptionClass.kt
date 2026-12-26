@@ -15,6 +15,7 @@ enum class LuaExceptionClass(name: String) {
     NULL_POINTER("NullPointerException"),
     ILLEGAL_ARGUMENT("IllegalArgumentException"),
     ILLEGAL_STATE("IllegalStateException"),
+    NO_WHEN_BRANCH_MATCHED("NoWhenBranchMatchedException"),
     INDEX_OUT_OF_BOUNDS("IndexOutOfBoundsException");
 
     val classId: ClassId = ClassId.topLevel(FqName("kotlin.$name"))

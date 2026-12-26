@@ -170,7 +170,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
         val available = mutableSetOf<IrClass>()
         fun collect(klass: IrClass) {
             available += klass
-            klass.declarations.filterIsInstance<IrClass>().filter { it.kind == ClassKind.OBJECT }.forEach(::collect)
+            klass.declarations.filterIsInstance<IrClass>().forEach(::collect)
         }
         declarations.forEach(::collect)
         if (available.any { it.kind == ClassKind.OBJECT }) declareObjectAccessor()
@@ -217,9 +217,9 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
 
     private fun declare(klass: IrClass) {
         if ((klass.kind != ClassKind.CLASS && klass.kind != ClassKind.INTERFACE && klass.kind != ClassKind.OBJECT) || klass.isExternal ||
-            klass.isValue || klass.modality == Modality.SEALED
+            klass.isValue || klass.isInner
         ) unsupported("class ${klass.name}")
-        val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT
+        val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED
         val name = LuaName("c${classes.size}")
         val mt = LuaName("${name.identifier}MT")
         classes[klass.symbol] = name
@@ -280,7 +280,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
 
         for (member in klass.declarations) {
             when (member) {
-                is IrClass -> if (member.kind != ClassKind.OBJECT) unsupported("nested class ${member.name}")
+                is IrClass -> Unit // Collected separately.
                 is IrConstructor -> {
                     // Delegation calls these initializers on the already allocated receiver.
                     functions[member] = if (member.isPrimary) LuaIndex(name, constructorKey) else name.member(freshKey("_init"))
