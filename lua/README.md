@@ -685,8 +685,13 @@ before its arguments and preserves dynamic result lists (KL-016).
 Typed calls check the signature at compile time. At runtime, `Function<*>`
 and ordinary star-projected `FunctionN` checks use `type(value) == "function"`
 regardless of origin or arity (KL-014). A successful cast preserves the
-original function. Tables with `__call` remain tables. Callable references,
-reflection and suspend functions remain open.
+original function. Tables with `__call` remain tables.
+
+As in Kotlin/JS, FIR rejects implementing function types directly or
+through supertypes, including suspend function types. Declaring an
+`operator fun invoke` method allows Kotlin call syntax without making
+the instance a function. Pass a forwarding lambda to a callback parameter.
+Callable references, reflection and suspend functions remain open.
 
 ### Lexical captures (1C.21)
 
