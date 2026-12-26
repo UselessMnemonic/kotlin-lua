@@ -215,6 +215,24 @@ private class IrModuleToLuaTransformer(
         private fun valueName(symbol: IrValueSymbol): LuaName =
             locals[symbol] ?: parent?.valueName(symbol) ?: unsupported("unbound local")
 
+        // Follow the same receiver chain as InnerClassesMemberBodyLowering. In a
+        // constructor (including its default arguments) the first link is a parameter.
+        private fun readValue(symbol: IrValueSymbol, output: MutableList<LuaStatement>): LuaName {
+            locals[symbol]?.let { return it }
+            if (parent != null) return parent.readValue(symbol, output)
+            val target = symbol.owner.parent as? IrClass ?: unsupported("unbound local")
+            var klass = function.parent as? IrClass ?: unsupported("unbound receiver")
+            val receiver = function.dispatchReceiverParameter ?: unsupported("missing dispatch receiver")
+            var self = valueName(receiver.symbol)
+            if (function is IrConstructor) klass = klass.parent as? IrClass ?: unsupported("unbound outer receiver")
+            while (klass != target) {
+                if (!klass.isInner) unsupported("unrelated outer receiver")
+                self = output.temporary(LuaIndex(self, classes.outerField(klass)))
+                klass = klass.parent as IrClass
+            }
+            return self
+        }
+
         fun translateDefault(value: IrExpression): LuaBlock {
             val output = mutableListOf<LuaStatement>()
             val result = output.ordinaryArgument(value)
@@ -255,6 +273,13 @@ private class IrModuleToLuaTransformer(
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
             val translated = block(body.statements)
+            if (function is IrConstructor && function.constructedClass.isInner && body.statements.any { it is IrInstanceInitializerCall }) {
+                val klass = function.constructedClass
+                val self = valueName(requireNotNull(klass.thisReceiver).symbol)
+                val outer = valueName(requireNotNull(function.dispatchReceiverParameter).symbol)
+                val store = LuaIndexAssignment(LuaIndex(self, classes.outerField(klass)), outer)
+                return translated.copy(statements = localRuntime?.declarations.orEmpty() + store + translated.statements)
+            }
             val companion = (function as? IrConstructor)?.constructedClass?.takeUnless { it.isEnumClass }?.companionObject()
             val declarations = localRuntime?.declarations.orEmpty()
             if (companion == null && declarations.isEmpty()) return translated
@@ -524,7 +549,7 @@ private class IrModuleToLuaTransformer(
                     val source = statement.initializer as? IrGetValue
                     if (source != null && !statement.isVar && source.symbol.owner.isImmutable) {
                         // Inlining can introduce chains of copies. Mutable reads must keep their snapshot.
-                        locals[statement.symbol] = valueName(source.symbol)
+                        locals[statement.symbol] = readValue(source.symbol, this)
                         return
                     }
                     val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
@@ -872,7 +897,7 @@ private class IrModuleToLuaTransformer(
                 is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
-                is IrGetValue -> valueName(value.symbol)
+                is IrGetValue -> readValue(value.symbol, this)
                 is IrReturn, is IrBreakContinue -> {
                     // Like K/JS BlockDecomposerLowering, execute the jump at the point
                     // of evaluation. Lua requires it to end a block. Its value is unreachable.
