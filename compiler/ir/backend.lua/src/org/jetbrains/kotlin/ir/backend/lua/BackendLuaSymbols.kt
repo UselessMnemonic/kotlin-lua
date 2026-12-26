@@ -119,6 +119,27 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
+    internal val uLongClass by lazy { finder.findClass(ClassId.topLevel(FqName("kotlin.ULong"))) }
+
+    internal val unsignedOperators by lazy {
+        uLongClass?.functions?.associateWith { it.owner.name }.orEmpty()
+    }
+
+    internal val unsignedConstants by lazy {
+        val companion = uLongClass?.owner?.companionObject()?.symbol
+        buildMap {
+            companion?.getPropertyGetter("MIN_VALUE")?.let { put(it, 0L) }
+            companion?.getPropertyGetter("MAX_VALUE")?.let { put(it, -1L) }
+        }
+    }
+
+    internal val toULong by lazy {
+        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_ULONG)).filter {
+            val receiver = it.owner.parameters.singleOrNull()?.type?.classOrNull
+            receiver == builtIns.longClass || receiver in numberClasses
+        }
+    }
+
     internal val longOperators by lazy {
         val types = numberClasses + builtIns.longClass
         types.flatMap { it.functions.toList() }.filter { function ->

@@ -37,4 +37,11 @@ enum class LuaLongIntrinsic(val functionName: String) {
     REVERSED("longReversed"),
     START("longStart"),
     NEXT("longNext"),
+    UNSIGNED_DIV_MOD("ulongDivMod"),
+    UNSIGNED_FROM_NUMBER("ulongFromNumber"),
+    UNSIGNED_TO_NUMBER("ulongToNumber"),
+    UNSIGNED_COMPARE("ulongCompare"),
+    UNSIGNED_STRING("ulongToString"),
+    BOX_UNSIGNED("boxULong"),
+    UNBOX_UNSIGNED("unboxULong"),
 }

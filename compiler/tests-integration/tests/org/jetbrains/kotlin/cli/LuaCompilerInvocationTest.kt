@@ -591,7 +591,8 @@ class LuaCompilerInvocationTest {
             writeText("""
                 class Token
                 fun samples(): Array<Any> = arrayOf<Any>(
-                    9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token()
+                    9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token(),
+                    9007199254740993uL, 9007199254740992uL + 1uL, 1uL, ULong.MAX_VALUE, -1L
                 )
                 fun main() {}
             """.trimIndent())
@@ -611,6 +612,12 @@ class LuaCompilerInvocationTest {
                 assert(not rawequal(a, b) and a == b and b == a)
                 assert(a:equals(b) and a ~= low and a ~= high)
                 assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
+                local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
+                assert(rawequal(a.__eq, u.__eq))
+                assert(not rawequal(u, v) and u == v and v == u)
+                assert(u:equals(v) and u ~= small and u ~= max)
+                assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
+                assert(not a:equals(u) and not u:equals(a))
                 print("OK")
             """.trimIndent())
             checkScript(target, script, listOf("OK"))
@@ -740,6 +747,12 @@ class LuaCompilerInvocationTest {
 
             source.writeText(operations + "\n" + """
                 fun test(zero: Int): Int {
+                    try {
+                        return (ULong.MAX_VALUE / zero.toULong()).toInt()
+                    } catch (e: ArithmeticException) {}
+                    try {
+                        return (1uL % zero.toULong()).toInt()
+                    } catch (e: ArithmeticException) {}
                     try {
                         @Suppress("RETURN_VALUE_NOT_USED")
                         1L / zero
