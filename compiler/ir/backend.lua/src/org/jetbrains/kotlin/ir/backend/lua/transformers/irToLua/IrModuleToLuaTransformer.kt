@@ -104,6 +104,13 @@ private class IrModuleToLuaTransformer(
         for (function in functions) {
             if (!function.isInline && function.symbol != appendResults && function.symbol !in longFunctions.values) emit(function)
         }
+        // Native == goes through the shared __eq dispatcher. Give the box
+        // the same value semantics as an erased Kotlin comparison.
+        longFunctions[LuaLongIntrinsic.ERASED_EQUALS]?.let { equality ->
+            emit(equality.owner)
+            val box = longFunctions.getValue(LuaLongIntrinsic.FROM_BITS).owner.returnType.classOrNull
+            classes.bindEquals(requireNotNull(box), names.getValue(equality))
+        }
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = arrays.declarations() + runtime.declarations
