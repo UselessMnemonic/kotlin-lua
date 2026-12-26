@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
+import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
@@ -107,11 +108,11 @@ private class IrModuleToLuaTransformer(
         emitted.add(symbol)
     }
 
-    private fun translateFunction(function: IrFunction): Pair<List<LuaName>, LuaBlock> {
+    private fun translateFunction(function: IrFunction, parent: FunctionBody? = null): Pair<List<LuaName>, LuaBlock> {
         if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.isNotEmpty() ||
             (!function.returnType.isUnit() && !function.returnType.isSupported())
         ) unsupported("function signature of ${function.name}")
-        val body = FunctionBody(function)
+        val body = FunctionBody(function, parent)
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
@@ -132,7 +133,7 @@ private class IrModuleToLuaTransformer(
         return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
     }
 
-    private inner class FunctionBody(private val function: IrFunction) {
+    private inner class FunctionBody(private val function: IrFunction, private val parent: FunctionBody?) {
         // At the chunk limit, keep the helper in the consuming function's scope.
         private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
@@ -141,11 +142,14 @@ private class IrModuleToLuaTransformer(
         private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
 
-        private fun freshName(): LuaName = LuaName("v${nextId++}")
+        // Nested parameters must never shadow a captured binding. Allocate names
+        // from the outermost body and let Lua close over its lexical locals.
+        private fun freshName(): LuaName = parent?.freshName() ?: LuaName("v${nextId++}")
 
         fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
 
-        private fun valueName(symbol: IrValueSymbol): LuaName = locals[symbol] ?: unsupported("unbound local")
+        private fun valueName(symbol: IrValueSymbol): LuaName =
+            locals[symbol] ?: parent?.valueName(symbol) ?: unsupported("unbound local")
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
@@ -542,11 +546,25 @@ private class IrModuleToLuaTransformer(
             )
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
+            if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
+                // Bind the receiver once when constructing the callback. The IR adapter
+                // still performs the ordinary virtual call on each invocation.
+                val target = value.reflectionTargetSymbol?.owner
+                if (target !is IrSimpleFunction || target.name != OperatorNameConventions.INVOKE ||
+                    target.dispatchReceiverParameter == null || value.boundValues.size != 1
+                ) unsupported("function reference")
+                val receiver = expression(value.boundValues.single())
+                val [parameters, body] = translateFunction(value.invokeFunction, this@FunctionBody)
+                add(LuaLocalVariable(parameters.first(), receiver))
+                val result = freshName()
+                add(LuaLocalFunction(result, parameters.drop(1), body))
+                return result
+            }
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
                 is IrFunctionExpression -> {
                     // As in K/JS visitFunctionExpression, reuse the normal function body translator.
-                    val [parameters, body] = translateFunction(value.function)
+                    val [parameters, body] = translateFunction(value.function, this@FunctionBody)
                     val result = freshName()
                     add(LuaLocalFunction(result, parameters, body))
                     result
