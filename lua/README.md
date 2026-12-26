@@ -687,12 +687,23 @@ trigger the fallback. The standard library KLIB uses the common `Elements`
 templates for all supported array types. Collection operations retain their own
 contract checks independently of this flag.
 
-### Signed integer arrays (1C.36, 1C.46)
+### Signed Long values (1C.51–55)
 
-`ByteArray`, `ShortArray` and `IntArray` each use a distinct metatable
+Include the Lua runtime KLIB in `-libraries` when linking Long operations.
+The compiler splits literals into signed high and low Int words before
+emission. Integer operations preserve all 64 bits. Division uses 64
+iterations and honors `-Xinteger-division-check` at the link site.
+Conversion to scalar Float or Double combines the signed high word with
+an unsigned low word in binary64. The reverse conversion truncates toward
+zero, clamps overflow to the signed limits and maps NaN to zero.
+
+### Signed integer arrays (1C.36, 1C.46, 1C.55)
+
+`ByteArray`, `ShortArray`, `IntArray` and `LongArray` each use a distinct metatable
 and the same logical length, range check policy and storage offset as a
 generic array. A numeric loop fills the slots of a size-only constructor
-with zero. An initializer lambda writes the values
+with zero. LongArray shares one immutable zero value across those slots.
+An initializer lambda writes the values
 directly instead. Signed integer varargs, spreads and the corresponding
 array factories use the same storage. Runtime checks compare metatable
 identity. Other primitive array families and alternative storage formats
@@ -1081,7 +1092,9 @@ requirements such as the module loading mechanism.
 52. **1C.54 – Long products and division.** Use 16-bit partial products
     and exact binary division. The existing `-Xinteger-division-check`
     applies to both Long division and remainder at final linking.
-53. **Library and publication coverage.** Round-trip a local Maven publication
+53. **1C.55 – Long conversions and arrays.** Saturate floating conversions
+    and preserve signed words in LongArray storage, copies and KMP calls.
+54. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

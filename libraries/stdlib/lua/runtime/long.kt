@@ -143,3 +143,25 @@ internal fun longDivMod(a: KLong, b: KLong, remainder: Boolean): KLong {
     val negative = if (a.high < 0) b.high >= 0 else b.high < 0
     return if (negative) longNegate(quotient) else quotient
 }
+
+// The high word scales exactly by a power of two. Round only when adding
+// the unsigned low word, as in Kotlin/JS Long.toNumber().
+@PublishedApi
+internal fun longToNumber(value: KLong): Double {
+    val low = if (value.low < 0) value.low + 4294967296.0 else value.low.toDouble()
+    return value.high * 4294967296.0 + low
+}
+
+@PublishedApi
+internal fun longFromNumber(value: Double): KLong {
+    if (value.isNaN()) return KLong(0, 0)
+    if (value >= 9223372036854775808.0) return KLong(-1, 2147483647)
+    if (value <= -9223372036854775808.0) return KLong(0, -2147483648)
+    val magnitude = if (value < 0.0) -value else value
+    val high = (magnitude / 4294967296.0).toInt()
+    val rest = magnitude - high * 4294967296.0
+    // Kotlin toInt saturates. Remove bit 31 before truncating and restore it afterward.
+    val low = if (rest >= 2147483648.0) (rest - 2147483648.0).toInt() + -2147483648 else rest.toInt()
+    val bits = KLong(low, high)
+    return if (value < 0.0) longNegate(bits) else bits
+}

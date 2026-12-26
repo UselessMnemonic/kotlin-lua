@@ -116,6 +116,18 @@ public inline fun IntArray.getOrElse(index: Int, defaultValue: (Int) -> Int): In
  *
  * @sample samples.collections.Arrays.Usage.getOrElse
  */
+public inline fun LongArray.getOrElse(index: Int, defaultValue: (Int) -> Long): Long {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
 public inline fun FloatArray.getOrElse(index: Int, defaultValue: (Int) -> Float): Float {
     contract {
         callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
@@ -168,6 +180,15 @@ public fun ShortArray.getOrNull(index: Int): Short? {
  * @sample samples.collections.Collections.Elements.getOrNull
  */
 public fun IntArray.getOrNull(index: Int): Int? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+public fun LongArray.getOrNull(index: Int): Long? {
     return if (index in indices) get(index) else null
 }
 

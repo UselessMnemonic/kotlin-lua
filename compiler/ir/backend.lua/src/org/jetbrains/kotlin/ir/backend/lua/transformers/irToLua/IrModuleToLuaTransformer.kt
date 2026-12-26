@@ -937,6 +937,18 @@ private class IrModuleToLuaTransformer(
                 val literal = (call.arguments.single() as? IrConst)?.value as? Long
                 if (literal != null) return longConstant(-literal)
             }
+            if (operator == OperatorNameConventions.TO_DOUBLE || operator == OperatorNameConventions.TO_FLOAT) {
+                return longCall(LuaLongIntrinsic.TO_NUMBER, arguments(call.arguments))
+            }
+            if (call.arguments.any { it?.type?.classOrNull in symbols.floatingClasses }) {
+                val values = arguments(call.arguments)
+                if (operator == OperatorNameConventions.TO_LONG) return longCall(LuaLongIntrinsic.FROM_NUMBER, values)
+                val numbers = values.mapIndexed { index, value ->
+                    if (call.arguments[index]?.type?.isLong() == true) longCall(LuaLongIntrinsic.TO_NUMBER, listOf(value)) else value
+                }
+                if (operator == OperatorNameConventions.COMPARE_TO) return LuaCall((localRuntime ?: runtime).compareNumbers, numbers)
+                return intrinsics.floatingOperation(operator, numbers) ?: unsupported("mixed Long operation $operator")
+            }
             // Shift counts remain Int, including negative and oversized counts.
             when (operator) {
                 OperatorNameConventions.SHL -> return longCall(LuaLongIntrinsic.SHL, arguments(call.arguments))
@@ -1058,7 +1070,8 @@ private class IrModuleToLuaTransformer(
                 val array = newArray(size, kind)
                 if (call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION) {
                     val slot = freshName()
-                    val store = LuaIndexAssignment(LuaIndex(array, slot), LuaIntegerLiteral(0))
+                    val zero = if (kind == LuaArrayKind.LONG) temporary(longConstant(0)) else LuaIntegerLiteral(0)
+                    val store = LuaIndexAssignment(LuaIndex(array, slot), zero)
                     add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
                 }
                 return array
