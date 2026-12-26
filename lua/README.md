@@ -1027,7 +1027,10 @@ requirements such as the module loading mechanism.
     zero has no portable result.
 39. **1C.41 – Int bit operations.** Mask shift counts to five bits, use
     Luau `bit32` or portable Lua 5.1 arithmetic, and return signed results.
-40. **Library and publication coverage.** Round-trip a local Maven publication
+40. **1C.42 – constant operands.** Skip zero checks for known nonzero
+    divisors. Multiply directly when one constant has magnitude below
+    2^22. Compare both dialects with Kotlin/JVM at signed boundaries.
+41. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

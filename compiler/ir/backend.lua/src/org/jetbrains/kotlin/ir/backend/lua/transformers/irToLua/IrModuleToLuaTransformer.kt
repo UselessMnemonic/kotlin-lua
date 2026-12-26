@@ -914,7 +914,8 @@ private class IrModuleToLuaTransformer(
                 symbols.intDiv, symbols.intRem -> {
                     val left = receiver(call.arguments[0])
                     val right = receiver(call.arguments[1])
-                    if (integerDivisionCheck) {
+                    val divisor = (call.arguments[1] as? IrConst)?.value as? Int
+                    if (integerDivisionCheck && (divisor == null || divisor == 0)) {
                         failIf(
                             LuaBinaryOperation(LuaBinaryOperator.EQ, right, LuaIntegerLiteral(0)),
                             LuaExceptionClass.ARITHMETIC,
@@ -928,7 +929,13 @@ private class IrModuleToLuaTransformer(
                     val right = receiver(call.arguments[1])
                     return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
                 }
-                symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
+                symbols.builtIns.intTimesSymbol -> {
+                    if (intrinsics.canMultiplyDirectly(call)) {
+                        val operands = arguments(call.arguments)
+                        return intrinsics.directProduct(operands[0], operands[1])
+                    }
+                    return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
+                }
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
                 symbols.arraySize, symbols.intArraySize -> return arrays.length(receiver(call.dispatchReceiver))
