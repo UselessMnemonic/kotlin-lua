@@ -8,7 +8,9 @@ package kotlin.lua.internal
 // As in Kotlin/JS boxedLong.kt, both words are signed Ints. Only the high
 // word carries the sign of the complete value.
 @PublishedApi
-internal class KLong(val low: Int, val high: Int)
+internal class KLong(val low: Int, val high: Int) {
+    override fun toString(): String = longToString(this)
+}
 
 @PublishedApi
 internal fun longFromBits(low: Int, high: Int): KLong = KLong(low, high)
@@ -269,7 +271,9 @@ internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity
 
 // Only erased uses need a distinct Kotlin classifier. Arithmetic and
 // typed parameters keep the same two words as Long.
-internal class KULong(val bits: KLong)
+internal class KULong(val bits: KLong) {
+    override fun toString(): String = ulongToString(bits)
+}
 
 @PublishedApi
 internal fun boxULong(value: KLong?): KULong? = if (value == null) null else KULong(value)

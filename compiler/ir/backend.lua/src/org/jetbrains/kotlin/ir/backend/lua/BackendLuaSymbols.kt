@@ -129,6 +129,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val erasedEquals by lazy {
         setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
+    internal val nullableToString by lazy {
+        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true
+        }
+    }
     internal val anyHashCode by lazy { builtIns.anyClass.getSimpleFunction("hashCode") }
     internal val nullableHashCode by lazy {
         finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.HASH_CODE)).singleOrNull {

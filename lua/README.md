@@ -588,6 +588,15 @@ Overridden `hashCode` methods remain virtual through `Any`, nullable and
 generic receivers (1C.69). A qualified `Any.hashCode` uses the existing
 weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
 
+### Object strings (1C.70)
+
+An override of `toString()` supplies the native `__tostring` function by
+reference while Kotlin strings use native storage. Kotlin interpolation
+converts each operand before evaluating the next. Nullable Kotlin values
+spell null as `"null"`. Numeric boxes use their own exact formatters.
+A qualified call to `Any.toString()` bypasses the override and uses an
+identity label. This spelling is internal to the current implementation.
+
 ### Inheritance and virtual dispatch (1C.12)
 
 Classes can extend an open or abstract class and implement Kotlin interfaces
@@ -727,8 +736,7 @@ For decimal text, `Long.toString()`, typed Long interpolation and direct
 `println` use integer arithmetic throughout. The no-radix overloads of
 `String.toLong()` and `String.toLongOrNull()` accept an optional ASCII sign
 and one or more ASCII decimal digits. Invalid or overflowing input throws
-`NumberFormatException` or returns null, respectively. Other radices and
-formatting through erased `Any` remain open.
+`NumberFormatException` or returns null, respectively. Other signed radices remain open.
 
 ### Unsigned Long values (1C.60)
 

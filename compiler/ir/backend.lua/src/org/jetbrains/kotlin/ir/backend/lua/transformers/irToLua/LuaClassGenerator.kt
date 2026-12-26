@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
+import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
@@ -51,6 +52,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     private val reserved = protocolKeys.toMutableSet().apply { add("equals") }
+    private val stringMethod = Method(freshKey("toString"))
     val hashMethod = Method(freshKey("hashCode"))
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
@@ -242,6 +244,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             val anyMethod = when {
                 target.isEquals() -> equalsMethod
                 target.isHashCode() -> hashMethod
+                target.isToString() -> stringMethod
                 else -> null
             }
             if (anyMethod != null) overriddenMethods += anyMethod
@@ -261,6 +264,10 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             // A final field can acquire an interface obligation in a subclass. Emit its original
             // IR accessor once as a bridge, retaining direct access for concrete receivers.
             val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
+            if (target.isToString()) {
+                // Kotlin strings currently use native strings, so the bridge can share the body.
+                inherited += LuaIndexAssignment(mt.member("__tostring"), body)
+            }
             for (slot in slots) {
                 val destination = LuaIndex(mt, slot.key)
                 if (destination != body) inherited += LuaIndexAssignment(destination, body)

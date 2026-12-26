@@ -620,6 +620,7 @@ class LuaCompilerInvocationTest {
                 assert(rawequal(a.__eq, u.__eq))
                 assert(not rawequal(u, v) and u == v and v == u)
                 assert(u:equals(v) and u ~= small and u ~= max)
+                assert(tostring(a) == "9007199254740993" and tostring(max) == "18446744073709551615")
                 assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
                 assert(not a:equals(u) and not u:equals(a))
                 local native = values[12]
