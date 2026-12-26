@@ -88,6 +88,10 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.toMap()
     }
 
+    internal val longProgressions by lazy {
+        listOf("LongRange", "LongProgression").mapNotNull { finder.findClass(ClassId.topLevel(FqName("kotlin.ranges.$it"))) }
+    }
+
     internal val longConstants by lazy {
         val companion = requireNotNull(builtIns.longClass.owner.companionObject()).symbol
         mapOf(

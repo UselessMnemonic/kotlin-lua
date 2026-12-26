@@ -32,4 +32,9 @@ enum class LuaLongIntrinsic(val functionName: String) {
     ERASED_EQUALS("erasedEquals"),
     HASH_CODE("longHashCode"),
     ERASED_HASH_CODE("erasedHashCode"),
+    RANGE("longRange"),
+    STEP("longStep"),
+    REVERSED("longReversed"),
+    START("longStart"),
+    NEXT("longNext"),
 }
