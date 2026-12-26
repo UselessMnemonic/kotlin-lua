@@ -586,6 +586,38 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun nativeLongEquality(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                class Token
+                fun samples(): Array<Any> = arrayOf<Any>(
+                    9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token()
+                )
+                fun main() {}
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
+                "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            val samples = Regex("""local function (f\d+)\(\)""").find(script.readText())!!.groupValues[1]
+            script.appendText("""
+                local values = $samples()
+                local a, b, low, high, x, y = values[1], values[2], values[3], values[4], values[5], values[6]
+                assert(rawequal(a.__eq, x.__eq))
+                assert(not rawequal(a, b) and a == b and b == a)
+                assert(a:equals(b) and a ~= low and a ~= high)
+                assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
     fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
