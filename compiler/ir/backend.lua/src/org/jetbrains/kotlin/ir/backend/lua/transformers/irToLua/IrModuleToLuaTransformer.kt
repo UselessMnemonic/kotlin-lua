@@ -546,7 +546,10 @@ private class IrModuleToLuaTransformer(
                         val result = if (value is IrConst && value.value == null) LuaNilLiteral else expression(value)
                         add(LuaIndexAssignment(target, result))
                     }
-                    else -> temporary(dynamicOperation(statement))
+                    else -> {
+                        if (statement.operator.isAssignmentOperator) dynamicUpdate(statement)
+                        else temporary(dynamicOperation(statement))
+                    }
                 }
                 is IrCall -> {
                     if (statement.isFunctionInvoke()) {
@@ -1412,11 +1415,10 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.temporary(value: LuaExpression): LuaName =
             freshName().also { add(LuaLocalVariable(it, value)) }
 
-        // Keep the destination as an index, without reading it. The right-hand side
-        // can emit statements that change either the receiver or the computed key.
         // As in K/JS, FIR-to-IR selects dynamic operations from the left operand.
         // Use ordinary arguments so each operand supplies exactly one value.
         private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
+            if (value.operator.isAssignmentOperator) return dynamicUpdate(value)
             when (value.operator) {
                 IrDynamicOperator.EXCL -> return LuaUnaryOperation(LuaUnaryOperator.NOT, expression(value.receiver))
                 IrDynamicOperator.ANDAND -> return shortCircuit(LuaBinaryOperator.AND, value.receiver, value.arguments.single())
@@ -1444,6 +1446,37 @@ private class IrModuleToLuaTransformer(
             return LuaBinaryOperation(operator, operands[0], operands[1])
         }
 
+        private fun MutableList<LuaStatement>.dynamicUpdate(value: IrDynamicOperatorExpression): LuaName {
+            val operator = when (value.operator) {
+                IrDynamicOperator.PLUSEQ, IrDynamicOperator.PREFIX_INCREMENT, IrDynamicOperator.POSTFIX_INCREMENT -> LuaBinaryOperator.ADD
+                IrDynamicOperator.MINUSEQ, IrDynamicOperator.PREFIX_DECREMENT, IrDynamicOperator.POSTFIX_DECREMENT -> LuaBinaryOperator.SUB
+                IrDynamicOperator.MULEQ -> LuaBinaryOperator.MUL
+                IrDynamicOperator.DIVEQ -> LuaBinaryOperator.DIV
+                IrDynamicOperator.MODEQ -> LuaBinaryOperator.MOD
+                else -> unsupported("dynamic update ${value.operator}")
+            }
+            val target = when (val access = value.receiver) {
+                is IrGetValue -> valueName(access.symbol)
+                else -> dynamicIndex(access, forWrite = true)
+            }
+            // Read before the RHS. Both __index and __newindex can run user code,
+            // so neither prefix nor postfix can recover its result by reading again.
+            val old = temporary(target)
+            val right = if (value.arguments.isEmpty()) LuaIntegerLiteral(1) else ordinaryArgument(value.arguments.single())
+            val updated = temporary(LuaBinaryOperation(operator, old, right))
+            when (target) {
+                is LuaName -> add(LuaAssignment(target, updated))
+                is LuaIndex -> add(LuaIndexAssignment(target, updated))
+                else -> unsupported("dynamic assignment target")
+            }
+            return when (value.operator) {
+                IrDynamicOperator.POSTFIX_INCREMENT, IrDynamicOperator.POSTFIX_DECREMENT -> old
+                else -> updated
+            }
+        }
+
+        // Keep the destination as an index, without reading it. The right-hand side
+        // can emit statements that change either the receiver or the computed key.
         private fun MutableList<LuaStatement>.dynamicIndex(access: IrExpression, forWrite: Boolean = false): LuaIndex {
             return when (access) {
                 is IrDynamicMemberExpression -> {

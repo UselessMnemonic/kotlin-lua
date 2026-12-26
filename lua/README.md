@@ -458,7 +458,7 @@ progression. Positive constants need no validation or runtime dependency.
 Stored Int progressions and arbitrary iterables still require
 separate lowering.
 
-### Dynamic writes (1C.10)
+### Dynamic writes (1C.10, 1C.67)
 
 Simple assignments such as `obj.name = value`, `obj.child.end = false`
 and `obj[key] = value` use the same native keys as reads (KL-031).
@@ -469,8 +469,10 @@ value (KL-016). A literal `null` writes `nil`, deleting an ordinary table entry.
 
 The CLI and KMP tests supply tables from a Lua harness in the same chunk
 as the generated functions. This exercises native mutation without defining
-a Kotlin table constructor or export convention. Compound dynamic assignments
-remain separate work.
+a Kotlin table constructor or export convention. Compound updates on dynamic locals, members
+and indexed slots save the target and read its value before evaluating the
+right operand. Prefix and postfix updates return the new or old value
+respectively, without rereading the slot after `__newindex`.
 
 ### Protected calls and error identity (KL-038)
 
@@ -1185,7 +1187,10 @@ requirements such as the module loading mechanism.
     and specialize arrays for all four unsigned widths.
 60. **1C.62 – Unsigned progressions and parsing.** Share exact loop state
     with Long and parse unsigned integers in bases 2 through 36.
-61. **Library and publication coverage.** Round-trip a local Maven publication
+61. **1C.63–67 – Dynamic operators.** Compare by receiver semantics,
+    emit native arithmetic, short-circuit with Lua truthiness, adapt
+    implicit inputs and preserve evaluation order in compound updates.
+62. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
