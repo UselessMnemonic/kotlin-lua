@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaFunctionRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
@@ -21,6 +22,8 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
+import org.jetbrains.kotlin.ir.util.isFunction
+import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
@@ -28,6 +31,7 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.SpecialNames
+import org.jetbrains.kotlin.util.OperatorNameConventions
 
 class LuaCodegenException(message: String) : Exception(message)
 
@@ -52,6 +56,7 @@ private class IrModuleToLuaTransformer(
     private val intrinsics = LuaIntrinsics(symbols, classes.symbols)
     private val runtime = LuaRuntime()
     private val arrays = LuaArrayRuntime()
+    private val callables = LuaFunctionRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -81,11 +86,11 @@ private class IrModuleToLuaTransformer(
         for (function in functions) if (function.symbol != appendResults) emit(function)
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        val arrayDeclarations = arrays.declarations()
-        val locals = functions.size + classes.localCount + runtime.declarations.size +
-                arrayDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
+        val runtimeDeclarations = arrays.declarations() + callables.declarations() + runtime.declarations
+        val locals = emitted.size + classes.localCount +
+                runtimeDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
         if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
-        return LuaBlock(arrayDeclarations + runtime.declarations + statements)
+        return LuaBlock(runtimeDeclarations + statements)
     }
 
     // Local functions must be declared before any caller that captures them.
@@ -121,6 +126,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
+        if (isFunction() || isFunctionMarker()) return true
         if (classOrNull == symbols.builtIns.arrayClass || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
@@ -139,6 +145,8 @@ private class IrModuleToLuaTransformer(
         private fun freshName(): LuaName = LuaName("v${nextId++}")
 
         fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
+
+        private fun valueName(symbol: IrValueSymbol): LuaName = locals[symbol] ?: unsupported("unbound local")
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
@@ -369,7 +377,7 @@ private class IrModuleToLuaTransformer(
                     val receiver = receiver(statement.receiver)
                     add(LuaIndexAssignment(LuaIndex(receiver, classes.field(statement.symbol)), expression(statement.value)))
                 }
-                is IrSetValue -> add(LuaAssignment(locals.getValue(statement.symbol), expression(statement.value)))
+                is IrSetValue -> add(LuaAssignment(valueName(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
                     if (statement.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) statement(statement.argument)
                     else typeOperator(statement)
@@ -402,6 +410,10 @@ private class IrModuleToLuaTransformer(
                     else -> unsupported("dynamic statement ${statement.operator}")
                 }
                 is IrCall -> {
+                    if (statement.isFunctionInvoke()) {
+                        add(LuaCallStatement(invokeFunction(statement)))
+                        return
+                    }
                     when (statement.symbol) {
                         symbols.arraySet, symbols.arrayGet -> {
                             arrayAccess(statement)
@@ -533,12 +545,19 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
+                is IrFunctionExpression -> {
+                    // As in K/JS visitFunctionExpression, reuse the normal function body translator.
+                    val [parameters, body] = translateFunction(value.function)
+                    val result = temporary(LuaEmptyTable)
+                    addAll(callables.initialize(result, parameters, body))
+                    result
+                }
                 is IrVararg -> packVararg(value.elements)
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
-                is IrGetValue -> locals[value.symbol] ?: unsupported("unbound local")
+                is IrGetValue -> valueName(value.symbol)
                 is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
                 is IrThrow -> throwCall(value)
@@ -640,7 +659,11 @@ private class IrModuleToLuaTransformer(
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
-            val check = classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+            val check = when {
+                call.typeOperand.isFunctionMarker() -> callables.instanceCheck(value, null)
+                call.typeOperand.isFunction() -> callables.instanceCheck(value, (call.typeOperand as IrSimpleType).arguments.size - 1)
+                else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+            }
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
             } else check
@@ -663,7 +686,16 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        private fun IrCall.isFunctionInvoke(): Boolean =
+            symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunction() == true
+
+        private fun MutableList<LuaStatement>.invokeFunction(call: IrCall): LuaCall {
+            val callee = receiver(call.dispatchReceiver)
+            return LuaCall(callee, arguments(call.arguments.drop(1)))
+        }
+
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.isFunctionInvoke()) return invokeFunction(call)
             when (call.symbol) {
                 symbols.builtIns.arrayOf -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return arrayOfNullsCall(call)

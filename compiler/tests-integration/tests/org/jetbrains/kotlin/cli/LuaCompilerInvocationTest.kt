@@ -512,6 +512,40 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun inspect(value: Any?) = value is Function<*> && value is Function1<*, *>
+                fun create(): (dynamic) -> dynamic = { producer -> producer() }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val create = Regex("""local function (f\d+)\(\)""").find(code)!!.groupValues[1]
+            script.appendText("""
+                local f = $create()
+                local function produce() return false, nil, 3, nil end
+                assert($inspect(f))
+                assert(not $inspect(produce))
+                assert(not $inspect(setmetatable({}, {__call = produce, __index = function() error("lookup") end})))
+                assert(select("#", f(produce)) == 4)
+                local a, b, c = f(produce)
+                assert(a == false and b == nil and c == 3)
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
     fun arrayStorageBoundary(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
