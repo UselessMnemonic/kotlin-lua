@@ -20,6 +20,9 @@ object LuaConfigurationKeys {
     @JvmField
     val LUA_TARGET = CompilerConfigurationKey.create<LuaTarget>("LUA_TARGET")
 
+    @JvmField
+    val LUA_ENABLE_ARRAY_RANGE_CHECKS = CompilerConfigurationKey.create<Boolean>("LUA_ENABLE_ARRAY_RANGE_CHECKS")
+
     // Lua script output path
     @JvmField
     val OUTPUT_FILE = CompilerConfigurationKey.create<String>("OUTPUT_FILE")
@@ -32,6 +35,10 @@ object LuaConfigurationKeys {
 var CompilerConfiguration.luaTarget: LuaTarget?
     get() = get(LuaConfigurationKeys.LUA_TARGET)
     set(value) { put(LuaConfigurationKeys.LUA_TARGET, requireNotNull(value) { "nullable values are not allowed" }) }
+
+var CompilerConfiguration.luaEnableArrayRangeChecks: Boolean
+    get() = getBoolean(LuaConfigurationKeys.LUA_ENABLE_ARRAY_RANGE_CHECKS)
+    set(value) { put(LuaConfigurationKeys.LUA_ENABLE_ARRAY_RANGE_CHECKS, value) }
 
 var CompilerConfiguration.outputFile: String?
     get() = get(LuaConfigurationKeys.OUTPUT_FILE)
