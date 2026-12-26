@@ -56,22 +56,31 @@ class LuaCompilerInvocationTest {
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
-            LuaTarget.entries.map { target ->
-                DynamicTest.dynamicTest("$name [${target.description}]") {
-                    val script = directory.resolve("$name.$target.lua")
-                    val libraries = when (name.substringBefore('/')) {
-                        "stdlib" -> listOf(metadata, runtime, stdlib)
-                        in runtimeSuites -> listOf(metadata, runtime)
-                        else -> listOf(metadata)
+            val modes = when (name.substringBefore('/')) {
+                "arrays" -> listOf(true)
+                "stdlib" -> listOf(false, true)
+                else -> listOf(false)
+            }
+            LuaTarget.entries.flatMap { target ->
+                modes.map { checked ->
+                    val mode = if (checked) "-checked" else ""
+                    DynamicTest.dynamicTest("$name [${target.description}$mode]") {
+                        val script = directory.resolve("$name.$target$mode.lua")
+                        val libraries = when (name.substringBefore('/')) {
+                            "stdlib" -> listOf(metadata, runtime, stdlib)
+                            in runtimeSuites -> listOf(metadata, runtime)
+                            else -> listOf(metadata)
+                        }
+                        script.parentFile.mkdirs()
+                        checkInvocation(
+                            ExitCode.OK, "",
+                            "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
+                            *if (checked) arrayOf("-Xlua-enable-array-range-checks") else emptyArray(),
+                            "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
+                        )
+                        assertTrue(script.isFile)
+                        checkScript(target, script, listOf(expected))
                     }
-                    script.parentFile.mkdirs()
-                    checkInvocation(
-                        ExitCode.OK, "",
-                        "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
-                        "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
-                    )
-                    assertTrue(script.isFile)
-                    checkScript(target, script, listOf(expected))
                 }
             }
         }
@@ -610,6 +619,36 @@ class LuaCompilerInvocationTest {
                 print("OK")
             """.trimIndent())
             checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
+    fun arrayRangeChecks(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt")
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val runtime = compileRuntime(directory)
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            fun compile(body: String, checked: Boolean, libraries: String = metadata.path) {
+                source.writeText("""
+                    fun copy(a: IntArray, b: IntArray, index: Int) {
+                        $body
+                    }
+                    fun main() {}
+                """.trimIndent())
+                checkInvocation(
+                    ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
+                    *if (checked) arrayOf("-Xlua-enable-array-range-checks") else emptyArray(),
+                    "-Xverify-ir=error", "-output", script.path, source.path,
+                )
+            }
+
+            // No runtime KLIB means any emitted bounds failure path would fail to link.
+            compile("a[index] = b[index]", checked = false)
+            compile("for (i in a.indices.reversed() step 2) a[i] = a[i] + 1", checked = true)
+            compile("for ((i, n) in a.withIndex()) a[i] = n", checked = true)
+            compile("for (i in a.indices) b[i] = a[i]", true, metadata.path + File.pathSeparator + runtime.path)
+            assertEquals(1, script.readLines().count { " >= " in it && " < 0" in it })
         }
     }
 
