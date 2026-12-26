@@ -33,14 +33,14 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
         override fun visitConstructorCall(expression: IrConstructorCall): IrExpression {
             expression.transformChildrenVoid()
             val builtIns = backend.irBuiltIns
-            if (!backend.symbols.isSupportedArray(expression.type.classOrNull) || expression.arguments.size != 2) return expression
+            val arrayClass = expression.type.classOrNull ?: return expression
+            if (!backend.symbols.isSupportedArray(arrayClass) || expression.arguments.size != 2) return expression
             val builder = backend.createIrBuilder(currentScope!!.scope.scopeOwnerSymbol)
             return builder.irBlock(expression) {
                 val size = irTemporary(requireNotNull(expression.arguments[0]))
                 val initializer = requireNotNull(expression.arguments[1]).asInlinable(this)
-                val intArray = expression.type.classOrNull == builtIns.intArray
-                val allocation = if (intArray) {
-                    val ctor = builtIns.intArray.constructors.single { it.owner.parameters.size == 1 }
+                val allocation = if (arrayClass != builtIns.arrayClass) {
+                    val ctor = arrayClass.constructors.single { it.owner.parameters.size == 1 }
                     irCallConstructor(ctor, emptyList()).apply { origin = LuaStatementOrigin.ARRAY_INITIALIZATION }
                 } else {
                     irCall(builtIns.arrayOfNulls, expression.type).apply { copyTypeArgumentsFrom(expression) }
@@ -56,7 +56,7 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
                         }
                         body = irBlock {
                             val current = irTemporary(irGet(index))
-                            +irCall(if (intArray) backend.symbols.intArraySet else backend.symbols.arraySet).apply {
+                            +irCall(backend.symbols.arraySets.getValue(arrayClass)).apply {
                                 arguments[0] = irGet(array)
                                 arguments[1] = irGet(current)
                                 arguments[2] = initializer.inline(parent, listOf(current))

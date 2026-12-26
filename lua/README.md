@@ -672,7 +672,7 @@ writes use key `i + 1`. Dynamic indexing keeps native keys.
 
 ### Array range checks (1C.38)
 
-Following the opt-in policy of KL-048, `Array` and `IntArray` subscripts are
+Following the opt-in policy of KL-048, all supported array subscripts are
 unchecked by default. Do not rely on the result of an invalid unchecked
 access. Enable `-Xlua-enable-array-range-checks` when generating the final
 script, or add it to the compilation’s `compilerOptions.freeCompilerArgs`.
@@ -684,17 +684,19 @@ evaluates the receiver, index and value before checking.
 Explicit `index in array.indices`, `getOrNull` and `getOrElse` use the
 logical length in either mode. A null element at a valid index does not
 trigger the fallback. The standard library KLIB uses the common `Elements`
-templates for both array types. Collection operations retain their own
+templates for all supported array types. Collection operations retain their own
 contract checks independently of this flag.
 
-### IntArray (1C.36)
+### Signed integer arrays (1C.36, 1C.46)
 
-IntArray uses a distinct metatable and the same logical length, range
-check policy and storage offset as a generic array. Use a numeric loop to zero
-the slots of a size-only constructor. An initializer lambda writes them
-directly instead. Int varargs, spreads and `intArrayOf` use the same
-storage. Runtime checks compare metatable identity. Other primitive array
-families and alternative storage formats remain open.
+`ByteArray`, `ShortArray` and `IntArray` each use a distinct metatable
+and the same logical length, range check policy and storage offset as a
+generic array. A numeric loop fills the slots of a size-only constructor
+with zero. An initializer lambda writes the values
+directly instead. Signed integer varargs, spreads and the corresponding
+array factories use the same storage. Runtime checks compare metatable
+identity. Other primitive array families and alternative storage formats
+remain open.
 
 ### Array traversal (1C.17)
 
@@ -718,7 +720,8 @@ retaining numeric loop headers for emission.
 A Kotlin vararg backed by a generic array occupies one parameter. As in
 K/JS VarargLowering, omitted varargs get an empty array. Each spread of an
 existing array copies its full logical domain at the point of evaluation.
-This includes holes and preserves isolation from later writes. Int varargs use IntArray.
+This includes holes and preserves isolation from later writes. Signed integer
+varargs use the corresponding primitive array.
 
 KL-016 distinguishes an ordinary dynamic argument (one value), a spread
 of an open dynamic result (every result) and a spread of a stored dynamic
@@ -1036,7 +1039,9 @@ requirements such as the module loading mechanism.
     conversions. Narrow to the signed low 8 or 16 bits only where required.
 43. **1C.45 – mixed signed arithmetic.** Promote arithmetic to Int, preserve
     the result width of increments and decrements, and compare without overflow.
-44. **Library and publication coverage.** Round-trip a local Maven publication
+44. **1C.46 – ByteArray and ShortArray.** Verify runtime identity, indexing,
+    iteration, spread copies and explicit lookup contracts on both dialects.
+45. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
@@ -392,9 +393,7 @@ private class IrModuleToLuaTransformer(
             if (operation == IntProgressionOperation.OPEN_END) {
                 val first = (range.arguments[0] as? IrConst)?.value as? Int
                 val end = range.arguments[1] as? IrCall
-                if (first != null && first >= 0 && end != null &&
-                    (end.symbol == symbols.arraySize || end.symbol == symbols.intArraySize)
-                ) {
+                if (first != null && first >= 0 && end != null && end.symbol in symbols.arraySizes) {
                     val array = receiver(end.dispatchReceiver)
                     val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
                     return LuaIntProgression(LuaIntegerLiteral(first.toLong()), last, descending = false, indexedArray = array)
@@ -511,11 +510,11 @@ private class IrModuleToLuaTransformer(
                         }
                     }
                     when (statement.symbol) {
-                        symbols.arraySet, symbols.arrayGet, symbols.intArraySet, symbols.intArrayGet -> {
+                        in symbols.arraySets.values, in symbols.arrayGets -> {
                             arrayAccess(statement)
                             return
                         }
-                        symbols.builtIns.arrayOf, symbols.builtIns.arrayOfNulls, symbols.arraySize, symbols.intArrayOf, symbols.intArraySize -> {
+                        in symbols.arrayFactories, symbols.builtIns.arrayOfNulls, in symbols.arraySizes -> {
                             call(statement)
                             return
                         }
@@ -724,7 +723,7 @@ private class IrModuleToLuaTransformer(
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
-                is IrVararg -> packVararg(value.elements, value.type.classOrNull == symbols.builtIns.intArray)
+                is IrVararg -> packVararg(value.elements, value.type.arrayKind())
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
                 is IrGetObjectValue -> classes.objectValue(value.symbol)
@@ -752,6 +751,8 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        private fun IrType.arrayKind(): LuaArrayKind = symbols.arrayKinds[classOrNull] ?: unsupported("array type $this")
+
         private fun MutableList<LuaStatement>.arrayOfElements(call: IrCall): LuaName {
             val argument = call.arguments.single()
             val elements = when (argument) {
@@ -759,10 +760,10 @@ private class IrModuleToLuaTransformer(
                 is IrVararg -> argument.elements
                 else -> unsupported("arrayOf argument")
             }
-            return packVararg(elements, call.symbol == symbols.intArrayOf)
+            return packVararg(elements, call.type.arrayKind())
         }
 
-        private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, intArray: Boolean): LuaName {
+        private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, kind: LuaArrayKind): LuaName {
             if (elements.any { it is IrSpreadElement }) {
                 val buffer = LuaArgumentBuffer(::freshName)
                 buffer.declare(this)
@@ -773,7 +774,7 @@ private class IrModuleToLuaTransformer(
                         else -> unsupported("vararg element")
                     }
                 }
-                addAll(arrays.initialize(buffer.values, buffer.size, intArray))
+                addAll(arrays.initialize(buffer.values, buffer.size, kind))
                 return buffer.values
             }
             val array = temporary(LuaEmptyTable)
@@ -784,14 +785,14 @@ private class IrModuleToLuaTransformer(
                     add(LuaIndexAssignment(slot, expression(element)))
                 }
             }
-            addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong()), intArray))
+            addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong()), kind))
             return array
         }
 
-        private fun MutableList<LuaStatement>.newArray(size: LuaName, intArray: Boolean = false): LuaName {
+        private fun MutableList<LuaStatement>.newArray(size: LuaName, kind: LuaArrayKind = LuaArrayKind.GENERIC): LuaName {
             failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
             val array = temporary(LuaEmptyTable)
-            addAll(arrays.initialize(array, size, intArray))
+            addAll(arrays.initialize(array, size, kind))
             return array
         }
 
@@ -826,7 +827,7 @@ private class IrModuleToLuaTransformer(
             // A set call evaluates its value before checking the index, even on failure.
             val array = receiver(call.dispatchReceiver)
             val index = receiver(call.arguments[1])
-            val value = if (call.symbol == symbols.arraySet || call.symbol == symbols.intArraySet) receiver(call.arguments[2]) else null
+            val value = if (call.symbol in symbols.arraySets.values) receiver(call.arguments[2]) else null
             if (enableArrayRangeChecks) {
                 val access = ArrayIndex(array, index)
                 if (access !in validIndices) {
@@ -871,7 +872,7 @@ private class IrModuleToLuaTransformer(
             // remain erased, and KL-014 function predicates ignore arity.
             val type = call.typeOperand.makeNotNull()
             val check = when {
-                symbols.isSupportedArray(target) -> arrays.matches(value, target == symbols.builtIns.intArray)
+                symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
@@ -941,10 +942,10 @@ private class IrModuleToLuaTransformer(
                     val right = receiver(call.arguments[1])
                     return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
                 }
-                symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
+                in symbols.arrayFactories -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
-                symbols.arraySize, symbols.intArraySize -> return arrays.length(receiver(call.dispatchReceiver))
-                symbols.arrayGet, symbols.intArrayGet -> return arrayAccess(call)
+                in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
+                in symbols.arrayGets -> return arrayAccess(call)
                 symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
@@ -972,9 +973,10 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
-            if (constructor.constructedClass.symbol == symbols.builtIns.intArray) {
+            val kind = symbols.arrayKinds[constructor.constructedClass.symbol]
+            if (kind != null && kind != LuaArrayKind.GENERIC) {
                 val size = receiver(call.arguments.single())
-                val array = newArray(size, intArray = true)
+                val array = newArray(size, kind)
                 if (call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION) {
                     val slot = freshName()
                     val store = LuaIndexAssignment(LuaIndex(array, slot), LuaIntegerLiteral(0))
@@ -1123,7 +1125,7 @@ private class IrModuleToLuaTransformer(
                     val parameter = parameters.getOrNull(index) ?: unsupported("omitted argument")
                     val source = parameter.defaultSource()
                     resolved += when {
-                        source == null && parameter.varargElementType != null -> packVararg(emptyList(), parameter.type.classOrNull == symbols.builtIns.intArray)
+                        source == null && parameter.varargElementType != null -> packVararg(emptyList(), parameter.type.arrayKind())
                         source == null -> unsupported("omitted argument")
                         source.defaultValue?.expression?.isNullConst() == true -> LuaNilLiteral
                         else -> temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
