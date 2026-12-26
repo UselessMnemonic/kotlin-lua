@@ -53,8 +53,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     val hashMethod = Method("hashCode")
-    private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode")) }
-    private val stringMethod = Method(freshKey("toString"))
+    private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode", "toString")) }
+    private val stringMethod = Method("toString")
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
@@ -236,6 +236,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
 
         declarations += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), LuaBuiltIns.rawequal)
         declarations += LuaIndexAssignment(LuaIndex(mt, hashMethod.key), runtime.identityHashCode)
+        declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), runtime.objectToString)
+        declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
 
         fun method(function: IrSimpleFunction, hint: String) {

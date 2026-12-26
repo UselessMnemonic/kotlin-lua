@@ -573,8 +573,8 @@ declaration order before the delegating constructor bodies resume. Method calls 
 Final stored properties with default accessors and no overrides use fields.
 The linker can regenerate internal names from IR. Kotlin visibility does
 not imply Lua export. A source name, even a Lua protocol name, is only a
-hint when allocating internal keys. The `Any` protocol reserves `equals` and
-`hashCode` even for unexported classes (KL-019). Other stable native names
+hint when allocating internal keys. The `Any` protocol reserves `equals`,
+`hashCode` and `toString` even for unexported classes (KL-019). Other stable native names
 require explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 

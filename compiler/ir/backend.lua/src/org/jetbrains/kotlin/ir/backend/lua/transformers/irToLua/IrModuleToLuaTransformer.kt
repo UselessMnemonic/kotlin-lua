@@ -1318,8 +1318,7 @@ private class IrModuleToLuaTransformer(
             ) {
                 val argument = requireNotNull(call.arguments.single())
                 if (call.superQualifierSymbol != null) {
-                    val identity = LuaCall(runtime.identityHashCode, listOf(expression(argument)))
-                    return LuaBinaryOperation(LuaBinaryOperator.CONCAT, LuaStringLiteral("Object@".encodeToByteArray()), identity)
+                    return LuaCall(runtime.objectToString, listOf(expression(argument)))
                 }
                 return stringValue(ordinaryArgument(argument), argument.type)
             }
