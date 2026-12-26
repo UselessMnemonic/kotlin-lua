@@ -362,11 +362,13 @@ resolves the callable once before evaluating arguments. Neither call form
 passes an implicit receiver. For example, with `val s: dynamic = "abcd"`,
 `s.sub(s, 2, 3)` returns `"bc"`.
 
-### Dynamic operators (1C.63)
+### Dynamic operators (1C.63–64)
 
 A dynamic left operand selects Lua equality and ordering, including native
 metamethods. Identity uses `rawequal`. Typed left operands keep Kotlin
 equality even with a dynamic right operand. Each operand supplies one value.
+Dynamic arithmetic emits Lua `+`, `-`, `*`, `/`, `%` and unary minus. Division
+and modulo retain native semantics. Discarded results still run metamethods.
 
 ### Dynamic results (1C.5)
 
@@ -388,7 +390,7 @@ A single trailing spread of a call can use Lua's native final argument
 expansion. For mixed spreads, `LuaArgumentBuffer` appends each group in
 written order and uses `select("#", ...)` and an explicit `unpack` bound
 to preserve zero results and trailing nils. The buffer is private to that
-call. Dynamic arithmetic remains outside this subset.
+call.
 
 ### Dynamic iteration (1C.8)
 
