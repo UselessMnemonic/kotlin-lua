@@ -74,9 +74,9 @@ private class IrModuleToLuaTransformer(
     private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
-    private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
-    private val intrinsics = LuaIntrinsics(symbols, target)
     private val runtime = LuaRuntime()
+    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, runtime)
+    private val intrinsics = LuaIntrinsics(symbols, target)
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val defaultProviders = mutableMapOf<IrValueParameter, LuaName>()
@@ -1323,20 +1323,16 @@ private class IrModuleToLuaTransformer(
             ) {
                 val argument = requireNotNull(call.arguments.single())
                 if (call.superQualifierSymbol != null) {
-                    val identity = LuaCall(runtime.identityHashCode, listOf(expression(argument)))
-                    return LuaBinaryOperation(LuaBinaryOperator.CONCAT, LuaStringLiteral("Object@".encodeToByteArray()), identity)
+                    return LuaCall(runtime.objectToString, listOf(expression(argument)))
                 }
                 return stringValue(ordinaryArgument(argument), argument.type)
             }
             if (call.symbol.owner.isHashCode() && call.dispatchReceiver?.type?.classOrNull in classes.symbols &&
                 call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.anyClass.owner
             ) {
-                // An inherited Any method can still be overridden on the actual receiver.
                 val value = receiver(call.dispatchReceiver)
-                val method = if (call.superQualifierSymbol == null && classes.hasOverrides(classes.hashMethod)) {
-                    temporary(classes.lookup(value, classes.hashMethod, runtime.identityHashCode))
-                } else runtime.identityHashCode
-                return LuaCall(method, listOf(value))
+                if (call.superQualifierSymbol != null) return LuaCall(runtime.identityHashCode, listOf(value))
+                return LuaCall(value, emptyList(), classes.hashMethod.name)
             }
             if (call.symbol in symbols.scalarHashCodes || call.symbol == symbols.nullableHashCode) {
                 return erasedHashCode(receiver(call.arguments.single()))
@@ -1436,11 +1432,8 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun erasedHashCode(value: LuaName): LuaCall {
-            val fallback = if (classes.hasOverrides(classes.hashMethod)) {
-                classes.lookup(value, classes.hashMethod, runtime.identityHashCode)
-            } else runtime.identityHashCode
             val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
-            return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, fallback))
+            return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, runtime.tableHashCode))
         }
 
         // Generated array members are shallow. Iterate over the logical length even when the last element is null.
