@@ -22,4 +22,7 @@ enum class LuaLongIntrinsic(val functionName: String) {
     SHL("longShl"),
     SHR("longShr"),
     USHR("longUshr"),
+    MULTIPLY("longMultiply"),
+    IS_ZERO("longIsZero"),
+    DIV_MOD("longDivMod"),
 }
