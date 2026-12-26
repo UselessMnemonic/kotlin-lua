@@ -639,6 +639,22 @@ private class IrModuleToLuaTransformer(
             if (chain != null) addAll(chain.statements)
         }
 
+        private fun MutableList<LuaStatement>.shortCircuit(
+            operator: LuaBinaryOperator, first: IrExpression, second: IrExpression,
+        ): LuaExpression {
+            val left = expression(first)
+            // Keep any temporaries needed by the right operand inside the branch.
+            val statements = mutableListOf<LuaStatement>()
+            val right = statements.expression(second)
+            if (statements.isEmpty()) return LuaBinaryOperation(operator, left, right)
+
+            val result = temporary(left)
+            statements.add(LuaAssignment(result, right))
+            val condition = if (operator == LuaBinaryOperator.AND) result else LuaUnaryOperation(LuaUnaryOperator.NOT, result)
+            add(LuaIf(condition, LuaBlock(statements)))
+            return result
+        }
+
         private fun MutableList<LuaStatement>.whenExpression(value: IrWhen): LuaExpression {
             // Only Boolean short-circuit IR can use and/or. A general if may select false.
             val operator = when (value.origin) {
@@ -647,17 +663,8 @@ private class IrModuleToLuaTransformer(
                 else -> null
             }
             if (operator != null && value.branches.none { it.result is IrBreakContinue || it.result is IrReturn }) {
-                val left = expression(value.branches.first().condition)
-                val rightStatements = mutableListOf<LuaStatement>()
-                val right = rightStatements.expression(value.branches[if (operator == LuaBinaryOperator.AND) 0 else 1].result)
-                if (rightStatements.isEmpty()) return LuaBinaryOperation(operator, left, right)
-
-                val result = freshName()
-                add(LuaLocalVariable(result, left))
-                rightStatements.add(LuaAssignment(result, right))
-                val condition = if (operator == LuaBinaryOperator.AND) result else LuaUnaryOperation(LuaUnaryOperator.NOT, result)
-                add(LuaIf(condition, LuaBlock(rightStatements)))
-                return result
+                val right = value.branches[if (operator == LuaBinaryOperator.AND) 0 else 1].result
+                return shortCircuit(operator, value.branches.first().condition, right)
             }
             val result = freshName()
             add(LuaLocalVariable(result, LuaNilLiteral))
@@ -956,7 +963,10 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
-            // Smart casts carry a frontend proof. Dynamic conversions require a separate contract.
+            if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST && call.typeOperand.isBoolean()) {
+                val negated = LuaUnaryOperation(LuaUnaryOperator.NOT, expression(call.argument))
+                return LuaUnaryOperation(LuaUnaryOperator.NOT, negated)
+            }
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
@@ -1393,6 +1403,12 @@ private class IrModuleToLuaTransformer(
         // As in K/JS, FIR-to-IR selects dynamic operations from the left operand.
         // Use ordinary arguments so each operand supplies exactly one value.
         private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
+            when (value.operator) {
+                IrDynamicOperator.EXCL -> return LuaUnaryOperation(LuaUnaryOperator.NOT, expression(value.receiver))
+                IrDynamicOperator.ANDAND -> return shortCircuit(LuaBinaryOperator.AND, value.receiver, value.arguments.single())
+                IrDynamicOperator.OROR -> return shortCircuit(LuaBinaryOperator.OR, value.receiver, value.arguments.single())
+                else -> Unit
+            }
             val operands = arguments(listOf(value.receiver) + value.arguments)
             val operator = when (value.operator) {
                 IrDynamicOperator.UNARY_MINUS -> return LuaUnaryOperation(LuaUnaryOperator.NEGATE, operands.single())

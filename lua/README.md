@@ -362,13 +362,16 @@ resolves the callable once before evaluating arguments. Neither call form
 passes an implicit receiver. For example, with `val s: dynamic = "abcd"`,
 `s.sub(s, 2, 3)` returns `"bc"`.
 
-### Dynamic operators (1C.63–64)
+### Dynamic operators (1C.63–65)
 
 A dynamic left operand selects Lua equality and ordering, including native
 metamethods. Identity uses `rawequal`. Typed left operands keep Kotlin
 equality even with a dynamic right operand. Each operand supplies one value.
 Dynamic arithmetic emits Lua `+`, `-`, `*`, `/`, `%` and unary minus. Division
 and modulo retain native semantics. Discarded results still run metamethods.
+Only nil and false are falsy. Dynamic `&&` and `||` preserve the selected
+operand and evaluate the right side lazily, including its temporaries.
+An implicit conversion to Boolean materializes a Boolean. Elvis tests nil.
 
 ### Dynamic results (1C.5)
 
