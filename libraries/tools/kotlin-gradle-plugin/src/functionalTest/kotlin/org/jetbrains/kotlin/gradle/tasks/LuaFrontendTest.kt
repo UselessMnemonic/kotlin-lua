@@ -169,6 +169,7 @@ class LuaFrontendTest {
                 fun adder(n: Int): (Int) -> Int = { it + n }
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
                 fun reserved(): Int = Reservation.defaultCount
+                fun divide(a: Int, b: Int) = a / b
                 fun record(t: dynamic, n: Int) {
                     try {
                         throw t
@@ -216,6 +217,7 @@ class LuaFrontendTest {
             }
             assertFalse(task.createCompilerArguments().fragmentSources.any { it.endsWith("Ignored.kt") })
             task.compilerOptions.freeCompilerArgs.addAll("-Xrender-internal-diagnostic-names", "-Xverify-ir=error", "-Xlua-enable-array-range-checks")
+            task.compilerOptions.freeCompilerArgs.add("-Xinteger-division-check")
             val script = task.outputFile.get().asFile
             assertEquals(project.file("build/lua/$name/main/main.lua"), script)
             assertEquals(setOf("commonMain", "luaMain", leaf.name), task.createCompilerArguments().fragments.toSet())
@@ -269,6 +271,12 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         check(squares[3] == 9)
+                        val ratio = try {
+                            reservations.divide(9, squares[0])
+                        } catch (e: ArithmeticException) {
+                            42
+                        }
+                        check(ratio == 42)
                         check(squares.getOrElse(4) { 7 } == 7)
                         val outside = try {
                             squares[4]
