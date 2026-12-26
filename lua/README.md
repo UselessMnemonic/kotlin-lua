@@ -1094,7 +1094,9 @@ requirements such as the module loading mechanism.
     applies to both Long division and remainder at final linking.
 53. **1C.55 – Long conversions and arrays.** Saturate floating conversions
     and preserve signed words in LongArray storage, copies and KMP calls.
-54. **Library and publication coverage.** Round-trip a local Maven publication
+54. **1C.56 – decimal Long formatting.** Format exact signed words for
+    `Long.toString()`, typed Long templates and `println` in the runtime KLIB.
+55. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

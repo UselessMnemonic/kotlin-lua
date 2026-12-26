@@ -165,3 +165,28 @@ internal fun longFromNumber(value: Double): KLong {
     val bits = KLong(low, high)
     return if (value < 0.0) longNegate(bits) else bits
 }
+
+// Divide the unsigned magnitude by ten in base 2^16. Each partial
+// dividend fits in an Int, even for the magnitude of Long.MIN_VALUE.
+@PublishedApi
+internal fun longToString(value: KLong?): String {
+    if (value == null) return "null"
+    val negative = value.high < 0
+    val magnitude = if (negative) longNegate(value) else value
+    var a = magnitude.high ushr 16
+    var b = magnitude.high and 65535
+    var c = magnitude.low ushr 16
+    var d = magnitude.low and 65535
+    var result = ""
+    do {
+        b += (a % 10) shl 16
+        c += (b % 10) shl 16
+        d += (c % 10) shl 16
+        result = "${d % 10}$result"
+        a /= 10
+        b /= 10
+        c /= 10
+        d /= 10
+    } while ((a or b or c or d) != 0)
+    return if (negative) "-$result" else result
+}

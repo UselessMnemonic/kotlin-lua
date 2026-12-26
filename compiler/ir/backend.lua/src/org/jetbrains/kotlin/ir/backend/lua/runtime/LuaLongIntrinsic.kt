@@ -27,4 +27,5 @@ enum class LuaLongIntrinsic(val functionName: String) {
     DIV_MOD("longDivMod"),
     FROM_NUMBER("longFromNumber"),
     TO_NUMBER("longToNumber"),
+    TO_STRING("longToString"),
 }
