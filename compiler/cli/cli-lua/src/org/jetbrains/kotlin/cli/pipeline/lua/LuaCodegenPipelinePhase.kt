@@ -39,6 +39,7 @@ internal object LuaCodegenPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifac
         try {
             val script = generateLuaScript(
                 result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
+                longFunctions = input.longFunctions,
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
                 integerDivisionCheck = configuration.integerDivisionCheck,
             )

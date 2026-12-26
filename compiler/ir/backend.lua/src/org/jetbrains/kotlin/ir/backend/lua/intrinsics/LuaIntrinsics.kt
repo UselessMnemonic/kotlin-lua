@@ -28,6 +28,15 @@ internal class LuaIntrinsics(
     fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
         if (symbol in symbols.printlnSymbols) LuaBuiltIns.print else null
 
+    val longComparisons = with(symbols.builtIns) {
+        mapOf(
+            lessFunByOperandType.getValue(longClass) to LT,
+            lessOrEqualFunByOperandType.getValue(longClass) to LE,
+            greaterFunByOperandType.getValue(longClass) to GT,
+            greaterOrEqualFunByOperandType.getValue(longClass) to GE,
+        )
+    }
+
     private val comparisons = with(symbols.builtIns) {
         buildMap {
             for (type in symbols.numberClasses) {

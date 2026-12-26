@@ -1069,7 +1069,12 @@ requirements such as the module loading mechanism.
 48. **1C.50 – floating arrays.** Round FloatArray writes to binary32.
     Verify halfway cases, subnormals, overflow, signed zero, varargs and
     DoubleArray precision in the CLI and KMP.
-49. **Library and publication coverage.** Round-trip a local Maven publication
+49. **1C.51 – exact Long values.** Split literals before Lua emission and
+    compare signed high words followed by unsigned low words. Supply the
+    Lua runtime KLIB with `-libraries`. Kotlin signatures retain `Long`,
+    including across KLIB boundaries. The internal KLong layout remains
+    private to the runtime and compiler (KL-022).
+50. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
