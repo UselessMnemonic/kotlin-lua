@@ -7,5 +7,9 @@ fun box(): String {
     val numbers = intArrayOf(1, 2)
     if (numbers.getOrNull(-1) != null || numbers.getOrNull(2) != null) return "primitive bounds"
     if (numbers.getOrElse(2) { it + 3 } != 5 || numbers.getOrElse(0) { 7 } != 1) return "primitive fallback"
+    val bytes = byteArrayOf(-128)
+    val shorts = shortArrayOf(32767)
+    if (bytes.getOrNull(-1) != null || shorts.getOrNull(1) != null) return "narrow bounds"
+    if (bytes.getOrElse(0) { 0 }.toInt() != -128 || shorts.getOrElse(1) { -1 }.toInt() != -1) return "narrow fallback"
     return "OK"
 }

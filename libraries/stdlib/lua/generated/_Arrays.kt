@@ -80,6 +80,30 @@ public inline fun <T> Array<out T>.getOrElse(index: Int, defaultValue: (Int) -> 
  *
  * @sample samples.collections.Arrays.Usage.getOrElse
  */
+public inline fun ByteArray.getOrElse(index: Int, defaultValue: (Int) -> Byte): Byte {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
+public inline fun ShortArray.getOrElse(index: Int, defaultValue: (Int) -> Short): Short {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (index in indices) get(index) else defaultValue(index)
+}
+
+/**
+ * Returns an element at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Arrays.Usage.getOrElse
+ */
 public inline fun IntArray.getOrElse(index: Int, defaultValue: (Int) -> Int): Int {
     contract {
         callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
@@ -93,6 +117,24 @@ public inline fun IntArray.getOrElse(index: Int, defaultValue: (Int) -> Int): In
  * @sample samples.collections.Collections.Elements.getOrNull
  */
 public fun <T> Array<out T>.getOrNull(index: Int): T? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+public fun ByteArray.getOrNull(index: Int): Byte? {
+    return if (index in indices) get(index) else null
+}
+
+/**
+ * Returns an element at the given [index] or `null` if the [index] is out of bounds of this array.
+ *
+ * @sample samples.collections.Collections.Elements.getOrNull
+ */
+public fun ShortArray.getOrNull(index: Int): Short? {
     return if (index in indices) get(index) else null
 }
 

@@ -7,25 +7,31 @@ package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 import org.jetbrains.kotlin.lua.ast.*
 
-/** One shared KArray metatable per linked script (KL-009–013). */
+internal enum class LuaArrayKind(val metatable: LuaName) {
+    GENERIC(LuaName("KArray")),
+    BYTE(LuaName("KByteArray")),
+    SHORT(LuaName("KShortArray")),
+    INT(LuaName("KIntArray")),
+}
+
+/** One shared metatable per array kind used by the script (KL-009–013). */
 internal class LuaArrayRuntime {
-    private val generic = LuaName("KArray")
-    private val integers = LuaName("KIntArray")
     private val used = mutableSetOf<LuaName>()
 
-    private fun metatable(intArray: Boolean): LuaName = (if (intArray) integers else generic).also { used += it }
+    private fun metatable(kind: LuaArrayKind): LuaName = kind.metatable.also { used += it }
 
-    fun matches(value: LuaName, intArray: Boolean): LuaExpression =
-        LuaCall(LuaBuiltIns.rawequal, listOf(LuaCall(LuaBuiltIns.getmetatable, listOf(value)), metatable(intArray)))
+    fun matches(value: LuaName, kind: LuaArrayKind): LuaExpression =
+        LuaCall(LuaBuiltIns.rawequal, listOf(LuaCall(LuaBuiltIns.getmetatable, listOf(value)), metatable(kind)))
+
     private val length = LuaStringLiteral("n".encodeToByteArray())
     private val size = LuaStringLiteral("size".encodeToByteArray())
 
     fun length(array: LuaName): LuaIndex = LuaIndex(array, length)
 
-    fun initialize(array: LuaName, count: LuaExpression, intArray: Boolean = false): List<LuaStatement> {
+    fun initialize(array: LuaName, count: LuaExpression, kind: LuaArrayKind = LuaArrayKind.GENERIC): List<LuaStatement> {
         return listOf(
             LuaIndexAssignment(length(array), count),
-            LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(array, metatable(intArray)))),
+            LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(array, metatable(kind)))),
         )
     }
 

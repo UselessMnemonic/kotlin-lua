@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.backend.common.ir.PreSerializationSymbols
 import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -79,17 +80,23 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
-    // Match the generic Array members used by K/JS PrimitiveContainerMemberCallTransformer.
-    val arraySize: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getPropertyGetter("size")) }
-    val arrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("get")) }
-    val arraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("set")) }
+    internal val arrayKinds = mapOf(
+        builtIns.arrayClass to LuaArrayKind.GENERIC,
+        builtIns.byteArray to LuaArrayKind.BYTE,
+        builtIns.shortArray to LuaArrayKind.SHORT,
+        builtIns.intArray to LuaArrayKind.INT,
+    )
 
-    val intArraySize: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getPropertyGetter("size")) }
-    val intArrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getSimpleFunction("get")) }
-    val intArraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getSimpleFunction("set")) }
-    val intArrayOf: IrSimpleFunctionSymbol by CallableId(FqName("kotlin"), Name.identifier("intArrayOf")).functionSymbol()
+    fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol in arrayKinds
 
-    fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol == builtIns.arrayClass || symbol == builtIns.intArray
+    internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
+    internal val arrayGets by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("get")) } }
+    internal val arraySets by lazy { arrayKinds.keys.associateWith { requireNotNull(it.getSimpleFunction("set")) } }
+
+    private val byteArrayOf by CallableId(FqName("kotlin"), Name.identifier("byteArrayOf")).functionSymbol()
+    private val shortArrayOf by CallableId(FqName("kotlin"), Name.identifier("shortArrayOf")).functionSymbol()
+    private val intArrayOf by CallableId(FqName("kotlin"), Name.identifier("intArrayOf")).functionSymbol()
+    internal val arrayFactories by lazy { setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf) }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
 
