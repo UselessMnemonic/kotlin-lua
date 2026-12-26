@@ -666,6 +666,13 @@ owned by the declaring class. Constructor defaults use the parameter
 directly. Methods and closures follow the enclosing instance chain.
 Ordinary nested classes require no outer field.
 
+### Local classes and object expressions (1C.79)
+
+After inlining, common local declaration lowering makes captures explicit
+and lifts classes out of executable bodies. Generated capture fields use
+private storage keys. Each evaluation constructs a fresh instance, even
+when the expression has no captures.
+
 ### Object declarations and companions (1C.31)
 
 Under KL-039 each linked object declaration owns its initialization state
