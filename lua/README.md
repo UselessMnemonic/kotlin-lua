@@ -650,8 +650,13 @@ Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
 public exports, overloaded methods,
-sealed classes, delegated properties and object expressions
+delegated properties and object expressions
 remain outside the executable subset.
+
+Sealed classes and interfaces (1C.74) use the same nominal checks as open
+classes. Non-inner nested types have their own class tables. FIR checks
+exhaustiveness. A missing branch at runtime raises `NoWhenBranchMatchedException`
+from the runtime KLIB.
 
 ### Object declarations and companions (1C.31)
 

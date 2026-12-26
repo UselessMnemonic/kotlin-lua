@@ -26,3 +26,5 @@ public open class IllegalStateException(message: String? = null, cause: Throwabl
 public open class IndexOutOfBoundsException(message: String? = null) : RuntimeException(message)
 
 public open class NumberFormatException(message: String? = null) : IllegalArgumentException(message)
+
+public open class NoWhenBranchMatchedException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
