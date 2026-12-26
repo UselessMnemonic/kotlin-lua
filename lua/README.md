@@ -597,7 +597,7 @@ spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
 identity label. This spelling is internal to the current implementation.
 
-### Data classes (1C.71)
+### Data classes (1C.71–72)
 
 Ordinary data classes use the same constructors, storage and dispatch as
 other classes. FIR-to-IR supplies the bodies of missing object methods.
@@ -606,6 +606,12 @@ floating-point properties distinguishes signed zeros and equates NaNs.
 Array properties compare by reference, while generated hashing and text
 use their shallow contents, including nulls up to the logical length.
 Data objects remain unsupported.
+
+Generated `copy` and `componentN` use ordinary Kotlin calls, including
+when consuming a class from a dependency KLIB. Omitted copy arguments
+read current properties from the receiver. Copies are shallow and named
+arguments retain Kotlin evaluation order. Typed destructuring uses the
+generated components, independently of native Lua multiple returns.
 
 ### Inheritance and virtual dispatch (1C.12)
 
@@ -1213,7 +1219,10 @@ requirements such as the module loading mechanism.
 61. **1C.63–67 – Dynamic operators.** Compare by receiver semantics,
     emit native arithmetic, short-circuit with Lua truthiness, adapt
     implicit inputs and preserve evaluation order in compound updates.
-62. **Library and publication coverage.** Round-trip a local Maven publication
+62. **1C.68–72 – Object methods and data classes.** Dispatch equality,
+    hashing and text conversion through Kotlin overrides. Reuse generated
+    members for data classes, including copies and destructuring across KLIBs.
+63. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
