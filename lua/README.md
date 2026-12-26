@@ -716,7 +716,9 @@ Both honor `-Xinteger-division-check`. Decimal formatting preserves all
 Following Kotlin/JS, `LuaUnsignedBoxingLowering` uses the common
 `AbstractValueUsageTransformer` to identify erased uses. The internal
 `KULong` box distinguishes unsigned values from signed ones in generic
-calls, type checks and equality. Its layout is private to the runtime.
+calls, type checks and equality. Native Lua `==` compares boxed values by
+unsigned value and distinguishes signed boxes with identical bits. The
+box layout is private to the runtime.
 Smaller unsigned types, specialized unsigned arrays, unsigned ranges
 and unsigned text parsing remain open.
 
