@@ -185,7 +185,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
 
     private fun declare(klass: IrClass) {
         if ((klass.kind != ClassKind.CLASS && klass.kind != ClassKind.INTERFACE && klass.kind != ClassKind.OBJECT) || klass.isExternal ||
-            klass.isValue || klass.isData || klass.typeParameters.isNotEmpty() || klass.modality == Modality.SEALED
+            klass.isValue || klass.isData || klass.modality == Modality.SEALED
         ) unsupported("class ${klass.name}")
         val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT
         val name = LuaName("c${classes.size}")
