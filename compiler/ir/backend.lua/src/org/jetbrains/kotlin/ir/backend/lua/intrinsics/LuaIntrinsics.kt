@@ -225,7 +225,7 @@ internal class LuaIntrinsics(
     }
 
     // Addition, subtraction and negation are exact in binary64 before signed 32-bit normalization.
-    private fun normalizeInt(value: LuaExpression, width: Int = 32): LuaExpression {
+    fun normalizeInt(value: LuaExpression, width: Int = 32): LuaExpression {
         val bias = LuaIntegerLiteral(1L shl (width - 1))
         val shifted = LuaBinaryOperation(ADD, value, bias)
         return LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl width)), bias)

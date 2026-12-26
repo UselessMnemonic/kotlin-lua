@@ -1074,7 +1074,9 @@ requirements such as the module loading mechanism.
     Lua runtime KLIB with `-libraries`. Kotlin signatures retain `Long`,
     including across KLIB boundaries. The internal KLong layout remains
     private to the runtime and compiler (KL-022).
-50. **Library and publication coverage.** Round-trip a local Maven publication
+50. **1C.52 – Long arithmetic.** Sign-extend smaller integers, retain low
+    bits when narrowing and propagate carry and borrow between words.
+51. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -37,6 +37,7 @@ import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
@@ -927,6 +928,31 @@ private class IrModuleToLuaTransformer(
             return LuaCall(callee, arguments(call.arguments.drop(1)))
         }
 
+        private fun MutableList<LuaStatement>.longOperation(call: IrCall, operator: Name): LuaExpression {
+            if (operator == OperatorNameConventions.UNARY_MINUS) {
+                val literal = (call.arguments.single() as? IrConst)?.value as? Long
+                if (literal != null) return longConstant(-literal)
+            }
+            val operands = arguments(call.arguments).mapIndexed { index, value ->
+                if (call.arguments[index]?.type?.isLong() == true) value else longCall(LuaLongIntrinsic.FROM_INT, listOf(value))
+            }
+            return when (operator) {
+                OperatorNameConventions.COMPARE_TO -> longCall(LuaLongIntrinsic.COMPARE, operands)
+                OperatorNameConventions.TO_LONG, OperatorNameConventions.UNARY_PLUS -> operands.single()
+                OperatorNameConventions.TO_INT -> longCall(LuaLongIntrinsic.TO_INT, operands)
+                OperatorNameConventions.TO_BYTE, OperatorNameConventions.TO_SHORT -> {
+                    val width = symbols.integerWidths.getValue(requireNotNull(call.type.classOrNull))
+                    intrinsics.normalizeInt(longCall(LuaLongIntrinsic.TO_INT, operands), width)
+                }
+                OperatorNameConventions.UNARY_MINUS -> longCall(LuaLongIntrinsic.NEGATE, operands)
+                OperatorNameConventions.PLUS -> longCall(LuaLongIntrinsic.ADD, operands)
+                OperatorNameConventions.MINUS -> longCall(LuaLongIntrinsic.SUBTRACT, operands)
+                OperatorNameConventions.INC -> longCall(LuaLongIntrinsic.ADD, operands + longConstant(1))
+                OperatorNameConventions.DEC -> longCall(LuaLongIntrinsic.SUBTRACT, operands + longConstant(1))
+                else -> unsupported("Long operation $operator")
+            }
+        }
+
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
@@ -937,13 +963,7 @@ private class IrModuleToLuaTransformer(
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
             }
-            when (symbols.longOperators[call.symbol]) {
-                OperatorNameConventions.UNARY_MINUS -> {
-                    val literal = (call.arguments.single() as? IrConst)?.value as? Long
-                    if (literal != null) return longConstant(-literal)
-                }
-                OperatorNameConventions.COMPARE_TO -> return longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments))
-            }
+            symbols.longOperators[call.symbol]?.let { return longOperation(call, it) }
             symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
             symbols.floatingPredicates[call.symbol]?.let { predicate ->
                 return intrinsics.floatingPredicate(predicate, receiver(call.arguments.single()))
