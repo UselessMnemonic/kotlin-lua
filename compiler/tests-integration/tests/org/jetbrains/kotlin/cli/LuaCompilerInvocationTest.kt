@@ -126,6 +126,8 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.COMPILATION_ERROR, "[UNRESOLVED_REFERENCE]", *args)
             file.writeText("fun seatsLeft(): Int = true")
             checkInvocation(ExitCode.COMPILATION_ERROR, "[RETURN_TYPE_MISMATCH]", *args)
+            file.writeText("fun invoke(f: (Int) -> Int) = f(1, 2)")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "[TOO_MANY_ARGUMENTS]", *args)
         }
         assertEquals(listOf(file), directory.listFiles()?.toList())
     }
@@ -508,6 +510,68 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, source.path,
             )
             checkScript(target, script, listOf("161"))
+        }
+    }
+
+    @Test
+    fun rejectsFunctionInterfaceImplementations(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                abstract class Callback : (Int) -> Int
+                abstract class Derived : Callback()
+                object Action : Function0<Int> { override fun invoke() = 1 }
+                interface Async : suspend () -> Unit
+                typealias Handler = () -> Unit
+                abstract class Aliased : Handler
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val output = ByteArrayOutputStream()
+            val result = PrintStream(output).use {
+                K2LuaCompiler().exec(
+                    it, "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path, source.path
+                )
+            }
+            assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
+            val errors = output.toString().lines().filter { "implementing a function interface is prohibited in Kotlin/Lua." in it }
+            assertEquals(5, errors.size, output.toString())
+        }
+    }
+
+    @Test
+    fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun inspect(value: Any?): Boolean {
+                    val cast = value as? Function2<*, *, *>
+                    return value is Function<*> && value is Function0<*> && value is Function1<*, *> && cast === value
+                }
+                fun create(): (dynamic) -> dynamic = { producer -> producer() }
+                fun main() {}
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
+            val create = Regex("""local function (f\d+)\(\)""").find(code)!!.groupValues[1]
+            script.appendText("""
+                local f = $create()
+                local function produce() return false, nil, 3, nil end
+                assert(type(f) == "function" and $inspect(f))
+                assert($inspect(produce) and $inspect(print))
+                assert(not $inspect(setmetatable({}, {__call = produce, __index = function() error("lookup") end})))
+                assert(select("#", f(produce)) == 4)
+                local a, b, c = f(produce)
+                assert(a == false and b == nil and c == 3)
+                print("OK")
+            """.trimIndent())
+            checkScript(target, script, listOf("OK"))
         }
     }
 

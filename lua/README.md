@@ -676,6 +676,23 @@ of an open dynamic result (every result) and a spread of a stored dynamic
 value (one value). Mixed arguments use an explicit count. A Kotlin call
 receives the finished KArray. A dynamic call unpacks the counted buffer.
 
+### Function values and invocation (1C.20)
+
+Non-suspending lambdas reuse the ordinary function body translator.
+Emit native Lua functions directly. Invocation evaluates the receiver
+before its arguments and preserves dynamic result lists (KL-016).
+
+Typed calls check the signature at compile time. At runtime, `Function<*>`
+and ordinary star-projected `FunctionN` checks use `type(value) == "function"`
+regardless of origin or arity (KL-014). A successful cast preserves the
+original function. Tables with `__call` remain tables.
+
+As in Kotlin/JS, FIR rejects implementing function types directly or
+through supertypes, including suspend function types. Declaring an
+`operator fun invoke` method allows Kotlin call syntax without making
+the instance a function. Pass a forwarding lambda to a callback parameter.
+Callable references, reflection and suspend functions remain open.
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -809,7 +826,9 @@ requirements such as the module loading mechanism.
     distinction between typed spreads and dynamic result expansion.
 17. **1C.19 – linked helpers.** Exercise the runtime as a distinct KLIB
     for CLI and KMP. Check mixed spreads with trailing nils across dialects.
-18. **Library and publication coverage.** Round-trip a local Maven publication
+18. **1C.20 – function values.** Check invocation, erased arity, native boundaries
+    and result forwarding on both dialects.
+19. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

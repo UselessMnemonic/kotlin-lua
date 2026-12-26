@@ -14,6 +14,8 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.makeNotNull
+import org.jetbrains.kotlin.ir.util.isFunction
+import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
@@ -35,6 +37,11 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
+                if (symbol == symbols.builtIns.eqeqeqSymbol && call.arguments.any {
+                        it?.type?.isFunction() == true || it?.type?.isFunctionMarker() == true
+                    }) {
+                    return LuaCall(LuaBuiltIns.rawequal, arguments)
+                }
                 // Emitted classes cannot yet override Any.equals.
                 if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
                 if (call.arguments.all { it?.type?.classOrNull == symbols.builtIns.arrayClass }) {
