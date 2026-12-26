@@ -6,6 +6,7 @@ enum class Action(val n: Int) {
     };
 
     open fun code() = n
+    override fun toString() = super.toString()
 }
 
 fun box(): String {
@@ -16,6 +17,11 @@ fun box(): String {
     if (b[0] !== Action.FIRST || Action.values()[0] !== Action.FIRST) return "copy"
     val next = Action.valueOf("NEXT")
     if (next !== b[1] || next.code() != 5 || next.toString() != "second" || next.name != "NEXT") return "method"
+    val number = when (next) {
+        Action.FIRST -> 1
+        Action.NEXT -> 2
+    }
+    if (number != 2) return "when"
     if (next <= Action.FIRST || next.compareTo(next) != 0 || next.ordinal != 1) return "order"
     if (Action.FIRST.toString() != "FIRST") return "default"
     try {
