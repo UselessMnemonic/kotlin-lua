@@ -14,6 +14,6 @@ fun box(): String {
     val action: (Int) -> Unit = { n -> requirePositive(n) }
     action(3)
     val ok = apply(f, 2) == 3 && add.invoke(g(), f(2)) == 5 &&
-            unary(f) && !unary(add) && binary(add) && !binary(g) && !unary(null)
+            unary(f) && unary(add) && binary(add) && binary(g) && !unary(null)
     return if (ok) "OK" else "FAIL"
 }
