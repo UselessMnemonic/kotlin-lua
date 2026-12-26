@@ -1032,7 +1032,9 @@ requirements such as the module loading mechanism.
     2^22. Compare both dialects with Kotlin/JVM at signed boundaries.
 41. **1C.43 – Byte and Short values.** Share the Lua number representation
     with Int, including nullable values and erased type checks (KL-022).
-42. **Library and publication coverage.** Round-trip a local Maven publication
+42. **1C.44 – signed integer conversions.** Preserve widening and identity
+    conversions. Narrow to the signed low 8 or 16 bits only where required.
+43. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

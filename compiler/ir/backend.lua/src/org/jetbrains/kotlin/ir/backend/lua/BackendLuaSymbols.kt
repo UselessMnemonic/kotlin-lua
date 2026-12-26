@@ -90,11 +90,17 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol == builtIns.arrayClass || symbol == builtIns.intArray
 
-    internal val integerClasses = listOf(builtIns.byteClass, builtIns.shortClass, builtIns.intClass)
+    internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
 
-    // FIR-to-IR promotes small integer operands to Int even for equality.
-    internal val integerToInt by lazy {
-        integerClasses.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("toInt")) }
+    // Like K/JS NumberConversionCallsTransformer, retain the receiver for widening and identity conversions.
+    internal val integerConversions by lazy {
+        buildMap {
+            for ([source, sourceWidth] in integerWidths) {
+                for ([target, width] in integerWidths) {
+                    put(requireNotNull(source.getSimpleFunction("to${target.owner.name}")), sourceWidth to width)
+                }
+            }
+        }
     }
 
     private fun intBinaryOperator(name: Name): Lazy<IrSimpleFunctionSymbol> = lazy {

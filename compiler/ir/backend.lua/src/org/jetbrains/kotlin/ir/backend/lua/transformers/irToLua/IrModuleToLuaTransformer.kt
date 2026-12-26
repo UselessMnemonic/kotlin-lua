@@ -158,7 +158,7 @@ private class IrModuleToLuaTransformer(
         if (symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.classOrNull in symbols.integerClasses || type.isBoolean() || type.isString()
+        return type.isAny() || type.classOrNull in symbols.integerWidths || type.isBoolean() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -873,7 +873,7 @@ private class IrModuleToLuaTransformer(
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
-                type.classOrNull in symbols.integerClasses -> nativeType("number")
+                type.classOrNull in symbols.integerWidths -> nativeType("number")
                 type.isFunctionMarker() || type.isFunction() -> nativeType("function")
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
