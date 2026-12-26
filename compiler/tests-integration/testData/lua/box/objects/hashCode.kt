@@ -7,7 +7,11 @@ class Child(id: Int) : Key(id)
 class Offset : Key(5) {
     override fun hashCode() = super.hashCode() + 1
 }
-class Plain
+open class Plain
+class Derived : Plain() {
+    override fun hashCode() = 5150
+}
+fun baseHash(value: Plain) = value.hashCode()
 fun hash(value: Any) = value.hashCode()
 fun optional(value: Any?) = value.hashCode()
 fun <T> generic(value: T) = value.hashCode()
@@ -18,6 +22,7 @@ fun box(): String {
     if (a != b || hash(a) != 42 || b.hashCode() != hash(a)) return "erased"
     if (generic(b) != 42 || optional(b) != 42 || optional(null) != 0) return "nullable"
     if (hash(Offset()) != 6 || a.identity() != a.identity()) return "super"
+    if (baseHash(Derived()) != 5150) return "inherited Any"
     val p = Plain()
     if (hash(p) != p.hashCode() || hash(p) != generic(p)) return "identity"
     if ("abc".hashCode() != hash("abc") || true.hashCode() != hash(true) || 42.hashCode() != hash(42)) return "typed"
