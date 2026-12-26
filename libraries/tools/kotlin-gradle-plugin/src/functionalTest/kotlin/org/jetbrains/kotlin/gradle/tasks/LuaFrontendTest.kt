@@ -224,6 +224,14 @@ class LuaFrontendTest {
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)
                         check(arrayOf(1, 2)[1] == 2)
+                        var seen = 0
+                        for ((index, seat) in seats.withIndex()) {
+                            check(seat == seats[index])
+                            seen++
+                        }
+                        for (seat in seats) seen++
+                        for (index in seats.indices) seen += index
+                        check(seen == 5)
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
                     }

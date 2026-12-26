@@ -434,7 +434,7 @@ order before swapping or reusing them.
 Each `step` validates its stride before evaluating the next one.
 A nonpositive stride throws `IllegalArgumentException` even for an empty
 progression. Positive constants need no validation or runtime dependency.
-Stored progressions, arbitrary iterables and array traversal still require
+Stored progressions and arbitrary iterables still require
 separate lowering.
 
 ### Dynamic writes (1C.10)
@@ -655,7 +655,21 @@ checks for a negative size and requires the runtime KLIB. Kotlin reads and
 writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
 failure, then use key `i + 1`. A write evaluates the receiver, index and
 value before the check. Dynamic indexing keeps native keys. Primitive
-arrays, initializer lambdas, spreads and iteration remain separate work.
+arrays, initializer lambdas and spreads remain separate work.
+
+### Array traversal (1C.17)
+
+Direct generic array loops capture their receiver once and traverse physical
+slots 1 through `n` with a numeric loop. Each iteration reads the current
+element, including holes. Destructured `withIndex()` binds the Kotlin index
+as the slot minus one. No iterator or IndexedValue allocation is needed.
+Materializing the indexed result is still unsupported.
+
+Array `indices` feeds zero-based bounds into the existing Int progression
+path, including `step` and `reversed()`. Keep checks on explicit subscripts
+because the indexed array can differ from the receiver of `indices`.
+The matcher follows common ForLoopsLowering and its array handlers while
+retaining numeric loop headers for emission.
 
 ### Adding a box test
 

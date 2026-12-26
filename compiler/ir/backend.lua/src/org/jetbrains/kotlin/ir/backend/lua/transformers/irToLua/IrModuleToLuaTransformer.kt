@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.SpecialNames
@@ -213,6 +214,14 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
             val element = statements.firstOrNull() as? IrVariable ?: unsupported("loop binding")
+            if (source.type.classOrNull == symbols.builtIns.arrayClass) {
+                arrayLoop(loop, source, element, statements, indexed = false)
+                return
+            }
+            if (source is IrCall && source.isArrayExtension("withIndex")) {
+                arrayLoop(loop, requireNotNull(source.arguments.single()), element, statements, indexed = true)
+                return
+            }
             val names = mutableListOf<LuaName>()
             val start = if (element.name == SpecialNames.DESTRUCT) {
                 componentNames(element, statements, 1, names)
@@ -236,8 +245,55 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             }
         }
 
+        // Match the common ArrayIndicesHandler and WithIndexHandler before lowering to a while loop.
+        private fun IrCall.isArrayExtension(name: String): Boolean =
+            symbol.owner.parameters.singleOrNull()?.type?.classOrNull == symbols.builtIns.arrayClass &&
+                    symbol.owner.kotlinFqName.asString() == "kotlin.collections.$name"
+
+        private fun MutableList<LuaStatement>.arrayLoop(
+            loop: IrWhileLoop,
+            source: IrExpression,
+            element: IrVariable,
+            statements: List<IrStatement>,
+            indexed: Boolean,
+        ) {
+            val array = receiver(source)
+            val slot = freshName()
+            val one = LuaIntegerLiteral(1)
+            val bindings = mutableListOf<LuaStatement>()
+            var start = 1
+            if (indexed) {
+                if (element.name != SpecialNames.DESTRUCT) unsupported("materialized IndexedValue")
+                // As in ForLoopsLowering, consume only synthetic component calls on this loop element.
+                while (start < statements.size) {
+                    val variable = statements[start] as? IrVariable ?: break
+                    val call = variable.initializer as? IrCall ?: break
+                    val component = call.origin as? IrStatementOrigin.COMPONENT_N ?: break
+                    if ((call.dispatchReceiver as? IrGetValue)?.symbol != element.symbol) break
+                    val value = when (component.index) {
+                        1 -> LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one)
+                        2 -> LuaIndex(array, slot)
+                        else -> unsupported("IndexedValue component")
+                    }
+                    bindings += LuaLocalVariable(declare(variable.symbol), value)
+                    start++
+                }
+            } else {
+                bindings += LuaLocalVariable(declare(element.symbol), LuaIndex(array, slot))
+            }
+            val body = statements.drop(start)
+            loops.translateFor(loop, this, { block(body.singleOrNull()?.asBodyStatements() ?: body) }) {
+                LuaNumericFor(slot, one, arrays.length(array), null, it.copy(statements = bindings + it.statements))
+            }
+        }
+
         private fun MutableList<LuaStatement>.intProgression(source: IrExpression, nested: Boolean = false): LuaIntProgression {
             val range = source as? IrCall ?: unsupported("for-loop source")
+            if (range.isArrayExtension("<get-indices>")) {
+                val array = receiver(range.arguments.single())
+                val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
+                return LuaIntProgression(LuaIntegerLiteral(0), last, descending = false)
+            }
             val operation = range.intProgressionOperation() ?: unsupported("for-loop range")
             if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
                 val receiver = intProgression(requireNotNull(range.arguments[0]), nested = true)
