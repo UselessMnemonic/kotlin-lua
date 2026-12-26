@@ -551,6 +551,27 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun inlineArgumentsReuseImmutableLocals(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                inline fun applyInt(x: Int, f: (Int) -> Int): Int = f(x)
+                fun increment(x: Int): Int = applyInt(x) { it + 1 }
+                fun main() = println(increment(3))
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            assertTrue(!Regex("""(?m)^\s*local v\d+ = v\d+$""").containsMatchIn(code), code)
+        }
+    }
+
+    @Test
     fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
