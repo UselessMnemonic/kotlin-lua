@@ -443,7 +443,7 @@ class LuaCompilerInvocationTest {
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
             "class C<T>" to "class C",
-            "class C() { constructor(n: Int) : this() }" to "secondary constructor",
+            "data class C(val n: Int)" to "class C",
         )) {
             source.writeText("$declaration\nfun main() {}")
             checkInvocation(
