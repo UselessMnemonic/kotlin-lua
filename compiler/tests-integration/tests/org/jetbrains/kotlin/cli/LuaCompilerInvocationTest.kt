@@ -57,7 +57,10 @@ class LuaCompilerInvocationTest {
             "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
             "innerNested/superConstructorCall/objectExtendsInner.kt",
         ).map { File("compiler/testData/codegen/box", it) }
-        val upstreamCases = anonymousCases + negationCases + closureCases + listOf(
+        val delegateCases = listOf("delegateAsInnerClass.kt", "delegateByOtherProperty.kt").map {
+            File("compiler/testData/codegen/box/delegatedProperty", it)
+        }
+        val upstreamCases = delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")

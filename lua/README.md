@@ -649,9 +649,7 @@ field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
-public exports, overloaded methods,
-delegated properties and object expressions
-remain outside the executable subset.
+public exports and overloaded methods remain outside the executable subset.
 
 Sealed classes and interfaces (1C.74) use the same nominal checks as open
 classes. Non-inner nested types have their own class tables. FIR checks
@@ -677,6 +675,15 @@ Mutable captures (1C.80) use common shared-variable lowering before
 lifting. A runtime KLIB supplies the generic internal SharedVariableBox.
 Local classes, named local functions and lambdas in the same body share
 one cell per captured variable. Lambda-only bodies retain Lua upvalues.
+
+### Delegated member properties (1C.81)
+
+Keep the initializer and accessor calls resolved by FIR, including
+`provideDelegate`. Store the delegate in private instance storage. The
+compiler-generated property reference uses one private token per declaration
+on the class table, supporting identity and `KProperty.name`. This does not
+implement general reflection, callable property references or local and
+top-level delegated properties.
 
 ### Object declarations and companions (1C.31)
 

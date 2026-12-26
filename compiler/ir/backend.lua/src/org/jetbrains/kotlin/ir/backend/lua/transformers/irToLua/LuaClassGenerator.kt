@@ -72,6 +72,7 @@ internal class LuaClassGenerator(
     fun outerField(klass: IrClass): LuaStringLiteral = outerFields.getValue(klass)
 
     private val fields = mutableMapOf<IrFieldSymbol, LuaExpression>()
+    private val delegateTokens = mutableMapOf<IrPropertySymbol, LuaIndex>()
     private val directAccessors = mutableMapOf<IrSimpleFunctionSymbol, LuaExpression>()
     private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
     private val functions = mutableMapOf<IrFunction, LuaIndex>()
@@ -109,6 +110,8 @@ internal class LuaClassGenerator(
         if (target != null && target.parent == anyClass.owner && target.isEquals()) return LuaBuiltIns.rawequal
         return target?.let { functions[it] } ?: unsupported("super call to ${symbol.owner.name}")
     }
+
+    fun delegateToken(symbol: IrPropertySymbol): LuaIndex = delegateTokens[symbol] ?: unsupported("delegate metadata")
 
     fun field(symbol: IrFieldSymbol): LuaExpression = fields.getValue(symbol)
     fun directField(symbol: IrSimpleFunctionSymbol): LuaExpression? = directAccessors[symbol]
@@ -362,10 +365,16 @@ internal class LuaClassGenerator(
                 is IrSimpleFunction -> method(member, member.name.asString())
                 is IrAnonymousInitializer -> Unit // Emitted at the instance initializer call.
                 is IrProperty -> {
-                    if (member.isDelegated || member.isLateinit) unsupported("property ${member.name}")
+                    if (member.isLateinit) unsupported("property ${member.name}")
                     val property = member.name.asString()
+                    if (member.isDelegated && !member.isFakeOverride) {
+                        // One token per declaration, shared by provideDelegate and both accessors.
+                        val token = name.member(freshKey("_property_$property"))
+                        delegateTokens[member.symbol] = token
+                        declarations += LuaIndexAssignment(token, LuaTableLiteral(listOf(LuaStringLiteral(property.encodeToByteArray()))))
+                    }
                     val field = member.backingField
-                    if (member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
+                    if (!member.isDelegated && member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
                         val key = LuaStringLiteral(freshKey(property).encodeToByteArray())
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }

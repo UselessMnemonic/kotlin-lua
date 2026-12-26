@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
@@ -179,6 +180,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
+        if (classOrNull == symbols.builtIns.kPropertyClass) return true
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
@@ -848,6 +850,10 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
+            if (value is IrRichPropertyReference && value.origin == IrStatementOrigin.PROPERTY_REFERENCE_FOR_DELEGATE) {
+                val property = value.reflectionTargetSymbol as? IrPropertySymbol ?: unsupported("local delegated property")
+                return classes.delegateToken(property)
+            }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 // UpgradeCallableReferences gives lambdas and bound callbacks the same shape.
                 // Invoke the generated adapter to retain virtual dispatch, default
@@ -1317,6 +1323,7 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.symbol == symbols.propertyName) return LuaIndex(temporary(expression(call.arguments[0]!!)), LuaIntegerLiteral(1))
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }
