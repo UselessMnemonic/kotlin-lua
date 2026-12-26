@@ -175,6 +175,15 @@ class LuaFrontendTest {
                 fun unsignedRatio(value: ULong) = value / 3uL
                 @OptIn(ExperimentalUnsignedTypes::class)
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
+                sealed interface Booking {
+                    data object Pending : Booking
+                    enum class Decision : Booking {
+                        APPROVED { override fun accepted() = true },
+                        DECLINED;
+                        open fun accepted() = false
+                    }
+                }
+                fun pending(): Booking = Booking.Pending
                 data class Seat(val row: Int, val label: String)
                 class Ticket(val number: Int) {
                     override fun equals(other: Any?) = other is Ticket && number == other.number
@@ -252,6 +261,8 @@ class LuaFrontendTest {
             source(
                 leaf.name,
                 """
+                    import reservations.Booking
+                    import reservations.Booking.Decision
                     import reservations.convert
                     import reservations.mapSeat
 
@@ -270,6 +281,19 @@ class LuaFrontendTest {
                         -1
                     }
                     fun remaining(n: Int): Int = 1 + n.mapSeat { if (it < 0) return 0 else it }
+                    fun status(booking: Booking): Int = when (booking) {
+                        Booking.Pending -> 0
+                        is Decision -> if (booking.accepted()) 1 else -1
+                    }
+                    fun checkBookings() {
+                        check(reservations.pending() === Booking.Pending)
+                        check(status(reservations.pending()) == 0)
+                        check(Booking.Pending.toString() == "Pending")
+                        check(Decision.values()[1] === Decision.DECLINED)
+                        check(status(Decision.valueOf("APPROVED")) == 1)
+                        check(status(Decision.DECLINED) == -1)
+                        check(Decision.DECLINED > Decision.APPROVED)
+                    }
                     fun report(n: dynamic) = println(n)
                     // Keep each consumer below the Lua 5.1 limit of 60 captured upvalues.
                     fun checkIdentifiers(squares: IntArray) {
@@ -332,6 +356,7 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
+                        checkBookings()
                         checkIdentifiers(squares)
                         check(squares[3] == 9)
                         val bytes = ByteArray(3) { (126 + it).toByte() }
