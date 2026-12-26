@@ -45,7 +45,8 @@ class LuaCompilerInvocationTest {
             "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
             "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
         ).map { closures.resolve(it) }
-        val upstreamCases = negationCases + closureCases + listOf(
+        val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
+        val upstreamCases = sealedCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
@@ -461,23 +462,6 @@ class LuaCompilerInvocationTest {
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
             checkScript(target, script, listOf("10", "10", "3", "3", "true", "true", "true", "true", "true", "2"))
-        }
-    }
-
-    @Test
-    fun rejectsUnsupportedClassLayouts(@TempDir directory: File) {
-        val source = directory.resolve("Main.kt")
-        val script = directory.resolve("main.lua")
-        for ([declaration, diagnostic] in listOf(
-            "sealed class C" to "class C",
-        )) {
-            source.writeText("$declaration\nfun main() {}")
-            checkInvocation(
-                ExitCode.COMPILATION_ERROR, "unsupported Kotlin/Lua $diagnostic", "-lua-target", "5.1",
-                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-                "-output", script.path, source.path,
-            )
-            assertTrue(!script.exists())
         }
     }
 
