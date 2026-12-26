@@ -1025,7 +1025,9 @@ requirements such as the module loading mechanism.
     `freeCompilerArgs`) to throw `ArithmeticException` on zero divisors
     for `/` and `%`. Checks are off by default. Unchecked division by
     zero has no portable result.
-39. **Library and publication coverage.** Round-trip a local Maven publication
+39. **1C.41 – Int bit operations.** Mask shift counts to five bits, use
+    Luau `bit32` or portable Lua 5.1 arithmetic, and return signed results.
+40. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

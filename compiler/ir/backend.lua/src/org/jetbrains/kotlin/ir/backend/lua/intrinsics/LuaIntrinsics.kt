@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.intrinsics
 
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -18,8 +19,13 @@ import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
+import org.jetbrains.kotlin.lua.config.LuaTarget
 
-internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val classes: Set<IrClassSymbol>) {
+internal class LuaIntrinsics(
+    private val symbols: BackendLuaSymbols,
+    private val classes: Set<IrClassSymbol>,
+    private val target: LuaTarget,
+) {
     fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
         if (symbol in symbols.printlnSymbols) LuaBuiltIns.print else null
 
@@ -62,6 +68,8 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
             symbols.intUnaryMinus -> normalizeInt(LuaUnaryOperation(LuaUnaryOperator.NEGATE, arguments.single()))
             symbols.intInc -> normalizeInt(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
             symbols.intDec -> normalizeInt(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
+            symbols.intInv -> LuaBinaryOperation(SUB, LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1)), arguments.single())
+            symbols.intShl, symbols.intShr, symbols.intUshr -> shift(symbol, arguments[0], arguments[1])
             else -> null
         }
     }
@@ -77,6 +85,51 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
         }
         val quotient = LuaBinaryOperation(DIV, left, right)
         return normalizeInt(LuaCall(LuaName("modf"), listOf(quotient), qualifier = math))
+    }
+
+    private fun bit32(name: String, arguments: List<LuaExpression>): LuaExpression =
+        normalizeInt(LuaCall(LuaName(name), arguments, qualifier = LuaName("bit32")))
+
+    fun bitwise(symbol: IrSimpleFunctionSymbol, left: LuaName, right: LuaName, runtime: LuaRuntime): LuaExpression {
+        val arguments = listOf(left, right)
+        if (target == LuaTarget.LUAU) {
+            val operation = when (symbol) {
+                symbols.builtIns.intAndSymbol -> "band"
+                symbols.intOr -> "bor"
+                else -> "bxor"
+            }
+            return bit32(operation, arguments)
+        }
+        // a + b = (a xor b) + 2 * (a and b), modulo 2^32.
+        val common = LuaCall(runtime.bitAnd, arguments)
+        val sum = LuaBinaryOperation(ADD, left, right)
+        return normalizeInt(when (symbol) {
+            symbols.builtIns.intAndSymbol -> common
+            symbols.intOr -> LuaBinaryOperation(SUB, sum, common)
+            else -> LuaBinaryOperation(SUB, sum, LuaBinaryOperation(MUL, LuaIntegerLiteral(2), common))
+        })
+    }
+
+    private fun shift(symbol: IrSimpleFunctionSymbol, value: LuaExpression, count: LuaExpression): LuaExpression {
+        val distance = LuaBinaryOperation(MOD, count, LuaIntegerLiteral(32))
+        if (target == LuaTarget.LUAU) {
+            val operation = when (symbol) {
+                symbols.intShl -> "lshift"
+                symbols.intShr -> "arshift"
+                else -> "rshift"
+            }
+            return bit32(operation, listOf(value, distance))
+        }
+        val factor = LuaBinaryOperation(POW, LuaIntegerLiteral(2), distance)
+        val modulus = LuaIntegerLiteral(1L shl 32)
+        if (symbol == symbols.intShl) {
+            // Scaling by a power of two is exact. Discard high bits before adding the signed bias.
+            return normalizeInt(LuaBinaryOperation(MOD, LuaBinaryOperation(MUL, value, factor), modulus))
+        }
+        val unsigned = symbol == symbols.intUshr
+        val operand = if (unsigned) LuaBinaryOperation(MOD, value, modulus) else value
+        val result = LuaCall(LuaName("floor"), listOf(LuaBinaryOperation(DIV, operand, factor)), qualifier = LuaName("math"))
+        return if (unsigned) normalizeInt(result) else result
     }
 
     // Drop the high-by-high term, a multiple of 2^32. Each retained
