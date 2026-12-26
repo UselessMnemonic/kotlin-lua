@@ -647,7 +647,7 @@ checks for a negative size and requires the runtime KLIB. Kotlin reads and
 writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
 failure, then use key `i + 1`. A write evaluates the receiver, index and
 value before the check. Dynamic indexing keeps native keys. Primitive
-arrays and initializer lambdas remain separate work.
+arrays remain separate work.
 
 ### Array traversal (1C.17)
 
@@ -705,6 +705,19 @@ A bound `receiver::invoke` evaluates the receiver once and captures it
 in a native function. The IR adapter preserves virtual dispatch. In
 contrast, `{ receiver(it) }` reads the captured variable on every call.
 Non-local returns through inline calls still require separate lowering.
+
+### Array initializers (1C.22)
+
+For `Array(size, init)`, evaluate size and the initializer expression once,
+then use the same negative-size check as `arrayOfNulls`. Fill a fresh table
+with a numeric loop, passing `slot - 1` to the initializer and storing one
+result at `slot`. A zero length skips every invocation. The explicit size
+preserves nil results at all positions.
+
+Common ArrayConstructorLowering produces a while loop, inline returnable
+blocks and checked set calls. The Lua path keeps the native numeric loop
+and the known storage bounds. Initializers use ordinary function values.
+Inlining, non-local returns and primitive arrays remain separate work.
 
 ### Adding a box test
 
@@ -843,7 +856,9 @@ requirements such as the module loading mechanism.
     and result forwarding on both dialects.
 19. **1C.21 – captures.** Exercise shared mutation, receiver evaluation,
     escaping closures, loop variables and cross-module calls.
-20. **Library and publication coverage.** Round-trip a local Maven publication
+20. **1C.22 – array initialization.** Exercise ordered effects, nullable
+    elements, stored initializers and callbacks crossing KLIB boundaries.
+21. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

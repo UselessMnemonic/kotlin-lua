@@ -144,6 +144,7 @@ class LuaFrontendTest {
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun seats(vararg values: Int?): Int = values.size
+                fun generate(n: Int, init: (Int) -> Int): Array<Int> = Array(n, init)
                 fun adder(n: Int): (Int) -> Int = { it + n }
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
                 fun reserved(): Int = 5
@@ -249,6 +250,8 @@ class LuaFrontendTest {
                         check(reservations.adjust(seen) { it + 1 } == 6)
                         val offset = reservations.adder(2)
                         check(reservations.adjust(3) { offset(it) + seen } == 10)
+                        val generated = reservations.generate(3) { offset(it) + seen }
+                        check(generated.size == 3 && generated[0] == 7 && generated[2] == 9)
                         check(reservations.seats(*seats, null) == 3)
                         check(reservations.seats() == 0)
                         report(s.sub(s, *s.find(s, "bc")))
