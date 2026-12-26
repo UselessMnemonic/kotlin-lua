@@ -88,3 +88,58 @@ internal fun longUshr(value: KLong, distance: Int): KLong {
     val carry = (value.high shl 1) shl (31 - distance)
     return KLong((value.low ushr distance) + carry, value.high ushr distance)
 }
+
+// Adapt Kotlin/JS boxedLong.kt algorithm 3. The low-by-low product
+// contributes to both words. The high-by-high term vanishes modulo 2^64.
+@PublishedApi
+internal fun longMultiply(a: KLong, b: KLong): KLong {
+    val a0 = a.low and 65535
+    val a1 = a.low ushr 16
+    val b0 = b.low and 65535
+    val b1 = b.low ushr 16
+    val p00 = a0 * b0
+    val p01 = a0 * b1
+    val p10 = a1 * b0
+    val low = p00 + ((p10 + p01) shl 16)
+    val middle = (p00 ushr 16) + p01
+    val carry = (middle ushr 16) + (((middle and 65535) + p10) ushr 16)
+    return KLong(low, a.low * b.high + a.high * b.low + a1 * b1 + carry)
+}
+
+@PublishedApi
+internal fun longIsZero(value: KLong): Boolean = value.low == 0 && value.high == 0
+
+// Unsigned restoring division on the magnitudes, including abs(MIN_VALUE).
+// Shift dividend bits into the remainder, replacing them with quotient
+// bits in the vacated low positions. No KLong allocation inside the loop.
+@PublishedApi
+internal fun longDivMod(a: KLong, b: KLong, remainder: Boolean): KLong {
+    val dividend = if (a.high < 0) longNegate(a) else a
+    val divisor = if (b.high < 0) longNegate(b) else b
+    var qh = dividend.high
+    var ql = dividend.low
+    var rh = 0
+    var rl = 0
+    val sign = -2147483648
+    var bits = 64
+    while (bits > 0) {
+        rh = (rh shl 1) + (rl ushr 31)
+        rl = (rl shl 1) + (qh ushr 31)
+        qh = (qh shl 1) + (ql ushr 31)
+        ql = ql shl 1
+        if (rh + sign > divisor.high + sign || rh == divisor.high && rl + sign >= divisor.low + sign) {
+            val borrow = if (rl + sign < divisor.low + sign) 1 else 0
+            rh = rh - divisor.high - borrow
+            rl -= divisor.low
+            ql++
+        }
+        bits--
+    }
+    if (remainder) {
+        val result = KLong(rl, rh)
+        return if (a.high < 0) longNegate(result) else result
+    }
+    val quotient = KLong(ql, qh)
+    val negative = if (a.high < 0) b.high >= 0 else b.high < 0
+    return if (negative) longNegate(quotient) else quotient
+}

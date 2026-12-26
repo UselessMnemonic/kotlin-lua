@@ -509,7 +509,7 @@ private class IrModuleToLuaTransformer(
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
                     }
-                    when (symbols.integerOperators[statement.symbol]) {
+                    when (symbols.integerOperators[statement.symbol] ?: symbols.longOperators[statement.symbol]) {
                         OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                             temporary(call(statement))
                             return
@@ -928,6 +928,10 @@ private class IrModuleToLuaTransformer(
             return LuaCall(callee, arguments(call.arguments.drop(1)))
         }
 
+        private fun MutableList<LuaStatement>.divisionCheck(isZero: LuaExpression) {
+            failIf(isZero, LuaExceptionClass.ARITHMETIC, LuaStringLiteral("/ by zero".encodeToByteArray()))
+        }
+
         private fun MutableList<LuaStatement>.longOperation(call: IrCall, operator: Name): LuaExpression {
             if (operator == OperatorNameConventions.UNARY_MINUS) {
                 val literal = (call.arguments.single() as? IrConst)?.value as? Long
@@ -951,6 +955,16 @@ private class IrModuleToLuaTransformer(
                     intrinsics.normalizeInt(longCall(LuaLongIntrinsic.TO_INT, operands), width)
                 }
                 OperatorNameConventions.UNARY_MINUS -> longCall(LuaLongIntrinsic.NEGATE, operands)
+                OperatorNameConventions.TIMES -> longCall(LuaLongIntrinsic.MULTIPLY, operands)
+                OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
+                    val divisor = (call.arguments[1] as? IrConst)?.value as? Number
+                    val checked = integerDivisionCheck && (divisor == null || divisor.toLong() == 0L)
+                    val left = if (checked) temporary(operands[0]) else operands[0]
+                    val right = if (checked) temporary(operands[1]) else operands[1]
+                    if (checked) divisionCheck(longCall(LuaLongIntrinsic.IS_ZERO, listOf(right)))
+                    val remainder = LuaBooleanLiteral(operator == OperatorNameConventions.REM)
+                    longCall(LuaLongIntrinsic.DIV_MOD, listOf(left, right, remainder))
+                }
                 OperatorNameConventions.PLUS -> longCall(LuaLongIntrinsic.ADD, operands)
                 OperatorNameConventions.MINUS -> longCall(LuaLongIntrinsic.SUBTRACT, operands)
                 OperatorNameConventions.INC -> longCall(LuaLongIntrinsic.ADD, operands + longConstant(1))
@@ -988,11 +1002,7 @@ private class IrModuleToLuaTransformer(
                     val right = receiver(call.arguments[1])
                     val divisor = (call.arguments[1] as? IrConst)?.value as? Number
                     if (integerDivisionCheck && (divisor == null || divisor.toInt() == 0)) {
-                        failIf(
-                            LuaBinaryOperation(LuaBinaryOperator.EQ, right, LuaIntegerLiteral(0)),
-                            LuaExceptionClass.ARITHMETIC,
-                            LuaStringLiteral("/ by zero".encodeToByteArray()),
-                        )
+                        divisionCheck(LuaBinaryOperation(LuaBinaryOperator.EQ, right, LuaIntegerLiteral(0)))
                     }
                     return intrinsics.divideInt(left, right, remainder = operator == OperatorNameConventions.REM)
                 }

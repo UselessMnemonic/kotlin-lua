@@ -1078,7 +1078,10 @@ requirements such as the module loading mechanism.
     bits when narrowing and propagate carry and borrow between words.
 51. **1C.53 – Long bit operations.** Use the low six shift-count bits
     and transfer bits between words using existing Int operations.
-52. **Library and publication coverage.** Round-trip a local Maven publication
+52. **1C.54 – Long products and division.** Use 16-bit partial products
+    and exact binary division. The existing `-Xinteger-division-check`
+    applies to both Long division and remainder at final linking.
+53. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
