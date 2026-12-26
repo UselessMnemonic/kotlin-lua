@@ -586,7 +586,7 @@ Concrete accesses still use the same field directly. No value is copied.
 
 These bindings are script-local. External interfaces,
 equality overrides, public exports, overloaded methods,
-generic and sealed classes, delegated properties and object expressions
+sealed classes, delegated properties and object expressions
 remain outside the executable subset.
 
 ### Object declarations and companions (1C.31)
@@ -603,6 +603,11 @@ accessor is emitted only for programs with objects. Native exports, file
 initialization and yielding across initialization remain separate work.
 
 ### Nominal type checks and safe casts (1C.13)
+
+Use one class table per linked classifier, including generic classes and
+interfaces. FIR checks type arguments and substitutions. Runtime tests such
+as `value is Cell<*>` use the classifier alone. No type arguments are stored
+on instances or inferred from the values of their fields.
 
 An `Any` or `Any?` parameter can carry values from the executable subset.
 Use `is`, `!is` and `as?` with a linked Kotlin class or interface. Nullable
@@ -939,7 +944,7 @@ requirements such as the module loading mechanism.
     elements, stored initializers and callbacks crossing KLIB boundaries.
 21. **1C.23 – generic extensions.** Use resolved IR argument order for
     extension receivers, including receiver lambdas. Ordinary function type
-    parameters are erased. Reified parameters and generic classes remain open.
+    parameters are erased.
 22. **1C.24 – inline calls.** Check local and non-local returns and a
     cross-module inline extension.
 23. **1C.25 – array aggregates.** Generate the common object array
@@ -957,7 +962,9 @@ requirements such as the module loading mechanism.
     a primary constructor, base receiver identity and initialization order.
 29. **1C.31 – objects and companions.** Exercise lazy initialization, recursive
     access, failure and cross-module companion identity.
-30. **Library and publication coverage.** Round-trip a local Maven publication
+30. **1C.32 – generic classes.** Erase ordinary type arguments. Exercise
+    substituted method dispatch, linked properties and star projections.
+31. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
