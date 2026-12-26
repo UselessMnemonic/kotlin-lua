@@ -646,9 +646,20 @@ class LuaCompilerInvocationTest {
             // No runtime KLIB means any emitted bounds failure path would fail to link.
             compile("a[index] = b[index]", checked = false)
             compile("for (i in a.indices.reversed() step 2) a[i] = a[i] + 1", checked = true)
+            compile("for (i in 0 until a.size) a[i] = i", checked = true)
+            compile("for (i in 0..<a.size) a[i] = i", checked = true)
+            compile("if (index in a.indices) a[index] = index", checked = true)
             compile("for ((i, n) in a.withIndex()) a[i] = n", checked = true)
-            compile("for (i in a.indices) b[i] = a[i]", true, metadata.path + File.pathSeparator + runtime.path)
-            assertEquals(1, script.readLines().count { " >= " in it && " < 0" in it })
+            val libraries = metadata.path + File.pathSeparator + runtime.path
+            for (body in listOf(
+                "for (i in a.indices) b[i] = a[i]",
+                "for (i in a.indices) a[i + 1] = i",
+                "var current = a; for (i in current.indices) { current = b; current[i] = i }",
+                "for (i in 0..a.size) a[i] = i",
+            )) {
+                compile(body, checked = true, libraries = libraries)
+                assertEquals(1, script.readLines().count { " >= 0" in it && " < " in it }, body)
+            }
         }
     }
 

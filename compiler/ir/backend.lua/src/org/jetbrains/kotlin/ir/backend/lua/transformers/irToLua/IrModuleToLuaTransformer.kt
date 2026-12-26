@@ -46,8 +46,9 @@ fun generateLuaScript(
     symbols: BackendLuaSymbols,
     target: LuaTarget,
     appendResults: IrSimpleFunctionSymbol?,
+    enableArrayRangeChecks: Boolean,
 ): String =
-    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols, appendResults).translate(module, dependencies))
+    LuaPrinter(target).print(IrModuleToLuaTransformer(symbols, appendResults, enableArrayRangeChecks).translate(module, dependencies))
 
 private const val MAX_LOCALS = 200
 
@@ -55,6 +56,7 @@ private const val MAX_LOCALS = 200
 private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
     private val appendResults: IrSimpleFunctionSymbol?,
+    private val enableArrayRangeChecks: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass)
@@ -153,9 +155,20 @@ private class IrModuleToLuaTransformer(
         return type.isAny() || type.isInt() || type.isBoolean() || type.isString()
     }
 
+    private data class ArrayIndex(val array: LuaName, val index: LuaName) {
+        fun inBounds(arrays: LuaArrayRuntime): LuaExpression = LuaBinaryOperation(
+            LuaBinaryOperator.AND,
+            LuaBinaryOperation(LuaBinaryOperator.GE, index, LuaIntegerLiteral(0)),
+            LuaBinaryOperation(LuaBinaryOperator.LT, index, arrays.length(array)),
+        )
+    }
+
     private inner class FunctionBody(private val function: IrFunction, private val parent: FunctionBody?) {
         // At the chunk limit, keep the helper in the consuming function's scope.
         private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime() else null
+        // Only share a proof for the same evaluated array and index. A mutable
+        // read receives a fresh temporary, even when its IR symbol is unchanged.
+        private val validIndices = mutableListOf<ArrayIndex>()
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private var protectedRegion: ProtectedRegion? = null
         private val exceptions = LuaExceptionTranslator(::freshName)
@@ -249,6 +262,14 @@ private class IrModuleToLuaTransformer(
             return next
         }
 
+        private inline fun withValidIndex(proof: ArrayIndex?, body: () -> LuaBlock): LuaBlock {
+            if (!enableArrayRangeChecks || proof == null) return body()
+            validIndices += proof
+            val result = body()
+            validIndices.removeAt(validIndices.lastIndex)
+            return result
+        }
+
         private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
             val element = statements.firstOrNull() as? IrVariable ?: unsupported("loop binding")
@@ -278,8 +299,10 @@ private class IrModuleToLuaTransformer(
             }
 
             val progression = intProgression(source)
-            loops.translateFor(loop, this, { block(userStatements) }) {
-                progression.loop(names.single(), it)
+            val index = names.single()
+            val proof = progression.indexedArray?.let { ArrayIndex(it, index) }
+            loops.translateFor(loop, this, { withValidIndex(proof) { block(userStatements) } }) {
+                progression.loop(index, it)
             }
         }
 
@@ -299,6 +322,7 @@ private class IrModuleToLuaTransformer(
             val slot = freshName()
             val one = LuaIntegerLiteral(1)
             val bindings = mutableListOf<LuaStatement>()
+            var proof: ArrayIndex? = null
             var start = 1
             if (indexed) {
                 if (element.name != SpecialNames.DESTRUCT) unsupported("materialized IndexedValue")
@@ -313,14 +337,17 @@ private class IrModuleToLuaTransformer(
                         2 -> LuaIndex(array, slot)
                         else -> unsupported("IndexedValue component")
                     }
-                    bindings += LuaLocalVariable(declare(variable.symbol), value)
+                    val name = declare(variable.symbol)
+                    if (component.index == 1) proof = ArrayIndex(array, name)
+                    bindings += LuaLocalVariable(name, value)
                     start++
                 }
             } else {
                 bindings += LuaLocalVariable(declare(element.symbol), LuaIndex(array, slot))
             }
             val body = statements.drop(start)
-            loops.translateFor(loop, this, { block(body.singleOrNull()?.asBodyStatements() ?: body) }) {
+            val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
+            loops.translateFor(loop, this, { withValidIndex(proof) { block(userStatements) } }) {
                 LuaNumericFor(slot, one, arrays.length(array), null, it.copy(statements = bindings + it.statements))
             }
         }
@@ -330,7 +357,7 @@ private class IrModuleToLuaTransformer(
             if (range.isArrayExtension("<get-indices>")) {
                 val array = receiver(range.arguments.single())
                 val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
-                return LuaIntProgression(LuaIntegerLiteral(0), last, descending = false)
+                return LuaIntProgression(LuaIntegerLiteral(0), last, descending = false, indexedArray = array)
             }
             val operation = range.intProgressionOperation() ?: unsupported("for-loop range")
             if (operation == IntProgressionOperation.REVERSED || operation == IntProgressionOperation.STEP) {
@@ -352,6 +379,20 @@ private class IrModuleToLuaTransformer(
                 }
                 val result = receiver.copy(magnitude = magnitude)
                 return if (nested && stride != 1) result.copy(last = temporary(result.alignedLast())) else result
+            }
+
+            // A nonnegative constant start and the exclusive size describe a
+            // subset of array.indices. Use the receiver evaluated for this bound.
+            if (operation == IntProgressionOperation.OPEN_END) {
+                val first = (range.arguments[0] as? IrConst)?.value as? Int
+                val end = range.arguments[1] as? IrCall
+                if (first != null && first >= 0 && end != null &&
+                    (end.symbol == symbols.arraySize || end.symbol == symbols.intArraySize)
+                ) {
+                    val array = receiver(end.dispatchReceiver)
+                    val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
+                    return LuaIntProgression(LuaIntegerLiteral(first.toLong()), last, descending = false, indexedArray = array)
+                }
             }
 
             // Capture in source order before reversing or reusing either bound.
@@ -507,21 +548,23 @@ private class IrModuleToLuaTransformer(
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
             val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
                 val result = branch.result
-                val body = if (result is IrReturn || result is IrBreakContinue) {
-                    block(listOf(result))
-                } else if (consume != null) {
-                    mutableListOf<LuaStatement>().consumeResults(result, consume)
-                } else if (destination == null) {
-                    block(result.asBodyStatements())
-                } else {
-                    val output = mutableListOf<LuaStatement>()
-                    val expression = output.expression(result)
-                    output.add(LuaAssignment(destination, expression))
-                    LuaBlock(output)
+                val output = mutableListOf<LuaStatement>()
+                val proof = (branch.condition as? IrCall)?.let { output.arrayMembership(it) }
+                val body = withValidIndex(proof) {
+                    when {
+                        result is IrReturn || result is IrBreakContinue -> block(listOf(result))
+                        consume != null -> mutableListOf<LuaStatement>().consumeResults(result, consume)
+                        destination == null -> block(result.asBodyStatements())
+                        else -> {
+                            val statements = mutableListOf<LuaStatement>()
+                            val expression = statements.expression(result)
+                            statements.add(LuaAssignment(destination, expression))
+                            LuaBlock(statements)
+                        }
+                    }
                 }
                 if (branch !== value.branches.first() && isElseBranch(branch)) return@foldRight body
-                val output = mutableListOf<LuaStatement>()
-                val condition = output.expression(branch.condition)
+                val condition = proof?.inBounds(arrays) ?: output.expression(branch.condition)
                 output.add(LuaIf(condition, body, otherwise))
                 LuaBlock(output)
             }
@@ -759,17 +802,25 @@ private class IrModuleToLuaTransformer(
             }) { LuaNumericFor(slot, one, size, null, it) }
         }
 
+        // Explicit membership is a Kotlin expression even when implicit checks are disabled.
+        private fun MutableList<LuaStatement>.arrayMembership(call: IrCall): ArrayIndex? {
+            if (call.symbol.owner.name != OperatorNameConventions.CONTAINS || call.arguments.size != 2) return null
+            val range = call.dispatchReceiver as? IrCall ?: return null
+            if (!range.isArrayExtension("<get-indices>") || call.arguments[1]?.type?.isInt() != true) return null
+            return ArrayIndex(receiver(range.arguments.single()), receiver(call.arguments[1]))
+        }
+
         private fun MutableList<LuaStatement>.arrayAccess(call: IrCall): LuaIndex {
             // A set call evaluates its value before checking the index, even on failure.
             val array = receiver(call.dispatchReceiver)
             val index = receiver(call.arguments[1])
             val value = if (call.symbol == symbols.arraySet || call.symbol == symbols.intArraySet) receiver(call.arguments[2]) else null
-            val outside = LuaBinaryOperation(
-                LuaBinaryOperator.OR,
-                LuaBinaryOperation(LuaBinaryOperator.LT, index, LuaIntegerLiteral(0)),
-                LuaBinaryOperation(LuaBinaryOperator.GE, index, arrays.length(array)),
-            )
-            failIf(outside, LuaExceptionClass.INDEX_OUT_OF_BOUNDS)
+            if (enableArrayRangeChecks) {
+                val access = ArrayIndex(array, index)
+                if (access !in validIndices) {
+                    failIf(LuaUnaryOperation(LuaUnaryOperator.NOT, access.inBounds(arrays)), LuaExceptionClass.INDEX_OUT_OF_BOUNDS)
+                }
+            }
             val slot = LuaIndex(array, LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1)))
             if (value != null) add(LuaIndexAssignment(slot, value))
             return slot
@@ -848,6 +899,7 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
+            arrayMembership(call)?.let { return it.inBounds(arrays) }
             when (call.symbol) {
                 symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
