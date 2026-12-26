@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.cli.pipeline.ConfigurationUpdater
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
 import org.jetbrains.kotlin.lua.config.luaTarget
@@ -50,6 +51,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         }
         configuration.luaTarget = target
         configuration.luaEnableArrayRangeChecks = arguments.luaEnableArrayRangeChecks
+        configuration.integerDivisionCheck = arguments.integerDivisionCheck
         arguments.outputFile?.let { configuration.outputFile = it }
         configuration.moduleName = arguments.outputFile?.let { File(it) }?.takeIf { it.extension == "klib" }?.nameWithoutExtension ?: "main"
         configuration.allowKotlinPackage = arguments.allowKotlinPackage

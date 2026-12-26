@@ -623,6 +623,48 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun integerDivisionCheck(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt")
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val libraries = metadata.path + File.pathSeparator + compileRuntime(directory).path
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            val operations = """
+                fun quotient(a: Int, b: Int) = a / b
+                fun remainder(a: Int, b: Int) = a % b
+            """.trimIndent()
+            // With checks disabled, neither operation needs the exception runtime.
+            source.writeText(operations + "\nfun main() = println(quotient(-7, 3) + remainder(-7, 3))")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", metadata.path,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("-3"))
+
+            source.writeText(operations + "\n" + """
+                fun test(zero: Int): Int {
+                    try {
+                        @Suppress("RETURN_VALUE_NOT_USED") // A discarded result must still check the divisor.
+                        1 / zero
+                        return 1
+                    } catch (e: ArithmeticException) {}
+                    try {
+                        return remainder(2, zero)
+                    } catch (e: ArithmeticException) {
+                        return quotient(-7, 3) + remainder(-7, 3)
+                    }
+                }
+                fun main() = println(test(0))
+            """.trimIndent())
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
+                "-Xinteger-division-check", "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("-3"))
+        }
+    }
+
+    @Test
     fun arrayRangeChecks(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()

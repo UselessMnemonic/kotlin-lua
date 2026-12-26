@@ -10,6 +10,7 @@ package org.jetbrains.kotlin.cli.common.arguments
 fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerArguments): K2LuaCompilerArguments {
     copyCommonCompilerArguments(from, to)
 
+    to.integerDivisionCheck = from.integerDivisionCheck
     to.libraries = from.libraries
     to.luaEnableArrayRangeChecks = from.luaEnableArrayRangeChecks
     to.luaTarget = from.luaTarget

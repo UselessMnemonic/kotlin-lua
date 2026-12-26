@@ -13,6 +13,8 @@ public open class Exception(message: String? = null, cause: Throwable? = null) :
 
 public open class RuntimeException(message: String? = null, cause: Throwable? = null) : Exception(message, cause)
 
+public open class ArithmeticException(message: String? = null) : RuntimeException(message)
+
 public open class ClassCastException(message: String? = null) : RuntimeException(message)
 
 public open class NullPointerException(message: String? = null) : RuntimeException(message)
