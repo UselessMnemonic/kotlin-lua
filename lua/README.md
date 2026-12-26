@@ -1030,7 +1030,9 @@ requirements such as the module loading mechanism.
 40. **1C.42 – constant operands.** Skip zero checks for known nonzero
     divisors. Multiply directly when one constant has magnitude below
     2^22. Compare both dialects with Kotlin/JVM at signed boundaries.
-41. **Library and publication coverage.** Round-trip a local Maven publication
+41. **1C.43 – Byte and Short values.** Share the Lua number representation
+    with Int, including nullable values and erased type checks (KL-022).
+42. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
