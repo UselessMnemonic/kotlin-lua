@@ -10,8 +10,7 @@ object Broken {
 }
 
 fun attempt(): Boolean = try {
-    Broken
-    false
+    Broken !== Broken
 } catch (e: IllegalStateException) {
     true
 }

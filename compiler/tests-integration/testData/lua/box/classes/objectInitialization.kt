@@ -6,7 +6,7 @@ object Log {
     }
 }
 
-fun current(): Any = Shared
+fun current(): Shared = Shared
 
 object Shared {
     val first = Log.mark(1)
