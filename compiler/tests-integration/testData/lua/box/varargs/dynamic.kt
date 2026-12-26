@@ -1,4 +1,5 @@
 fun count(vararg xs: dynamic): Int = xs.size
+fun floats(vararg values: Float) = values
 
 fun box(): String {
     val s: dynamic = "abc"
@@ -9,5 +10,8 @@ fun box(): String {
     if (count(*s.find(s, "a"), null, *s.find(s, "b")) != 5) return "mixed"
     if (count(*s.byte(s, *positions)) != 2) return "trailing array"
     if (count(*s.byte(s, *arrayOf<Int>(1), 3)) != 3) return "leading array"
+    val scalar: dynamic = 16777217.0
+    val values = floats(*scalar, *s.find(s, "b"))
+    if (values.size != 3 || values[0] != 16777216f || values[2] != 2f) return "float spread"
     return "OK"
 }

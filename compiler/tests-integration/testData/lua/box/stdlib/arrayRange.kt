@@ -11,5 +11,8 @@ fun box(): String {
     val shorts = shortArrayOf(32767)
     if (bytes.getOrNull(-1) != null || shorts.getOrNull(1) != null) return "narrow bounds"
     if (bytes.getOrElse(0) { 0 }.toInt() != -128 || shorts.getOrElse(1) { -1 }.toInt() != -1) return "narrow fallback"
+    val floats = floatArrayOf(0.5f)
+    if (floats.getOrNull(1) != null || floats.getOrElse(-1) { 1.5f } != 1.5f) return "float bounds"
+    if (doubleArrayOf(0.25).getOrNull(0) != 0.25) return "double bounds"
     return "OK"
 }
