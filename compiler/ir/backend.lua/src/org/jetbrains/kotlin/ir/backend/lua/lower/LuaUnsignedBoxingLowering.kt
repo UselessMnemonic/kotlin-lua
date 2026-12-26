@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.backend.common.FileLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
@@ -30,11 +31,30 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
     private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
         IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
 
-    override fun IrExpression.useAs(type: IrType): IrExpression =
-        if (this.type.classOrNull in symbols.unsignedKinds && type.erased()) wrap(LuaStatementOrigin.BOX_UNSIGNED) else this
+    private fun IrExpression.useAsDynamic(): IrExpression {
+        val kind = symbols.unsignedKinds[type.classOrNull] ?: return this
+        // ULong already carries the exact KLong representation.
+        return if (kind == LuaUnsignedKind.ULong) this else wrap(LuaStatementOrigin.UNSIGNED_TO_DYNAMIC)
+    }
 
-    override fun useAsVarargElement(element: IrExpression, expression: IrVararg): IrExpression =
-        if (expression.type.classOrNull == irBuiltIns.arrayClass) element.useAs(irBuiltIns.anyNType) else element
+    override fun IrExpression.useAs(type: IrType): IrExpression = when {
+        type is IrDynamicType -> useAsDynamic()
+        this.type.classOrNull in symbols.unsignedKinds && type.erased() -> wrap(LuaStatementOrigin.BOX_UNSIGNED)
+        else -> this
+    }
+
+    override fun visitDynamicOperatorExpression(expression: IrDynamicOperatorExpression): IrExpression {
+        expression.transformChildrenVoid(this)
+        // Native call arguments, table keys and writes have no declared parameters.
+        expression.arguments.replaceAll { it.useAsDynamic() }
+        return expression
+    }
+
+    override fun useAsVarargElement(element: IrExpression, expression: IrVararg): IrExpression = when {
+        expression.varargElementType is IrDynamicType -> element.useAsDynamic()
+        expression.type.classOrNull == irBuiltIns.arrayClass -> element.useAs(irBuiltIns.anyNType)
+        else -> element
+    }
 
     override fun IrExpression.useInTypeOperator(operator: IrTypeOperator, typeOperand: IrType): IrExpression =
         if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
