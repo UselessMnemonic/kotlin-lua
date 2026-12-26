@@ -1034,7 +1034,9 @@ requirements such as the module loading mechanism.
     with Int, including nullable values and erased type checks (KL-022).
 42. **1C.44 – signed integer conversions.** Preserve widening and identity
     conversions. Narrow to the signed low 8 or 16 bits only where required.
-43. **Library and publication coverage.** Round-trip a local Maven publication
+43. **1C.45 – mixed signed arithmetic.** Promote arithmetic to Int, preserve
+    the result width of increments and decrements, and compare without overflow.
+44. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
