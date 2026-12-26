@@ -128,6 +128,7 @@ class LuaFrontendTest {
                     open fun remaining(capacity: Int) = capacity - count
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
+                fun seats(vararg values: Int?): Int = values.size
                 fun reserved(): Int = 5
                 fun record(t: dynamic, n: Int) {
                     try {
@@ -232,6 +233,8 @@ class LuaFrontendTest {
                         for (seat in seats) seen++
                         for (index in seats.indices) seen += index
                         check(seen == 5)
+                        check(reservations.seats(*seats, null) == 3)
+                        check(reservations.seats() == 0)
                         report(s.sub(s, *s.find(s, "bc")))
                         report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
                     }

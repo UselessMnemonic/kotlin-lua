@@ -356,7 +356,7 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
                     val klass = (function as IrConstructor).constructedClass
                     val self = locals.getValue(requireNotNull(klass.thisReceiver).symbol)
                     val init = temporary(classes.initializer(statement.symbol))
-                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, statement.symbol.owner))))
+                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, statement.symbol.owner.parameters))))
                 }
                 is IrInstanceInitializerCall -> initialize(statement.classSymbol.owner)
                 is IrConstructorCall -> add(LuaCallStatement(construct(statement)))
@@ -528,6 +528,7 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
+                is IrVararg -> packVararg(value.elements)
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
                 is IrConstructorCall -> construct(value)
@@ -554,6 +555,23 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
                 null -> emptyList()
                 is IrVararg -> argument.elements
                 else -> unsupported("arrayOf argument")
+            }
+            return packVararg(elements)
+        }
+
+        private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>): LuaName {
+            if (elements.any { it is IrSpreadElement }) {
+                val buffer = LuaArgumentBuffer(::freshName)
+                buffer.declare(this)
+                for (element in elements) {
+                    when (element) {
+                        is IrSpreadElement -> appendSpread(buffer, element.expression)
+                        is IrExpression -> addAll(buffer.append(ordinaryArgument(element)))
+                        else -> unsupported("vararg element")
+                    }
+                }
+                addAll(arrays.initialize(buffer.values, buffer.size))
+                return buffer.values
             }
             val array = temporary(LuaEmptyTable)
             for ([index, element] in elements.withIndex()) {
@@ -672,7 +690,7 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
         }
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaCall =
-            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, call.symbol.owner))
+            LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, call.symbol.owner.parameters))
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
             val result = expression(value ?: unsupported("missing receiver"))
@@ -686,17 +704,17 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             if (call.superQualifierSymbol != null || method.isPrivate) {
                 val target = classes.implementation(call.symbol)
                 val callee = if (target is LuaName) target else temporary(target)
-                return LuaCall(callee, listOf(self) + arguments(args))
+                return LuaCall(callee, listOf(self) + arguments(args, call.symbol.owner.parameters.drop(1)))
             }
-            if (method.name != null) return LuaCall(self, arguments(args), method.name)
+            if (method.name != null) return LuaCall(self, arguments(args, call.symbol.owner.parameters.drop(1)), method.name)
             // Non-identifiers and Lua keywords cannot appear after a colon.
             val callee = temporary(LuaIndex(self, method.key))
-            return LuaCall(callee, listOf(self) + arguments(args))
+            return LuaCall(callee, listOf(self) + arguments(args, call.symbol.owner.parameters.drop(1)))
         }
 
         private fun MutableList<LuaStatement>.functionCall(call: IrCall, name: LuaName): LuaCall {
             if (call.symbol != function.symbol) emit(call.symbol.owner)
-            return LuaCall(name, arguments(call.arguments))
+            return LuaCall(name, arguments(call.arguments, call.symbol.owner.parameters))
         }
 
         private fun MutableList<LuaStatement>.temporary(value: LuaExpression): LuaName =
@@ -730,21 +748,18 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             // The final position naturally forwards an open result list in both dialects.
             if (firstSpread == call.arguments.lastIndex) {
                 val producer = call.arguments.last().spreadOperand()
-                if (producer !is IrWhen && producer !is IrBlock) {
+                if (producer.type is IrDynamicType && producer !is IrWhen && producer !is IrBlock) {
                     val prefix = call.arguments.dropLast(1).map { temporary(ordinaryArgument(it)) }
                     return LuaCall(callee, prefix + expression(producer))
                 }
             }
-            val buffer = LuaArgumentBuffer(::freshName, (localRuntime ?: runtime).appendResults)
+            val buffer = LuaArgumentBuffer(::freshName)
             buffer.declare(this)
             for (argument in call.arguments) {
                 if (argument.isSpread()) {
-                    consumeResults(argument.spreadOperand()) {
-                        add(buffer.append(it))
-                        null
-                    }
+                    appendSpread(buffer, argument.spreadOperand())
                 } else {
-                    add(buffer.append(ordinaryArgument(argument)))
+                    addAll(buffer.append(ordinaryArgument(argument)))
                 }
             }
             return LuaCall(callee, listOf(buffer.unpack()))
@@ -752,9 +767,26 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
 
         private fun IrExpression.isSpread(): Boolean = this is IrComposite && origin == LuaStatementOrigin.DYNAMIC_SPREAD
 
-        private fun IrExpression.spreadOperand(): IrExpression {
-            if (type !is IrDynamicType) unsupported("spread of a statically typed array")
-            return (this as IrComposite).statements.single() as IrExpression
+        private fun IrExpression.spreadOperand(): IrExpression =
+            (this as IrComposite).statements.single() as IrExpression
+
+        private fun MutableList<LuaStatement>.appendSpread(buffer: LuaArgumentBuffer, operand: IrExpression) {
+            // FIR may adapt a dynamic spread to the vararg array type. Only an explicit
+            // spread restores the open result list of the original dynamic expression.
+            val value = if (operand is IrTypeOperatorCall && operand.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) {
+                operand.argument
+            } else operand
+            when {
+                value.type is IrDynamicType -> consumeResults(value) {
+                    add(buffer.appendResults((localRuntime ?: runtime).appendResults, it))
+                    null
+                }
+                value.type.classOrNull == symbols.builtIns.arrayClass -> {
+                    val array = receiver(value)
+                    add(buffer.appendArray(array, arrays.length(array)))
+                }
+                else -> unsupported("spread operand")
+            }
         }
 
         private fun MutableList<LuaStatement>.ordinaryArgument(value: IrExpression): LuaExpression {
@@ -763,13 +795,19 @@ private class IrModuleToLuaTransformer(private val symbols: BackendLuaSymbols) {
             return if (value.type is IrDynamicType && result is LuaCall) LuaSingleResult(result) else result
         }
 
-        private fun MutableList<LuaStatement>.arguments(arguments: List<IrExpression?>, constructor: IrConstructor? = null): List<LuaExpression> {
+        private fun MutableList<LuaStatement>.arguments(
+            arguments: List<IrExpression?>,
+            parameters: List<IrValueParameter> = emptyList(),
+        ): List<LuaExpression> {
             val lastEffect = arguments.indexOfLast { !it.isPure(anyVariable = true) }
             return arguments.mapIndexed { index, argument ->
-                if (argument == null && constructor?.parameters?.get(index)?.defaultValue?.expression?.isNullConst() == true) {
-                    return@mapIndexed LuaNilLiteral
+                if (argument == null) {
+                    val parameter = parameters.getOrNull(index)
+                    if (parameter?.varargElementType != null) return@mapIndexed packVararg(emptyList())
+                    if (parameter?.defaultValue?.expression?.isNullConst() == true) return@mapIndexed LuaNilLiteral
+                    unsupported("omitted argument")
                 }
-                val value = ordinaryArgument(argument ?: unsupported("omitted argument"))
+                val value = ordinaryArgument(argument)
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {
                     temporary(value)

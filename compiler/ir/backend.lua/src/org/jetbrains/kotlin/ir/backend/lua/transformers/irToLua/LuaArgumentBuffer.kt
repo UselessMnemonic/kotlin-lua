@@ -13,17 +13,27 @@ import org.jetbrains.kotlin.lua.ast.*
  * argument group in order and unpack once with an explicit upper bound.
  * select("#", ...) counts holes and trailing nils, including zero results.
  */
-internal class LuaArgumentBuffer(freshName: () -> LuaName, private val appendResults: LuaName) {
-    private val values = freshName()
-    private val size = freshName()
+internal class LuaArgumentBuffer(private val freshName: () -> LuaName) {
+    val values = freshName()
+    val size = freshName()
 
     fun declare(output: MutableList<LuaStatement>) {
         output += LuaLocalVariable(values, LuaEmptyTable)
         output += LuaLocalVariable(size, LuaIntegerLiteral(0))
     }
 
-    fun append(value: LuaExpression): LuaAssignment =
-        LuaAssignment(size, LuaCall(appendResults, listOf(values, size, value)))
+    fun append(value: LuaExpression): List<LuaStatement> = listOf(
+        LuaAssignment(size, LuaBinaryOperation(LuaBinaryOperator.ADD, size, LuaIntegerLiteral(1))),
+        LuaIndexAssignment(LuaIndex(values, size), value),
+    )
+
+    fun appendArray(array: LuaName, length: LuaExpression): LuaNumericFor {
+        val slot = freshName()
+        return LuaNumericFor(slot, LuaIntegerLiteral(1), length, null, LuaBlock(append(LuaIndex(array, slot))))
+    }
+
+    fun appendResults(helper: LuaName, value: LuaExpression): LuaAssignment =
+        LuaAssignment(size, LuaCall(helper, listOf(values, size, value)))
 
     fun unpack(): LuaCall = LuaCall(LuaBuiltIns.unpack, listOf(values, LuaIntegerLiteral(1), size))
 }
