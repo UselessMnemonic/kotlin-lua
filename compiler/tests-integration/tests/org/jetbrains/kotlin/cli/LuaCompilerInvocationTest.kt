@@ -385,6 +385,7 @@ class LuaCompilerInvocationTest {
                     var count: Int
                     fun advance(): Int
                 }
+                class Holder<T>(val value: T)
                 open class Base(open val n: Int) : Named {
                     companion object { val start = 4 }
                     var count = 1
@@ -408,7 +409,7 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import library.*
-                class Child : Base(Base.start), Counter {
+                class Child : Base(Holder(Base.start).value), Counter {
                     public override fun advance() = super.advance() + 1
                     override val n get() = super.n + 2
                     override fun read() = super.read() + 3
@@ -443,7 +444,7 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Main.kt")
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
-            "class C<T>" to "class C",
+            "sealed class C" to "class C",
             "data class C(val n: Int)" to "class C",
         )) {
             source.writeText("$declaration\nfun main() {}")
