@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.lua.ast.*
@@ -21,7 +20,6 @@ import org.jetbrains.kotlin.util.OperatorNameConventions
 
 internal class LuaIntrinsics(
     private val symbols: BackendLuaSymbols,
-    private val classes: Set<IrClassSymbol>,
     private val target: LuaTarget,
 ) {
     fun statementCallee(symbol: IrSimpleFunctionSymbol): LuaName? =
@@ -110,8 +108,6 @@ internal class LuaIntrinsics(
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol -> LuaCall(LuaBuiltIns.rawequal, arguments)
             symbols.builtIns.eqeqSymbol -> {
-                // Emitted classes cannot yet override Any.equals.
-                if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
                 if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) }) {
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }

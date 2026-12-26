@@ -51,7 +51,7 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long")
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }

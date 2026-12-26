@@ -578,9 +578,10 @@ checks belong to explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 
 All emitted classes share one `__eq` function that calls `self:equals(other)`
-(KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` and
-`==` on these classes can use raw identity directly because the
-subset excludes equality overrides. Comparing nullable and non-nullable
+(KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` keeps raw
+identity. Kotlin `==` dispatches on a non-null left operand even when Lua
+would skip `__eq` (1C.68). Erased receivers use the protected Kotlin class
+to find the implementation without triggering a foreign table lookup. Comparing nullable and non-nullable
 `Int` values uses native `==` and `~=`, with `nil` representing null.
 
 ### Inheritance and virtual dispatch (1C.12)

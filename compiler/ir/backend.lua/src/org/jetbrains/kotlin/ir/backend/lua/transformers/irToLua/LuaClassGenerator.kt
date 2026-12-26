@@ -37,7 +37,15 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     }
 
     private val equalsDispatcher = LuaName("equalsDispatcher")
-    private val equalsMethod = Method("equals")
+    val equalsMethod = Method("equals")
+    private val objectMethod = LuaName("objectMethod")
+    private val overriddenMethods = mutableSetOf<Method>()
+
+    fun hasOverrides(method: Method): Boolean = method in overriddenMethods
+
+    fun lookup(value: LuaName, method: Method, fallback: LuaName): LuaExpression =
+        LuaBinaryOperation(LuaBinaryOperator.OR, LuaCall(objectMethod, listOf(value, method.key)), fallback)
+
     private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
@@ -172,6 +180,25 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             declare(klass)
         }
         available.forEach(::visit)
+        if (overriddenMethods.isNotEmpty()) declareObjectMethod()
+    }
+
+    // Read the dispatch slot from the protected Kotlin class. Never invoke a
+    // foreign table's __index just because it reached Kotlin through Any.
+    private fun declareObjectMethod() {
+        val value = LuaName("value")
+        val key = LuaName("key")
+        val klass = LuaName("class")
+        val mt = LuaName("mt")
+        fun table(name: LuaName) = LuaBinaryOperation(
+            LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(name)), LuaStringLiteral("table".encodeToByteArray())
+        )
+        val lookup = LuaBinaryOperation(LuaBinaryOperator.AND, table(klass), LuaCall(LuaBuiltIns.rawget, listOf(klass, metatableKey)))
+        val body = LuaBlock(listOf(
+            LuaLocalVariable(klass, LuaBinaryOperation(LuaBinaryOperator.AND, table(value), LuaCall(LuaBuiltIns.getmetatable, listOf(value)))),
+            LuaLocalVariable(mt, lookup),
+        ), LuaReturn(LuaBinaryOperation(LuaBinaryOperator.AND, mt, LuaIndex(mt, key))))
+        declarations += LuaLocalFunction(objectMethod, listOf(value, key), body)
     }
 
     // Instance fields and methods share Lua lookup. Allocate fresh keys across the link so a
@@ -210,7 +237,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
             if (target.parent == anyClass.owner) return
-            if (target.isEquals()) unsupported("equals override in ${klass.name}")
+            val anyMethod = if (target.isEquals()) equalsMethod else null
+            if (anyMethod != null) overriddenMethods += anyMethod
 
             val field = directAccessors[target.symbol]
             if (field != null) {
@@ -219,7 +247,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             }
 
             val slots = overridden.ifEmpty {
-                listOf(Method(freshKey(hint), function.visibility == DescriptorVisibilities.PRIVATE))
+                listOf(anyMethod ?: Method(freshKey(hint), function.visibility == DescriptorVisibilities.PRIVATE))
             }
             dispatchSlots[function.symbol] = slots
             if (target.modality == Modality.ABSTRACT) return

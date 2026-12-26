@@ -175,6 +175,9 @@ class LuaFrontendTest {
                 fun unsignedRatio(value: ULong) = value / 3uL
                 @OptIn(ExperimentalUnsignedTypes::class)
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
+                class Ticket(val number: Int) {
+                    override fun equals(other: Any?) = other is Ticket && number == other.number
+                }
                 fun parseWord(text: String): UInt = text.toUInt(16)
                 fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
                 fun fromNative(value: dynamic): UInt = value
@@ -292,6 +295,8 @@ class LuaFrontendTest {
                         check(reservations.identifier("invalid") == Long.MIN_VALUE)
                         check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
                         check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
+                        val ticket: Any = reservations.Ticket(7)
+                        check(ticket == reservations.Ticket(7))
                         val end = reservations.parseWord("ffffffff")
                         check(end == UInt.MAX_VALUE)
                         check(reservations.isMaximum(end))
