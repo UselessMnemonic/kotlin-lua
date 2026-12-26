@@ -83,6 +83,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     val arrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("get")) }
     val arraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("set")) }
 
+    val intArraySize: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getPropertyGetter("size")) }
+    val intArrayGet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getSimpleFunction("get")) }
+    val intArraySet: IrSimpleFunctionSymbol by lazy { requireNotNull(builtIns.intArray.getSimpleFunction("set")) }
+    val intArrayOf: IrSimpleFunctionSymbol by CallableId(FqName("kotlin"), Name.identifier("intArrayOf")).functionSymbol()
+
+    fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol == builtIns.arrayClass || symbol == builtIns.intArray
+
     val intMinus: IrSimpleFunctionSymbol by lazy {
         builtIns.intClass.functions.single {
             it.owner.name == OperatorNameConventions.MINUS && it.owner.parameters[1].type.isInt()

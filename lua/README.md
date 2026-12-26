@@ -667,8 +667,16 @@ including trailing holes. Native callers must preserve `n` and the metatable.
 checks for a negative size and requires the runtime KLIB. Kotlin reads and
 writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
 failure, then use key `i + 1`. A write evaluates the receiver, index and
-value before the check. Dynamic indexing keeps native keys. Primitive
-arrays remain separate work.
+value before the check. Dynamic indexing keeps native keys.
+
+### IntArray (1C.36)
+
+IntArray uses a distinct metatable and the same logical length, checked
+access and storage offset as a generic array. Use a numeric loop to zero
+the slots of a size-only constructor. An initializer lambda writes them
+directly instead. Int varargs, spreads and `intArrayOf` use the same
+storage. Runtime checks compare metatable identity. Other primitive array
+families and alternative storage formats remain open.
 
 ### Array traversal (1C.17)
 
@@ -689,8 +697,7 @@ retaining numeric loop headers for emission.
 A Kotlin vararg backed by a generic array occupies one parameter. As in
 K/JS VarargLowering, omitted varargs get an empty array. Each spread of an
 existing array copies its full logical domain at the point of evaluation.
-This includes holes and preserves isolation from later writes. Primitive
-varargs still need specialized array support.
+This includes holes and preserves isolation from later writes. Int varargs use IntArray.
 
 KL-016 distinguishes an ordinary dynamic argument (one value), a spread
 of an open dynamic result (every result) and a spread of a stored dynamic
@@ -745,7 +752,7 @@ to move a direct lambda into the loop. Evaluate a stored callback or
 bound receiver before allocation, including on the negative-size path.
 Only the compiler-generated initialization loop writes directly to a
 fresh array at its proven in-bounds slot. Bind the Kotlin index inside
-the loop so closures capture distinct values. Primitive arrays remain open.
+the loop so closures capture distinct values.
 
 ### Inline calls (1C.24)
 
@@ -984,7 +991,9 @@ requirements such as the module loading mechanism.
     and labeled jumps through nested cleanup.
 33. **1C.35 – function references.** Check bound receiver evaluation,
     virtual dispatch and default argument adaptation.
-34. **Library and publication coverage.** Round-trip a local Maven publication
+34. **1C.36 – IntArray.** Verify zero fill, constructor lambdas, runtime
+    identity, checked access, traversal and spread.
+35. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
