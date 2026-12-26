@@ -53,6 +53,7 @@ class LuaCompilerInvocationTest {
             "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
             "hashCode/boolean.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
             "toString/genericParam.kt", "toString/mixedParams.kt",
+            "equals/intarray.kt", "equals/null.kt", "toString/arrayParams.kt",
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
