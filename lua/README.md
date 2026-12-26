@@ -687,7 +687,7 @@ trigger the fallback. The standard library KLIB uses the common `Elements`
 templates for all supported array types. Collection operations retain their own
 contract checks independently of this flag.
 
-### Signed Long values (1C.51–55)
+### Signed Long values (1C.51–57)
 
 Include the Lua runtime KLIB in `-libraries` when linking Long operations.
 The compiler splits literals into signed high and low Int words before
@@ -696,6 +696,13 @@ iterations and honors `-Xinteger-division-check` at the link site.
 Conversion to scalar Float or Double combines the signed high word with
 an unsigned low word in binary64. The reverse conversion truncates toward
 zero, clamps overflow to the signed limits and maps NaN to zero.
+
+For decimal text, `Long.toString()`, typed Long interpolation and direct
+`println` use integer arithmetic throughout. The no-radix overloads of
+`String.toLong()` and `String.toLongOrNull()` accept an optional ASCII sign
+and one or more ASCII decimal digits. Invalid or overflowing input throws
+`NumberFormatException` or returns null, respectively. Other radices and
+formatting through erased `Any` remain open.
 
 ### Signed integer arrays (1C.36, 1C.46, 1C.55)
 
@@ -1096,7 +1103,10 @@ requirements such as the module loading mechanism.
     and preserve signed words in LongArray storage, copies and KMP calls.
 54. **1C.56 – decimal Long formatting.** Format exact signed words for
     `Long.toString()`, typed Long templates and `println` in the runtime KLIB.
-55. **Library and publication coverage.** Round-trip a local Maven publication
+55. **1C.57 – decimal Long parsing.** Accumulate negative values with
+    overflow checks. Resolve nested metadata declarations for companion
+    constants referenced by runtime and application KLIBs.
+56. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -171,6 +171,7 @@ class LuaFrontendTest {
                 fun reserved(): Int = Reservation.defaultCount
                 fun divide(a: Int, b: Int) = a / b
                 fun identifiers(base: Long): LongArray = LongArray(3) { base + it }
+                fun identifier(text: String): Long = text.toLongOrNull() ?: Long.MIN_VALUE
                 fun ratio(a: Long, b: Long) = a / b
                 fun record(t: dynamic, n: Int) {
                     try {
@@ -274,6 +275,8 @@ class LuaFrontendTest {
                         val squares = IntArray(4) { it * it }
                         val ids = reservations.identifiers(9007199254740992L)
                         check(ids[1] == 9007199254740993L)
+                        check(reservations.identifier(ids[1].toString()) == ids[1])
+                        check(reservations.identifier("invalid") == Long.MIN_VALUE)
                         check(ids[1] - ids[0] == 1L)
                         check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
                         val checkedLong = try {

@@ -190,3 +190,32 @@ internal fun longToString(value: KLong?): String {
     } while ((a or b or c or d) != 0)
     return if (negative) "-$result" else result
 }
+
+// Adapt kotlin.text.String.toLongOrNull for decimal input. Accumulate
+// negatively because the positive magnitude of MIN_VALUE cannot fit.
+// string.byte returns no results at end of input, adjusted to null here.
+@PublishedApi
+internal fun longParse(text: String, byteAt: (String, Int) -> Int?, throwing: Boolean): Long? {
+    val value = parseDecimal(text, byteAt)
+    if (throwing && value == null) throw NumberFormatException("Invalid number format: '$text'")
+    return value
+}
+
+private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
+    val first = byteAt(text, 1) ?: return null
+    val negative = first == 45
+    var index = if (negative || first == 43) 2 else 1
+    val limit = if (negative) Long.MIN_VALUE else -Long.MAX_VALUE
+    var result = 0L
+    var code = if (index == 1) first else byteAt(text, index) ?: return null
+    while (true) {
+        val digit = code - 48
+        if (digit < 0 || digit > 9 || result < -922337203685477580L) return null
+        result *= 10
+        if (result < limit + digit) return null
+        result -= digit
+        index++
+        code = byteAt(text, index) ?: break
+    }
+    return if (negative) result else -result
+}
