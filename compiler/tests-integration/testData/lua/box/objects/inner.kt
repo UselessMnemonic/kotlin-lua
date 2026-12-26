@@ -8,7 +8,10 @@ class Outer(var n: Int) {
         constructor(other: Outer) : this(other.n)
         override fun read() = this@Outer.n
         inner class Leaf {
-            fun total() = n + delta
+            fun total(): Int {
+                val owner = this@Outer
+                return owner.n + delta
+            }
             fun capture(): () -> Int = { this@Outer.n + this@Child.delta }
         }
     }
