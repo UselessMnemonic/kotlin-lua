@@ -50,6 +50,8 @@ class LuaCompilerInvocationTest {
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
+            "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
+            "copy/withGenericParameter.kt",
             "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
             "hashCode/boolean.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
             "toString/genericParam.kt", "toString/mixedParams.kt",
