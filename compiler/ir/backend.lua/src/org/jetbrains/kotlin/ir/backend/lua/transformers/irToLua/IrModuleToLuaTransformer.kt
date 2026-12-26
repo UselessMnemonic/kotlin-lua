@@ -28,6 +28,8 @@ import org.jetbrains.kotlin.ir.util.allOverridden
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
+import org.jetbrains.kotlin.ir.util.isEnumClass
+import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
@@ -75,7 +77,7 @@ private class IrModuleToLuaTransformer(
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val runtime = LuaRuntime()
-    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, runtime)
+    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime)
     private val intrinsics = LuaIntrinsics(symbols, target)
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
@@ -116,6 +118,9 @@ private class IrModuleToLuaTransformer(
                 val box = longFunctions[factory]?.owner?.returnType?.classOrNull ?: continue
                 classes.bindEquals(box, names.getValue(equality))
             }
+        }
+        statements += classes.generateEnums { klass, entries ->
+            FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
         }
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
@@ -216,10 +221,39 @@ private class IrModuleToLuaTransformer(
             return LuaBlock(localRuntime?.declarations.orEmpty() + output, LuaReturn(result))
         }
 
+        private fun MutableList<LuaStatement>.objectValue(value: IrGetObjectValue): LuaCall {
+            val klass = value.symbol.owner
+            val parent = klass.parent
+            if (klass.isCompanion && parent is IrClass && parent.isEnumClass) {
+                add(LuaCallStatement(classes.enumValues(parent)))
+            }
+            return classes.objectValue(value.symbol)
+        }
+
+        fun initializeEnum(klass: IrClass, entries: LuaName): LuaBlock {
+            val body = mutableListOf<LuaStatement>()
+            for ([ordinal, entry] in klass.declarations.filterIsInstance<IrEnumEntry>().withIndex()) {
+                val statements = mutableListOf<LuaStatement>()
+                val expression = requireNotNull(entry.initializerExpression).expression
+                val initializer = if (expression is IrBlock) statements.blockResult(expression) else expression
+                val call = initializer as? IrEnumConstructorCall ?: unsupported("initializer of ${entry.name}")
+                val args = statements.arguments(call.arguments, call.symbol.owner.parameters)
+                val self = statements.temporary(classes.allocate(call.symbol.owner.constructedClass))
+                statements += LuaIndexAssignment(LuaIndex(self, classes.enumName), LuaStringLiteral(entry.name.asString().encodeToByteArray()))
+                statements += LuaIndexAssignment(LuaIndex(self, classes.enumOrdinal), LuaIntegerLiteral(ordinal.toLong()))
+                statements += LuaIndexAssignment(LuaIndex(entries, classes.entryIndex(entry)), self)
+                val init = statements.temporary(classes.initializer(call.symbol))
+                statements += LuaCallStatement(LuaCall(init, listOf(self) + args))
+                body += LuaDo(LuaBlock(statements))
+            }
+            klass.companionObject()?.let { body += LuaCallStatement(classes.objectValue(it.symbol)) }
+            return LuaBlock(localRuntime?.declarations.orEmpty() + body)
+        }
+
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
             val translated = block(body.statements)
-            val companion = (function as? IrConstructor)?.constructedClass?.companionObject()
+            val companion = (function as? IrConstructor)?.constructedClass?.takeUnless { it.isEnumClass }?.companionObject()
             val declarations = localRuntime?.declarations.orEmpty()
             if (companion == null && declarations.isEmpty()) return translated
             val initialize = companion?.let { LuaCallStatement(classes.objectValue(it.symbol)) }
@@ -494,6 +528,10 @@ private class IrModuleToLuaTransformer(
                     val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
                     add(LuaLocalVariable(declare(statement.symbol), initial))
                 }
+                is IrEnumConstructorCall -> {
+                    // The entry initializer supplied name and ordinal before running the constructor.
+                    if (statement.symbol.owner.constructedClass.symbol != symbols.builtIns.enumClass) unsupported("enum delegation")
+                }
                 is IrDelegatingConstructorCall -> {
                     if (statement.symbol.owner.constructedClass.symbol.defaultType.isAny()) return
                     val klass = (function as IrConstructor).constructedClass
@@ -540,7 +578,8 @@ private class IrModuleToLuaTransformer(
                     }
                     addAll(nested.statements)
                 }
-                is IrGetObjectValue -> if (!statement.type.isUnit()) add(LuaCallStatement(classes.objectValue(statement.symbol)))
+                is IrGetEnumValue -> add(LuaCallStatement(classes.enumValues(statement.symbol.owner.parent as IrClass)))
+                is IrGetObjectValue -> if (!statement.type.isUnit()) add(LuaCallStatement(objectValue(statement)))
                 is IrDynamicOperatorExpression -> when (statement.operator) {
                     IrDynamicOperator.INVOKE -> add(LuaCallStatement(dynamicCall(statement)))
                     IrDynamicOperator.EQ -> {
@@ -821,7 +860,11 @@ private class IrModuleToLuaTransformer(
                 is IrVararg -> packVararg(value.elements, value.type.arrayKind())
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
-                is IrGetObjectValue -> classes.objectValue(value.symbol)
+                is IrGetEnumValue -> {
+                    val entry = value.symbol.owner
+                    LuaIndex(temporary(classes.enumValues(entry.parent as IrClass)), classes.entryIndex(entry))
+                }
+                is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
                 is IrGetValue -> valueName(value.symbol)

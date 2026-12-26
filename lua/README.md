@@ -671,6 +671,13 @@ companion. Regular nested objects initialize independently. The shared
 accessor is emitted only for programs with objects. Native exports, file
 initialization and yielding across initialization remain separate work.
 
+### Enum classes (1C.75)
+
+The first entry or companion access initializes the entries in declaration
+order, followed by the companion. A private table uses the singleton guard
+to preserve identity, recursive access and failure state. Each instance has
+a name and a zero-based ordinal before its Kotlin initializer runs.
+
 ### Nominal type checks and safe casts (1C.13)
 
 Use one class table per linked classifier, including generic classes and
