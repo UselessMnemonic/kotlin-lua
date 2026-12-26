@@ -66,7 +66,12 @@ data class LuaUnaryOperation(val operator: LuaUnaryOperator, val operand: LuaExp
 
 data class LuaIndex(val receiver: LuaName, val key: LuaExpression) : LuaExpression
 
-data class LuaCall(val callee: LuaName, val arguments: List<LuaExpression>, val method: LuaName? = null) : LuaExpression
+data class LuaCall(
+    val callee: LuaName,
+    val arguments: List<LuaExpression>,
+    val method: LuaName? = null,
+    val qualifier: LuaName? = null,
+) : LuaExpression
 
 /** Parentheses force one result even in the final argument or return position. */
 data class LuaSingleResult(val call: LuaCall) : LuaExpression

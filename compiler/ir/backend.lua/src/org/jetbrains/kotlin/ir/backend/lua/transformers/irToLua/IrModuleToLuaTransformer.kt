@@ -499,6 +499,10 @@ private class IrModuleToLuaTransformer(
                         return
                     }
                     when (statement.symbol) {
+                        symbols.intDiv, symbols.intRem -> {
+                            temporary(call(statement))
+                            return
+                        }
                         symbols.arraySet, symbols.arrayGet, symbols.intArraySet, symbols.intArrayGet -> {
                             arrayAccess(statement)
                             return
@@ -901,6 +905,11 @@ private class IrModuleToLuaTransformer(
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             when (call.symbol) {
+                symbols.intDiv, symbols.intRem -> {
+                    val left = receiver(call.arguments[0])
+                    val right = receiver(call.arguments[1])
+                    return intrinsics.divideInt(left, right, remainder = call.symbol == symbols.intRem)
+                }
                 symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))

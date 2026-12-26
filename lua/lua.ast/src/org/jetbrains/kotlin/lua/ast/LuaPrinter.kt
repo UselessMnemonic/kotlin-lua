@@ -154,6 +154,7 @@ class LuaPrinter(private val target: LuaTarget) {
                 append(']')
             }
             is LuaCall -> {
+                expression.qualifier?.let { append(it.identifier).append('.') }
                 append(expression.callee.identifier)
                 expression.method?.let { append(':').append(it.identifier) }
                 append('(')
