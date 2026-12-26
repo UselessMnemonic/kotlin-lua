@@ -395,6 +395,9 @@ private class IrModuleToLuaTransformer(
                 is IrBreakContinue -> loops.jump(statement, this)
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> {
+                    if (statement.origin == LuaStatementOrigin.ARRAY_INITIALIZATION) {
+                        return initializeArray(statement.statements.last() as IrWhileLoop)
+                    }
                     val source = statement.forLoopSource()
                     if (source != null) {
                         val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("loop header")
@@ -627,20 +630,30 @@ private class IrModuleToLuaTransformer(
             return array
         }
 
-        // Follow ArrayConstructorLowering's indexed initialization, retaining the
-        // physical slot for a native numeric loop over the freshly allocated table.
-        private fun MutableList<LuaStatement>.newArray(size: LuaName, initializer: LuaName? = null): LuaName {
+        private fun MutableList<LuaStatement>.newArray(size: LuaName): LuaName {
             failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
             val array = temporary(LuaEmptyTable)
-            if (initializer != null) {
-                val slot = freshName()
-                val one = LuaIntegerLiteral(1)
-                val index = LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one)
-                val store = LuaIndexAssignment(LuaIndex(array, slot), LuaCall(initializer, listOf(index)))
-                add(LuaNumericFor(slot, one, size, null, LuaBlock(listOf(store))))
-            }
             addAll(arrays.initialize(array, size))
             return array
+        }
+
+        // Only LuaArrayConstructorLowering creates this loop. Its fresh array has exactly
+        // size slots, so the index translation and bounds check are both redundant.
+        private fun MutableList<LuaStatement>.initializeArray(loop: IrWhileLoop) {
+            val size = receiver((loop.condition as IrCall).arguments[1])
+            val body = loop.body.asBodyStatements()
+            val current = body[0] as IrVariable
+            val store = body[1] as IrCall
+            val array = receiver(store.dispatchReceiver)
+            val slot = freshName()
+            val one = LuaIntegerLiteral(1)
+            loops.translateFor(loop, this, {
+                val statements = mutableListOf<LuaStatement>()
+                statements += LuaLocalVariable(declare(current.symbol), LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one))
+                val value = statements.expression(requireNotNull(store.arguments[2]))
+                statements += LuaIndexAssignment(LuaIndex(array, slot), value)
+                LuaBlock(statements)
+            }) { LuaNumericFor(slot, one, size, null, it) }
         }
 
         private fun MutableList<LuaStatement>.arrayAccess(call: IrCall): LuaIndex {
@@ -757,12 +770,6 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
-            if (constructor.constructedClass.symbol == symbols.builtIns.arrayClass && constructor.parameters.size == 2) {
-                // Evaluate both arguments once before checking the size, even for zero or negative lengths.
-                val size = receiver(call.arguments[0])
-                val initializer = receiver(call.arguments[1])
-                return newArray(size, initializer)
-            }
             return LuaCall(classes.constructor(call.symbol) ?: unsupported("constructor call"), arguments(call.arguments, constructor.parameters))
         }
 

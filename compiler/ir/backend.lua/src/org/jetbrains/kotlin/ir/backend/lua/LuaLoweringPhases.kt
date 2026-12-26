@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.inline.FunctionInlining
@@ -33,6 +34,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         StripTypeAliasDeclarationsLowering(this),
         InlineCallCycleCheckerLowering(this),
         UpgradeCallableReferences(this, upgradeSamConversions = false),
+        LuaArrayConstructorLowering(this),
         LuaFunctionInlining(this),
         LuaReturnableBlockLowering(this),
     )

@@ -705,7 +705,7 @@ A bound `receiver::invoke` evaluates the receiver once and captures it
 in a native function. The IR adapter preserves virtual dispatch. In
 contrast, `{ receiver(it) }` reads the captured variable on every call.
 
-### Array initializers (1C.22)
+### Array initializers (1C.22, 1C.26)
 
 For `Array(size, init)`, evaluate size and the initializer expression once,
 then use the same negative-size check as `arrayOfNulls`. Fill a fresh table
@@ -713,10 +713,12 @@ with a numeric loop, passing `slot - 1` to the initializer and storing one
 result at `slot`. A zero length skips every invocation. The explicit size
 preserves nil results at all positions.
 
-Common ArrayConstructorLowering produces a while loop, inline returnable
-blocks and checked set calls. The Lua path keeps the native numeric loop
-and the known storage bounds. Initializers use ordinary function values.
-Inlining, non-local returns and primitive arrays remain separate work.
+As in common `ArrayConstructorLowering`, use `asInlinable` and `inline`
+to move a direct lambda into the loop. Evaluate a stored callback or
+bound receiver before allocation, including on the negative-size path.
+Only the compiler-generated initialization loop writes directly to a
+fresh array at its proven in-bounds slot. Bind the Kotlin index inside
+the loop so closures capture distinct values. Primitive arrays remain open.
 
 ### Inline calls (1C.24)
 
@@ -729,9 +731,8 @@ Like the common `ReturnableBlockTransformer`, lower a final block return
 to its value. An earlier local return uses a single-pass loop and a break,
 with a result variable only for value-producing blocks. Lua uses
 `LoweringContext` and has no boxed Unit value. A Kotlin return that exits
-an enclosing function stays a return. Jumps across protected calls,
-reified operations and inlining array constructor initializers remain
-outside this subset. Metadata alone supplies no executable inline bodies.
+an enclosing function stays a return. Jumps across protected calls and
+reified operations remain outside this subset. Metadata alone supplies no executable inline bodies.
 
 ### Generic array aggregates (1C.25)
 
@@ -913,7 +914,9 @@ requirements such as the module loading mechanism.
     cross-module inline extension.
 23. **1C.25 – array aggregates.** Generate the common object array
     algorithms and execute them through separate CLI and KMP libraries.
-24. **Library and publication coverage.** Round-trip a local Maven publication
+24. **1C.26 – inline array construction.** Test nested captures, labeled
+    returns and jumps to enclosing loops on both dialects.
+25. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

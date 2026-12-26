@@ -8,5 +8,6 @@ package org.jetbrains.kotlin.ir.backend.lua
 import org.jetbrains.kotlin.ir.expressions.IrStatementOriginImpl
 
 object LuaStatementOrigin {
+    val ARRAY_INITIALIZATION: IrStatementOriginImpl by IrStatementOriginImpl
     val DYNAMIC_SPREAD: IrStatementOriginImpl by IrStatementOriginImpl
 }
