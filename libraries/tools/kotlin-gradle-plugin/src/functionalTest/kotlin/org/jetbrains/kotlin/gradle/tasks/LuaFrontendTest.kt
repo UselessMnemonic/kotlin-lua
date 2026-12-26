@@ -270,27 +270,8 @@ class LuaFrontendTest {
                     }
                     fun remaining(n: Int): Int = 1 + n.mapSeat { if (it < 0) return 0 else it }
                     fun report(n: dynamic) = println(n)
-                    fun main() {
-                        val s: dynamic = "abcd"
-                        for ((a, b) in s.gmatch(s, "(%a)(%a)")) {
-                            report(a)
-                            report(b)
-                        }
-                        report(seatsLeft(12))
-                        report(reservations.available(Group()))
-                        report(total(6))
-                        report(checked(Group()))
-                        report(checked(1))
-                        require(checked(null) == -1)
-                        check(total(2) == 1)
-                        check(firstReserved(2) == 2 && firstReserved(8) == 4)
-                        check(sumSeats(Array(5) { it + 1 }) == 15)
-                        check(5.convert { this + 1 } == 6)
-                        check(remaining(-1) == 0 && remaining(5) == 6)
-                        check(5.mapSeat { it + 2 } == 7)
-                        check(Group().remaining() == 8)
-                        check(reservations.Reservation.defaultCount == reservationCount())
-                        val squares = IntArray(4) { it * it }
+                    // Keep each consumer below the Lua 5.1 limit of 60 captured upvalues.
+                    fun checkIdentifiers(squares: IntArray) {
                         val ids = reservations.identifiers(9007199254740992L)
                         check(ids[1] == 9007199254740993L)
                         check(reservations.identifier(ids[1].toString()) == ids[1])
@@ -320,6 +301,29 @@ class LuaFrontendTest {
                             -1L
                         }
                         check(checkedLong == -1L)
+                    }
+                    fun main() {
+                        val s: dynamic = "abcd"
+                        for ((a, b) in s.gmatch(s, "(%a)(%a)")) {
+                            report(a)
+                            report(b)
+                        }
+                        report(seatsLeft(12))
+                        report(reservations.available(Group()))
+                        report(total(6))
+                        report(checked(Group()))
+                        report(checked(1))
+                        require(checked(null) == -1)
+                        check(total(2) == 1)
+                        check(firstReserved(2) == 2 && firstReserved(8) == 4)
+                        check(sumSeats(Array(5) { it + 1 }) == 15)
+                        check(5.convert { this + 1 } == 6)
+                        check(remaining(-1) == 0 && remaining(5) == 6)
+                        check(5.mapSeat { it + 2 } == 7)
+                        check(Group().remaining() == 8)
+                        check(reservations.Reservation.defaultCount == reservationCount())
+                        val squares = IntArray(4) { it * it }
+                        checkIdentifiers(squares)
                         check(squares[3] == 9)
                         val bytes = ByteArray(3) { (126 + it).toByte() }
                         val shorts = shortArrayOf(32767, -1)
