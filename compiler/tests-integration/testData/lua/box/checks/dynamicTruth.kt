@@ -18,6 +18,11 @@ fun box(): String {
     if (!truth(empty) || truth(absent) || truth(no)) return "boolean"
     if (fallback(no) != false || fallback(absent) != "default") return "elvis"
     val p = Probe()
+    val s: dynamic = "abc"
+    val lazy: dynamic = zero || s.missing()
+    if (lazy != 0) return "eager lookup"
+    val first: dynamic = absent || s.find(s, "bc")
+    if (first != 2) return "right call"
     if (no && p.tick()) return "and"
     if (!(zero || p.tick()) || p.calls != 0) return "or"
     val selected: dynamic = absent || p.tick()
