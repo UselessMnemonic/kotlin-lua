@@ -386,6 +386,7 @@ class LuaCompilerInvocationTest {
                     fun advance(): Int
                 }
                 class Holder<T>(val value: T)
+                inline fun <reified T> accepts(value: Any?): Boolean = value is T
                 open class Base(open val n: Int) : Named {
                     companion object { val start = 4 }
                     var count = 1
@@ -421,6 +422,8 @@ class LuaCompilerInvocationTest {
                     println(viaCounter(child))
                     println(child.viaBase())
                     println(named(child))
+                    println(accepts<Base>(child))
+                    println(accepts<Int>(child.n))
                     val erased: Any? = child
                     println(erased is Base)
                     println((erased as? Named) === child)
@@ -435,7 +438,7 @@ class LuaCompilerInvocationTest {
                 "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
-            checkScript(target, script, listOf("10", "10", "3", "3", "true", "true", "true", "2"))
+            checkScript(target, script, listOf("10", "10", "3", "3", "true", "true", "true", "true", "true", "2"))
         }
     }
 
