@@ -1306,6 +1306,11 @@ private class IrModuleToLuaTransformer(
                     else -> LuaCall(LuaBuiltIns.rawequal, values)
                 }
             }
+            // DataClassMembersGenerator uses structural equality for floating fields.
+            // Source-level IEEE comparisons have distinct built-in symbols.
+            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull in symbols.floatingClasses }) {
+                return longCall(LuaLongIntrinsic.ERASED_EQUALS, arguments(call.arguments))
+            }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
                         it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol
@@ -1330,9 +1335,11 @@ private class IrModuleToLuaTransformer(
                 return LuaCall(value, emptyList(), classes.hashMethod.name)
             }
             if (call.symbol in symbols.scalarHashCodes || call.symbol == symbols.nullableHashCode) {
-                val value = receiver(call.arguments.single())
-                val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
-                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, runtime.tableHashCode))
+                return erasedHashCode(receiver(call.arguments.single()))
+            }
+            when (call.symbol) {
+                symbols.builtIns.dataClassArrayMemberHashCodeSymbol -> return dataClassArrayMember(call, hash = true)
+                symbols.builtIns.dataClassArrayMemberToStringSymbol -> return dataClassArrayMember(call, hash = false)
             }
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
@@ -1422,6 +1429,39 @@ private class IrModuleToLuaTransformer(
             val init = temporary(classes.initializer(call.symbol))
             add(LuaCallStatement(LuaCall(init, listOf(self) + args)))
             return self
+        }
+
+        private fun erasedHashCode(value: LuaName): LuaCall {
+            val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
+            return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, listOf(value, byteAt, runtime.tableHashCode))
+        }
+
+        // Generated array members are shallow. Iterate over the logical length even when the last element is null.
+        private fun MutableList<LuaStatement>.dataClassArrayMember(call: IrCall, hash: Boolean): LuaExpression {
+            val array = receiver(call.arguments.single())
+            val result = temporary(if (hash) LuaIntegerLiteral(0) else LuaStringLiteral("null".encodeToByteArray()))
+            val slot = freshName()
+            val element = LuaIndex(array, slot)
+            val statements = mutableListOf<LuaStatement>()
+            fun traverse(vararg body: LuaStatement) {
+                statements += LuaNumericFor(slot, LuaIntegerLiteral(1), arrays.length(array), null, LuaBlock(body.toList()))
+            }
+            if (hash) {
+                statements += LuaAssignment(result, LuaIntegerLiteral(1))
+                val value = freshName()
+                val product = LuaBinaryOperation(LuaBinaryOperator.MUL, result, LuaIntegerLiteral(31))
+                val next = LuaBinaryOperation(LuaBinaryOperator.ADD, product, erasedHashCode(value))
+                traverse(LuaLocalVariable(value, element), LuaAssignment(result, intrinsics.normalizeInt(next)))
+            } else {
+                val parts = statements.temporary(LuaTableLiteral(emptyList()))
+                traverse(LuaIndexAssignment(LuaIndex(parts, slot), LuaCall(runtime.nullableToString, listOf(element))))
+                val args = listOf(parts, LuaStringLiteral(", ".encodeToByteArray()))
+                val text = LuaCall(LuaName("concat"), args, qualifier = LuaName("table"))
+                val pieces = listOf(LuaStringLiteral("[".encodeToByteArray()), text, LuaStringLiteral("]".encodeToByteArray()))
+                statements += LuaAssignment(result, pieces.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) })
+            }
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.NEQ, array, LuaNilLiteral), LuaBlock(statements)))
+            return result
         }
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {

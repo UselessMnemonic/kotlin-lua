@@ -604,6 +604,16 @@ spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
 identity label. This spelling is internal to the current implementation.
 
+### Data classes (1C.71)
+
+Ordinary data classes use the same constructors, storage and dispatch as
+other classes. FIR-to-IR supplies the bodies of missing object methods.
+Only primary constructor properties participate. Generated equality on
+floating-point properties distinguishes signed zeros and equates NaNs.
+Array properties compare by reference, while generated hashing and text
+use their shallow contents, including nulls up to the logical length.
+Data objects remain unsupported.
+
 ### Inheritance and virtual dispatch (1C.12)
 
 Classes can extend an open or abstract class and implement Kotlin interfaces

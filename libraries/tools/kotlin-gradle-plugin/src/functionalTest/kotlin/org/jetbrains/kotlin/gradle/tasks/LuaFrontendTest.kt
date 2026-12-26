@@ -175,6 +175,7 @@ class LuaFrontendTest {
                 fun unsignedRatio(value: ULong) = value / 3uL
                 @OptIn(ExperimentalUnsignedTypes::class)
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
+                data class Seat(val row: Int, val label: String)
                 class Ticket(val number: Int) {
                     override fun equals(other: Any?) = other is Ticket && number == other.number
                     override fun hashCode() = number
@@ -278,6 +279,10 @@ class LuaFrontendTest {
                         check(reservations.identifier("invalid") == Long.MIN_VALUE)
                         check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
                         check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
+                        val seat = reservations.Seat(4, "A")
+                        check(seat == reservations.Seat(4, "A"))
+                        check(seat.hashCode() == 4 * 31 + 65)
+                        check(seat.toString() == "Seat(row=4, label=A)")
                         val ticket: Any = reservations.Ticket(7)
                         check(ticket == reservations.Ticket(7))
                         check(ticket.hashCode() == 7)
