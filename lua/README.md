@@ -658,6 +658,14 @@ classes. Non-inner nested types have their own class tables. FIR checks
 exhaustiveness. A missing branch at runtime raises `NoWhenBranchMatchedException`
 from the runtime KLIB.
 
+### Inner classes (1C.78)
+
+An inner constructor receives its enclosing instance as the dispatch
+receiver. Store it before superclass initialization in a private field
+owned by the declaring class. Constructor defaults use the parameter
+directly. Methods and closures follow the enclosing instance chain.
+Ordinary nested classes require no outer field.
+
 ### Object declarations and companions (1C.31)
 
 Under KL-039 each linked object declaration owns its initialization state

@@ -67,6 +67,10 @@ internal class LuaClassGenerator(
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
     private val instanceMetatables = mutableMapOf<IrClassSymbol, LuaName>()
     private val testedClasses = mutableSetOf<IrClassSymbol>()
+    // A superclass and subclass can be inner classes of different instances.
+    private val outerFields = mutableMapOf<IrClass, LuaStringLiteral>()
+    fun outerField(klass: IrClass): LuaStringLiteral = outerFields.getValue(klass)
+
     private val fields = mutableMapOf<IrFieldSymbol, LuaExpression>()
     private val directAccessors = mutableMapOf<IrSimpleFunctionSymbol, LuaExpression>()
     private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
@@ -264,7 +268,8 @@ internal class LuaClassGenerator(
             ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
             else -> unsupported("class ${klass.name}")
         }
-        if (klass.isExternal || klass.isValue || klass.isInner) unsupported("class ${klass.name}")
+        if (klass.isExternal || klass.isValue) unsupported("class ${klass.name}")
+        if (klass.isInner) outerFields[klass] = LuaStringLiteral(freshKey("_outer").encodeToByteArray())
         val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED
         val name = LuaName("c${classes.size}")
         val mt = LuaName("${name.identifier}MT")

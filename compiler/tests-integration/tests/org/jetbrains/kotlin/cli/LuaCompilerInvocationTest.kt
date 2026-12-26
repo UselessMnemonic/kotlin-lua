@@ -45,10 +45,11 @@ class LuaCompilerInvocationTest {
         val closureCases = listOf(
             "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
             "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
+            "kt4106.kt", "kt3523.kt",
         ).map { closures.resolve(it) }
         val enumCases = listOf(
             "asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt",
-            "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
+            "innerClassInEnumEntryClass.kt", "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
         ).map { File("compiler/testData/codegen/box/enum", it) }
         val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
         val upstreamCases = negationCases + closureCases + listOf(
