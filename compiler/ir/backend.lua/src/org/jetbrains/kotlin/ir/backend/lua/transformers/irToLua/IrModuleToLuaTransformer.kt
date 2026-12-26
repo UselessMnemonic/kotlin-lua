@@ -547,7 +547,11 @@ private class IrModuleToLuaTransformer(
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
                             ?: unsupported("statement call to ${statement.symbol.owner.name}")
-                        LuaCall(callee, arguments(statement.arguments))
+                        val argument = statement.arguments.singleOrNull()
+                        val values = arguments(statement.arguments)
+                        if (argument?.type?.classOrNull == symbols.builtIns.longClass) {
+                            LuaCall(callee, listOf(longCall(LuaLongIntrinsic.TO_STRING, values)))
+                        } else LuaCall(callee, values)
                     }
                     add(LuaCallStatement(invocation))
                 }
@@ -729,6 +733,19 @@ private class IrModuleToLuaTransformer(
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
+                is IrStringConcatenation -> {
+                    val parts = arguments(value.arguments).mapIndexed { index, part ->
+                        val type = value.arguments[index].type
+                        when {
+                            type.classOrNull == symbols.builtIns.longClass -> longCall(LuaLongIntrinsic.TO_STRING, listOf(part))
+                            type.isString() -> part
+                            type.isInt() && value.arguments.size > 1 -> part
+                            type.isInt() -> LuaCall(LuaName("tostring"), listOf(part))
+                            else -> unsupported("string template argument $type")
+                        }
+                    }
+                    parts.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) }
+                }
                 is IrVararg -> packVararg(value.elements, value.type.arrayKind())
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
@@ -961,6 +978,7 @@ private class IrModuleToLuaTransformer(
             return when (operator) {
                 OperatorNameConventions.COMPARE_TO -> longCall(LuaLongIntrinsic.COMPARE, operands)
                 OperatorNameConventions.TO_LONG, OperatorNameConventions.UNARY_PLUS -> operands.single()
+                OperatorNameConventions.TO_STRING -> longCall(LuaLongIntrinsic.TO_STRING, operands)
                 OperatorNameConventions.TO_INT -> longCall(LuaLongIntrinsic.TO_INT, operands)
                 OperatorNameConventions.TO_BYTE, OperatorNameConventions.TO_SHORT -> {
                     val width = symbols.integerWidths.getValue(requireNotNull(call.type.classOrNull))

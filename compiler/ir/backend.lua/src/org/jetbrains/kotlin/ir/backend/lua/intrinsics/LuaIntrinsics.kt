@@ -125,7 +125,10 @@ internal class LuaIntrinsics(
                 val integerEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
                     it?.type?.classOrNull in symbols.integerWidths
                 }
-                if (!nullCheck && !integerEquality) return null
+                val stringEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
+                    it?.type?.classOrNull == symbols.builtIns.stringClass
+                }
+                if (!nullCheck && !integerEquality && !stringEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
             symbols.builtIns.booleanNotSymbol -> {
