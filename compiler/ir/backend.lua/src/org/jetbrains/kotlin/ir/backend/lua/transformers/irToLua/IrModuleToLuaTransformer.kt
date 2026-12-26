@@ -36,6 +36,7 @@ import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
+import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.lua.ast.*
@@ -598,12 +599,8 @@ private class IrModuleToLuaTransformer(
                             ?: unsupported("statement call to ${statement.symbol.owner.name}")
                         val argument = statement.arguments.singleOrNull()
                         val values = arguments(statement.arguments)
-                        val kind = symbols.unsignedKinds[argument?.type?.classOrNull]
-                        if (kind != null) {
-                            LuaCall(callee, listOf(unsignedString(values.single(), kind, requireNotNull(argument).type.isNullable())))
-                        } else if (argument?.type?.classOrNull == symbols.builtIns.longClass) {
-                            LuaCall(callee, listOf(longCall(LuaLongIntrinsic.TO_STRING, values)))
-                        } else LuaCall(callee, values)
+                        if (argument == null || argument.type is IrDynamicType) LuaCall(callee, values)
+                        else LuaCall(callee, listOf(stringValue(values.single(), argument.type)))
                     }
                     add(LuaCallStatement(invocation))
                 }
@@ -810,17 +807,10 @@ private class IrModuleToLuaTransformer(
                     else -> unsupported("composite expression")
                 }
                 is IrStringConcatenation -> {
-                    val parts = arguments(value.arguments).mapIndexed { index, part ->
-                        val type = value.arguments[index].type
-                        val kind = symbols.unsignedKinds[type.classOrNull]
-                        when {
-                            kind != null -> unsignedString(part, kind, type.isNullable())
-                            type.classOrNull == symbols.builtIns.longClass -> longCall(LuaLongIntrinsic.TO_STRING, listOf(part))
-                            type.isString() -> part
-                            type.isInt() && value.arguments.size > 1 -> part
-                            type.isInt() -> LuaCall(LuaName("tostring"), listOf(part))
-                            else -> unsupported("string template argument $type")
-                        }
+                    val parts = value.arguments.map { argument ->
+                        // An override may mutate state read by the next interpolation.
+                        val part = stringValue(ordinaryArgument(argument), argument.type)
+                        if (value.arguments.size == 1 || part is LuaStringLiteral) part else temporary(part)
                     }
                     parts.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) }
                 }
@@ -1058,6 +1048,17 @@ private class IrModuleToLuaTransformer(
         private fun unsignedLong(value: LuaExpression, kind: LuaUnsignedKind): LuaExpression {
             val low = if (kind == LuaUnsignedKind.UInt) value else magnitude(value, kind)
             return longCall(LuaLongIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
+        }
+
+        private fun MutableList<LuaStatement>.stringValue(value: LuaExpression, type: IrType): LuaExpression {
+            val kind = symbols.unsignedKinds[type.classOrNull]
+            return when {
+                kind != null -> unsignedString(value, kind, type.isNullable())
+                type.classOrNull == symbols.builtIns.longClass -> longCall(LuaLongIntrinsic.TO_STRING, listOf(value))
+                type.isString() -> value
+                type.isNullable() || type.classifierOrNull is IrTypeParameterSymbol -> LuaCall(runtime.nullableToString, listOf(value))
+                else -> LuaCall(LuaName("tostring"), listOf(value))
+            }
         }
 
         private fun MutableList<LuaStatement>.unsignedString(
@@ -1312,6 +1313,15 @@ private class IrModuleToLuaTransformer(
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
             if (structural || explicit) return objectEquals(arguments(call.arguments), erased = true)
+            if (call.symbol == symbols.nullableToString ||
+                call.symbol.owner.isToString() && call.dispatchReceiver != null && classes.method(call) == null
+            ) {
+                val argument = requireNotNull(call.arguments.single())
+                if (call.superQualifierSymbol != null) {
+                    return LuaCall(runtime.objectToString, listOf(expression(argument)))
+                }
+                return stringValue(ordinaryArgument(argument), argument.type)
+            }
             if (call.symbol.owner.isHashCode() && call.dispatchReceiver?.type?.classOrNull in classes.symbols &&
                 call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.anyClass.owner
             ) {

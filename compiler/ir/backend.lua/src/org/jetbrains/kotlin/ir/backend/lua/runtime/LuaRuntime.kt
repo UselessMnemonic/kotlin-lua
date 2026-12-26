@@ -182,6 +182,27 @@ internal class LuaRuntime {
         name
     }
 
+    val objectToString: LuaName by lazy {
+        val name = LuaName("objectToString")
+        val value = LuaName("value")
+        val identity = LuaCall(identityHashCode, listOf(value))
+        val text = LuaBinaryOperation(CONCAT, LuaStringLiteral("Object@".encodeToByteArray()), identity)
+        functions += LuaLocalFunction(name, listOf(value), LuaBlock(emptyList(), LuaReturn(text)))
+        name
+    }
+
+    val nullableToString: LuaName by lazy {
+        val name = LuaName("nullableToString")
+        val value = LuaName("value")
+        val absent = LuaBlock(emptyList(), LuaReturn(LuaStringLiteral("null".encodeToByteArray())))
+        val body = LuaBlock(
+            listOf(LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), absent)),
+            LuaReturn(LuaCall(LuaName("tostring"), listOf(value))),
+        )
+        functions += LuaLocalFunction(name, listOf(value), body)
+        name
+    }
+
     val isInstance: LuaName by lazy {
         val name = LuaName("isInstance")
         val value = LuaName("value")

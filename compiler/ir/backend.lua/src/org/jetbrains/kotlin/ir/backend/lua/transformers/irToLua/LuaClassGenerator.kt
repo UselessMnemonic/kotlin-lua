@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
+import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
@@ -52,7 +53,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     val hashMethod = Method("hashCode")
-    private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode")) }
+    private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode", "toString")) }
+    private val stringMethod = Method("toString")
     private val metatableKey = LuaName("mtKey")
     private val constructorKey = LuaName("ctor")
     private val classes = mutableMapOf<IrClassSymbol, LuaName>()
@@ -234,6 +236,8 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
 
         declarations += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), LuaBuiltIns.rawequal)
         declarations += LuaIndexAssignment(LuaIndex(mt, hashMethod.key), runtime.identityHashCode)
+        declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), runtime.objectToString)
+        declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
 
         fun method(function: IrSimpleFunction, hint: String) {
@@ -244,6 +248,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
             val anyMethod = when {
                 target.isEquals() -> equalsMethod
                 target.isHashCode() -> hashMethod
+                target.isToString() -> stringMethod
                 else -> null
             }
             if (anyMethod != null) overriddenMethods += anyMethod
@@ -263,6 +268,10 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol, private va
             // A final field can acquire an interface obligation in a subclass. Emit its original
             // IR accessor once as a bridge, retaining direct access for concrete receivers.
             val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
+            if (target.isToString()) {
+                // Kotlin strings currently use native strings, so the bridge can share the body.
+                inherited += LuaIndexAssignment(mt.member("__tostring"), body)
+            }
             for (slot in slots) {
                 val destination = LuaIndex(mt, slot.key)
                 if (destination != body) inherited += LuaIndexAssignment(destination, body)

@@ -590,6 +590,8 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
                 class Probe(val equals: Int, val hashCode: Int = 42) {
+                    val toString = "probe"
+                    override fun toString() = toString
                     override fun hashCode() = hashCode
                     fun hash(value: Any?) = value.hashCode()
                     fun equals(other: Probe) = false
@@ -616,6 +618,7 @@ class LuaCompilerInvocationTest {
                 local p, q = $sample(), $sample()
                 assert(p:equals(q) and not p:overload() and p == q)
                 assert(p:hashCode() == 42 and p:hash(q) == 42)
+                assert(p:toString() == "probe" and tostring(p) == "probe")
                 local reads = 0
                 local mt = {
                     __eq = function(a, b) return a.id == b.id end,
@@ -673,12 +676,14 @@ class LuaCompilerInvocationTest {
                 assert(rawequal(a.__eq, x.__eq))
                 assert(not rawequal(a, b) and a == b and b == a)
                 assert(a:hashCode() == b:hashCode() and x:hashCode() == x:hashCode())
+                assert(a:toString() == "9007199254740993" and x:toString() == tostring(x))
                 assert(a:equals(b) and a ~= low and a ~= high)
                 assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
                 local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
                 assert(rawequal(a.__eq, u.__eq))
                 assert(not rawequal(u, v) and u == v and v == u)
                 assert(u:equals(v) and u ~= small and u ~= max)
+                assert(tostring(a) == "9007199254740993" and tostring(max) == "18446744073709551615")
                 assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
                 assert(not a:equals(u) and not u:equals(a))
                 local native = values[12]

@@ -573,8 +573,8 @@ declaration order before the delegating constructor bodies resume. Method calls 
 Final stored properties with default accessors and no overrides use fields.
 The linker can regenerate internal names from IR. Kotlin visibility does
 not imply Lua export. A source name, even a Lua protocol name, is only a
-hint when allocating internal keys. The `Any` protocol reserves `equals` and
-`hashCode` even for unexported classes (KL-019). Other stable native names
+hint when allocating internal keys. The `Any` protocol reserves `equals`,
+`hashCode` and `toString` even for unexported classes (KL-019). Other stable native names
 require explicit exports (KL-035, KL-037, KL-046).
 Class tables and shared helpers count toward the chunk's 200-local limit.
 
@@ -594,6 +594,15 @@ result. Other values use identity hashing. Foreign tables with a shared
 `__eq` must provide compatible hashes for Kotlin collections. This foreign
 table convention is experimental. A qualified `Any.hashCode` uses the existing
 weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
+
+### Object strings (1C.70)
+
+An override of `toString()` supplies the native `__tostring` function by
+reference while Kotlin strings use native storage. Kotlin interpolation
+converts each operand before evaluating the next. Nullable Kotlin values
+spell null as `"null"`. Numeric boxes use their own exact formatters.
+A qualified call to `Any.toString()` bypasses the override and uses an
+identity label. This spelling is internal to the current implementation.
 
 ### Inheritance and virtual dispatch (1C.12)
 
@@ -734,8 +743,7 @@ For decimal text, `Long.toString()`, typed Long interpolation and direct
 `println` use integer arithmetic throughout. The no-radix overloads of
 `String.toLong()` and `String.toLongOrNull()` accept an optional ASCII sign
 and one or more ASCII decimal digits. Invalid or overflowing input throws
-`NumberFormatException` or returns null, respectively. Other radices and
-formatting through erased `Any` remain open.
+`NumberFormatException` or returns null, respectively. Other signed radices remain open.
 
 ### Unsigned Long values (1C.60)
 

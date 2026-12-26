@@ -7,6 +7,7 @@ package kotlin.lua.internal
 
 // Signed storage, distinct classifiers at erased boundaries (KL-022).
 internal class KUByte(val bits: Int) {
+    override fun toString(): String = bits.toUByte().toString()
     override fun hashCode(): Int = bits
 }
 
@@ -17,6 +18,7 @@ internal fun boxUByte(value: Int?): KUByte? = if (value == null) null else KUByt
 internal fun unboxUByte(value: KUByte?): Int? = value?.bits
 
 internal class KUShort(val bits: Int) {
+    override fun toString(): String = bits.toUShort().toString()
     override fun hashCode(): Int = bits
 }
 
@@ -27,6 +29,7 @@ internal fun boxUShort(value: Int?): KUShort? = if (value == null) null else KUS
 internal fun unboxUShort(value: KUShort?): Int? = value?.bits
 
 internal class KUInt(val bits: Int) {
+    override fun toString(): String = bits.toUInt().toString()
     override fun hashCode(): Int = bits
 }
 

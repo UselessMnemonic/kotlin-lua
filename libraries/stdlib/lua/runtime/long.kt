@@ -9,6 +9,7 @@ package kotlin.lua.internal
 // word carries the sign of the complete value.
 @PublishedApi
 internal class KLong(val low: Int, val high: Int) {
+    override fun toString(): String = longToString(this)
     override fun hashCode(): Int = longHashCode(this)
 }
 
@@ -269,6 +270,7 @@ internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, tableHas
 // Only erased uses need a distinct Kotlin classifier. Arithmetic and
 // typed parameters keep the same two words as Long.
 internal class KULong(val bits: KLong) {
+    override fun toString(): String = ulongToString(bits)
     override fun hashCode(): Int = longHashCode(bits)
 }
 
