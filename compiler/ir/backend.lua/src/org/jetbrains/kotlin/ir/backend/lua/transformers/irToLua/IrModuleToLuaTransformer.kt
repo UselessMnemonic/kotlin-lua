@@ -172,7 +172,7 @@ private class IrModuleToLuaTransformer(
 
     private fun IrType.isSupported(): Boolean {
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
-        if (classOrNull in symbols.longProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
@@ -321,15 +321,20 @@ private class IrModuleToLuaTransformer(
                 return
             }
 
-            if (source.type.classOrNull in symbols.longProgressions) {
+            if (source.type.classOrNull in symbols.wordProgressions) {
                 val range = receiver(source)
                 val current = temporary(longCall(LuaLongIntrinsic.START, listOf(range)))
                 val index = names.single()
                 loops.translateFor(loop, this, { block(userStatements) }) { body ->
                     // Bind a fresh value for captured iterations. Advance before entering
                     // user code so every continue path shares the same update.
-                    val bind = LuaLocalVariable(index, current)
-                    val advance = LuaAssignment(current, longCall(LuaLongIntrinsic.NEXT, listOf(range, index)))
+                    val value = when (symbols.unsignedKinds[element.type.classOrNull]) {
+                        LuaUnsignedKind.ULong -> longCall(LuaLongIntrinsic.FLIP_SIGN, listOf(current))
+                        LuaUnsignedKind.UInt -> longCall(LuaLongIntrinsic.TO_INT, listOf(current))
+                        else -> current
+                    }
+                    val bind = LuaLocalVariable(index, value)
+                    val advance = LuaAssignment(current, longCall(LuaLongIntrinsic.NEXT, listOf(range, current)))
                     LuaWhile(
                         LuaBinaryOperation(LuaBinaryOperator.NEQ, current, LuaNilLiteral),
                         body.copy(statements = listOf(bind, advance) + body.statements),
@@ -1172,18 +1177,34 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
-            if (call.type.classOrNull in symbols.longProgressions) {
-                when (val operation = call.progressionOperation(long = true)) {
+            if (call.type.classOrNull in symbols.wordProgressions) {
+                val kind = symbols.unsignedKinds[call.symbol.owner.parameters.firstOrNull()?.type?.classOrNull]
+                when (val operation = call.progressionOperation(long = true, unsigned = kind)) {
                     null -> Unit // A user function can return a range or progression.
                     ProgressionOperation.REVERSED -> return longCall(LuaLongIntrinsic.REVERSED, arguments(call.arguments))
-                    ProgressionOperation.STEP -> return longCall(LuaLongIntrinsic.STEP, arguments(call.arguments))
-                    else -> return longCall(
-                        LuaLongIntrinsic.RANGE,
-                        arguments(call.arguments) + listOf(
-                            LuaBooleanLiteral(operation == ProgressionOperation.DESCENDING),
-                            LuaBooleanLiteral(operation == ProgressionOperation.OPEN_END),
-                        ),
-                    )
+                    ProgressionOperation.STEP -> {
+                        val values = arguments(call.arguments)
+                        val step = if (call.symbol.owner.parameters[1].type.isInt()) {
+                            longCall(LuaLongIntrinsic.FROM_INT, listOf(values.last()))
+                        } else values.last()
+                        return longCall(LuaLongIntrinsic.STEP, listOf(values.first(), step))
+                    }
+                    else -> {
+                        val bounds = arguments(call.arguments).map {
+                            when (kind) {
+                                null -> it
+                                LuaUnsignedKind.ULong -> longCall(LuaLongIntrinsic.FLIP_SIGN, listOf(it))
+                                else -> unsignedLong(it, kind)
+                            }
+                        }
+                        return longCall(
+                            LuaLongIntrinsic.RANGE,
+                            bounds + listOf(
+                                LuaBooleanLiteral(operation == ProgressionOperation.DESCENDING),
+                                LuaBooleanLiteral(operation == ProgressionOperation.OPEN_END),
+                            ),
+                        )
+                    }
                 }
             }
             symbols.longConstants[call.symbol]?.let { return longConstant(it) }
@@ -1208,6 +1229,18 @@ private class IrModuleToLuaTransformer(
                 val operands = arguments(call.arguments)
                 if (call.arguments.first()?.type?.makeNotNull()?.isULong() == true) return longCall(LuaLongIntrinsic.EQUALS, operands)
                 return LuaBinaryOperation(LuaBinaryOperator.EQ, operands.first(), operands.last())
+            }
+            symbols.unsignedParsers[call.symbol]?.let { throwing ->
+                val kind = symbols.unsignedKinds.getValue(requireNotNull(call.type.classOrNull))
+                val values = arguments(call.arguments)
+                val radix = values.getOrElse(1) { LuaIntegerLiteral(10) }
+                val width = LuaIntegerLiteral(kind.width.toLong())
+                val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
+                val bits = longCall(
+                    LuaLongIntrinsic.PARSE_UNSIGNED,
+                    listOf(values.first(), radix, width, LuaBooleanLiteral(throwing), byteAt),
+                )
+                return if (kind == LuaUnsignedKind.ULong) bits else longCall(LuaLongIntrinsic.NARROW_UNSIGNED, listOf(bits, width))
             }
             if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
                 val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))

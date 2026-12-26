@@ -89,8 +89,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.toMap()
     }
 
-    internal val longProgressions by lazy {
-        listOf("LongRange", "LongProgression").mapNotNull { finder.findClass(ClassId.topLevel(FqName("kotlin.ranges.$it"))) }
+    internal val wordProgressions by lazy {
+        listOf("LongRange", "LongProgression", "UIntRange", "UIntProgression", "ULongRange", "ULongProgression")
+            .mapNotNull { finder.findClass(ClassId.topLevel(FqName("kotlin.ranges.$it"))) }
     }
 
     internal val longConstants by lazy {
@@ -109,6 +110,21 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val stringToLong by stringConversion("toLong")
     internal val stringToLongOrNull by stringConversion("toLongOrNull")
+
+    internal val unsignedParsers by lazy {
+        buildMap {
+            for (kind in LuaUnsignedKind.entries) {
+                for (throwing in listOf(true, false)) {
+                    val name = if (throwing) "to$kind" else "to${kind}OrNull"
+                    for (function in finder.findFunctions(CallableId(FqName("kotlin.text"), Name.identifier(name)))) {
+                        val parameters = function.owner.parameters
+                        if (parameters.firstOrNull()?.type?.classOrNull != builtIns.stringClass) continue
+                        if (parameters.size == 1 || parameters.size == 2 && parameters[1].type.isInt()) put(function, throwing)
+                    }
+                }
+            }
+        }
+    }
 
     internal val erasedEquals by lazy {
         setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }

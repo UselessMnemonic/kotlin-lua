@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
@@ -161,16 +162,20 @@ internal fun IrContainerExpression.forLoopSource(): IrExpression? {
 internal enum class ProgressionOperation { CLOSED, OPEN_END, DESCENDING, STEP, REVERSED }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal fun IrCall.progressionOperation(long: Boolean): ProgressionOperation? {
+internal fun IrCall.progressionOperation(long: Boolean, unsigned: LuaUnsignedKind? = null): ProgressionOperation? {
     val callee = symbol.owner
     val name = callee.kotlinFqName.asString()
     // Verify the receiver recursively down to the two operands of the base range.
     fun matches(index: Int) = callee.parameters[index].type.let { if (long) it.isLong() else it.isInt() }
-    val type = if (long) "Long" else "Int"
+    val type = unsigned?.name ?: if (long) "Long" else "Int"
     if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return ProgressionOperation.REVERSED
-    if (callee.parameters.size != 2 || !matches(1)) return null
-    if (name == "kotlin.ranges.step") return ProgressionOperation.STEP
-    if (!matches(0)) return null
+    if (callee.parameters.size != 2) return null
+    if (name == "kotlin.ranges.step") {
+        return ProgressionOperation.STEP.takeIf { matches(1) || long && callee.parameters[1].type.isInt() }
+    }
+    if (unsigned != null) {
+        if (callee.parameters[0].type != callee.parameters[1].type) return null
+    } else if (!matches(0) || !matches(1)) return null
     return when (name) {
         "kotlin.$type.rangeTo" -> ProgressionOperation.CLOSED
         "kotlin.$type.rangeUntil", "kotlin.ranges.until" -> ProgressionOperation.OPEN_END

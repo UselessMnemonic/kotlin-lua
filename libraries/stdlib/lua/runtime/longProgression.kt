@@ -45,3 +45,8 @@ internal fun longStart(range: KLongProgression): Long? = if (range.empty) null e
 @PublishedApi
 internal fun longNext(range: KLongProgression, current: Long): Long? =
     if (current == range.last) null else current + range.step
+
+// Flipping the sign bit maps unsigned order to signed order without changing
+// distances. Apply the same operation to recover the loop variable.
+@PublishedApi
+internal fun flipLongSign(value: KLong): KLong = KLong(value.low, value.high xor -2147483648)
