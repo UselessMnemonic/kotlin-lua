@@ -48,12 +48,22 @@ class LuaCompilerInvocationTest {
         val upstreamCases = negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val dataClasses = File("compiler/testData/codegen/box/dataClasses")
+        val dataClassCases = listOf(
+            "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
+            "hashCode/boolean.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
+            "toString/genericParam.kt", "toString/mixedParams.kt",
+        ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects")
-        return (cases + upstreamCases).flatMap { source ->
-            val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "dataClasses")
+        return (cases + upstreamCases + dataClassCases).flatMap { source ->
+            val name = when (source) {
+                in upstreamCases -> "upstream/${source.name}"
+                in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
+                else -> source.relativeTo(root).invariantSeparatorsPath
+            }
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
             val modes = when (name.substringBefore('/')) {
@@ -457,7 +467,7 @@ class LuaCompilerInvocationTest {
         val script = directory.resolve("main.lua")
         for ([declaration, diagnostic] in listOf(
             "sealed class C" to "class C",
-            "data class C(val n: Int)" to "class C",
+            "data object C" to "class C",
         )) {
             source.writeText("$declaration\nfun main() {}")
             checkInvocation(
