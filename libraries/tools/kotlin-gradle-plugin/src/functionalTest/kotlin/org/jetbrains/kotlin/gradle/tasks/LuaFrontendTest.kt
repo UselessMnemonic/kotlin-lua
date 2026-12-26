@@ -157,6 +157,28 @@ class LuaFrontendTest {
             parentFile.mkdirs()
             writeText("""
                 package reservations
+                interface Counter {
+                    fun next(): Int
+                }
+
+                class Tickets(val first: Int) {
+                    inner class Batch(val size: Int) {
+                        fun end() = first + size
+                    }
+
+                    fun counter(): Counter {
+                        var current = first
+                        return object : Counter {
+                            override fun next() = current++
+                        }
+                    }
+
+                    val label by Label()
+                }
+
+                class Label {
+                    operator fun getValue(owner: Tickets, property: kotlin.reflect.KProperty<*>) = property.name
+                }
                 open class Reservation(val count: Int) {
                     companion object { val defaultCount = 5 }
                     open fun remaining(capacity: Int = count + 10) = capacity - count
@@ -285,6 +307,14 @@ class LuaFrontendTest {
                         Booking.Pending -> 0
                         is Decision -> if (booking.accepted()) 1 else -1
                     }
+                    fun checkCaptures() {
+                        val tickets = reservations.Tickets(7)
+                        check(tickets.Batch(3).end() == 10)
+                        val counter = tickets.counter()
+                        check(counter.next() == 7 && counter.next() == 8)
+                        check(tickets.counter().next() == 7)
+                        check(tickets.label == "label")
+                    }
                     fun checkBookings() {
                         check(reservations.pending() === Booking.Pending)
                         check(status(reservations.pending()) == 0)
@@ -357,6 +387,7 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
+                        checkCaptures()
                         checkBookings()
                         checkIdentifiers(squares)
                         check(squares[3] == 9)

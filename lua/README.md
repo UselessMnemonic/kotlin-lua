@@ -1279,7 +1279,10 @@ requirements such as the module loading mechanism.
 63. **1C.73–77 – Special class kinds.** Consume data objects, sealed
     hierarchies and enum classes from a shared Lua KLIB. Verify exhaustive
     dispatch, singleton identity and entry overrides on both dialects.
-64. **Library and publication coverage.** Round-trip a local Maven publication
+64. **1C.78–82 – Captures and member delegates.** Instantiate inner classes,
+    consume anonymous implementations with mutable captures and read
+    delegated properties from one producer KLIB on both dialects.
+65. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
