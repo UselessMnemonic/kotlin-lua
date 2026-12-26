@@ -685,7 +685,13 @@ before its arguments and preserves dynamic result lists (KL-016).
 Typed calls check the signature at compile time. At runtime, `Function<*>`
 and ordinary star-projected `FunctionN` checks use `type(value) == "function"`
 regardless of origin or arity (KL-014). A successful cast preserves the
-original function. Tables with `__call` remain tables. Callable references,
+original function. Tables with `__call` remain tables.
+
+As in Kotlin/JS, FIR rejects implementing function types directly or
+through supertypes, including suspend function types. Declaring an
+`operator fun invoke` method allows Kotlin call syntax without making
+the instance a function. For an ordinary callback parameter, pass a forwarding lambda or a bound
+`receiver::invoke` reference (1C.21). General callable references,
 reflection and suspend functions remain open.
 
 ### Lexical captures (1C.21)
@@ -695,6 +701,9 @@ functions share a name allocator, so parameters and temporaries cannot
 shadow a captured local. Lua upvalues preserve writes across sibling
 closures and isolate separate invocations. Loop captures use the existing
 iteration bindings. Each nested function owns its returns and jumps.
+A bound `receiver::invoke` evaluates the receiver once and captures it
+in a native function. The IR adapter preserves virtual dispatch. In
+contrast, `{ receiver(it) }` reads the captured variable on every call.
 Non-local returns through inline calls still require separate lowering.
 
 ### Array initializers (1C.22)

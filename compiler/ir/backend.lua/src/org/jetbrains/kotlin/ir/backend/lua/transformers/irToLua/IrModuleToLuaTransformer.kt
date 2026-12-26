@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
+import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
@@ -548,6 +549,20 @@ private class IrModuleToLuaTransformer(
             )
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
+            if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
+                // Bind the receiver once when constructing the callback. The IR adapter
+                // still performs the ordinary virtual call on each invocation.
+                val target = value.reflectionTargetSymbol?.owner
+                if (target !is IrSimpleFunction || target.name != OperatorNameConventions.INVOKE ||
+                    target.dispatchReceiverParameter == null || value.boundValues.size != 1
+                ) unsupported("function reference")
+                val receiver = expression(value.boundValues.single())
+                val [parameters, body] = translateFunction(value.invokeFunction, this@FunctionBody)
+                add(LuaLocalVariable(parameters.first(), receiver))
+                val result = freshName()
+                add(LuaLocalFunction(result, parameters.drop(1), body))
+                return result
+            }
             if (!value.type.isSupported()) unsupported("expression type other than Int, Boolean, String or dynamic")
             return when (value) {
                 is IrFunctionExpression -> {
