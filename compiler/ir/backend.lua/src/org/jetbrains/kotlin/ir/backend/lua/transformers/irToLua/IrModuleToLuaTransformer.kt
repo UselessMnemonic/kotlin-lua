@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*

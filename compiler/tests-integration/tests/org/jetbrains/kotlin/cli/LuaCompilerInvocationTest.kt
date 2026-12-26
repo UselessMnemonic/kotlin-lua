@@ -522,7 +522,10 @@ class LuaCompilerInvocationTest {
     fun kotlinFunctionsAndNativeCallables(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                fun inspect(value: Any?) = value is Function<*> && value is Function0<*> && value is Function1<*, *> && value is Function2<*, *, *>
+                fun inspect(value: Any?): Boolean {
+                    val cast = value as? Function2<*, *, *>
+                    return value is Function<*> && value is Function0<*> && value is Function1<*, *> && cast === value
+                }
                 fun create(): (dynamic) -> dynamic = { producer -> producer() }
                 fun main() {}
             """.trimIndent())
