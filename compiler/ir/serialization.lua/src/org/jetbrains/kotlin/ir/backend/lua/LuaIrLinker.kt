@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
@@ -102,12 +103,17 @@ class LuaIrLinker(
         // FIR creates external stubs for library classes. Queue their top-level declarations
         // before resolving individual constructors, accessors and methods by signature.
         val classes = mutableMapOf<IrClassSymbol, IrClassSymbol>()
+        val nested = mutableSetOf<IrClassSymbol>()
         module.remapTypes(SimpleTypeRemapper(object : SymbolRemapper.Empty() {
             override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
-                if (symbol.owner.parent !is IrExternalPackageFragment) return symbol
-                return classes.getOrPut(symbol) {
-                    getSymbolAndPutIntoQueue(signature(symbol.owner), TopLevelSymbolKind.CLASS_SYMBOL) as? IrClassSymbol ?: symbol
+                val root = symbol.owner.outermostClass()
+                if (root.parent !is IrExternalPackageFragment) return symbol
+                val linked = classes.getOrPut(root.symbol) {
+                    getSymbolAndPutIntoQueue(signature(root), TopLevelSymbolKind.CLASS_SYMBOL) as? IrClassSymbol ?: root.symbol
                 }
+                if (symbol == root.symbol) return linked
+                nested += symbol
+                return symbol
             }
         }))
         module.acceptChildrenVoid(object : IrVisitorVoid() {
@@ -124,8 +130,28 @@ class LuaIrLinker(
         })
         deserializeAllReachableTopLevels()
         postProcess(builtIns, inOrAfterLinkageStep = true)
+        // Nested declarations share the enclosing class's top-level KLIB record.
+        for (symbol in nested) {
+            val parent = classes.getValue(symbol.owner.outermostClass().symbol)
+            val target = signature(symbol.owner)
+            classes[symbol] = parent.owner.nestedClasses().firstOrNull { signature(it) == target }?.symbol ?: symbol
+        }
+        if (nested.isNotEmpty()) {
+            module.remapTypes(SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+                override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol = classes[symbol] ?: symbol
+            }))
+        }
         bindClassMembers(module, dependencies, classes)
         return dependencies
+    }
+
+    private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
+
+    private fun IrClass.nestedClasses(): Sequence<IrClass> = sequence {
+        for (declaration in declarations) if (declaration is IrClass) {
+            yield(declaration)
+            yieldAll(declaration.nestedClasses())
+        }
     }
 
     private fun MutableMap<IdSignature, IrSymbol>.registerProperty(property: IrProperty) {
@@ -146,6 +172,7 @@ class LuaIrLinker(
             .flatMap { it.files }
             .flatMap { it.declarations }
             .filterIsInstance<IrClass>()
+            .flatMap { sequenceOf(it) + it.nestedClasses() }
         for (klass in linkedClasses) {
             for (declaration in klass.declarations) {
                 when (declaration) {
@@ -159,7 +186,7 @@ class LuaIrLinker(
 
         fun linked(declaration: IrDeclaration): IrSymbol? {
             val owner = declaration.parent as? IrClass ?: return null
-            if (owner.parent !is IrExternalPackageFragment) return null
+            if (owner.outermostClass().parent !is IrExternalPackageFragment) return null
             return members[signature(declaration)]
         }
 
@@ -174,6 +201,10 @@ class LuaIrLinker(
             override fun visitProperty(declaration: IrProperty) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
                 declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitGetObjectValue(expression: IrGetObjectValue) {
+                expression.symbol = classes[expression.symbol] ?: expression.symbol
             }
 
             override fun visitConstructorCall(expression: IrConstructorCall) {
