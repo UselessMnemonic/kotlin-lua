@@ -265,6 +265,13 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         }
     }
 
+    // Runtime helpers are local functions, so install their references after
+    // function emission alongside the other shared method implementations.
+    fun bindEquals(klass: IrClassSymbol, implementation: LuaName) {
+        val mt = instanceMetatables.getValue(klass)
+        inherited += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), implementation)
+    }
+
     fun generate(translate: (IrFunction) -> Pair<List<LuaName>, LuaBlock>): List<LuaStatement> =
         functions.map { [function, target] ->
             val [parameters, body] = translate(function)

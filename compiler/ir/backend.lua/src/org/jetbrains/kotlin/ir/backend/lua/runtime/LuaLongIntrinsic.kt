@@ -29,4 +29,7 @@ enum class LuaLongIntrinsic(val functionName: String) {
     TO_NUMBER("longToNumber"),
     TO_STRING("longToString"),
     PARSE("longParse"),
+    ERASED_EQUALS("erasedEquals"),
+    HASH_CODE("longHashCode"),
+    ERASED_HASH_CODE("erasedHashCode"),
 }
