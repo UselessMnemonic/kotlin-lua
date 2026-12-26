@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
@@ -47,11 +48,12 @@ fun generateLuaScript(
     symbols: BackendLuaSymbols,
     target: LuaTarget,
     appendResults: IrSimpleFunctionSymbol?,
+    longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol>,
     enableArrayRangeChecks: Boolean,
     integerDivisionCheck: Boolean,
 ): String =
     LuaPrinter(target).print(
-        IrModuleToLuaTransformer(symbols, target, appendResults, enableArrayRangeChecks, integerDivisionCheck)
+        IrModuleToLuaTransformer(symbols, target, appendResults, longFunctions, enableArrayRangeChecks, integerDivisionCheck)
             .translate(module, dependencies)
     )
 
@@ -62,6 +64,7 @@ private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
     target: LuaTarget,
     private val appendResults: IrSimpleFunctionSymbol?,
+    private val longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol>,
     private val enableArrayRangeChecks: Boolean,
     private val integerDivisionCheck: Boolean,
 ) {
@@ -97,7 +100,9 @@ private class IrModuleToLuaTransformer(
         if (functions.size + classes.localCount > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
         statements += classes.declarations
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
-        for (function in functions) if (!function.isInline && function.symbol != appendResults) emit(function)
+        for (function in functions) {
+            if (!function.isInline && function.symbol != appendResults && function.symbol !in longFunctions.values) emit(function)
+        }
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = arrays.declarations() + runtime.declarations
@@ -159,7 +164,7 @@ private class IrModuleToLuaTransformer(
         if (symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
+        return type.isAny() || type.isLong() || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -880,6 +885,11 @@ private class IrModuleToLuaTransformer(
             val type = call.typeOperand.makeNotNull()
             val check = when {
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
+                type.isLong() -> {
+                    val klass = longFunctions[LuaLongIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
+                        ?: unsupported("missing KLong. Supply the Lua runtime KLIB with -libraries")
+                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
+                }
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
@@ -920,6 +930,20 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
+            symbols.longConstants[call.symbol]?.let { return longConstant(it) }
+            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull == symbols.builtIns.longClass }) {
+                return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
+            }
+            intrinsics.longComparisons[call.symbol]?.let { op ->
+                return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
+            }
+            when (symbols.longOperators[call.symbol]) {
+                OperatorNameConventions.UNARY_MINUS -> {
+                    val literal = (call.arguments.single() as? IrConst)?.value as? Long
+                    if (literal != null) return longConstant(-literal)
+                }
+                OperatorNameConventions.COMPARE_TO -> return longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments))
+            }
             symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
             symbols.floatingPredicates[call.symbol]?.let { predicate ->
                 return intrinsics.floatingPredicate(predicate, receiver(call.arguments.single()))
@@ -1171,6 +1195,20 @@ private class IrModuleToLuaTransformer(
         }
     }
 
+    private fun longCall(intrinsic: LuaLongIntrinsic, arguments: List<LuaExpression>): LuaCall {
+        val symbol = longFunctions[intrinsic]
+            ?: unsupported("missing ${intrinsic.functionName}. Supply the Lua runtime KLIB with -libraries")
+        emit(symbol.owner)
+        return LuaCall(names.getValue(symbol), arguments)
+    }
+
+    private fun longConstant(value: Long): LuaExpression =
+        longCall(LuaLongIntrinsic.FROM_BITS, listOf(integerConstant(value.toInt()), integerConstant((value shr 32).toInt())))
+
+    private fun integerConstant(value: Int): LuaExpression =
+        if (value < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-value.toLong()))
+        else LuaIntegerLiteral(value.toLong())
+
     private fun constant(value: IrConst): LuaExpression = when (val literal = value.value) {
         null -> LuaNilLiteral
         is Boolean -> LuaBooleanLiteral(literal)
@@ -1181,11 +1219,8 @@ private class IrModuleToLuaTransformer(
         // Match K/JS IrElementToJsExpressionTransformer.toDoubleConst for scalar Float literals.
         is Float -> intrinsics.floatingConstant(if (literal.isFinite()) literal.toString().toDouble() else literal.toDouble())
         is Double -> intrinsics.floatingConstant(literal)
-        is Byte, is Short, is Int -> {
-            val number = (literal as Number).toLong()
-            if (number < 0) LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(-number))
-            else LuaIntegerLiteral(number)
-        }
+        is Byte, is Short, is Int -> integerConstant((literal as Number).toInt())
+        is Long -> longConstant(literal)
         else -> unsupported("constant")
     }
 }

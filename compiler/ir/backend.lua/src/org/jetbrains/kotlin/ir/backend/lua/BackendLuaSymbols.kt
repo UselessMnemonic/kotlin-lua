@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.backend.common.ir.PreSerializationSymbols
 import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -79,6 +80,26 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             parameters.size == 3 && parameters[0].type is IrDynamicType && parameters[1].type.isInt() &&
                     parameters[2].varargElementType is IrDynamicType && it.owner.returnType.isInt()
         }
+    }
+
+    val longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol> by lazy {
+        LuaLongIntrinsic.entries.mapNotNull { intrinsic ->
+            finder.findFunctions(luaInternal(intrinsic.functionName)).singleOrNull()?.let { intrinsic to it }
+        }.toMap()
+    }
+
+    internal val longConstants by lazy {
+        val companion = requireNotNull(builtIns.longClass.owner.companionObject()).symbol
+        mapOf(
+            requireNotNull(companion.getPropertyGetter("MIN_VALUE")) to Long.MIN_VALUE,
+            requireNotNull(companion.getPropertyGetter("MAX_VALUE")) to Long.MAX_VALUE,
+        )
+    }
+
+    internal val longOperators by lazy {
+        builtIns.longClass.functions.filter { function ->
+            function.owner.parameters.all { it.type.classOrNull == builtIns.longClass }
+        }.associateWith { it.owner.name }
     }
 
     internal val arrayKinds = mapOf(

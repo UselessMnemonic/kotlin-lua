@@ -25,12 +25,15 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
         val (result, configuration) = input
         val context = LuaBackendContext(configuration, input.symbols, result.components.configuration.diagnosticReporter)
         var appendResults = input.symbols.appendResults
+        var longFunctions = input.symbols.longFunctions
         val dependencies = if (input.libraries.any { it.ir != null }) {
             val linker = LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
             val modules = linker.link(
-                result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId }, listOfNotNull(appendResults)
+                result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId },
+                listOfNotNull(appendResults) + longFunctions.values,
             )
             appendResults = appendResults?.let(linker::linkedFunction)
+            longFunctions = longFunctions.mapNotNull { [key, stub] -> linker.linkedFunction(stub)?.let { key to it } }.toMap()
             modules
         } else emptyList()
         try {
@@ -39,6 +42,6 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             configuration.reportCompilationException(e)
             return null
         }
-        return input.copy(dependencies = dependencies, appendResults = appendResults)
+        return input.copy(dependencies = dependencies, appendResults = appendResults, longFunctions = longFunctions)
     }
 }

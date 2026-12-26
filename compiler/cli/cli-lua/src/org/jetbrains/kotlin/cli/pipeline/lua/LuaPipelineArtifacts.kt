@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.library.KotlinLibrary
@@ -37,6 +38,7 @@ internal data class LuaFir2IrPipelineArtifact(
     val libraries: List<KotlinLibrary>,
     val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
     val dependencies: List<IrModuleFragment> = emptyList(),
+    val longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol> = emptyMap(),
     val appendResults: IrSimpleFunctionSymbol? = null,
 ) : Fir2IrPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
