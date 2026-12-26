@@ -1106,7 +1106,10 @@ requirements such as the module loading mechanism.
 55. **1C.57 – decimal Long parsing.** Accumulate negative values with
     overflow checks. Resolve nested metadata declarations for companion
     constants referenced by runtime and application KLIBs.
-56. **Library and publication coverage.** Round-trip a local Maven publication
+56. **1C.58 – erased Long equality and hashing.** Compare both words through
+    `Any` and generic parameters. Mix the high and low halves with XOR.
+    Other supported references retain identity with weakly held hash keys.
+57. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

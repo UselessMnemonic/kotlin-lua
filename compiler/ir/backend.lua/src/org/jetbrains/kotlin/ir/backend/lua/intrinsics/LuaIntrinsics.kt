@@ -13,8 +13,6 @@ import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
-import org.jetbrains.kotlin.ir.util.isFunction
-import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -110,22 +108,18 @@ internal class LuaIntrinsics(
             }
         }
         return when (symbol) {
-            symbols.builtIns.eqeqeqSymbol, symbols.builtIns.eqeqSymbol -> {
-                if (symbol == symbols.builtIns.eqeqeqSymbol && call.arguments.any {
-                        it?.type?.isFunction() == true || it?.type?.isFunctionMarker() == true
-                    }) {
-                    return LuaCall(LuaBuiltIns.rawequal, arguments)
-                }
+            symbols.builtIns.eqeqeqSymbol -> LuaCall(LuaBuiltIns.rawequal, arguments)
+            symbols.builtIns.eqeqSymbol -> {
                 // Emitted classes cannot yet override Any.equals.
                 if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
                 if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) }) {
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
-                val integerEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
+                val integerEquality = call.arguments.all {
                     it?.type?.classOrNull in symbols.integerWidths
                 }
-                val stringEquality = symbol == symbols.builtIns.eqeqSymbol && call.arguments.all {
+                val stringEquality = call.arguments.all {
                     it?.type?.classOrNull == symbols.builtIns.stringClass
                 }
                 if (!nullCheck && !integerEquality && !stringEquality) return null

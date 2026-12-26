@@ -978,6 +978,7 @@ private class IrModuleToLuaTransformer(
             return when (operator) {
                 OperatorNameConventions.COMPARE_TO -> longCall(LuaLongIntrinsic.COMPARE, operands)
                 OperatorNameConventions.TO_LONG, OperatorNameConventions.UNARY_PLUS -> operands.single()
+                OperatorNameConventions.HASH_CODE -> longCall(LuaLongIntrinsic.HASH_CODE, operands)
                 OperatorNameConventions.TO_STRING -> longCall(LuaLongIntrinsic.TO_STRING, operands)
                 OperatorNameConventions.TO_INT -> longCall(LuaLongIntrinsic.TO_INT, operands)
                 OperatorNameConventions.TO_BYTE, OperatorNameConventions.TO_SHORT -> {
@@ -1018,6 +1019,17 @@ private class IrModuleToLuaTransformer(
             }
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull == symbols.builtIns.longClass }) {
                 return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
+            }
+            val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
+                    call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol
+                    }
+            val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
+                    call.dispatchReceiver?.type?.classOrNull !in classes.symbols
+            if (structural || explicit) return longCall(LuaLongIntrinsic.ERASED_EQUALS, arguments(call.arguments))
+            if (call.symbol == symbols.anyHashCode || call.symbol == symbols.nullableHashCode) {
+                val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
+                return longCall(LuaLongIntrinsic.ERASED_HASH_CODE, arguments(call.arguments) + listOf(byteAt, runtime.identityHashCode))
             }
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, longCall(LuaLongIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))

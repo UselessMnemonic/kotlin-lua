@@ -219,3 +219,38 @@ private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
     }
     return if (negative) result else -result
 }
+
+// Mirror Kotlin/JS coreRuntime.equals for the shared numeric representation.
+// The remaining supported reference types use identity (no user overrides yet).
+@PublishedApi
+internal fun erasedEquals(a: Any?, b: Any?): Boolean {
+    if (a is KLong) return b is KLong && longEquals(a, b)
+    if (a is Double) {
+        if (b !is Double) return false
+        if (a != a) return b != b
+        return a == b && (a != 0.0 || 1.0 / a == 1.0 / b)
+    }
+    return a === b
+}
+
+@PublishedApi
+internal fun longHashCode(value: KLong): Int = value.low xor value.high
+
+@PublishedApi
+internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity: (Any) -> Int): Int {
+    if (value == null) return 0
+    if (value is KLong) return longHashCode(value)
+    if (value is Boolean) return if (value) 1231 else 1237
+    if (value is Double) return value.toInt()
+    if (value is String) {
+        var result = 0
+        var i = 1
+        while (true) {
+            val code = byteAt(value, i) ?: break
+            result = result * 31 + code
+            i++
+        }
+        return result
+    }
+    return identity(value)
+}

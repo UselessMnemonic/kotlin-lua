@@ -10,8 +10,8 @@ import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
 /** Declare only helpers referenced by this script, in first-use order. */
 internal class LuaRuntime {
-    private val functions = mutableListOf<LuaLocalFunction>()
-    val declarations: List<LuaLocalFunction> get() = functions
+    private val functions = mutableListOf<LuaStatement>()
+    val declarations: List<LuaStatement> get() = functions
 
     // Float32Array rounds on storage in K/JS. Scale the magnitude to units
     // of the last binary32 place (at least 2^-149 for subnormals). Adding
@@ -134,6 +134,31 @@ internal class LuaRuntime {
             LuaReturn(result),
         )
         functions += LuaLocalFunction(name, listOf(a, b), body)
+        name
+    }
+
+    // Weak keys keep an identity hash stable without retaining its owner.
+    val identityHashCode: LuaName by lazy {
+        val name = LuaName("identityHashCode")
+        val hashes = LuaName("hashes")
+        val mode = LuaName("weakKeys")
+        val next = LuaName("nextHash")
+        val value = LuaName("value")
+        val hash = LuaName("hash")
+        val slot = LuaIndex(hashes, value)
+        functions += LuaLocalVariable(mode, LuaEmptyTable)
+        functions += LuaIndexAssignment(LuaIndex(mode, LuaStringLiteral("__mode".encodeToByteArray())), LuaStringLiteral("k".encodeToByteArray()))
+        functions += LuaLocalVariable(hashes, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, mode)))
+        functions += LuaLocalVariable(next, LuaIntegerLiteral(0))
+        val assign = LuaBlock(listOf(
+            LuaAssignment(next, LuaBinaryOperation(MOD, LuaBinaryOperation(ADD, next, LuaIntegerLiteral(1)), LuaIntegerLiteral(1L shl 31))),
+            LuaAssignment(hash, next),
+            LuaIndexAssignment(slot, hash),
+        ))
+        functions += LuaLocalFunction(name, listOf(value), LuaBlock(listOf(
+            LuaLocalVariable(hash, slot),
+            LuaIf(LuaBinaryOperation(EQ, hash, LuaNilLiteral), assign),
+        ), LuaReturn(hash)))
         name
     }
 
