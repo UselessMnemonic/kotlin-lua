@@ -781,6 +781,15 @@ private class IrModuleToLuaTransformer(
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
                 is IrComposite -> when (value.origin) {
+                    LuaStatementOrigin.UNSIGNED_TO_DYNAMIC -> {
+                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
+                        val bits = expression(value.statements.single() as IrExpression)
+                        if (value.type.isNullable()) {
+                            // Nil propagates through and. Zero is truthy in both dialects.
+                            val saved = temporary(bits)
+                            LuaBinaryOperation(LuaBinaryOperator.AND, saved, magnitude(saved, kind))
+                        } else magnitude(bits, kind)
+                    }
                     LuaStatementOrigin.BOX_UNSIGNED, LuaStatementOrigin.UNBOX_UNSIGNED -> {
                         val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
                         val conversion = if (value.origin == LuaStatementOrigin.BOX_UNSIGNED) kind.box else kind.unbox

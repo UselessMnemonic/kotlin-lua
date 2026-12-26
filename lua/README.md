@@ -726,6 +726,12 @@ box layout is private to the runtime.
 counterparts. Unsigned operations recover the magnitude before widening,
 division or comparison. Erased values carry distinct unsigned classifiers.
 
+A statically unsigned value passed to `dynamic` uses its native representation.
+For `UByte`, `UShort` and `UInt`, expose the nonnegative magnitude, including
+`4294967295` for `UInt.MAX_VALUE`. Null stays nil. `ULong` retains its exact
+two-word `KLong` value. This also applies to dynamic call arguments, table
+keys and writes. Existing boxes passed through `Any` keep their identity.
+
 All four unsigned array types use the existing Kotlin array storage,
 logical length and optional bounds checks. Each has a distinct metatable.
 Elements stay unboxed in storage.

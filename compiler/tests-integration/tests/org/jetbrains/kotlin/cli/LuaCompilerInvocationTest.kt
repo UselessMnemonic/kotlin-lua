@@ -590,9 +590,13 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
                 class Token
+                fun expose(value: UInt?): dynamic = value
+                fun collect(vararg values: dynamic) = values
                 fun samples(): Array<Any> = arrayOf<Any>(
                     9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token(),
-                    9007199254740993uL, 9007199254740992uL + 1uL, 1uL, ULong.MAX_VALUE, -1L
+                    9007199254740993uL, 9007199254740992uL + 1uL, 1uL, ULong.MAX_VALUE, -1L,
+                    collect(ULong.MAX_VALUE, UInt.MAX_VALUE, expose(UInt.MAX_VALUE), expose(null), expose(0u)),
+                    UInt.MAX_VALUE, -1
                 )
                 fun main() {}
             """.trimIndent())
@@ -618,6 +622,11 @@ class LuaCompilerInvocationTest {
                 assert(u:equals(v) and u ~= small and u ~= max)
                 assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
                 assert(not a:equals(u) and not u:equals(a))
+                local native = values[12]
+                assert(native[1] == minusOne and native[1] ~= max)
+                assert(native[2] == 4294967295 and native[3] == native[2])
+                assert(native[4] == nil and native[5] == 0)
+                assert(values[13] ~= native[2] and values[13] ~= values[14])
                 print("OK")
             """.trimIndent())
             checkScript(target, script, listOf("OK"))
@@ -1103,6 +1112,10 @@ class LuaCompilerInvocationTest {
                     var key = 4
                     t[key] = key++
                     t.child.after = key
+                    val word: dynamic = UInt.MAX_VALUE
+                    t.child[UInt.MAX_VALUE] = UByte.MAX_VALUE
+                    t.child.word = word
+                    t.verify(UShort.MAX_VALUE, UInt.MAX_VALUE, t.child[UInt.MAX_VALUE])
                 }
                 fun main() {}
             """.trimIndent())
@@ -1123,6 +1136,10 @@ class LuaCompilerInvocationTest {
                 t.receiver = function() print("receiver") return t end
                 t.key = function() print("key") return 0 end
                 t.value = function() print("value") return 42, 99 end
+                t.verify = function(s, u, b)
+                    assert(s == 65535 and u == 4294967295 and b == 255)
+                    assert(t.child[u] == b and t.child[-1] == nil and t.child.word == u)
+                end
                 setmetatable(t, {
                     __index = function() error("unexpected read") end,
                     __newindex = function(self, key, value)
