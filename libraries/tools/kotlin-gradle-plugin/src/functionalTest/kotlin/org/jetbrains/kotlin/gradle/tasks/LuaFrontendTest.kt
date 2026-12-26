@@ -281,6 +281,10 @@ class LuaFrontendTest {
                         check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
                         val seat = reservations.Seat(4, "A")
                         check(seat == reservations.Seat(4, "A"))
+                        val (row, label) = seat
+                        check(row == 4 && label == "A")
+                        check(seat.copy(row = 5) == reservations.Seat(5, "A"))
+                        check(seat.copy() !== seat)
                         check(seat.hashCode() == 4 * 31 + 65)
                         check(seat.toString() == "Seat(row=4, label=A)")
                         val ticket: Any = reservations.Ticket(7)
