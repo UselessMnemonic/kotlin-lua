@@ -134,7 +134,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true
         }
     }
-    internal val anyHashCode by lazy { builtIns.anyClass.getSimpleFunction("hashCode") }
+    internal val scalarHashCodes by lazy {
+        (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.anyClass).mapTo(mutableSetOf()) {
+            requireNotNull(it.getSimpleFunction("hashCode"))
+        }
+    }
     internal val nullableHashCode by lazy {
         finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.HASH_CODE)).singleOrNull {
             it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true

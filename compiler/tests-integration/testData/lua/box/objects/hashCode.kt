@@ -20,6 +20,7 @@ fun box(): String {
     if (hash(Offset()) != 6 || a.identity() != a.identity()) return "super"
     val p = Plain()
     if (hash(p) != p.hashCode() || hash(p) != generic(p)) return "identity"
+    if ("abc".hashCode() != hash("abc") || true.hashCode() != hash(true) || 42.hashCode() != hash(42)) return "typed"
     if (hash(1L) != 1 || hash(true) != 1231 || hash("abc") != 96354) return "primitive"
     return "OK"
 }
