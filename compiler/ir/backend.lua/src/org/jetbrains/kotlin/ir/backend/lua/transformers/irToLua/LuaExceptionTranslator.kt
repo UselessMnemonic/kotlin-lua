@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -67,6 +68,9 @@ internal class LuaExceptionTranslator(private val freshName: () -> LuaName) {
             private val loops = mutableSetOf<IrLoop>()
 
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            // A nested function owns its returns and loops, even inside a protected expression.
+            override fun visitFunction(declaration: IrFunction) {}
 
             override fun visitLoop(loop: IrLoop) {
                 loops += loop

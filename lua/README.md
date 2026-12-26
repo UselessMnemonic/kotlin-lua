@@ -689,6 +689,15 @@ arity entry without invoking foreign lookup hooks. A plain native function
 or callable table does not qualify. The representation is internal. Native
 adapters, callable references, reflection and suspend functions remain open.
 
+### Lexical captures (1C.21)
+
+Resolve captured values by IR symbol in enclosing function bodies. Nested
+functions share a name allocator, so parameters and temporaries cannot
+shadow a captured local. Lua upvalues preserve writes across sibling
+closures and isolate separate invocations. Loop captures use the existing
+iteration bindings. Each nested function owns its returns and jumps.
+Non-local returns through inline calls still require separate lowering.
+
 ### Adding a box test
 
 Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
@@ -824,7 +833,9 @@ requirements such as the module loading mechanism.
     for CLI and KMP. Check mixed spreads with trailing nils across dialects.
 18. **1C.20 – function values.** Check invocation, arity, native boundaries
     and result forwarding on both dialects.
-19. **Library and publication coverage.** Round-trip a local Maven publication
+19. **1C.21 – captures.** Exercise shared mutation, receiver evaluation,
+    escaping closures, loop variables and cross-module calls.
+20. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
