@@ -362,6 +362,12 @@ resolves the callable once before evaluating arguments. Neither call form
 passes an implicit receiver. For example, with `val s: dynamic = "abcd"`,
 `s.sub(s, 2, 3)` returns `"bc"`.
 
+### Dynamic operators (1C.63)
+
+A dynamic left operand selects Lua equality and ordering, including native
+metamethods. Identity uses `rawequal`. Typed left operands keep Kotlin
+equality even with a dynamic right operand. Each operand supplies one value.
+
 ### Dynamic results (1C.5)
 
 A dynamic return forwards the producer's results, including through a

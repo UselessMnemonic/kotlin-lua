@@ -546,7 +546,7 @@ private class IrModuleToLuaTransformer(
                         val result = if (value is IrConst && value.value == null) LuaNilLiteral else expression(value)
                         add(LuaIndexAssignment(target, result))
                     }
-                    else -> unsupported("dynamic statement ${statement.operator}")
+                    else -> temporary(dynamicOperation(statement))
                 }
                 is IrCall -> {
                     if (statement.isFunctionInvoke()) {
@@ -833,7 +833,7 @@ private class IrModuleToLuaTransformer(
                 is IrDynamicOperatorExpression -> when (value.operator) {
                     IrDynamicOperator.ARRAY_ACCESS -> dynamicIndex(value)
                     IrDynamicOperator.INVOKE -> dynamicCall(value)
-                    else -> unsupported("dynamic operator ${value.operator}")
+                    else -> dynamicOperation(value)
                 }
                 is IrCall -> call(value)
                 else -> unsupported("expression ${value::class.simpleName}")
@@ -1250,6 +1250,15 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull == symbols.builtIns.longClass }) {
                 return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
             }
+            if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments[1]?.type is IrDynamicType) {
+                val left = call.arguments[0]?.type?.classOrNull
+                val values = arguments(call.arguments)
+                return when {
+                    left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left == null ->
+                        longCall(LuaLongIntrinsic.ERASED_EQUALS, values)
+                    else -> LuaCall(LuaBuiltIns.rawequal, values)
+                }
+            }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
                         it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol
@@ -1381,6 +1390,24 @@ private class IrModuleToLuaTransformer(
 
         // Keep the destination as an index, without reading it. The right-hand side
         // can emit statements that change either the receiver or the computed key.
+        // As in K/JS, FIR-to-IR selects dynamic operations from the left operand.
+        // Use ordinary arguments so each operand supplies exactly one value.
+        private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
+            val operands = arguments(listOf(value.receiver) + value.arguments)
+            val operator = when (value.operator) {
+                IrDynamicOperator.EQEQ -> LuaBinaryOperator.EQ
+                IrDynamicOperator.EXCLEQ -> LuaBinaryOperator.NEQ
+                IrDynamicOperator.LT -> LuaBinaryOperator.LT
+                IrDynamicOperator.LE -> LuaBinaryOperator.LE
+                IrDynamicOperator.GT -> LuaBinaryOperator.GT
+                IrDynamicOperator.GE -> LuaBinaryOperator.GE
+                IrDynamicOperator.EQEQEQ -> return LuaCall(LuaBuiltIns.rawequal, operands)
+                IrDynamicOperator.EXCLEQEQ -> return LuaUnaryOperation(LuaUnaryOperator.NOT, LuaCall(LuaBuiltIns.rawequal, operands))
+                else -> unsupported("dynamic operator ${value.operator}")
+            }
+            return LuaBinaryOperation(operator, operands[0], operands[1])
+        }
+
         private fun MutableList<LuaStatement>.dynamicIndex(access: IrExpression, forWrite: Boolean = false): LuaIndex {
             return when (access) {
                 is IrDynamicMemberExpression -> {
