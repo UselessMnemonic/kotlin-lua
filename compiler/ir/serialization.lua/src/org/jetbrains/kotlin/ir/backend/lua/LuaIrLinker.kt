@@ -19,9 +19,11 @@ import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
+import org.jetbrains.kotlin.ir.symbols.IrEnumEntrySymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -61,6 +63,19 @@ class LuaIrLinker(
     private fun signature(declaration: IrDeclaration): IdSignature =
         signatures.computeSignatureByDeclaration(declaration, compatibleMode = false, recordInSignatureClashDetector = false)
 
+    private fun IdSignature.CommonSignature.withoutExpect(): IdSignature.CommonSignature {
+        val ordinaryMask = mask and IdSignature.Flags.IS_EXPECT.encode(true).inv()
+        return IdSignature.CommonSignature(packageFqName, declarationFqName, id, ordinaryMask, description)
+    }
+
+    // FIR stubs use the concrete owner, while the linker can copy the expect
+    // flag from a common metadata supertype onto a reconstructed fake override.
+    private fun IdSignature.withoutExpect(): IdSignature = when (this) {
+        is IdSignature.CommonSignature -> withoutExpect()
+        is IdSignature.AccessorSignature -> IdSignature.AccessorSignature(propertySignature.withoutExpect(), accessorSignature.withoutExpect())
+        else -> this
+    }
+
     override fun isBuiltInModule(module: IrModuleFragment): Boolean = false
 
     override fun createModuleDeserializer(
@@ -72,7 +87,26 @@ class LuaIrLinker(
         if (library.ir == null) return MetadataDeserializer(moduleFragment, library)
         return object : BasicIrModuleDeserializer(
             this, moduleFragment, library, strategyResolver, library.versions.abiVersion ?: KotlinAbiVersion.CURRENT
-        ) {}
+        ) {
+            // Fake overrides of common metadata methods may inherit the expect flag.
+            // The enclosing Lua class itself is a regular declaration.
+            private fun ownerSignature(signature: IdSignature): IdSignature? {
+                val top = signature.topLevelSignature() as? IdSignature.CommonSignature ?: return null
+                val flag = IdSignature.Flags.IS_EXPECT
+                if (top.id != null || !flag.decode(top.mask)) return null
+                return top.withoutExpect().takeIf { super.contains(it) }
+            }
+
+            override fun contains(idSig: IdSignature): Boolean = super.contains(idSig) || ownerSignature(idSig) != null
+
+            override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
+                super.tryDeserializeIrSymbol(idSig, symbolKind)?.let { return it }
+                if (symbolKind != BinarySymbolData.SymbolKind.FUNCTION_SYMBOL || idSig == idSig.topLevelSignature()) return null
+                val owner = ownerSignature(idSig) ?: return null
+                super.tryDeserializeIrSymbol(owner, BinarySymbolData.SymbolKind.CLASS_SYMBOL)
+                return referenceDeserializedSymbol(symbolTable, null, symbolKind, idSig)
+            }
+        }
     }
 
     private val runtimeSymbols = mutableMapOf<IrSimpleFunctionSymbol, IrSimpleFunctionSymbol>()
@@ -168,6 +202,14 @@ class LuaIrLinker(
         classes: Map<IrClassSymbol, IrClassSymbol>,
     ) {
         val members = mutableMapOf<IdSignature, IrSymbol>()
+        fun register(member: IrDeclaration) {
+            val signature = signature(member)
+            members[signature] = member.symbol
+            if (member is IrOverridableDeclaration<*> && member.isFakeOverride && with(signature) { IdSignature.Flags.IS_EXPECT.test() }) {
+                members.putIfAbsent(signature.withoutExpect(), member.symbol)
+            }
+        }
+
         val linkedClasses = dependencies.asSequence()
             .flatMap { it.files }
             .flatMap { it.declarations }
@@ -176,14 +218,17 @@ class LuaIrLinker(
         for (klass in linkedClasses) {
             for (declaration in klass.declarations) {
                 when (declaration) {
-                    is IrFunction -> members[signature(declaration)] = declaration.symbol
-                    is IrProperty -> members.registerProperty(declaration)
+                    is IrEnumEntry, is IrFunction -> register(declaration)
+                    is IrProperty -> {
+                        register(declaration)
+                        declaration.getter?.let(::register)
+                        declaration.setter?.let(::register)
+                    }
                     else -> Unit
                 }
             }
         }
         if (members.isEmpty()) return
-
         fun linked(declaration: IrDeclaration): IrSymbol? {
             val owner = declaration.parent as? IrClass ?: return null
             if (owner.outermostClass().parent !is IrExternalPackageFragment) return null
@@ -201,6 +246,10 @@ class LuaIrLinker(
             override fun visitProperty(declaration: IrProperty) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
                 declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitGetEnumValue(expression: IrGetEnumValue) {
+                expression.symbol = linked(expression.symbol.owner) as? IrEnumEntrySymbol ?: expression.symbol
             }
 
             override fun visitGetObjectValue(expression: IrGetObjectValue) {

@@ -1249,7 +1249,10 @@ requirements such as the module loading mechanism.
 62. **1C.68–72 – Object methods and data classes.** Dispatch equality,
     hashing and text conversion through Kotlin overrides. Reuse generated
     members for data classes, including copies and destructuring across KLIBs.
-63. **Library and publication coverage.** Round-trip a local Maven publication
+63. **1C.73–77 – Special class kinds.** Consume data objects, sealed
+    hierarchies and enum classes from a shared Lua KLIB. Verify exhaustive
+    dispatch, singleton identity and entry overrides on both dialects.
+64. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
