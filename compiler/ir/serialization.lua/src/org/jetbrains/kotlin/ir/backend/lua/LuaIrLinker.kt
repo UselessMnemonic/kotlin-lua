@@ -74,7 +74,16 @@ class LuaIrLinker(
         ) {}
     }
 
-    fun link(module: IrModuleFragment, libraries: List<KotlinLibrary>, runtimeClasses: List<ClassId>): List<IrModuleFragment> {
+    private val runtimeSymbols = mutableMapOf<IrSimpleFunctionSymbol, IrSimpleFunctionSymbol>()
+
+    fun linkedFunction(symbol: IrSimpleFunctionSymbol): IrSimpleFunctionSymbol? = runtimeSymbols[symbol]
+
+    fun link(
+        module: IrModuleFragment,
+        libraries: List<KotlinLibrary>,
+        runtimeClasses: List<ClassId>,
+        runtimeFunctions: List<IrSimpleFunctionSymbol>,
+    ): List<IrModuleFragment> {
         val dependencies = libraries.filter { it.ir != null }.map { library ->
             val descriptor = ModuleDescriptorImpl(
                 Name.special("<${library.uniqueName}>"), LockBasedStorageManager("Lua KLIB"), DefaultBuiltIns.Instance
@@ -83,6 +92,10 @@ class LuaIrLinker(
         }
         for (classId in runtimeClasses) {
             getSymbolAndPutIntoQueue(classId.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL)
+        }
+        for (stub in runtimeFunctions) {
+            val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
+            if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
         }
         // Common metadata provides FIR declarations but no serialized built-in bodies.
         deserializeIrModuleHeader(DefaultBuiltIns.Instance.builtInsModule, libraries.first { it.ir == null })
@@ -115,6 +128,12 @@ class LuaIrLinker(
         return dependencies
     }
 
+    private fun MutableMap<IdSignature, IrSymbol>.registerProperty(property: IrProperty) {
+        this[signature(property)] = property.symbol
+        property.getter?.let { this[signature(it)] = it.symbol }
+        property.setter?.let { this[signature(it)] = it.symbol }
+    }
+
     // Wait for the linker's fake overrides. A source class may inherit a method from an
     // indirect supertype which never occurs explicitly in any type in the source module.
     private fun bindClassMembers(
@@ -131,11 +150,7 @@ class LuaIrLinker(
             for (declaration in klass.declarations) {
                 when (declaration) {
                     is IrFunction -> members[signature(declaration)] = declaration.symbol
-                    is IrProperty -> {
-                        members[signature(declaration)] = declaration.symbol
-                        declaration.getter?.let { members[signature(it)] = it.symbol }
-                        declaration.setter?.let { members[signature(it)] = it.symbol }
-                    }
+                    is IrProperty -> members.registerProperty(declaration)
                     else -> Unit
                 }
             }
@@ -204,8 +219,16 @@ class LuaIrLinker(
                 for (function in type.functions) {
                     symbols[signature(function.owner)] = function
                 }
+                // Property accessors such as Array.size are not in IrClass.functions.
+                for (property in type.owner.declarations.filterIsInstance<IrProperty>()) {
+                    symbols.registerProperty(property)
+                }
             } else {
-                for (function in finder.findFunctions(CallableId(pkg, name))) {
+                val callableId = CallableId(pkg, name)
+                for (property in finder.findProperties(callableId)) {
+                    symbols.registerProperty(property.owner)
+                }
+                for (function in finder.findFunctions(callableId)) {
                     symbols[signature(function.owner)] = function
                 }
             }

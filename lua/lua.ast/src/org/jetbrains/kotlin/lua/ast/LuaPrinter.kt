@@ -134,6 +134,14 @@ class LuaPrinter(private val target: LuaTarget) {
             is LuaBooleanLiteral -> append(expression.value)
             LuaNilLiteral -> append("nil")
             LuaEmptyTable -> append("{}")
+            is LuaTableLiteral -> {
+                append('{')
+                expression.elements.forEachIndexed { index, value ->
+                    if (index != 0) append(", ")
+                    appendExpression(value)
+                }
+                append('}')
+            }
             LuaVararg -> append("...")
             is LuaIndex -> {
                 append(expression.receiver.identifier).append('[')

@@ -482,32 +482,25 @@ normal Kotlin call. The current console mapping uses native `print` for
 the executable subset. Full Kotlin formatting still needs library support.
 
 `LuaBuiltIns` names native globals supplied by both interpreters.
-`LuaRuntime` builds private Lua AST declarations on demand. The first
-helper, `appendResults(values, size, ...)`, writes into the caller's table
-and returns its updated size. Nested calls use independent buffers.
-Only scripts with mixed or conditional spreads need this helper. A script
-normally declares each helper once, before any caller. Near the 200-local
-limit each consuming function declares its helpers locally.
+`LuaRuntime` builds private Lua AST declarations on demand. Nominal
+membership checks use a script-local helper.
 
-The first Kotlin implementation lives in `libraries/stdlib/lua/runtime/varargs.kt`.
-`LuaFir2IrTest.resolvesRuntimeDeclaration` compiles this source independently
-through IR verification for both dialects and checks that the lazy
-`BackendLuaSymbols.appendResults` lookup resolves the declaration itself.
-Applications still use the AST helper. Their inputs contain no runtime
-source and require only common metadata.
+### Linked runtime helpers (1C.19)
 
-### Runtime migration
+Build `libraries/stdlib/lua/runtime` as one Lua KLIB for CLI and KMP
+consumers. Supply that KLIB to both library producers and final links
+when they use the runtime. The runtime includes the exception hierarchy and the
+Kotlin implementation of `kotlin.lua.internal.appendResults`. The linker
+resolves that declaration by signature. Code generation emits it on use.
 
-The runtime source now serializes to a Lua KLIB in the CLI test. Executing
-`appendResults` still requires independent vararg packing. Its Kotlin vararg
-is an `Array<out dynamic>`. The backend can emit the native buffer write.
-It still needs vararg packing with an
-explicit count that includes trailing nils. Packing must work independently
-of the helper to avoid recursion.
-
-Generate calls to the linked symbol and retire the AST implementation
-once the same mixed-spread tests pass on both interpreters. Keep
-native result selection and expansion in the compiler.
+Kotlin vararg calls with dynamic spreads and native calls with non-final
+or conditional dynamic spreads need this library. Native code packs the
+open result list into a KArray with `{...}` and `select("#", ...)` before
+the Kotlin helper appends the values. Packing is independent of the helper
+so there is no recursion. Ordinary arguments and typed array segments use
+direct writes. A single trailing dynamic call can still expand directly
+without the runtime. The compiler diagnoses missing runtime symbols.
+Automatic distribution and publication of the runtime remain pending.
 
 ### Script layout
 
@@ -622,7 +615,7 @@ regardless of input order. Runtime provisioning is still explicit.
 
 ```sh
 kotlinc-lua -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
-    -output runtime.klib libraries/stdlib/lua/runtime/exceptions.kt
+    -output runtime.klib libraries/stdlib/lua/runtime
 kotlinc-lua -lua-target 5.1 -libraries "$metadata:runtime.klib" -output main.lua Main.kt
 ```
 
@@ -810,7 +803,13 @@ requirements such as the module loading mechanism.
     runtime steps on both dialects.
 14. **1C.16 – generic arrays.** Check storage, nullable slots, mutation,
     bounds and native access on each dialect.
-15. **Library and publication coverage.** Round-trip a local Maven publication
+15. **1C.17 – array loops.** Check nullable slots, indices, destructured
+    withIndex and mutation during traversal.
+16. **1C.18 – varargs.** Validate empty packs, snapshot order and the
+    distinction between typed spreads and dynamic result expansion.
+17. **1C.19 – linked helpers.** Exercise the runtime as a distinct KLIB
+    for CLI and KMP. Check mixed spreads with trailing nils across dialects.
+18. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -115,10 +115,25 @@ class LuaFrontendTest {
         )
         val exec = project.objects.newInstance<Services>().execOperations
         val metadata = project.files(requireNotNull(System.getProperty("luaCommonMetadata")))
+        // Compile the same runtime sources as the standalone CLI as a distinct dependency.
+        val runtime = buildProjectWithMPP()
+        runtime.repositories.kotlinBuildDeps()
+        runtime.repositories.mavenCentralCacheRedirector()
+        val runtimeTarget = runtime.registerLuaTarget("runtime", LuaTarget.LUAU, metadata)
+        val runtimeMain = runtimeTarget.compilations.getByName("main")
+        val runtimeSources = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { it.resolve("libraries/stdlib/lua/runtime") }.first { it.isDirectory }
+        runtimeMain.defaultSourceSet.kotlin.srcDir(runtimeSources)
+        runtime.evaluate()
+        val runtimeTask = runtimeMain.compileTaskProvider.get() as Kotlin2LuaCompile
+        runtimeTask.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
+        runtimeTask.outputFileName.set("kotlin-lua-runtime.klib")
+        runtimeTask.compile()
+
         val producer = buildProjectWithMPP()
         producer.repositories.kotlinBuildDeps()
         producer.repositories.mavenCentralCacheRedirector()
-        val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, metadata)
+        val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, producer.files(metadata, runtimeTask.outputFile))
         producer.evaluate()
         producer.file("src/libraryMain/kotlin/Reservations.kt").apply {
             parentFile.mkdirs()
@@ -142,13 +157,9 @@ class LuaFrontendTest {
             """.trimIndent())
         }
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
-        val runtime = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { it.resolve("libraries/stdlib/lua/runtime/exceptions.kt") }.first { it.isFile }
-        runtime.copyTo(producer.file("src/libraryMain/kotlin/Exceptions.kt"))
-        libraryTask.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
-        val libraries = project.files(metadata, libraryTask.outputFile)
+        val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile)
         val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
         val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, libraries) }
         project.evaluate()
@@ -198,9 +209,9 @@ class LuaFrontendTest {
                     class Group : reservations.Reservation(reservationCount()) {
                         override fun remaining(capacity: Int) = super.remaining(capacity) - 2
                     }
-                    fun recordSeats(t: dynamic, capacity: Int, key: Int) {
+                    fun recordSeats(t: dynamic, capacity: Int, key: Int, offset: Int) {
                         reservations.record(t, seatsLeft(capacity))
-                        t[key] = t.count
+                        t[key + offset] = t.count
                     }
                     fun checked(value: Any?): Int = try {
                         (value as reservations.Reservation).count
@@ -245,11 +256,11 @@ class LuaFrontendTest {
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
-                // Invoke the three-parameter Kotlin entry with a native table in the same chunk.
+                // Invoke the four-parameter Kotlin entry with a native table in the same chunk.
                 val code = script.readText()
-                val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
+                val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+, \w+\)""").findAll(code).single().groupValues[1]
                 val runner = project.file("build/$name-run.lua")
-                runner.writeText(code + "local t = {}\n$entry(t, 12, -1)\nassert(t[0] == 7 and t[-1] == 7)\n")
+                runner.writeText(code + "local t = {}\n$entry(t, 12, -1, 0)\nassert(t[0] == 7 and t[-1] == 7)\n")
                 exec.exec {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout
