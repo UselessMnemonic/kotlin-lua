@@ -173,6 +173,8 @@ class LuaFrontendTest {
                 fun identifiers(base: Long): LongArray = LongArray(3) { base + it }
                 fun identifier(text: String): Long = text.toLongOrNull() ?: Long.MIN_VALUE
                 fun unsignedRatio(value: ULong) = value / 3uL
+                @OptIn(ExperimentalUnsignedTypes::class)
+                fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
                 fun ratio(a: Long, b: Long) = a / b
                 fun record(t: dynamic, n: Int) {
                     try {
@@ -279,6 +281,7 @@ class LuaFrontendTest {
                         check(reservations.identifier(ids[1].toString()) == ids[1])
                         check(reservations.identifier("invalid") == Long.MIN_VALUE)
                         check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
+                        check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
                         check(ids[1] - ids[0] == 1L)
                         check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
                         val checkedLong = try {

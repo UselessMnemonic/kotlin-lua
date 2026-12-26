@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 fun box(): String {
     val values = arrayOf<Int?>(1, null)
     var calls = 0
@@ -17,5 +19,8 @@ fun box(): String {
     val longs = longArrayOf(9007199254740993L)
     if (longs.getOrNull(1) != null || longs.getOrNull(0) != 9007199254740993L) return "long bounds"
     if (longs.getOrElse(-1) { Long.MIN_VALUE } != Long.MIN_VALUE) return "long fallback"
+    val words = uintArrayOf(UInt.MAX_VALUE)
+    if (words.getOrNull(0) != UInt.MAX_VALUE || words.getOrNull(-1) != null) return "unsigned bounds"
+    if (words.getOrElse(1) { 5u } != 5u || ulongArrayOf(1uL).getOrNull(0) != 1uL) return "unsigned fallback"
     return "OK"
 }

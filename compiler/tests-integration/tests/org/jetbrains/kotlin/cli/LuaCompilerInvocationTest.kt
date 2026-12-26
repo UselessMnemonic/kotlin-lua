@@ -748,6 +748,9 @@ class LuaCompilerInvocationTest {
             source.writeText(operations + "\n" + """
                 fun test(zero: Int): Int {
                     try {
+                        return (UInt.MAX_VALUE / zero.toUInt()).toInt()
+                    } catch (e: ArithmeticException) {}
+                    try {
                         return (ULong.MAX_VALUE / zero.toULong()).toInt()
                     } catch (e: ArithmeticException) {}
                     try {
