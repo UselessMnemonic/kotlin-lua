@@ -74,7 +74,9 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
 
     override fun visitTypeOperator(expression: IrTypeOperatorCall): IrExpression {
         val result = super.visitTypeOperator(expression)
-        return if (expression.type.classOrNull in symbols.unsignedKinds && expression.argument.type.erased())
+        val checkedDynamic = expression.argument.type is IrDynamicType &&
+                (expression.operator == IrTypeOperator.CAST || expression.operator == IrTypeOperator.SAFE_CAST)
+        return if (expression.type.classOrNull in symbols.unsignedKinds && (expression.argument.type.erased() || checkedDynamic))
             result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
     }
 

@@ -962,11 +962,25 @@ private class IrModuleToLuaTransformer(
             add(LuaIf(condition, LuaBlock(listOf(LuaCallStatement(failure)))))
         }
 
-        private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
-            if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST && call.typeOperand.isBoolean()) {
-                val negated = LuaUnaryOperation(LuaUnaryOperator.NOT, expression(call.argument))
-                return LuaUnaryOperation(LuaUnaryOperator.NOT, negated)
+        // Like K/JS TypeOperatorLowering, trust the native input at an implicit
+        // boundary. Consume one result and adapt only the storage representation.
+        private fun MutableList<LuaStatement>.fromDynamic(call: IrTypeOperatorCall): LuaExpression {
+            val value = ordinaryArgument(call.argument)
+            val type = call.typeOperand
+            val kind = symbols.unsignedKinds[type.classOrNull]
+            if (kind != null && kind != LuaUnsignedKind.ULong) {
+                if (!type.isNullable()) return intrinsics.normalizeInt(value, kind.width)
+                val saved = temporary(value)
+                return LuaBinaryOperation(LuaBinaryOperator.AND, saved, intrinsics.normalizeInt(saved, kind.width))
             }
+            if (!type.makeNotNull().isBoolean()) return value
+            if (!type.isNullable()) return LuaUnaryOperation(LuaUnaryOperator.NOT, LuaUnaryOperation(LuaUnaryOperator.NOT, value))
+            // Nil and false pass through unchanged. All other values select true.
+            return LuaBinaryOperation(LuaBinaryOperator.AND, value, LuaBooleanLiteral(true))
+        }
+
+        private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
+            if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.

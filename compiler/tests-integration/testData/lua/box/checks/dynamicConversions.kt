@@ -17,7 +17,7 @@ fun box(): String {
     val boxed: dynamic = erased
     if (boxed as? UInt != UInt.MAX_VALUE) return "box"
     if (wide(ULong.MAX_VALUE) != ULong.MAX_VALUE) return "exact"
-    if (flag(null) != null || flag(false) != false || flag(0) != true) return "boolean"
+    if (flag(null) != null || (flag(false) ?: true) || !(flag(0) ?: false)) return "boolean"
     val text: dynamic = "abcd"
     val number: Int = first(text)
     if (number != 2) return "scalar"
