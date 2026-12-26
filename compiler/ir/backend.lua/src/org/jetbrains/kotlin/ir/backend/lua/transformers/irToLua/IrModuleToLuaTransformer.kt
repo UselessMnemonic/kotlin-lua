@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.util.allOverridden
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
@@ -60,6 +61,7 @@ private class IrModuleToLuaTransformer(
     private val runtime = LuaRuntime()
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
+    private val defaultProviders = mutableMapOf<IrValueParameter, LuaName>()
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -89,7 +91,7 @@ private class IrModuleToLuaTransformer(
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = arrays.declarations() + runtime.declarations
-        val locals = emitted.size + classes.localCount +
+        val locals = emitted.size + defaultProviders.size + classes.localCount +
                 runtimeDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
         if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
         return LuaBlock(runtimeDeclarations + statements)
@@ -118,13 +120,28 @@ private class IrModuleToLuaTransformer(
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
-            if (parameter.kind == IrParameterKind.Context ||
-                !parameter.type.isSupported() ||
-                parameter.defaultValue != null && (function !is IrConstructor || parameter.defaultValue?.expression?.isNullConst() != true)
-            ) unsupported("parameter of ${function.name}")
+            if (parameter.kind == IrParameterKind.Context || !parameter.type.isSupported()) {
+                unsupported("parameter of ${function.name}")
+            }
             parameters += body.declare(parameter.symbol)
         }
         return parameters to body.translate()
+    }
+
+    // KL-036. A provider belongs to the declaration introducing the default, even
+    // when the final call dispatches to an override. Declare it before translating
+    // its body so mutually recursive defaults can refer to it.
+    private fun defaultProvider(parameter: IrValueParameter): LuaName {
+        defaultProviders[parameter]?.let { return it }
+        val name = LuaName("default${defaultProviders.size}")
+        defaultProviders[parameter] = name
+        statements += LuaLocalVariable(name, LuaNilLiteral)
+        val owner = parameter.parent as IrFunction
+        val body = FunctionBody(owner, null)
+        val inputs = owner.parameters.take(parameter.indexInParameters).map { body.declare(it.symbol) }
+        val block = body.translateDefault(requireNotNull(parameter.defaultValue).expression)
+        statements += LuaLocalFunction(name, inputs, block, forwardDeclared = true)
+        return name
     }
 
     private fun IrType.isSupported(): Boolean {
@@ -152,6 +169,12 @@ private class IrModuleToLuaTransformer(
 
         private fun valueName(symbol: IrValueSymbol): LuaName =
             locals[symbol] ?: parent?.valueName(symbol) ?: unsupported("unbound local")
+
+        fun translateDefault(value: IrExpression): LuaBlock {
+            val output = mutableListOf<LuaStatement>()
+            val result = output.ordinaryArgument(value)
+            return LuaBlock(localRuntime?.declarations.orEmpty() + output, LuaReturn(result))
+        }
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
@@ -795,21 +818,21 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.methodCall(call: IrCall, method: LuaClassGenerator.Method): LuaCall {
             val self = receiver(call.dispatchReceiver)
-            val args = call.arguments.drop(1)
+            val args = arguments(call.arguments.drop(1), call.symbol.owner.parameters.drop(1), self)
             // A qualified super call selects a body statically but retains the actual receiver.
             if (call.superQualifierSymbol != null || method.isPrivate) {
                 val target = classes.implementation(call.symbol)
                 val callee = if (target is LuaName) target else temporary(target)
-                return LuaCall(callee, listOf(self) + arguments(args, call.symbol.owner.parameters.drop(1)))
+                return LuaCall(callee, listOf(self) + args)
             }
-            if (method.name != null) return LuaCall(self, arguments(args, call.symbol.owner.parameters.drop(1)), method.name)
+            if (method.name != null) return LuaCall(self, args, method.name)
             // Non-identifiers and Lua keywords cannot appear after a colon.
             val callee = temporary(LuaIndex(self, method.key))
-            return LuaCall(callee, listOf(self) + arguments(args, call.symbol.owner.parameters.drop(1)))
+            return LuaCall(callee, listOf(self) + args)
         }
 
         private fun MutableList<LuaStatement>.functionCall(call: IrCall, name: LuaName): LuaCall {
-            if (call.symbol != function.symbol) emit(call.symbol.owner)
+            emit(call.symbol.owner)
             return LuaCall(name, arguments(call.arguments, call.symbol.owner.parameters))
         }
 
@@ -893,18 +916,43 @@ private class IrModuleToLuaTransformer(
             return if (value.type is IrDynamicType && result is LuaCall) LuaSingleResult(result) else result
         }
 
+        private fun IrValueParameter.defaultSource(): IrValueParameter? {
+            if (defaultValue != null) return this
+            val owner = parent as? IrSimpleFunction ?: return null
+            return owner.allOverridden().firstNotNullOfOrNull { base ->
+                base.parameters[indexInParameters].takeIf { it.defaultValue != null }
+            }
+        }
+
         private fun MutableList<LuaStatement>.arguments(
             arguments: List<IrExpression?>,
             parameters: List<IrValueParameter> = emptyList(),
+            dispatchReceiver: LuaName? = null,
         ): List<LuaExpression> {
+            if (null in arguments) {
+                // FIR has already reordered named arguments with temporaries. Freeze
+                // all supplied values before evaluating defaults in parameter order.
+                val values = arguments.map { it?.let { temporary(ordinaryArgument(it)) } }
+                val resolved = mutableListOf<LuaExpression>()
+                for ((index, value) in values.withIndex()) {
+                    if (value != null) {
+                        resolved += value
+                        continue
+                    }
+                    val parameter = parameters.getOrNull(index) ?: unsupported("omitted argument")
+                    val source = parameter.defaultSource()
+                    resolved += when {
+                        source == null && parameter.varargElementType != null -> packVararg(emptyList())
+                        source == null -> unsupported("omitted argument")
+                        source.defaultValue?.expression?.isNullConst() == true -> LuaNilLiteral
+                        else -> temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
+                    }
+                }
+                return resolved
+            }
             val lastEffect = arguments.indexOfLast { !it.isPure(anyVariable = true) }
             return arguments.mapIndexed { index, argument ->
-                if (argument == null) {
-                    val parameter = parameters.getOrNull(index)
-                    if (parameter?.varargElementType != null) return@mapIndexed packVararg(emptyList())
-                    if (parameter?.defaultValue?.expression?.isNullConst() == true) return@mapIndexed LuaNilLiteral
-                    unsupported("omitted argument")
-                }
+                requireNotNull(argument)
                 val value = ordinaryArgument(argument)
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {
