@@ -52,7 +52,12 @@ class LuaCompilerInvocationTest {
             "innerClassInEnumEntryClass.kt", "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
         ).map { File("compiler/testData/codegen/box/enum", it) }
         val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
-        val upstreamCases = negationCases + closureCases + listOf(
+        val anonymousCases = listOf(
+            "ir/anonymousObjectInGenericFun.kt",
+            "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
+            "innerNested/superConstructorCall/objectExtendsInner.kt",
+        ).map { File("compiler/testData/codegen/box", it) }
+        val upstreamCases = anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")

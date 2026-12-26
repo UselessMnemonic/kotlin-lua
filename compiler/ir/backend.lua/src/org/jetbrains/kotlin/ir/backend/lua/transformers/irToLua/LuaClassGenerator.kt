@@ -352,6 +352,7 @@ internal class LuaClassGenerator(
         for (member in klass.declarations) {
             if (member.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) continue
             when (member) {
+                is IrField -> fields[member.symbol] = LuaStringLiteral(freshKey(member.name.asString()).encodeToByteArray())
                 is IrEnumEntry -> Unit // Initialized by the shared enum guard.
                 is IrClass -> Unit // Collected separately.
                 is IrConstructor -> {

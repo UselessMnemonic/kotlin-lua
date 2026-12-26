@@ -6,6 +6,8 @@
 package org.jetbrains.kotlin.ir.backend.lua
 
 import org.jetbrains.kotlin.backend.common.ModuleLoweringPass
+import org.jetbrains.kotlin.backend.common.lower.LocalDeclarationPopupLowering
+import org.jetbrains.kotlin.backend.common.lower.LocalDeclarationsLowering
 import org.jetbrains.kotlin.backend.common.lower.StripTypeAliasDeclarationsLowering
 import org.jetbrains.kotlin.backend.common.lower.UpgradeCallableReferences
 import org.jetbrains.kotlin.backend.common.lower.inline.InlineCallCycleCheckerLowering
@@ -38,6 +40,8 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaArrayConstructorLowering(this),
         LuaFunctionInlining(this),
         LuaReturnableBlockLowering(this),
+        LocalDeclarationsLowering(this),
+        LocalDeclarationPopupLowering(this),
         LuaUnsignedBoxingLowering(symbols),
     )
     for (phase in phases) {
