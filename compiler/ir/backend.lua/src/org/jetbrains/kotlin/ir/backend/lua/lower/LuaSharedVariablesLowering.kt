@@ -13,8 +13,11 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrBody
+import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
+import org.jetbrains.kotlin.ir.expressions.IrRichPropertyReference
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+import org.jetbrains.kotlin.ir.visitors.acceptVoid
 
 /** Native Lua upvalues suffice until a lifted declaration needs to capture the same mutable storage. */
 internal class LuaSharedVariablesLowering(context: LoweringContext) : SharedVariablesLowering(context) {
@@ -23,6 +26,18 @@ internal class LuaSharedVariablesLowering(context: LoweringContext) : SharedVari
         irBody.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) {
                 if (!hasLiftedDeclaration) element.acceptChildrenVoid(this)
+            }
+
+            // Match LocalDeclarationsLowering: callable adapters stay in their enclosing scope.
+            override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
+                expression.boundValues.forEach { it.acceptVoid(this) }
+                expression.invokeFunction.acceptChildrenVoid(this)
+            }
+
+            override fun visitRichPropertyReference(expression: IrRichPropertyReference) {
+                expression.boundValues.forEach { it.acceptVoid(this) }
+                expression.getterFunction.acceptChildrenVoid(this)
+                expression.setterFunction?.acceptChildrenVoid(this)
             }
 
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
