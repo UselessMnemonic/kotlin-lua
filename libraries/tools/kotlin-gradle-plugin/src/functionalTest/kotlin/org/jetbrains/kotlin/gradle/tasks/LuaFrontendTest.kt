@@ -244,6 +244,7 @@ class LuaFrontendTest {
                     } catch (e: RuntimeException) {
                         -1
                     }
+                    fun remaining(n: Int): Int = 1 + n.mapSeat { if (it < 0) return 0 else it }
                     fun report(n: dynamic) = println(n)
                     fun main() {
                         val s: dynamic = "abcd"
@@ -261,6 +262,7 @@ class LuaFrontendTest {
                         check(firstReserved(2) == 2 && firstReserved(8) == 4)
                         check(sumSeats(Array(5) { it + 1 }) == 15)
                         check(5.convert { this + 1 } == 6)
+                        check(remaining(-1) == 0 && remaining(5) == 6)
                         check(5.mapSeat { it + 2 } == 7)
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())

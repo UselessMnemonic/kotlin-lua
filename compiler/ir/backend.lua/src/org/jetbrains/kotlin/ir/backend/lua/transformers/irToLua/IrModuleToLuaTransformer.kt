@@ -476,9 +476,11 @@ private class IrModuleToLuaTransformer(
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
             val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
                 val result = branch.result
-                val body = if (consume != null) {
+                val body = if (result is IrReturn || result is IrBreakContinue) {
+                    block(listOf(result))
+                } else if (consume != null) {
                     mutableListOf<LuaStatement>().consumeResults(result, consume)
-                } else if (destination == null || result is IrBreakContinue) {
+                } else if (destination == null) {
                     block(result.asBodyStatements())
                 } else {
                     val output = mutableListOf<LuaStatement>()
@@ -502,7 +504,7 @@ private class IrModuleToLuaTransformer(
                 IrStatementOrigin.OROR -> LuaBinaryOperator.OR
                 else -> null
             }
-            if (operator != null && value.branches.none { it.result is IrBreakContinue }) {
+            if (operator != null && value.branches.none { it.result is IrBreakContinue || it.result is IrReturn }) {
                 val left = expression(value.branches.first().condition)
                 val rightStatements = mutableListOf<LuaStatement>()
                 val right = rightStatements.expression(value.branches[if (operator == LuaBinaryOperator.AND) 0 else 1].result)
@@ -579,6 +581,12 @@ private class IrModuleToLuaTransformer(
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
                 is IrGetValue -> valueName(value.symbol)
+                is IrReturn, is IrBreakContinue -> {
+                    // Like K/JS BlockDecomposerLowering, execute the jump at the point
+                    // of evaluation. Lua requires it to end a block. Its value is unreachable.
+                    add(LuaDo(block(listOf(value))))
+                    LuaNilLiteral
+                }
                 is IrBlock -> expression(blockResult(value))
                 is IrWhen -> whenExpression(value)
                 is IrThrow -> throwCall(value)

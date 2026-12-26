@@ -731,7 +731,9 @@ Like the common `ReturnableBlockTransformer`, lower a final block return
 to its value. An earlier local return uses a single-pass loop and a break,
 with a result variable only for value-producing blocks. Lua uses
 `LoweringContext` and has no boxed Unit value. A Kotlin return that exits
-an enclosing function stays a return. Jumps across protected calls and
+an enclosing function stays a return. In expression positions, emit exits
+at their evaluation point inside a Lua block. Only branches that complete
+normally supply the expression result. Jumps across protected calls and
 reified operations remain outside this subset. Metadata alone supplies no executable inline bodies.
 
 ### Generic array aggregates (1C.25)
@@ -916,7 +918,9 @@ requirements such as the module loading mechanism.
     algorithms and execute them through separate CLI and KMP libraries.
 24. **1C.26 – inline array construction.** Test nested captures, labeled
     returns and jumps to enclosing loops on both dialects.
-25. **Library and publication coverage.** Round-trip a local Maven publication
+25. **1C.27 – inline expression exits.** Check conditional returns and loop
+    exits in operands, including a linked inline extension.
+26. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
