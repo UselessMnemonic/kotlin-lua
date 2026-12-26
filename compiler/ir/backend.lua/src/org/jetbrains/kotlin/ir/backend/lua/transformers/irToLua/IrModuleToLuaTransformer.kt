@@ -146,7 +146,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classifierOrNull is IrTypeParameterSymbol || isFunction() || isFunctionMarker()) return true
+        if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
         if (classOrNull == symbols.builtIns.arrayClass || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
@@ -657,12 +657,8 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 // UpgradeCallableReferences gives lambdas and bound callbacks the same shape.
-                val target = value.reflectionTargetSymbol?.owner
-                if (target != null) {
-                    if (target !is IrSimpleFunction || target.name != OperatorNameConventions.INVOKE ||
-                        target.dispatchReceiverParameter == null || value.boundValues.size != 1
-                    ) unsupported("function reference")
-                }
+                // Invoke the generated adapter to retain virtual dispatch, default
+                // arguments and receiver placement chosen by the common lowering.
                 val [parameters, body] = translateFunction(value.invokeFunction, this@FunctionBody)
                 for ([index, bound] in value.boundValues.withIndex()) {
                     add(LuaLocalVariable(parameters[index], expression(bound)))
