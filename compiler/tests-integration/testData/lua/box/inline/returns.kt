@@ -9,4 +9,11 @@ fun find(n: Int): Int {
     return result + 1
 }
 
-fun box() = if (find(-1) == 7 && find(0) == 5 && find(2) == 4) "OK" else "FAIL"
+inline fun visit(block: () -> Unit) { block() }
+
+fun exit(): Int {
+    visit { return 5 }
+    return 1
+}
+
+fun box() = if (exit() == 5 && find(-1) == 7 && find(0) == 5 && find(2) == 4) "OK" else "FAIL"

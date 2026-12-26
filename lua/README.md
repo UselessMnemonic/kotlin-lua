@@ -704,7 +704,6 @@ iteration bindings. Each nested function owns its returns and jumps.
 A bound `receiver::invoke` evaluates the receiver once and captures it
 in a native function. The IR adapter preserves virtual dispatch. In
 contrast, `{ receiver(it) }` reads the captured variable on every call.
-Non-local returns through inline calls still require separate lowering.
 
 ### Array initializers (1C.22)
 
@@ -718,6 +717,21 @@ Common ArrayConstructorLowering produces a while loop, inline returnable
 blocks and checked set calls. The Lua path keeps the native numeric loop
 and the known storage bounds. Initializers use ordinary function values.
 Inlining, non-local returns and primitive arrays remain separate work.
+
+### Inline calls (1C.24)
+
+Run the common inline cycle checker, callable reference upgrade and
+`FunctionInlining` after linking. Apply each phase across all modules
+before starting the next. This keeps dependency bodies available to the
+caller and lets inline lambdas use the caller's locals and return target.
+
+Like the common `ReturnableBlockTransformer`, lower a final block return
+to its value. An earlier local return uses a single-pass loop and a break,
+with a result variable only for value-producing blocks. Lua uses
+`LoweringContext` and has no boxed Unit value. A Kotlin return that exits
+an enclosing function stays a return. Jumps across protected calls,
+reified operations and inlining array constructor initializers remain
+outside this subset. Metadata alone supplies no executable inline bodies.
 
 ### Adding a box test
 
@@ -861,7 +875,9 @@ requirements such as the module loading mechanism.
 21. **1C.23 – generic extensions.** Use resolved IR argument order for
     extension receivers, including receiver lambdas. Ordinary function type
     parameters are erased. Reified parameters and generic classes remain open.
-22. **Library and publication coverage.** Round-trip a local Maven publication
+22. **1C.24 – inline calls.** Check local and non-local returns and a
+    cross-module inline extension.
+23. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

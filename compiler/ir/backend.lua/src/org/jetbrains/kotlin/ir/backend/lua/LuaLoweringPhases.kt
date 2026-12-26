@@ -7,23 +7,42 @@ package org.jetbrains.kotlin.ir.backend.lua
 
 import org.jetbrains.kotlin.backend.common.ModuleLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.StripTypeAliasDeclarationsLowering
+import org.jetbrains.kotlin.backend.common.lower.UpgradeCallableReferences
+import org.jetbrains.kotlin.backend.common.lower.inline.InlineCallCycleCheckerLowering
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.inline.FunctionInlining
+import org.jetbrains.kotlin.ir.inline.InlineFunctionResolverReplacingCoroutineIntrinsics
+import org.jetbrains.kotlin.ir.inline.InlineMode
 import org.jetbrains.kotlin.ir.validation.IrValidatorConfig
 import org.jetbrains.kotlin.ir.validation.checkers.IrNestedOffsetRangeChecker
 import org.jetbrains.kotlin.ir.validation.validateIr
 import org.jetbrains.kotlin.ir.validation.withBasicChecks
 
-fun LuaBackendContext.lowerIr(module: IrModuleFragment) {
+private class LuaInlineFunctionResolver(context: LuaBackendContext) :
+    InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, InlineMode.ALL_INLINE_FUNCTIONS)
+
+private class LuaFunctionInlining(context: LuaBackendContext) : FunctionInlining(context, LuaInlineFunctionResolver(context))
+
+fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
     val phases = listOf<ModuleLoweringPass>(
         StripTypeAliasDeclarationsLowering(this),
+        InlineCallCycleCheckerLowering(this),
+        UpgradeCallableReferences(this, upgradeSamConversions = false),
+        LuaFunctionInlining(this),
+        LuaReturnableBlockLowering(this),
     )
     for (phase in phases) {
-        phase.lower(module)
-        verifyIr(module, phase)
+        // A caller can inline a dependency body. Prepare all modules before advancing.
+        for (module in modules) {
+            phase.lower(module)
+            if (diagnosticReporter.hasErrors) return
+            verifyIr(module, phase)
+        }
     }
 }
 

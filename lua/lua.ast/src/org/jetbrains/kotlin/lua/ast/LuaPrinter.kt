@@ -62,6 +62,11 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendBlock(statement.body, "$indent    ")
                     append(indent).append("end")
                 }
+                is LuaDo -> {
+                    append("do\n")
+                    appendBlock(statement.body, "$indent    ")
+                    append(indent).append("end")
+                }
                 is LuaWhile -> {
                     append("while ")
                     appendExpression(statement.condition)
