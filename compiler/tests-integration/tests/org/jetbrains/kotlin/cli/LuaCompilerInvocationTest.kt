@@ -589,7 +589,9 @@ class LuaCompilerInvocationTest {
     fun nativeObjectMethods(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                class Probe(val equals: Int) {
+                class Probe(val equals: Int, val hashCode: Int = 42) {
+                    override fun hashCode() = hashCode
+                    fun hash(value: Any?) = value.hashCode()
                     fun equals(other: Probe) = false
                     override fun equals(other: Any?) = other is Probe && equals == other.equals
                     fun same(a: Any?, b: Any?) = a == b
@@ -611,9 +613,24 @@ class LuaCompilerInvocationTest {
             script.appendText("""
                 local p, q = $sample(), $sample()
                 assert(p:equals(q) and not p:overload() and p == q)
-                local mt = {__eq = function(a, b) return a.id == b.id end}
+                assert(p:hashCode() == 42 and p:hash(q) == 42)
+                local reads = 0
+                local mt = {
+                    __eq = function(a, b) return a.id == b.id end,
+                    __index = function(t, key)
+                        assert(key == "hashCode")
+                        reads = reads + 1
+                        return function(self) assert(rawequal(self, t)) return self.id, 99 end
+                    end
+                }
                 local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
                 assert(p:same(a, b) and not p:identical(a, b))
+                assert(reads == 0)
+                local hash, extra = p:hash(a)
+                assert(hash == 7 and extra == nil and reads == 1)
+                assert(p:hash(b) == hash and reads == 2)
+                local plain = {hashCode = setmetatable({}, {__call = function() error("not a function") end})}
+                assert(type(p:hash(plain)) == "number" and p:hash(plain) == p:hash(plain))
                 assert(not p:same(a, {}) and not p:same(a, p))
                 local fake = {equals = function() error("not a Kotlin method") end}
                 assert(not p:same(fake, {}))
@@ -652,6 +669,7 @@ class LuaCompilerInvocationTest {
                 local a, b, low, high, x, y = values[1], values[2], values[3], values[4], values[5], values[6]
                 assert(rawequal(a.__eq, x.__eq))
                 assert(not rawequal(a, b) and a == b and b == a)
+                assert(a:hashCode() == b:hashCode() and x:hashCode() == x:hashCode())
                 assert(a:equals(b) and a ~= low and a ~= high)
                 assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
                 local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
