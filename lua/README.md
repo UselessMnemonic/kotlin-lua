@@ -1047,7 +1047,10 @@ requirements such as the module loading mechanism.
 46. **1C.48 – scalar Float.** Like Kotlin/JS, emit the decimal form of
     Float literals and compute using binary64. Resolve `isNaN`, `isFinite`
     and `isInfinite` on Float and Double by their Kotlin symbols.
-47. **Library and publication coverage.** Round-trip a local Maven publication
+47. **1C.49 – Float and Double to Int.** Truncate toward zero, map NaN
+    to zero and saturate out-of-range values at the signed limits.
+    Convert through Int for subsequent Byte and Short narrowing.
+48. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

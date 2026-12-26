@@ -13,6 +13,28 @@ internal class LuaRuntime {
     private val functions = mutableListOf<LuaLocalFunction>()
     val declarations: List<LuaLocalFunction> get() = functions
 
+    // Match Kotlin/JS doubleToInt. Arithmetic consumes only the integral result
+    // of modf and converts a truncated negative fraction to positive zero.
+    val numberToInt: LuaName by lazy {
+        val name = LuaName("numberToInt")
+        val value = LuaName("value")
+        val zero = LuaIntegerLiteral(0)
+        val max = LuaIntegerLiteral(Int.MAX_VALUE.toLong())
+        val min = LuaUnaryOperation(LuaUnaryOperator.NEGATE, LuaIntegerLiteral(1L shl 31))
+        fun result(number: LuaExpression) = LuaBlock(emptyList(), LuaReturn(number))
+        val integral = LuaCall(LuaName("modf"), listOf(value), qualifier = LuaName("math"))
+        val body = LuaBlock(
+            listOf(
+                LuaIf(LuaBinaryOperation(NEQ, value, value), result(zero)),
+                LuaIf(LuaBinaryOperation(GT, value, max), result(max)),
+                LuaIf(LuaBinaryOperation(LT, value, min), result(min)),
+            ),
+            LuaReturn(LuaBinaryOperation(ADD, integral, zero)),
+        )
+        functions += LuaLocalFunction(name, listOf(value), body)
+        name
+    }
+
     // Kotlin compareTo orders NaN last and distinguishes signed zeros, unlike IEEE operators.
     val compareNumbers: LuaName by lazy {
         val name = LuaName("compareNumbers")

@@ -917,8 +917,9 @@ private class IrModuleToLuaTransformer(
             symbols.floatingPredicates[call.symbol]?.let { predicate ->
                 return intrinsics.floatingPredicate(predicate, receiver(call.arguments.single()))
             }
-            if (symbols.floatingOperators[call.symbol] == OperatorNameConventions.COMPARE_TO) {
-                return LuaCall((localRuntime ?: runtime).compareNumbers, arguments(call.arguments))
+            when (symbols.floatingOperators[call.symbol]) {
+                OperatorNameConventions.COMPARE_TO -> return LuaCall((localRuntime ?: runtime).compareNumbers, arguments(call.arguments))
+                OperatorNameConventions.TO_INT -> return LuaCall((localRuntime ?: runtime).numberToInt, arguments(call.arguments))
             }
             when (val operator = symbols.integerOperators[call.symbol]) {
                 OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
