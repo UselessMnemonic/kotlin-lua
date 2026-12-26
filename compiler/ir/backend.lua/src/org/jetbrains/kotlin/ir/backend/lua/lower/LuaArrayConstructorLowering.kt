@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.copyTypeArgumentsFrom
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.util.constructors
 
 /** Adapt ArrayConstructorLowering to evaluate both arguments before allocation and retain the native numeric loop. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -32,15 +33,20 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
         override fun visitConstructorCall(expression: IrConstructorCall): IrExpression {
             expression.transformChildrenVoid()
             val builtIns = backend.irBuiltIns
-            if (expression.type.classOrNull != builtIns.arrayClass || expression.arguments.size != 2) return expression
+            if (!backend.symbols.isSupportedArray(expression.type.classOrNull) || expression.arguments.size != 2) return expression
             val builder = backend.createIrBuilder(currentScope!!.scope.scopeOwnerSymbol)
             return builder.irBlock(expression) {
                 val size = irTemporary(requireNotNull(expression.arguments[0]))
                 val initializer = requireNotNull(expression.arguments[1]).asInlinable(this)
-                val array = irTemporary(irCall(builtIns.arrayOfNulls, expression.type).apply {
-                    copyTypeArgumentsFrom(expression)
-                    arguments[0] = irGet(size)
-                })
+                val intArray = expression.type.classOrNull == builtIns.intArray
+                val allocation = if (intArray) {
+                    val ctor = builtIns.intArray.constructors.single { it.owner.parameters.size == 1 }
+                    irCallConstructor(ctor, emptyList()).apply { origin = LuaStatementOrigin.ARRAY_INITIALIZATION }
+                } else {
+                    irCall(builtIns.arrayOfNulls, expression.type).apply { copyTypeArgumentsFrom(expression) }
+                }
+                allocation.arguments[0] = irGet(size)
+                val array = irTemporary(allocation)
                 +irBlock(origin = LuaStatementOrigin.ARRAY_INITIALIZATION) {
                     val index = irTemporary(irInt(0), isMutable = true)
                     +irWhile().apply {
@@ -50,7 +56,7 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
                         }
                         body = irBlock {
                             val current = irTemporary(irGet(index))
-                            +irCall(backend.symbols.arraySet).apply {
+                            +irCall(if (intArray) backend.symbols.intArraySet else backend.symbols.arraySet).apply {
                                 arguments[0] = irGet(array)
                                 arguments[1] = irGet(current)
                                 arguments[2] = initializer.inline(parent, listOf(current))

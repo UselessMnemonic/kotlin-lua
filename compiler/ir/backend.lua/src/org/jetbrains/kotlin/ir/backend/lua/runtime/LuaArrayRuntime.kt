@@ -9,18 +9,23 @@ import org.jetbrains.kotlin.lua.ast.*
 
 /** One shared KArray metatable per linked script (KL-009–013). */
 internal class LuaArrayRuntime {
-    private val metatable = LuaName("KArray")
+    private val generic = LuaName("KArray")
+    private val integers = LuaName("KIntArray")
+    private val used = mutableSetOf<LuaName>()
+
+    private fun metatable(intArray: Boolean): LuaName = (if (intArray) integers else generic).also { used += it }
+
+    fun matches(value: LuaName, intArray: Boolean): LuaExpression =
+        LuaCall(LuaBuiltIns.rawequal, listOf(LuaCall(LuaBuiltIns.getmetatable, listOf(value)), metatable(intArray)))
     private val length = LuaStringLiteral("n".encodeToByteArray())
     private val size = LuaStringLiteral("size".encodeToByteArray())
-    private var used = false
 
     fun length(array: LuaName): LuaIndex = LuaIndex(array, length)
 
-    fun initialize(array: LuaName, count: LuaExpression): List<LuaStatement> {
-        used = true
+    fun initialize(array: LuaName, count: LuaExpression, intArray: Boolean = false): List<LuaStatement> {
         return listOf(
             LuaIndexAssignment(length(array), count),
-            LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(array, metatable))),
+            LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(array, metatable(intArray)))),
         )
     }
 
@@ -36,8 +41,10 @@ internal class LuaArrayRuntime {
 
     fun packResults(value: LuaExpression): LuaCall = LuaCall(pack.value.name, listOf(value))
 
-    fun declarations(): List<LuaStatement> {
-        if (!used) return emptyList()
+    fun declarations(): List<LuaStatement> =
+        used.flatMap(::declareMetatable) + if (pack.isInitialized()) listOf(pack.value) else emptyList()
+
+    private fun declareMetatable(metatable: LuaName): List<LuaStatement> {
         val self = LuaName("self")
         val key = LuaName("key")
         val value = LuaName("value")
@@ -51,6 +58,6 @@ internal class LuaArrayRuntime {
             LuaLocalVariable(metatable, LuaEmptyTable),
             LuaFunctionAssignment(slot("__index"), listOf(self, key), LuaBlock(listOf(read))),
             LuaFunctionAssignment(slot("__newindex"), listOf(self, key, value), LuaBlock(listOf(reject, write))),
-        ) + if (pack.isInitialized()) listOf(pack.value) else emptyList()
+        )
     }
 }

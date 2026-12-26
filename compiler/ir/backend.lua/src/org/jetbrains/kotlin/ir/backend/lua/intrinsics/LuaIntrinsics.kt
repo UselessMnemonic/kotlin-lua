@@ -44,7 +44,7 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
                 }
                 // Emitted classes cannot yet override Any.equals.
                 if (call.arguments.all { it?.type?.classOrNull in classes }) return LuaCall(LuaBuiltIns.rawequal, arguments)
-                if (call.arguments.all { it?.type?.classOrNull == symbols.builtIns.arrayClass }) {
+                if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) }) {
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
