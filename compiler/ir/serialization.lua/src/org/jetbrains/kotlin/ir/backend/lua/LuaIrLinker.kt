@@ -243,16 +243,20 @@ class LuaIrLinker(
             val pkg = public.packageFqName()
             val type = finder.findClass(ClassId(pkg, name))
             if (type != null) {
-                symbols[signature(type.owner)] = type
-                for (constructor in type.constructors) {
-                    symbols[signature(constructor.owner)] = constructor
-                }
-                for (function in type.functions) {
-                    symbols[signature(function.owner)] = function
-                }
-                // Property accessors such as Array.size are not in IrClass.functions.
-                for (property in type.owner.declarations.filterIsInstance<IrProperty>()) {
-                    symbols.registerProperty(property)
+                // Companion constants such as Long.MIN_VALUE share the outer class's
+                // top-level signature, but their getters belong to the nested class.
+                for (klass in sequenceOf(type.owner) + type.owner.nestedClasses()) {
+                    symbols[signature(klass)] = klass.symbol
+                    for (constructor in klass.symbol.constructors) {
+                        symbols[signature(constructor.owner)] = constructor
+                    }
+                    for (function in klass.symbol.functions) {
+                        symbols[signature(function.owner)] = function
+                    }
+                    // Property accessors such as Array.size are not in IrClass.functions.
+                    for (property in klass.declarations.filterIsInstance<IrProperty>()) {
+                        symbols.registerProperty(property)
+                    }
                 }
             } else {
                 val callableId = CallableId(pkg, name)
