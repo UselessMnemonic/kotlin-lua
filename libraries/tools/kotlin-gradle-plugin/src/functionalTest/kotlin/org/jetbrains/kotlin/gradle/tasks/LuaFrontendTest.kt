@@ -110,25 +110,36 @@ class LuaFrontendTest {
                     for (i in (1..n step 2).reversed()) sum += i
                     return sum
                 }
+                fun sumSeats(values: Array<Int>): Int {
+                    var sum = 0
+                    values.forEach { sum += it }
+                    return sum
+                }
                 expect fun reservationCount(): Int
             """.trimIndent(),
         )
         val exec = project.objects.newInstance<Services>().execOperations
         val metadata = project.files(requireNotNull(System.getProperty("luaCommonMetadata")))
-        // Compile the same runtime sources as the standalone CLI as a distinct dependency.
-        val runtime = buildProjectWithMPP()
-        runtime.repositories.kotlinBuildDeps()
-        runtime.repositories.mavenCentralCacheRedirector()
-        val runtimeTarget = runtime.registerLuaTarget("runtime", LuaTarget.LUAU, metadata)
-        val runtimeMain = runtimeTarget.compilations.getByName("main")
-        val runtimeSources = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { it.resolve("libraries/stdlib/lua/runtime") }.first { it.isDirectory }
-        runtimeMain.defaultSourceSet.kotlin.srcDir(runtimeSources)
-        runtime.evaluate()
-        val runtimeTask = runtimeMain.compileTaskProvider.get() as Kotlin2LuaCompile
-        runtimeTask.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
-        runtimeTask.outputFileName.set("kotlin-lua-runtime.klib")
-        runtimeTask.compile()
+        val luaSources = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { it.resolve("libraries/stdlib/lua") }.first { it.isDirectory }
+
+        fun compileLibrary(name: String, source: String): Kotlin2LuaCompile {
+            val library = buildProjectWithMPP()
+            library.repositories.kotlinBuildDeps()
+            library.repositories.mavenCentralCacheRedirector()
+            val target = library.registerLuaTarget(name, LuaTarget.LUAU, metadata)
+            val main = target.compilations.getByName("main")
+            main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
+            library.evaluate()
+            val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
+            task.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
+            task.outputFileName.set("kotlin-lua-$name.klib")
+            task.compile()
+            return task
+        }
+
+        val runtimeTask = compileLibrary("runtime", "runtime")
+        val stdlibTask = compileLibrary("stdlib", "generated")
 
         val producer = buildProjectWithMPP()
         producer.repositories.kotlinBuildDeps()
@@ -164,7 +175,7 @@ class LuaFrontendTest {
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
-        val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile)
+        val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile, stdlibTask.outputFile)
         val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
         val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, libraries) }
         project.evaluate()
@@ -240,6 +251,7 @@ class LuaFrontendTest {
                         report(checked(1))
                         require(checked(null) == -1)
                         check(total(2) == 1)
+                        check(sumSeats(Array(5) { it + 1 }) == 15)
                         check(5.convert { this + 1 } == 6)
                         check(5.mapSeat { it + 2 } == 7)
                         val seats = arrayOfNulls<Int>(2)
