@@ -673,6 +673,11 @@ and lifts classes out of executable bodies. Generated capture fields use
 private storage keys. Each evaluation constructs a fresh instance, even
 when the expression has no captures.
 
+Mutable captures (1C.80) use common shared-variable lowering before
+lifting. A runtime KLIB supplies the generic internal SharedVariableBox.
+Local classes, named local functions and lambdas in the same body share
+one cell per captured variable. Lambda-only bodies retain Lua upvalues.
+
 ### Object declarations and companions (1C.31)
 
 Under KL-039 each linked object declaration owns its initialization state
