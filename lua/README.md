@@ -373,6 +373,14 @@ Only nil and false are falsy. Dynamic `&&` and `||` preserve the selected
 operand and evaluate the right side lazily, including its temporaries.
 An implicit conversion to Boolean materializes a Boolean. Elvis tests nil.
 
+### Dynamic inputs (1C.66)
+
+Implicit dynamic casts trust the supplied value and consume one result.
+Valid unsigned magnitudes recover their signed storage bits. ULong keeps
+its exact KLong representation. A nullable Boolean preserves nil and false.
+Explicit casts and type checks still use Kotlin classifiers, so a plain
+Lua number does not satisfy `is UInt`.
+
 ### Dynamic results (1C.5)
 
 A dynamic return forwards the producer's results, including through a
