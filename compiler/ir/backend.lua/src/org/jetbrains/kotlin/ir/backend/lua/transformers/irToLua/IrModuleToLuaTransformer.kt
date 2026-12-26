@@ -1317,7 +1317,7 @@ private class IrModuleToLuaTransformer(
             ) {
                 return LuaCall(runtime.identityHashCode, arguments(call.arguments))
             }
-            if (call.symbol == symbols.anyHashCode || call.symbol == symbols.nullableHashCode) {
+            if (call.symbol in symbols.scalarHashCodes || call.symbol == symbols.nullableHashCode) {
                 val value = receiver(call.arguments.single())
                 val fallback = if (classes.hasOverrides(classes.hashMethod)) {
                     classes.lookup(value, classes.hashMethod, runtime.identityHashCode)
