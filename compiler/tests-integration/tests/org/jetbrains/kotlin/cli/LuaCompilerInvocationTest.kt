@@ -34,6 +34,7 @@ class LuaCompilerInvocationTest {
         val cases = root.walkTopDown().filter { it.extension == "kt" }.sorted().toList()
         check(cases.isNotEmpty()) { "No Lua box tests in $root" }
         val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
+        val packagedRunner = directory.resolve("PackagedMain.kt").apply { writeText("package test\nfun main() = println(box())") }
         val upstream = File("compiler/testData/codegen/box/lazyCodegen/optimizations")
         val negationCases = listOf(
             "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
@@ -89,11 +90,12 @@ class LuaCompilerInvocationTest {
                             else -> listOf(metadata)
                         }
                         script.parentFile.mkdirs()
+                        val entry = if (name == "enum/emptyConstructor.kt") packagedRunner else runner
                         checkInvocation(
                             ExitCode.OK, "",
                             "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
                             *if (checked) arrayOf("-Xlua-enable-array-range-checks") else emptyArray(),
-                            "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
+                            "-Xverify-ir=error", "-output", script.path, source.path, entry.path,
                         )
                         assertTrue(script.isFile)
                         checkScript(target, script, listOf(expected))
