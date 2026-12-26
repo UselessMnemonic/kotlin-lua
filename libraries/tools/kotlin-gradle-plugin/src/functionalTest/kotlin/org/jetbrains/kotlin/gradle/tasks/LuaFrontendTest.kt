@@ -215,7 +215,7 @@ class LuaFrontendTest {
                 writeText("invalid Kotlin")
             }
             assertFalse(task.createCompilerArguments().fragmentSources.any { it.endsWith("Ignored.kt") })
-            task.compilerOptions.freeCompilerArgs.addAll("-Xrender-internal-diagnostic-names", "-Xverify-ir=error")
+            task.compilerOptions.freeCompilerArgs.addAll("-Xrender-internal-diagnostic-names", "-Xverify-ir=error", "-Xlua-enable-array-range-checks")
             val script = task.outputFile.get().asFile
             assertEquals(project.file("build/lua/$name/main/main.lua"), script)
             assertEquals(setOf("commonMain", "luaMain", leaf.name), task.createCompilerArguments().fragments.toSet())
@@ -269,6 +269,13 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         check(squares[3] == 9)
+                        check(squares.getOrElse(4) { 7 } == 7)
+                        val outside = try {
+                            squares[4]
+                        } catch (e: IndexOutOfBoundsException) {
+                            42
+                        }
+                        check(outside == 42)
                         val seats = arrayOfNulls<Int>(2)
                         seats[0] = checked(Group())
                         check(seats.size == 2 && seats[0] == 5 && seats[1] == null)

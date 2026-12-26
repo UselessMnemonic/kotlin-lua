@@ -11,6 +11,7 @@ fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerAr
     copyCommonCompilerArguments(from, to)
 
     to.libraries = from.libraries
+    to.luaEnableArrayRangeChecks = from.luaEnableArrayRangeChecks
     to.luaTarget = from.luaTarget
     to.outputFile = from.outputFile
 

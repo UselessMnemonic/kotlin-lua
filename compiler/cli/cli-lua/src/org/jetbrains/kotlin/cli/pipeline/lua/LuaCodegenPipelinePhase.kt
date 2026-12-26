@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaCodegenException
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.generateLuaScript
+import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
 import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.config.outputFile
 import java.io.File
@@ -36,7 +37,8 @@ internal object LuaCodegenPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifac
         }
         try {
             val script = generateLuaScript(
-                result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults
+                result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
+                enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
             )
             val directory = Files.createDirectories(output.parentFile.toPath())
             val temporary = Files.createTempFile(directory, ".kotlinc-lua-", ".tmp")

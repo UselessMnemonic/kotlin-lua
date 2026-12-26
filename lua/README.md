@@ -667,14 +667,29 @@ including trailing holes. Native callers must preserve `n` and the metatable.
 
 `arrayOf` accepts individual elements in evaluation order. `arrayOfNulls`
 checks for a negative size and requires the runtime KLIB. Kotlin reads and
-writes check `0 <= i && i < n`, throwing `IndexOutOfBoundsException` on
-failure, then use key `i + 1`. A write evaluates the receiver, index and
-value before the check. Dynamic indexing keeps native keys.
+writes use key `i + 1`. Dynamic indexing keeps native keys.
+
+### Array range checks (1C.38)
+
+Following the opt-in policy of KL-048, `Array` and `IntArray` subscripts are
+unchecked by default. Do not rely on the result of an invalid unchecked
+access. Enable `-Xlua-enable-array-range-checks` when generating the final
+script, or add it to the compilation’s `compilerOptions.freeCompilerArgs`.
+The setting applies to linked code on both dialects and is absent from
+the KLIB ABI. An unproven access then checks `0 <= i && i < n` and throws
+`IndexOutOfBoundsException` from the runtime KLIB on failure. A write
+evaluates the receiver, index and value before checking.
+
+Explicit `index in array.indices`, `getOrNull` and `getOrElse` use the
+logical length in either mode. A null element at a valid index does not
+trigger the fallback. The standard library KLIB uses the common `Elements`
+templates for both array types. Collection operations retain their own
+contract checks independently of this flag.
 
 ### IntArray (1C.36)
 
-IntArray uses a distinct metatable and the same logical length, checked
-access and storage offset as a generic array. Use a numeric loop to zero
+IntArray uses a distinct metatable and the same logical length, range
+check policy and storage offset as a generic array. Use a numeric loop to zero
 the slots of a size-only constructor. An initializer lambda writes them
 directly instead. Int varargs, spreads and `intArrayOf` use the same
 storage. Runtime checks compare metatable identity. Other primitive array
@@ -689,9 +704,12 @@ as the slot minus one. No iterator or IndexedValue allocation is needed.
 Materializing the indexed result is still unsupported.
 
 Array `indices` feeds zero-based bounds into the existing Int progression
-path, including `step` and `reversed()`. Keep checks on explicit subscripts
-because the indexed array can differ from the receiver of `indices`.
-The matcher follows common ForLoopsLowering and its array handlers while
+path, including `step` and `reversed()`. When checking is enabled, reuse
+the proven index for that same array inside the loop. This also works
+for destructured `withIndex()`, nonnegative constant starts with `until`
+or `..<` and an exclusive array size, and the true branch of
+`i in a.indices`. A different array, a changed index or a fresh mutable
+read keeps its check. The matcher follows common ForLoopsLowering while
 retaining numeric loop headers for emission.
 
 ### Varargs and explicit spread (1C.18)
@@ -997,7 +1015,9 @@ requirements such as the module loading mechanism.
     identity, checked access, traversal and spread.
 35. **1C.37 – Int multiplication.** Verify low bits, overflow and single
     evaluation of operands, including in a KMP array initializer.
-36. **Library and publication coverage.** Round-trip a local Maven publication
+36. **1C.38 – opt-in array checks.** Compare checked and unchecked indexing,
+    explicit lookup contracts and safe check elimination.
+37. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

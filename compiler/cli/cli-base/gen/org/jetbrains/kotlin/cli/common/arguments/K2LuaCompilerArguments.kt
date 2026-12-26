@@ -12,6 +12,16 @@ import com.intellij.util.xmlb.annotations.Transient
 
 class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
+        value = "-Xlua-enable-array-range-checks",
+        description = "Check Kotlin array indices and throw IndexOutOfBoundsException on out-of-range access.",
+    )
+    var luaEnableArrayRangeChecks: Boolean = false
+        set(value) {
+            checkFrozen()
+            field = value
+        }
+
+    @Argument(
         value = "-libraries",
         valueDescription = "<path>",
         description = "Paths to common metadata and Kotlin/Lua libraries, separated by the system path separator.",

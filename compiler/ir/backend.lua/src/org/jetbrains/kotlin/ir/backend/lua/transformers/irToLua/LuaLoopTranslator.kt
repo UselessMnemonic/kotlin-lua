@@ -181,6 +181,7 @@ internal data class LuaIntProgression(
     val last: LuaExpression,
     val descending: Boolean,
     val magnitude: LuaExpression = LuaIntegerLiteral(1),
+    val indexedArray: LuaName? = null,
 ) {
     fun loop(name: LuaName, body: LuaBlock): LuaNumericFor {
         val stride = when {
