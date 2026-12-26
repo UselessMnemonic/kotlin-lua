@@ -178,6 +178,7 @@ class LuaFrontendTest {
                 class Ticket(val number: Int) {
                     override fun equals(other: Any?) = other is Ticket && number == other.number
                     override fun hashCode() = number
+                    override fun toString() = "ticket=${'$'}number"
                 }
                 fun parseWord(text: String): UInt = text.toUInt(16)
                 fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
@@ -299,6 +300,7 @@ class LuaFrontendTest {
                         val ticket: Any = reservations.Ticket(7)
                         check(ticket == reservations.Ticket(7))
                         check(ticket.hashCode() == 7)
+                        check(ticket.toString() == "ticket=7")
                         val end = reservations.parseWord("ffffffff")
                         check(end == UInt.MAX_VALUE)
                         check(reservations.isMaximum(end))
