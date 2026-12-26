@@ -920,7 +920,10 @@ requirements such as the module loading mechanism.
     returns and jumps to enclosing loops on both dialects.
 25. **1C.27 – inline expression exits.** Check conditional returns and loop
     exits in operands, including a linked inline extension.
-26. **Library and publication coverage.** Round-trip a local Maven publication
+26. **1C.28 – inline argument copies.** Reuse a Lua local when an immutable
+    binding directly reads another immutable binding. Preserve snapshots of
+    mutable arguments across lambda calls.
+27. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

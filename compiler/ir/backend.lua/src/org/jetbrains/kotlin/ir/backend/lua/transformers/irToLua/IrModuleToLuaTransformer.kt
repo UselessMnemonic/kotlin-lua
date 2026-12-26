@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
+import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
@@ -364,6 +365,12 @@ private class IrModuleToLuaTransformer(
             when (statement) {
                 is IrVariable -> {
                     if (!statement.type.isSupported()) unsupported("local type of ${statement.name}")
+                    val source = statement.initializer as? IrGetValue
+                    if (source != null && !statement.isVar && source.symbol.owner.isImmutable) {
+                        // Inlining can introduce chains of copies. Mutable reads must keep their snapshot.
+                        locals[statement.symbol] = valueName(source.symbol)
+                        return
+                    }
                     val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
                     add(LuaLocalVariable(declare(statement.symbol), initial))
                 }
