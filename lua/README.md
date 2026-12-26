@@ -858,7 +858,10 @@ requirements such as the module loading mechanism.
     escaping closures, loop variables and cross-module calls.
 20. **1C.22 – array initialization.** Exercise ordered effects, nullable
     elements, stored initializers and callbacks crossing KLIB boundaries.
-21. **Library and publication coverage.** Round-trip a local Maven publication
+21. **1C.23 – generic extensions.** Use resolved IR argument order for
+    extension receivers, including receiver lambdas. Ordinary function type
+    parameters are erased. Reified parameters and generic classes remain open.
+22. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
