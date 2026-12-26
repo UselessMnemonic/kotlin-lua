@@ -704,6 +704,22 @@ and one or more ASCII decimal digits. Invalid or overflowing input throws
 `NumberFormatException` or returns null, respectively. Other radices and
 formatting through erased `Any` remain open.
 
+### Unsigned Long values (1C.60)
+
+Typed `ULong` operations use the same two Int words as `Long` (KL-022).
+Unsigned comparisons order both words as unsigned, right shift fills
+with zeros and division operates directly on the words. The signed
+implementation calls the same division routine with absolute magnitudes.
+Both honor `-Xinteger-division-check`. Decimal formatting preserves all
+64 bits. Floating conversions use scalar binary64 precision.
+
+Following Kotlin/JS, `LuaUnsignedBoxingLowering` uses the common
+`AbstractValueUsageTransformer` to identify erased uses. The internal
+`KULong` box distinguishes unsigned values from signed ones in generic
+calls, type checks and equality. Its layout is private to the runtime.
+Smaller unsigned types, specialized unsigned arrays, unsigned ranges
+and unsigned text parsing remain open.
+
 ### Signed integer arrays (1C.36, 1C.46, 1C.55)
 
 `ByteArray`, `ShortArray`, `IntArray` and `LongArray` each use a distinct metatable
@@ -1112,7 +1128,9 @@ requirements such as the module loading mechanism.
 57. **1C.59 – Long progression loops.** Traverse direct and stored Long ranges
     and progressions with exact two-word state. Align each step before
     reversal or another step. Check the final element before advancing.
-58. **Library and publication coverage.** Round-trip a local Maven publication
+58. **1C.60 – ULong arithmetic.** Share signed storage and lower unsigned
+    operations, conversions and boxing for erased calls.
+59. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.ir.backend.lua.lower
+
+import org.jetbrains.kotlin.backend.common.FileLoweringPass
+import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
+import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
+import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
+
+// Like K/JS AutoboxingTransformer, use the declaration's parameter and
+// result types to distinguish erased storage from typed operations.
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols) :
+    AbstractValueUsageTransformer(symbols.builtIns), FileLoweringPass {
+    override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
+
+    private fun IrType.erased(): Boolean = classOrNull == irBuiltIns.anyClass || classifierOrNull is IrTypeParameterSymbol
+
+    private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
+        IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
+
+    override fun IrExpression.useAs(type: IrType): IrExpression =
+        if (this.type.makeNotNull().isULong() && type.erased()) wrap(LuaStatementOrigin.BOX_ULONG) else this
+
+    override fun useAsVarargElement(element: IrExpression, expression: IrVararg): IrExpression =
+        if (expression.type.classOrNull == irBuiltIns.arrayClass) element.useAs(irBuiltIns.anyNType) else element
+
+    override fun IrExpression.useInTypeOperator(operator: IrTypeOperator, typeOperand: IrType): IrExpression =
+        if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
+            useAs(typeOperand) else this
+
+    override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
+        if (expression.symbol in symbols.printlnSymbols) return this
+        if (expression.symbol == irBuiltIns.eqeqSymbol && expression.arguments.all { it?.type?.makeNotNull()?.isULong() == true }) return this
+        return useAsValue(parameter)
+    }
+
+    override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
+        val result = super.visitFunctionAccess(expression)
+        return if (expression.type.makeNotNull().isULong() && expression.symbol.owner.returnType.erased())
+            result.wrap(LuaStatementOrigin.UNBOX_ULONG) else result
+    }
+
+    override fun visitTypeOperator(expression: IrTypeOperatorCall): IrExpression {
+        val result = super.visitTypeOperator(expression)
+        return if (expression.type.makeNotNull().isULong() && expression.argument.type.erased())
+            result.wrap(LuaStatementOrigin.UNBOX_ULONG) else result
+    }
+
+    override fun visitStringConcatenation(expression: IrStringConcatenation): IrExpression {
+        expression.transformChildrenVoid(this)
+        return expression
+    }
+}

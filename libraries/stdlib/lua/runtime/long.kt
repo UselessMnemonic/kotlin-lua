@@ -109,13 +109,20 @@ internal fun longMultiply(a: KLong, b: KLong): KLong {
 @PublishedApi
 internal fun longIsZero(value: KLong): Boolean = value.low == 0 && value.high == 0
 
-// Unsigned restoring division on the magnitudes, including abs(MIN_VALUE).
-// Shift dividend bits into the remainder, replacing them with quotient
-// bits in the vacated low positions. No KLong allocation inside the loop.
 @PublishedApi
 internal fun longDivMod(a: KLong, b: KLong, remainder: Boolean): KLong {
     val dividend = if (a.high < 0) longNegate(a) else a
     val divisor = if (b.high < 0) longNegate(b) else b
+    val result = ulongDivMod(dividend, divisor, remainder)
+    val negative = if (remainder) a.high < 0 else if (a.high < 0) b.high >= 0 else b.high < 0
+    return if (negative) longNegate(result) else result
+}
+
+// Unsigned restoring division on the magnitudes, including abs(MIN_VALUE).
+// Shift dividend bits into the remainder, replacing them with quotient
+// bits in the vacated low positions. No KLong allocation inside the loop.
+@PublishedApi
+internal fun ulongDivMod(dividend: KLong, divisor: KLong, remainder: Boolean): KLong {
     var qh = dividend.high
     var ql = dividend.low
     var rh = 0
@@ -135,13 +142,7 @@ internal fun longDivMod(a: KLong, b: KLong, remainder: Boolean): KLong {
         }
         bits--
     }
-    if (remainder) {
-        val result = KLong(rl, rh)
-        return if (a.high < 0) longNegate(result) else result
-    }
-    val quotient = KLong(ql, qh)
-    val negative = if (a.high < 0) b.high >= 0 else b.high < 0
-    return if (negative) longNegate(quotient) else quotient
+    return if (remainder) KLong(rl, rh) else KLong(ql, qh)
 }
 
 // The high word scales exactly by a power of two. Round only when adding
@@ -171,7 +172,10 @@ internal fun longFromNumber(value: Double): KLong {
 @PublishedApi
 internal fun longToString(value: KLong?): String {
     if (value == null) return "null"
-    val negative = value.high < 0
+    return decimalString(value, value.high < 0)
+}
+
+private fun decimalString(value: KLong, negative: Boolean): String {
     val magnitude = if (negative) longNegate(value) else value
     var a = magnitude.high ushr 16
     var b = magnitude.high and 65535
@@ -224,6 +228,7 @@ private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
 // The remaining supported reference types use identity (no user overrides yet).
 @PublishedApi
 internal fun erasedEquals(a: Any?, b: Any?): Boolean {
+    if (a is KULong) return b is KULong && longEquals(a.bits, b.bits)
     if (a is KLong) return b is KLong && longEquals(a, b)
     if (a is Double) {
         if (b !is Double) return false
@@ -239,6 +244,7 @@ internal fun longHashCode(value: KLong): Int = value.low xor value.high
 @PublishedApi
 internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity: (Any) -> Int): Int {
     if (value == null) return 0
+    if (value is KULong) return longHashCode(value.bits)
     if (value is KLong) return longHashCode(value)
     if (value is Boolean) return if (value) 1231 else 1237
     if (value is Double) return value.toInt()
@@ -253,4 +259,43 @@ internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, identity
         return result
     }
     return identity(value)
+}
+
+// Only erased uses need a distinct Kotlin classifier. Arithmetic and
+// typed parameters keep the same two words as Long.
+internal class KULong(val bits: KLong)
+
+@PublishedApi
+internal fun boxULong(value: KLong?): KULong? = if (value == null) null else KULong(value)
+
+@PublishedApi
+internal fun unboxULong(value: KULong?): KLong? = value?.bits
+
+@PublishedApi
+internal fun ulongCompare(a: KLong, b: KLong): Int {
+    if (a.high == b.high) return longCompare(a, b)
+    return (a.high + -2147483648).compareTo(b.high + -2147483648)
+}
+
+@PublishedApi
+internal fun ulongToString(value: KLong?): String = if (value == null) "null" else decimalString(value, false)
+
+// As in Kotlin/JS boxedLong.toUnsignedNumber, scale the unsigned high
+// word exactly before adding the unsigned low word.
+@PublishedApi
+internal fun ulongToNumber(value: KLong): Double {
+    val high = if (value.high < 0) value.high + 4294967296.0 else value.high.toDouble()
+    val low = if (value.low < 0) value.low + 4294967296.0 else value.low.toDouble()
+    return high * 4294967296.0 + low
+}
+
+@PublishedApi
+internal fun ulongFromNumber(value: Double): KLong {
+    if (value <= 0.0) return KLong(0, 0)
+    if (value >= 18446744073709551616.0) return KLong(-1, -1)
+    if (value >= 9223372036854775808.0) {
+        val rest = longFromNumber(value - 9223372036854775808.0)
+        return KLong(rest.low, rest.high + -2147483648)
+    }
+    return longFromNumber(value)
 }
