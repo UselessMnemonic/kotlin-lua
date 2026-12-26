@@ -623,6 +623,71 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun intArithmeticAgainstJvm(@TempDir directory: File) {
+        val edges = listOf(Int.MIN_VALUE, Int.MIN_VALUE + 1, -33, -1, 0, 1, 31, 32, 65537, Int.MAX_VALUE)
+        val pairs = edges.flatMap { a -> edges.filter { it != 0 }.map { b -> a to b } }
+        val expected = pairs.flatMap { [a, b] ->
+            listOf(a * b, a / b, a % b, a and b, a or b, a xor b, a.inv(), a shl b, a shr b, a ushr b)
+        }
+        val source = directory.resolve("Main.kt")
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            source.writeText("""
+                fun arithmetic(a: Int, b: Int) {
+                    println(a * b)
+                    println(a / b)
+                    println(a % b)
+                    println(a and b)
+                    println(a or b)
+                    println(a xor b)
+                    println(a.inv())
+                    println(a shl b)
+                    println(a shr b)
+                    println(a ushr b)
+                }
+                fun main() {
+                    ${pairs.joinToString("\n") { [a, b] -> "arithmetic($a, $b)" }}
+                }
+            """.trimIndent())
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", metadata.path,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, expected.map { it.toString() })
+        }
+    }
+
+    @Test
+    fun intConstantOperands(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt")
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val values = listOf(Int.MIN_VALUE, -1, 0, 1, Int.MAX_VALUE)
+        val expected = values.flatMap { listOf(it * 4194303, -4194303 * it, it / -3, it % 3) }
+        source.writeText("""
+            fun arithmetic(n: Int) {
+                println(n * 4194303)
+                println(-4194303 * n)
+                println(n / -3)
+                println(n % 3)
+            }
+            fun main() {
+                ${values.joinToString("\n") { "arithmetic($it)" }}
+            }
+        """.trimIndent())
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            // A zero check would require linking the exception runtime.
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", metadata.path,
+                "-Xinteger-division-check", "-output", script.path, source.path,
+            )
+            assertTrue("65536" !in script.readText(), "Small constant products should not need split words")
+            checkScript(target, script, expected.map { it.toString() })
+        }
+    }
+
+    @Test
     fun integerDivisionCheck(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()

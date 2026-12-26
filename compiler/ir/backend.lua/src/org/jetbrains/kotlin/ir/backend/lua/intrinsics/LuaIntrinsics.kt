@@ -132,6 +132,17 @@ internal class LuaIntrinsics(
         return if (unsigned) normalizeInt(result) else result
     }
 
+    // For |k| < 2^22, |k * n| + 2^31 <= 2^53 for every Int n. The product
+    // and the bias used by normalizeInt are both exact in binary64.
+    fun canMultiplyDirectly(call: IrCall): Boolean = call.arguments.any { argument ->
+        val factor = (argument as? IrConst)?.value as? Int ?: return@any false
+        val limit = (1 shl 22) - 1
+        factor in -limit..limit
+    }
+
+    fun directProduct(left: LuaExpression, right: LuaExpression): LuaExpression =
+        normalizeInt(LuaBinaryOperation(MUL, left, right))
+
     // Drop the high-by-high term, a multiple of 2^32. Each retained
     // product is at most 2^47 in magnitude, so their sum is exact in binary64.
     fun multiplyInt(left: LuaName, right: LuaName): LuaExpression {
