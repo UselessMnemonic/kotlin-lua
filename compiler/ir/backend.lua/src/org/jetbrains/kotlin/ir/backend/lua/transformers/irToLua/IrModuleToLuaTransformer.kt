@@ -1011,6 +1011,11 @@ private class IrModuleToLuaTransformer(
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             symbols.longConstants[call.symbol]?.let { return longConstant(it) }
+            if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
+                val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
+                val throwing = LuaBooleanLiteral(call.symbol == symbols.stringToLong)
+                return longCall(LuaLongIntrinsic.PARSE, arguments(call.arguments) + listOf(byteAt, throwing))
+            }
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull == symbols.builtIns.longClass }) {
                 return longCall(LuaLongIntrinsic.EQUALS, arguments(call.arguments))
             }

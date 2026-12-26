@@ -96,6 +96,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         )
     }
 
+    private fun stringConversion(name: String): Lazy<IrSimpleFunctionSymbol?> = lazy {
+        finder.findFunctions(CallableId(FqName("kotlin.text"), Name.identifier(name))).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.classOrNull == builtIns.stringClass
+        }
+    }
+
+    internal val stringToLong by stringConversion("toLong")
+    internal val stringToLongOrNull by stringConversion("toLongOrNull")
+
     internal val longOperators by lazy {
         val types = numberClasses + builtIns.longClass
         types.flatMap { it.functions.toList() }.filter { function ->

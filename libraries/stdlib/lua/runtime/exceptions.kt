@@ -24,3 +24,5 @@ public open class IllegalArgumentException(message: String? = null, cause: Throw
 public open class IllegalStateException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
 
 public open class IndexOutOfBoundsException(message: String? = null) : RuntimeException(message)
+
+public open class NumberFormatException(message: String? = null) : IllegalArgumentException(message)

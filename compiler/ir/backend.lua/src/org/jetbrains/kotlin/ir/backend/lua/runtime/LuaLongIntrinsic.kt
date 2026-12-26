@@ -28,4 +28,5 @@ enum class LuaLongIntrinsic(val functionName: String) {
     FROM_NUMBER("longFromNumber"),
     TO_NUMBER("longToNumber"),
     TO_STRING("longToString"),
+    PARSE("longParse"),
 }
