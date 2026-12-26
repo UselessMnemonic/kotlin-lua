@@ -1395,6 +1395,12 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.dynamicOperation(value: IrDynamicOperatorExpression): LuaExpression {
             val operands = arguments(listOf(value.receiver) + value.arguments)
             val operator = when (value.operator) {
+                IrDynamicOperator.UNARY_MINUS -> return LuaUnaryOperation(LuaUnaryOperator.NEGATE, operands.single())
+                IrDynamicOperator.BINARY_PLUS -> LuaBinaryOperator.ADD
+                IrDynamicOperator.BINARY_MINUS -> LuaBinaryOperator.SUB
+                IrDynamicOperator.MUL -> LuaBinaryOperator.MUL
+                IrDynamicOperator.DIV -> LuaBinaryOperator.DIV
+                IrDynamicOperator.MOD -> LuaBinaryOperator.MOD
                 IrDynamicOperator.EQEQ -> LuaBinaryOperator.EQ
                 IrDynamicOperator.EXCLEQ -> LuaBinaryOperator.NEQ
                 IrDynamicOperator.LT -> LuaBinaryOperator.LT
