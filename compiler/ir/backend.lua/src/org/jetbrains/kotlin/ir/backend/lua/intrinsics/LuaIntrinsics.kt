@@ -66,6 +66,18 @@ internal class LuaIntrinsics(private val symbols: BackendLuaSymbols, private val
         }
     }
 
+    // Drop the high-by-high term, a multiple of 2^32. Each retained
+    // product is at most 2^47 in magnitude, so their sum is exact in binary64.
+    fun multiplyInt(left: LuaName, right: LuaName): LuaExpression {
+        val word = LuaIntegerLiteral(1L shl 16)
+        val lowLeft = LuaBinaryOperation(MOD, left, word)
+        val lowRight = LuaBinaryOperation(MOD, right, word)
+        val highLeft = LuaBinaryOperation(SUB, left, lowLeft)
+        val first = LuaBinaryOperation(MUL, lowLeft, right)
+        val second = LuaBinaryOperation(MUL, highLeft, lowRight)
+        return normalizeInt(LuaBinaryOperation(ADD, first, second))
+    }
+
     // Addition, subtraction and negation are exact in binary64 before signed 32-bit normalization.
     private fun normalizeInt(value: LuaExpression): LuaExpression {
         val bias = LuaIntegerLiteral(1L shl 31)

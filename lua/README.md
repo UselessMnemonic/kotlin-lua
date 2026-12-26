@@ -320,7 +320,9 @@ Both block and expression bodies work. The subset includes direct calls,
 equality and ordering and Boolean negation to Lua operators. Addition,
 subtraction, negation, increment and decrement use a bias and modulo to normalize their
 results to signed 32 bits (KL-022). The intermediate values are exact in
-binary64. This rule does not generalize to multiplication.
+binary64. Multiplication splits the operands at 16 bits and omits the
+high-by-high term, which vanishes modulo 2^32. The remaining partial
+products and sum fit exactly in binary64 before signed normalization.
 
 `IrModuleToLuaTransformer` tracks locals by symbol. Like the JS block
 decomposer, it uses the common IR `isPure` check to decide which arguments
@@ -993,7 +995,9 @@ requirements such as the module loading mechanism.
     virtual dispatch and default argument adaptation.
 34. **1C.36 – IntArray.** Verify zero fill, constructor lambdas, runtime
     identity, checked access, traversal and spread.
-35. **Library and publication coverage.** Round-trip a local Maven publication
+35. **1C.37 – Int multiplication.** Verify low bits, overflow and single
+    evaluation of operands, including in a KMP array initializer.
+36. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

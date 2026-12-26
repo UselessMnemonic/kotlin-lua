@@ -849,6 +849,7 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.isFunctionInvoke()) return invokeFunction(call)
             when (call.symbol) {
+                symbols.builtIns.intTimesSymbol -> return intrinsics.multiplyInt(receiver(call.arguments[0]), receiver(call.arguments[1]))
                 symbols.builtIns.arrayOf, symbols.intArrayOf -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
                 symbols.arraySize, symbols.intArraySize -> return arrays.length(receiver(call.dispatchReceiver))
