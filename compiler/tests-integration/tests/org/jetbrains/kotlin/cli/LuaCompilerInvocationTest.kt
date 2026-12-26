@@ -46,7 +46,10 @@ class LuaCompilerInvocationTest {
             "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
             "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
         ).map { closures.resolve(it) }
-        val enumCases = listOf("asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt").map { File("compiler/testData/codegen/box/enum", it) }
+        val enumCases = listOf(
+            "asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt",
+            "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
+        ).map { File("compiler/testData/codegen/box/enum", it) }
         val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
         val upstreamCases = negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
