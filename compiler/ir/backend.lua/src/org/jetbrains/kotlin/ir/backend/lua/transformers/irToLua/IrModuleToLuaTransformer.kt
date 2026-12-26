@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.allOverridden
+import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isFunction
@@ -179,8 +180,11 @@ private class IrModuleToLuaTransformer(
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
             val translated = block(body.statements)
-            val declarations = localRuntime?.declarations ?: return translated
-            return translated.copy(statements = declarations + translated.statements)
+            val companion = (function as? IrConstructor)?.constructedClass?.companionObject()
+            val declarations = localRuntime?.declarations.orEmpty()
+            if (companion == null && declarations.isEmpty()) return translated
+            val initialize = companion?.let { LuaCallStatement(classes.objectValue(it.symbol)) }
+            return translated.copy(statements = listOfNotNull(initialize) + declarations + translated.statements)
         }
 
         private fun block(statements: List<IrStatement>): LuaBlock {
@@ -440,7 +444,7 @@ private class IrModuleToLuaTransformer(
                     }
                     addAll(nested.statements)
                 }
-                is IrGetObjectValue -> if (!statement.type.isUnit()) unsupported("object value")
+                is IrGetObjectValue -> if (!statement.type.isUnit()) add(LuaCallStatement(classes.objectValue(statement.symbol)))
                 is IrDynamicOperatorExpression -> when (statement.operator) {
                     IrDynamicOperator.INVOKE -> add(LuaCallStatement(dynamicCall(statement)))
                     IrDynamicOperator.EQ -> {
@@ -608,6 +612,7 @@ private class IrModuleToLuaTransformer(
                 is IrVararg -> packVararg(value.elements)
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
+                is IrGetObjectValue -> classes.objectValue(value.symbol)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
                 is IrGetValue -> valueName(value.symbol)

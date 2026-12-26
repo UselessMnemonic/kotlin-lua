@@ -38,6 +38,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
 
     private val equalsDispatcher = LuaName("equalsDispatcher")
     private val equalsMethod = Method("equals")
+    private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     private val reserved = protocolKeys.toMutableSet().apply { add("equals") }
@@ -118,10 +119,48 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
         declarations += LuaFunctionAssignment(classMT.member("__call"), listOf(klass), body, isVararg = true)
     }
 
+    fun objectValue(symbol: IrClassSymbol): LuaCall =
+        LuaCall(getObject, listOf(classes[symbol] ?: unsupported("object ${symbol.owner.name}")))
+
+    // KL-039. Publish the allocation internally before calling the initializer so
+    // recursive access reuses it. A failed initializer must never run again.
+    private fun declareObjectAccessor() {
+        val klass = LuaName("class")
+        val state = klass.member(freshKey("_instance"))
+        val failure = klass.member(freshKey("_failure"))
+        val self = LuaName("self")
+        val ok = LuaName("ok")
+        val error = LuaName("err")
+        val failed = LuaBooleanLiteral(false)
+        fun rethrow() = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(failure, LuaIntegerLiteral(0))))
+        val body = listOf(
+            LuaLocalVariable(self, state),
+            LuaIf(self, LuaBlock(emptyList(), LuaReturn(self))),
+            LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, self, failed), LuaBlock(listOf(rethrow()))),
+            LuaAssignment(self, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, LuaIndex(klass, metatableKey)))),
+            LuaIndexAssignment(state, self),
+            LuaLocalVariable(ok, LuaNilLiteral),
+            LuaLocalVariable(error, LuaNilLiteral),
+            LuaMultipleAssignment(listOf(ok, error), LuaCall(LuaBuiltIns.pcall, listOf(LuaIndex(klass, constructorKey), self))),
+            LuaIf(LuaUnaryOperation(LuaUnaryOperator.NOT, ok), LuaBlock(listOf(
+                LuaIndexAssignment(state, failed),
+                LuaIndexAssignment(failure, error),
+                rethrow(),
+            ))),
+        )
+        declarations += LuaLocalFunction(getObject, listOf(klass), LuaBlock(body, LuaReturn(self)))
+    }
+
     fun declareAll(declarations: List<IrClass>) {
         if (declarations.isEmpty()) return
         declareSharedDispatch()
-        val available = declarations.toSet()
+        val available = mutableSetOf<IrClass>()
+        fun collect(klass: IrClass) {
+            available += klass
+            klass.declarations.filterIsInstance<IrClass>().filter { it.kind == ClassKind.OBJECT }.forEach(::collect)
+        }
+        declarations.forEach(::collect)
+        if (available.any { it.kind == ClassKind.OBJECT }) declareObjectAccessor()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
@@ -132,7 +171,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
             }
             declare(klass)
         }
-        declarations.forEach(::visit)
+        available.forEach(::visit)
     }
 
     // Instance fields and methods share Lua lookup. Allocate fresh keys across the link so a
@@ -145,14 +184,14 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
     }
 
     private fun declare(klass: IrClass) {
-        if ((klass.kind != ClassKind.CLASS && klass.kind != ClassKind.INTERFACE) || klass.isExternal ||
+        if ((klass.kind != ClassKind.CLASS && klass.kind != ClassKind.INTERFACE && klass.kind != ClassKind.OBJECT) || klass.isExternal ||
             klass.isValue || klass.isData || klass.typeParameters.isNotEmpty() || klass.modality == Modality.SEALED
         ) unsupported("class ${klass.name}")
-        val concrete = klass.kind == ClassKind.CLASS && klass.modality != Modality.ABSTRACT
+        val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT
         val name = LuaName("c${classes.size}")
         val mt = LuaName("${name.identifier}MT")
         classes[klass.symbol] = name
-        val callable = concrete && klass.primaryConstructor?.isCallablePrimary() == true
+        val callable = concrete && klass.kind == ClassKind.CLASS && klass.primaryConstructor?.isCallablePrimary() == true
         val classValue = if (callable) LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT)) else LuaEmptyTable
         declarations += LuaLocalVariable(name, classValue)
         declarations += LuaLocalVariable(mt, LuaEmptyTable)
@@ -196,6 +235,7 @@ internal class LuaClassGenerator(private val anyClass: IrClassSymbol) {
 
         for (member in klass.declarations) {
             when (member) {
+                is IrClass -> if (member.kind != ClassKind.OBJECT) unsupported("nested class ${member.name}")
                 is IrConstructor -> {
                     // Delegation calls these initializers on the already allocated receiver.
                     functions[member] = if (member.isPrimary) LuaIndex(name, constructorKey) else name.member(freshKey("_init"))
