@@ -157,7 +157,7 @@ private class IrModuleToLuaTransformer(
         // At the chunk limit, keep the helper in the consuming function's scope.
         private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime() else null
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
-        private val tailTry = (function.body as? IrBlockBody)?.statements?.lastOrNull() as? IrTry
+        private var protectedRegion: ProtectedRegion? = null
         private val exceptions = LuaExceptionTranslator(::freshName)
         private val loops = LuaLoopTranslator(function, ::freshName)
         private var nextId = 0
@@ -196,12 +196,6 @@ private class IrModuleToLuaTransformer(
                     index = output.destructure(statement, statements, index)
                     continue
                 }
-                // At function exit, a return from the protected operation can pass straight
-                // through cleanup. There is no enclosing continuation to skip.
-                if (statement is IrTry && statement === tailTry) {
-                    val result = output.protectedCall(statement, discard = true)
-                    return LuaBlock(output, LuaReturn(result))
-                }
                 if (statement !is IrReturn) {
                     output.statement(statement)
                     if (output.lastOrNull() == LuaBreak) break
@@ -210,11 +204,11 @@ private class IrModuleToLuaTransformer(
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
                 val value = if (function.returnType.isUnit()) {
                     output.statement(statement.value)
-                    LuaReturn()
+                    output.returnFromFunction(null)
                 } else if (function.returnType is IrDynamicType) {
-                    return output.consumeResults(statement.value) { LuaReturn(it) }
+                    return output.consumeResults(statement.value) { returnFromFunction(it) }
                 } else {
-                    LuaReturn(output.expression(statement.value))
+                    output.returnFromFunction(output.expression(statement.value))
                 }
                 return LuaBlock(output, value)
             }
@@ -424,9 +418,12 @@ private class IrModuleToLuaTransformer(
                 }
                 is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))
-                is IrTry -> add(LuaCallStatement(protectedCall(statement, discard = true)))
+                is IrTry -> protectedCall(statement, discard = true)
                 is IrLoop -> loops.translate(statement, this, ::block) { expression(it) }
-                is IrBreakContinue -> loops.jump(statement, this)
+                is IrBreakContinue -> {
+                    val exit = loopExit(statement)
+                    if (exit.returnStatement != null) add(LuaDo(exit)) else addAll(exit.statements)
+                }
                 is IrWhen -> conditional(statement, null)
                 is IrContainerExpression -> {
                     if (statement.origin == LuaStatementOrigin.ARRAY_INITIALIZATION) {
@@ -573,9 +570,48 @@ private class IrModuleToLuaTransformer(
             return exceptions.raise(expression(payload))
         }
 
-        private fun MutableList<LuaStatement>.protectedCall(value: IrTry, discard: Boolean): LuaCall =
-            exceptions.translate(
-                value, this, tailPosition = value === tailTry,
+        // A protected operation runs in a different Lua function. Record an exit
+        // separately from pcall status and replay it after all cleanup has run.
+        private inner class ProtectedRegion {
+            val outside = loops.activeLoops()
+            val destination = freshName()
+            val result = lazy(::freshName)
+            val exits = mutableMapOf<IrBreakContinue?, LuaIntegerLiteral>()
+
+            fun exit(output: MutableList<LuaStatement>, jump: IrBreakContinue?): LuaReturn {
+                val id = exits.getOrPut(jump) { LuaIntegerLiteral(exits.size.toLong() + 1) }
+                output += LuaAssignment(destination, id)
+                return LuaReturn()
+            }
+        }
+
+        private fun MutableList<LuaStatement>.returnFromFunction(value: LuaExpression?): LuaReturn {
+            val region = protectedRegion ?: return LuaReturn(value)
+            if (value != null) {
+                val result = if (function.returnType is IrDynamicType) arrays.packResults(value) else value
+                add(LuaAssignment(region.result.value, result))
+            }
+            return region.exit(this, null)
+        }
+
+        private fun loopExit(jump: IrBreakContinue): LuaBlock {
+            val output = mutableListOf<LuaStatement>()
+            val region = protectedRegion
+            if (region != null && jump.loop in region.outside) return LuaBlock(output, region.exit(output, jump))
+            loops.jump(jump, output)
+            return LuaBlock(output)
+        }
+
+        private fun unpackResults(values: LuaName): LuaCall =
+            LuaCall(LuaBuiltIns.unpack, listOf(values, LuaIntegerLiteral(1), arrays.length(values)))
+
+        private fun MutableList<LuaStatement>.protectedCall(value: IrTry, discard: Boolean): LuaExpression {
+            val parent = protectedRegion
+            val region = ProtectedRegion()
+            protectedRegion = region
+            val declarations = size
+            val call = exceptions.translate(
+                value, this,
                 bindCatch = { handler, error ->
                     val parameter = handler.catchParameter
                     locals[parameter.symbol] = error
@@ -589,6 +625,34 @@ private class IrModuleToLuaTransformer(
                 },
                 cleanup = { block(it.asBodyStatements()) },
             )
+            protectedRegion = parent
+            if (region.exits.isEmpty() && !discard) return call
+            if (region.exits.isNotEmpty()) {
+                add(declarations, LuaLocalVariable(region.destination, LuaNilLiteral))
+                if (region.result.isInitialized()) add(declarations, LuaLocalVariable(region.result.value, LuaNilLiteral))
+            }
+            val normal = when {
+                discard -> {
+                    add(LuaCallStatement(call))
+                    LuaNilLiteral
+                }
+                value.type is IrDynamicType -> unpackResults(temporary(arrays.packResults(call)))
+                else -> temporary(call)
+            }
+            for ([jump, id] in region.exits) {
+                val resume = if (jump != null) loopExit(jump) else {
+                    val result = when {
+                        !region.result.isInitialized() -> null
+                        function.returnType is IrDynamicType -> unpackResults(region.result.value)
+                        else -> region.result.value
+                    }
+                    val output = mutableListOf<LuaStatement>()
+                    LuaBlock(output, output.returnFromFunction(result))
+                }
+                add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, region.destination, id), resume))
+            }
+            return normal
+        }
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {

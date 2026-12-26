@@ -465,11 +465,12 @@ cleanup is required, an outer protected call also covers the handler.
 Cleanup runs before forwarding the pending results or rethrowing the
 original error. An error from cleanup supersedes the pending outcome.
 
-An explicit return can cross a protected statement at the end of a function.
-Other escaping returns and loop jumps across a protected boundary are
-rejected until the backend can propagate their destinations independently
-of user errors. Traceback capture and suspension across protected calls
-remain outside this subset.
+A return, break or continue can leave a protected region. Record its
+destination separately from errors and ordinary results, run cleanup,
+then resume the exit in the enclosing scope. Nested protected regions
+propagate the exit until the target is reachable. Dynamic returns crossing
+this boundary preserve result count with an explicit-length buffer.
+Traceback capture and suspension across protected calls remain open.
 
 ### Intrinsics and runtime helpers (1C.6)
 
@@ -973,7 +974,9 @@ requirements such as the module loading mechanism.
     substituted method dispatch, linked properties and star projections.
 31. **1C.33 – reified type checks.** Verify direct and linked inline predicates
     and safe casts, including nullable and erased targets.
-32. **Library and publication coverage.** Round-trip a local Maven publication
+32. **1C.34 – protected exits.** Exercise non-tail returns, dynamic arity
+    and labeled jumps through nested cleanup.
+33. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

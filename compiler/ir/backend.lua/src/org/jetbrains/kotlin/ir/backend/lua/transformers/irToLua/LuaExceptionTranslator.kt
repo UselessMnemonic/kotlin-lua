@@ -5,12 +5,8 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
-import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
-import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.expressions.*
-import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
-import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
 
 /** KL-038. Protect the operation, then dispatch on status while forwarding the entire result list. */
@@ -21,12 +17,10 @@ internal class LuaExceptionTranslator(private val freshName: () -> LuaName) {
     fun translate(
         expression: IrTry,
         output: MutableList<LuaStatement>,
-        tailPosition: Boolean,
         bindCatch: (IrCatch, LuaName) -> LuaExpression?,
         body: (IrExpression) -> LuaBlock,
         cleanup: (IrExpression) -> LuaBlock,
     ): LuaCall {
-        checkJumps(expression, tailPosition)
         fun protect(operation: LuaBlock, finish: (LuaName) -> LuaBlock): LuaCall {
             val run = freshName()
             val resume = freshName()
@@ -60,31 +54,5 @@ internal class LuaExceptionTranslator(private val freshName: () -> LuaName) {
             val block = cleanup(finalizer)
             if (block.returnStatement != null) block else LuaBlock(block.statements + rethrow, LuaReturn(LuaVararg))
         }
-    }
-
-    // TODO: Carry escaping jumps separately from errors and ordinary results across protected calls.
-    private fun checkJumps(expression: IrTry, tailPosition: Boolean) {
-        expression.acceptChildrenVoid(object : IrVisitorVoid() {
-            private val loops = mutableSetOf<IrLoop>()
-
-            override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
-
-            // A nested function owns its returns and loops, even inside a protected expression.
-            override fun visitFunction(declaration: IrFunction) {}
-
-            override fun visitLoop(loop: IrLoop) {
-                loops += loop
-                loop.acceptChildrenVoid(this)
-            }
-
-            override fun visitBreakContinue(jump: IrBreakContinue) {
-                if (jump.loop !in loops) unsupported("loop jump across a protected call")
-            }
-
-            override fun visitReturn(expression: IrReturn) {
-                if (!tailPosition) unsupported("return across a non-tail protected call")
-                expression.acceptChildrenVoid(this)
-            }
-        })
     }
 }
