@@ -51,7 +51,7 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs")
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long")
         return (cases + upstreamCases).flatMap { source ->
             val name = if (source in upstreamCases) "upstream/${source.name}" else source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
@@ -1176,7 +1176,7 @@ class LuaCompilerInvocationTest {
             file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(1L) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type Long", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(\"λ\") }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
