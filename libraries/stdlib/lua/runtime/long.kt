@@ -225,7 +225,7 @@ private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
 }
 
 // Mirror Kotlin/JS coreRuntime.equals for the shared numeric representation.
-// The remaining supported reference types use identity (no user overrides yet).
+// Kotlin object overrides are dispatched before this fallback.
 @PublishedApi
 internal fun erasedEquals(a: Any?, b: Any?): Boolean {
     if (a is KUByte) return b is KUByte && a.bits == b.bits
@@ -238,7 +238,9 @@ internal fun erasedEquals(a: Any?, b: Any?): Boolean {
         if (a != a) return b != b
         return a == b && (a != 0.0 || 1.0 / a == 1.0 / b)
     }
-    return a === b
+    // Honor eligible foreign __eq handlers without looking up a field named equals.
+    val native: dynamic = a
+    return native == b
 }
 
 @PublishedApi

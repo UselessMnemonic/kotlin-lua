@@ -581,7 +581,9 @@ All emitted classes share one `__eq` function that calls `self:equals(other)`
 (KL-019). The default `Any.equals` method uses `rawequal`. Typed `===` keeps raw
 identity. Kotlin `==` dispatches on a non-null left operand even when Lua
 would skip `__eq` (1C.68). Erased receivers use the protected Kotlin class
-to find the implementation without triggering a foreign table lookup. Comparing nullable and non-nullable
+to find the implementation without triggering a foreign table lookup.
+Foreign tables use native `==`, including eligible `__eq` handlers. A foreign
+field named `equals` has no special meaning. Comparing nullable and non-nullable
 `Int` values uses native `==` and `~=`, with `nil` representing null.
 
 ### Inheritance and virtual dispatch (1C.12)
