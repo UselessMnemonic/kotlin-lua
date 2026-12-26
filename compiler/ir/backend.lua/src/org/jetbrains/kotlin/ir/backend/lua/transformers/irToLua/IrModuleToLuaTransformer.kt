@@ -1331,7 +1331,12 @@ private class IrModuleToLuaTransformer(
             if (call.symbol.owner.isHashCode() && call.dispatchReceiver?.type?.classOrNull in classes.symbols &&
                 call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.anyClass.owner
             ) {
-                return LuaCall(runtime.identityHashCode, arguments(call.arguments))
+                // An inherited Any method can still be overridden on the actual receiver.
+                val value = receiver(call.dispatchReceiver)
+                val method = if (call.superQualifierSymbol == null && classes.hasOverrides(classes.hashMethod)) {
+                    temporary(classes.lookup(value, classes.hashMethod, runtime.identityHashCode))
+                } else runtime.identityHashCode
+                return LuaCall(method, listOf(value))
             }
             if (call.symbol in symbols.scalarHashCodes || call.symbol == symbols.nullableHashCode) {
                 return erasedHashCode(receiver(call.arguments.single()))
