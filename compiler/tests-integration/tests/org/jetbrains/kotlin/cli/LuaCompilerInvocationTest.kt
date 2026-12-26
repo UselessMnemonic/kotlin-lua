@@ -1170,7 +1170,7 @@ class LuaCompilerInvocationTest {
             file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(1.5) }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type other than Int, Boolean, String or dynamic", *args)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "expression type Double", *args)
             file.writeText("fun main() { println(\"λ\") }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
