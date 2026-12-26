@@ -177,6 +177,7 @@ class LuaFrontendTest {
                 fun word(value: UInt): UInt = uintArrayOf(value)[0] / 3u
                 fun parseWord(text: String): UInt = text.toUInt(16)
                 fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
+                fun fromNative(value: dynamic): UInt = value
                 fun sequence(end: UInt): UIntProgression = (end - 4u..end step 2).reversed()
                 fun ratio(a: Long, b: Long) = a / b
                 fun record(t: dynamic, n: Int) {
@@ -289,6 +290,7 @@ class LuaFrontendTest {
                         val end = reservations.parseWord("ffffffff")
                         check(end == UInt.MAX_VALUE)
                         check(reservations.isMaximum(end))
+                        check(reservations.fromNative(end).toInt() == -1)
                         var wordCount = 0
                         for (value in reservations.sequence(end)) {
                             check(value == end - 2u * wordCount.toUInt())
