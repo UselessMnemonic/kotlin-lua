@@ -239,7 +239,9 @@ private class IrModuleToLuaTransformer(
                 val call = initializer as? IrEnumConstructorCall ?: unsupported("initializer of ${entry.name}")
                 val args = statements.arguments(call.arguments, call.symbol.owner.parameters)
                 val self = statements.temporary(classes.allocate(call.symbol.owner.constructedClass))
-                statements += LuaIndexAssignment(LuaIndex(self, classes.enumName), LuaStringLiteral(entry.name.asString().encodeToByteArray()))
+                val name = LuaStringLiteral(entry.name.asString().encodeToByteArray())
+                statements += LuaIndexAssignment(LuaIndex(self, classes.enumName), name)
+                statements += LuaIndexAssignment(LuaIndex(entries, name), self)
                 statements += LuaIndexAssignment(LuaIndex(self, classes.enumOrdinal), LuaIntegerLiteral(ordinal.toLong()))
                 statements += LuaIndexAssignment(LuaIndex(entries, classes.entryIndex(entry)), self)
                 val init = statements.temporary(classes.initializer(call.symbol))
@@ -528,16 +530,15 @@ private class IrModuleToLuaTransformer(
                     val initial = statement.initializer?.let { expression(it) } ?: LuaNilLiteral
                     add(LuaLocalVariable(declare(statement.symbol), initial))
                 }
-                is IrEnumConstructorCall -> {
-                    // The entry initializer supplied name and ordinal before running the constructor.
-                    if (statement.symbol.owner.constructedClass.symbol != symbols.builtIns.enumClass) unsupported("enum delegation")
-                }
-                is IrDelegatingConstructorCall -> {
-                    if (statement.symbol.owner.constructedClass.symbol.defaultType.isAny()) return
+                is IrEnumConstructorCall, is IrDelegatingConstructorCall -> {
+                    val constructor = statement.symbol.owner as IrConstructor
+                    // Enum name and ordinal were supplied before running the constructor.
+                    val target = constructor.constructedClass.symbol
+                    if (target == symbols.builtIns.enumClass || target == symbols.builtIns.anyClass) return
                     val klass = (function as IrConstructor).constructedClass
                     val self = locals.getValue(requireNotNull(klass.thisReceiver).symbol)
-                    val init = temporary(classes.initializer(statement.symbol))
-                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, statement.symbol.owner.parameters))))
+                    val init = temporary(classes.initializer(constructor.symbol))
+                    add(LuaCallStatement(LuaCall(init, listOf(self) + arguments(statement.arguments, constructor.parameters))))
                 }
                 is IrInstanceInitializerCall -> initialize(statement.classSymbol.owner)
                 is IrConstructorCall -> {
@@ -594,6 +595,10 @@ private class IrModuleToLuaTransformer(
                     }
                 }
                 is IrCall -> {
+                    if (statement.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) {
+                        enumOperation(statement)
+                        return
+                    }
                     if (statement.isFunctionInvoke()) {
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
@@ -1259,10 +1264,38 @@ private class IrModuleToLuaTransformer(
             return LuaCall(method, listOf(self, values.last()))
         }
 
+        private fun MutableList<LuaStatement>.enumOperation(call: IrCall): LuaExpression {
+            val function = call.symbol.owner
+            val klass = function.parent as IrClass
+            return when ((function.body as? IrSyntheticBody)?.kind) {
+                IrSyntheticBodyKind.ENUM_VALUES -> {
+                    val entries = temporary(classes.enumValues(klass))
+                    val size = LuaIntegerLiteral(klass.declarations.count { it is IrEnumEntry }.toLong())
+                    val copy = temporary(LuaEmptyTable)
+                    addAll(arrays.initialize(copy, size))
+                    val slot = freshName()
+                    val store = LuaIndexAssignment(LuaIndex(copy, slot), LuaIndex(entries, slot))
+                    add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
+                    copy
+                }
+                IrSyntheticBodyKind.ENUM_VALUEOF -> {
+                    val name = temporary(expression(requireNotNull(call.arguments.single())))
+                    val entries = temporary(classes.enumValues(klass))
+                    val entry = temporary(LuaIndex(entries, name))
+                    val prefix = LuaStringLiteral("No enum constant ${klass.kotlinFqName}.".encodeToByteArray())
+                    failIf(LuaBinaryOperation(LuaBinaryOperator.EQ, entry, LuaNilLiteral), LuaExceptionClass.ILLEGAL_ARGUMENT,
+                        LuaBinaryOperation(LuaBinaryOperator.CONCAT, prefix, name))
+                    entry
+                }
+                else -> unsupported("enum operation ${function.name}")
+            }
+        }
+
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }
+            if (call.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) return enumOperation(call)
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             if (call.type.classOrNull in symbols.wordProgressions) {
@@ -1368,6 +1401,10 @@ private class IrModuleToLuaTransformer(
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
             if (structural || explicit) return objectEquals(arguments(call.arguments), erased = true)
+            if (call.superQualifierSymbol != null && call.symbol.owner.resolveFakeOverride()?.parent == symbols.builtIns.enumClass.owner) {
+                if (call.symbol.owner.isToString()) return LuaIndex(receiver(call.dispatchReceiver), classes.enumName)
+                if (call.symbol.owner.isHashCode()) return LuaCall(runtime.identityHashCode, arguments(call.arguments))
+            }
             if (call.symbol == symbols.nullableToString ||
                 call.symbol.owner.isToString() && call.dispatchReceiver != null && classes.method(call) == null
             ) {

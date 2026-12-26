@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
+import org.jetbrains.kotlin.ir.util.isEnumEntry
 import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isHashCode
@@ -28,6 +29,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.util.OperatorNameConventions
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLiteral(name.encodeToByteArray()))
@@ -139,6 +141,9 @@ internal class LuaClassGenerator(
 
     // Like K/JS, initialize all entries in declaration order on first use. The
     // holder uses the object guard independently of the enum instance constructor.
+    private val enumCompare by lazy { Method(freshKey("compareTo")) }
+    private val enumText = LuaName("enumToString")
+    private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
     private val entryIndices = mutableMapOf<IrEnumEntry, LuaIntegerLiteral>()
     val enumName by lazy { LuaStringLiteral(freshKey("name").encodeToByteArray()) }
@@ -154,18 +159,20 @@ internal class LuaClassGenerator(
             LuaFunctionAssignment(LuaIndex(holder, constructorKey), listOf(entries), translate(klass, entries))
         }
 
-    private fun declareEnum(klass: IrClass, mt: LuaName) {
+    private fun declareEnum(klass: IrClass) {
         val holder = LuaName("entries${enumHolders.size}")
         enumHolders[klass] = holder
         declarations += LuaLocalVariable(holder, LuaEmptyTable)
         klass.declarations.filterIsInstance<IrEnumEntry>().forEachIndexed { index, entry ->
-            if (entry.correspondingClass != null) unsupported("enum entry body ${entry.name}")
             entryIndices[entry] = LuaIntegerLiteral(index + 1L)
         }
-        val self = LuaName("self")
-        val body = LuaBlock(emptyList(), LuaReturn(LuaIndex(self, enumName)))
-        declarations += LuaFunctionAssignment(LuaIndex(mt, stringMethod.key), listOf(self), body)
-        declarations += LuaIndexAssignment(mt.member("__tostring"), LuaIndex(mt, stringMethod.key))
+        if (enumHolders.size == 1) {
+            val self = LuaName("self")
+            val other = LuaName("other")
+            val difference = LuaBinaryOperation(LuaBinaryOperator.SUB, LuaIndex(self, enumOrdinal), LuaIndex(other, enumOrdinal))
+            declarations += LuaLocalFunction(enumOrder, listOf(self, other), LuaBlock(emptyList(), LuaReturn(difference)))
+            declarations += LuaLocalFunction(enumText, listOf(self), LuaBlock(emptyList(), LuaReturn(LuaIndex(self, enumName))))
+        }
     }
 
     fun objectValue(symbol: IrClassSymbol): LuaCall =
@@ -207,6 +214,7 @@ internal class LuaClassGenerator(
         fun collect(klass: IrClass) {
             available += klass
             klass.declarations.filterIsInstance<IrClass>().forEach(::collect)
+            klass.declarations.filterIsInstance<IrEnumEntry>().forEach { it.correspondingClass?.let(::collect) }
         }
         declarations.forEach(::collect)
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor()
@@ -253,7 +261,7 @@ internal class LuaClassGenerator(
 
     private fun declare(klass: IrClass) {
         when (klass.kind) {
-            ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS -> Unit
+            ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
             else -> unsupported("class ${klass.name}")
         }
         if (klass.isExternal || klass.isValue || klass.isInner) unsupported("class ${klass.name}")
@@ -278,7 +286,12 @@ internal class LuaClassGenerator(
         declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
 
-        if (klass.isEnumClass) declareEnum(klass, mt)
+        if (klass.isEnumClass) declareEnum(klass)
+        if (klass.isEnumClass || klass.isEnumEntry) {
+            declarations += LuaIndexAssignment(LuaIndex(mt, enumCompare.key), enumOrder)
+            declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), enumText)
+            declarations += LuaIndexAssignment(mt.member("__tostring"), enumText)
+        }
 
         fun method(function: IrSimpleFunction, hint: String) {
             // Keep all inherited dispatch operations, including those joined by a fake override.
@@ -286,6 +299,7 @@ internal class LuaClassGenerator(
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
             if (target.parent == enumClass.owner) {
                 when {
+                    target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(enumCompare)
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
                     target.isHashCode() -> dispatchSlots[function.symbol] = listOf(hashMethod)
                     target.isToString() -> dispatchSlots[function.symbol] = listOf(stringMethod)

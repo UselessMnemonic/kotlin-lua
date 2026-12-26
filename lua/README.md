@@ -671,12 +671,18 @@ companion. Regular nested objects initialize independently. The shared
 accessor is emitted only for programs with objects. Native exports, file
 initialization and yielding across initialization remain separate work.
 
-### Enum classes (1C.75)
+### Enum classes (1C.75–76)
 
 The first entry or companion access initializes the entries in declaration
 order, followed by the companion. A private table uses the singleton guard
 to preserve identity, recursive access and failure state. Each instance has
 a name and a zero-based ordinal before its Kotlin initializer runs.
+
+Entry-specific subclasses share ordinary virtual dispatch. Ordering uses
+ordinals. `values()` returns a fresh Kotlin array and `valueOf(name)` uses
+the declared name even when `toString()` is overridden. Invalid names throw
+`IllegalArgumentException`. The immutable `EnumEntries` list and generic
+reified enum helpers remain outside this subset.
 
 ### Nominal type checks and safe casts (1C.13)
 
