@@ -632,18 +632,23 @@ argument conventions and return values match a named export. The linker
 rejects multiple direct exports and mixtures of named and direct exports
 across the root module, before choosing an output granularity.
 
-### Class and singleton exports (1C.121–126)
+### Class and singleton exports (1C.121–130)
 
 ```kotlin
 @LuaExport
 class Ticket(val id: Int, var age: Int? = null) {
     fun hasAge() = age != null
-    companion object { fun issue(id: Int) = Ticket(id) }
+    companion object {
+        @LuaStatic fun issue(id: Int) = Ticket(id)
+        @LuaStatic var limit = 10
+    }
 }
 ```
 
 ```lua
-local ticket = api.Ticket.Companion:issue(42)
+local ticket = api.Ticket.issue(42)
+api.Ticket.setLimit(5)
+assert(api.Ticket.Companion.limit == api.Ticket.getLimit())
 assert(rawequal(getmetatable(ticket), api.Ticket))
 assert(not ticket:hasAge())
 ticket.age = 7
@@ -667,10 +672,20 @@ method names together and reserves Lua protocol keys.
 
 Named objects initialize on access. A direct object export returns the
 singleton at load time. A direct class export returns the class table.
-Reading the named companion or constructing the class enters the same
-initialization guard. Unrelated class lookups leave it pending.
+Reading the companion, constructing the class and calling a static
+forwarder share one initialization guard. Unrelated lookups and reading
+a forwarder leave it pending. Success stores the companion on the class
+and removes the first-read hook. Failure is remembered without publishing
+the partial instance.
 
-Secondary constructor exports, static companion forwarders, additional
+On an exported companion member, `@LuaStatic` adds a receiverless class
+function. The original `Ticket.Companion:issue(42)` remains available.
+Property forwarders share companion storage and honor accessor aliases
+and setter visibility. A static `invoke` adds only `Ticket.invoke`.
+The class call still uses its public constructor, if any. A callable
+companion does not confer its function interface on the class or instances.
+
+Secondary constructor exports, additional
 operator hooks, enum and value class exports, inline and suspend exports,
 loader resolution and publication remain open.
 
@@ -1562,7 +1577,9 @@ requirements such as the module loading mechanism.
     exclusions, direct functions and shortened calls through CLI and KMP.
 77. **1C.121–126 – Class and singleton exports.** Exercise named and direct
     identities, constructors, method aliases and property contracts through KMP and CLI.
-78. **Library and publication coverage.** Round-trip a local Maven publication
+78. **1C.127–130 – Companion exports.** Verify static functions, property
+    accessors and first-access publication through CLI and KMP.
+79. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
