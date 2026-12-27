@@ -569,7 +569,7 @@ Standalone and Gradle builds still write a single script. Selecting a
 multi-file output directory, tracking it as a Gradle output and resolving
 native modules remain separate packaging work.
 
-### Lua libraries (1C.111–119)
+### Lua libraries (1C.111–120)
 
 For script output the CLI and KMP compiler task use the same entry point
 selection. A single parameterless `Unit` main runs the program. Without
@@ -1519,7 +1519,9 @@ requirements such as the module loading mechanism.
     execute whole-program, per-module and per-file output on both dialects.
 75. **1C.111–116 – Named library exports.** Resolve the root API before
     packaging and consume linked CLI and KMP libraries from both Lua VMs.
-76. **Library and publication coverage.** Round-trip a local Maven publication
+76. **1C.117–120 – Export selection and arity.** Verify file-wide selection,
+    exclusions, direct functions and shortened calls through CLI and KMP.
+77. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

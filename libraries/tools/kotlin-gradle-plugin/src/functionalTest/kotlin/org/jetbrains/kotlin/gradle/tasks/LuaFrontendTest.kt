@@ -319,28 +319,46 @@ class LuaFrontendTest {
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
 
-            source(
-                leaf.name,
-                """
-                    actual fun reservationCount(): Int = reservations.reserved()
-                    @kotlin.lua.LuaExport @kotlin.lua.LuaName("available")
-                    fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
-                """.trimIndent(),
-            )
-            task.compile()
             val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
-            System.getProperty("lua.test.$tool")?.let { interpreter ->
-                val runner = script.resolveSibling("consumer.lua")
-                runner.writeText("""
-                    local api = require("./main")
-                    assert(api.available() == 7 and api.available(9) == 4)
-                    assert(api.reserved == nil and api.seatsLeft == nil)
-                """.trimIndent())
-                exec.exec {
-                    it.workingDir(script.parentFile)
-                    it.commandLine(interpreter, runner.absolutePath)
+            fun checkLibrary(declarations: String, consumer: String) {
+                source(leaf.name, declarations.trimIndent())
+                task.compile()
+                System.getProperty("lua.test.$tool")?.let { interpreter ->
+                    val runner = script.resolveSibling("consumer.lua")
+                    runner.writeText("local api = require(\"./main\")\n" + consumer.trimIndent())
+                    exec.exec {
+                        it.workingDir(script.parentFile)
+                        it.commandLine(interpreter, runner.absolutePath)
+                    }
                 }
             }
+
+            checkLibrary(
+                """
+                    @file:kotlin.lua.LuaExport
+                    import kotlin.lua.*
+
+                    @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
+                    @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                """,
+                """
+                    assert(api.available() == 7 and api.available(9) == 4)
+                    assert(api.reserved == nil and api.seatsLeft == nil and api.reservationCount == nil)
+                """,
+            )
+            checkLibrary(
+                """
+                    import kotlin.lua.*
+
+                    actual fun reservationCount(): Int = reservations.reserved()
+                    @LuaExport.Default @LuaOverloads
+                    fun available(capacity: SeatCount = 12, held: Int) = seatsLeft(capacity) - held
+                """,
+                """
+                    assert(type(api) == "function")
+                    assert(api(2) == 5 and api(9, 1) == 3)
+                """,
+            )
 
             source(
                 leaf.name,
