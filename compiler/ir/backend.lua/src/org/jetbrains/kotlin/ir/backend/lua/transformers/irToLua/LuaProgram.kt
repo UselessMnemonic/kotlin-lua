@@ -19,14 +19,6 @@ internal class LuaFile(val packageName: String, val name: String, val definition
 internal class LuaModule(val name: String, val files: List<LuaFile>)
 class LuaOutput(val name: String, val code: String)
 
-private val LuaStatement.localName: LuaName?
-    get() = when (this) {
-        is LuaLocalVariable -> name
-        // The declaration already reserved a local for forward definitions.
-        is LuaLocalFunction -> if (forwardDeclared) null else name
-        else -> null
-    }
-
 private class Artifact(val name: String, val files: List<LuaFile>)
 private typealias Artifacts = ArtifactModules<Artifact>
 
@@ -82,7 +74,7 @@ class LuaProgram internal constructor(
         val artifacts = LuaArtifactProducer.generateArtifacts(modules, granularity)
         val block = LuaBlock(setup + statements)
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
-            return listOf(LuaOutput(artifacts.last().name, LuaPrinter(target).print(block)))
+            return listOf(LuaOutput(artifacts.last().name, printLuaChunk(target, block)))
         }
 
         val names = block.statements.mapNotNull { it.localName }

@@ -76,8 +76,6 @@ fun generateLuaProgram(
     return transformer.generate(module, dependencies)
 }
 
-private const val MAX_LOCALS = 200
-
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
@@ -269,8 +267,6 @@ private class IrModuleToLuaTransformer(
     }
 
     private inner class FunctionBody(private val function: IrFunction, private val parent: FunctionBody?) {
-        // At the chunk limit, keep the helper in the consuming function's scope.
-        private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime() else null
         // Only share a proof for the same evaluated array and index. A mutable
         // read receives a fresh temporary, even when its IR symbol is unchanged.
         private val validIndices = mutableListOf<ArrayIndex>()
@@ -314,7 +310,7 @@ private class IrModuleToLuaTransformer(
         fun translateDefault(value: IrExpression): LuaBlock {
             val output = mutableListOf<LuaStatement>()
             val result = output.ordinaryArgument(value)
-            return LuaBlock(localRuntime?.declarations.orEmpty() + output, LuaReturn(result))
+            return LuaBlock(output, LuaReturn(result))
         }
 
         private fun MutableList<LuaStatement>.objectValue(value: IrGetObjectValue): LuaExpression {
@@ -349,7 +345,7 @@ private class IrModuleToLuaTransformer(
                 body += LuaDo(LuaBlock(statements))
             }
             klass.companionObject()?.let { body += LuaCallStatement(classes.objectValue(it.symbol)) }
-            return LuaBlock(localRuntime?.declarations.orEmpty() + body)
+            return LuaBlock(body)
         }
 
         fun translate(): LuaBlock {
@@ -360,13 +356,12 @@ private class IrModuleToLuaTransformer(
                 val self = valueName(requireNotNull(klass.thisReceiver).symbol)
                 val outer = valueName(requireNotNull(function.dispatchReceiverParameter).symbol)
                 val store = LuaIndexAssignment(LuaIndex(self, classes.outerField(klass)), outer)
-                return translated.copy(statements = localRuntime?.declarations.orEmpty() + store + translated.statements)
+                return translated.copy(statements = listOf(store) + translated.statements)
             }
             val companion = (function as? IrConstructor)?.constructedClass?.takeUnless { it.isEnumClass }?.companionObject()
-            val declarations = localRuntime?.declarations.orEmpty()
-            if (companion == null && declarations.isEmpty()) return translated
-            val initialize = companion?.let { LuaCallStatement(classes.objectValue(it.symbol)) }
-            return translated.copy(statements = listOfNotNull(initialize) + declarations + translated.statements)
+                ?: return translated
+            val initialize = LuaCallStatement(classes.objectValue(companion.symbol))
+            return translated.copy(statements = listOf(initialize) + translated.statements)
         }
 
         private fun block(statements: List<IrStatement>): LuaBlock {
@@ -915,7 +910,7 @@ private class IrModuleToLuaTransformer(
                     val parameter = handler.catchParameter
                     locals[parameter.symbol] = error
                     if (parameter.type is IrDynamicType) null else classes.instanceCheck(
-                        (localRuntime ?: runtime).isInstance, error, parameter.type.classOrNull ?: unsupported("catch type")
+                        runtime.isInstance, error, parameter.type.classOrNull ?: unsupported("catch type")
                     )
                 },
                 body = { branch ->
@@ -1056,7 +1051,7 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun storedElement(kind: LuaArrayKind, value: LuaExpression): LuaExpression =
-            if (kind == LuaArrayKind.FLOAT) LuaCall((localRuntime ?: runtime).roundFloat, listOf(value)) else value
+            if (kind == LuaArrayKind.FLOAT) LuaCall(runtime.roundFloat, listOf(value)) else value
 
         private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, kind: LuaArrayKind): LuaName {
             if (elements.any { it is IrSpreadElement }) {
@@ -1217,12 +1212,12 @@ private class IrModuleToLuaTransformer(
                     val kind = symbols.unsignedKinds.getValue(target)
                     val klass = longFunctions[kind.box]?.owner?.returnType?.classOrNull
                         ?: unsupported("missing K$kind. Supply the Lua runtime KLIB with -libraries")
-                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
+                    classes.instanceCheck(runtime.isInstance, value, klass)
                 }
                 type.isLong() -> {
                     val klass = longFunctions[LuaLongIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
                         ?: unsupported("missing KLong. Supply the Lua runtime KLIB with -libraries")
-                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
+                    classes.instanceCheck(runtime.isInstance, value, klass)
                 }
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
@@ -1234,7 +1229,7 @@ private class IrModuleToLuaTransformer(
                 target.owner.classId == luaThread -> nativeType("thread")
                 target.owner.classId == luaFunction -> nativeType("function")
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
-                else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+                else -> classes.instanceCheck(runtime.isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
@@ -1462,7 +1457,7 @@ private class IrModuleToLuaTransformer(
                         OperatorNameConventions.OR -> symbols.intOr
                         else -> symbols.builtIns.intXorSymbol
                     }
-                    intrinsics.bitwise(symbol, temporary(bits), temporary(args.last()), localRuntime ?: runtime)
+                    intrinsics.bitwise(symbol, temporary(bits), temporary(args.last()), runtime)
                 }
                 else -> unsupported("unsigned operation $op")
             }
@@ -1483,7 +1478,7 @@ private class IrModuleToLuaTransformer(
                 val numbers = values.mapIndexed { index, value ->
                     if (call.arguments[index]?.type?.isLong() == true) longCall(LuaLongIntrinsic.TO_NUMBER, listOf(value)) else value
                 }
-                if (operator == OperatorNameConventions.COMPARE_TO) return LuaCall((localRuntime ?: runtime).compareNumbers, numbers)
+                if (operator == OperatorNameConventions.COMPARE_TO) return LuaCall(runtime.compareNumbers, numbers)
                 return intrinsics.floatingOperation(operator, numbers) ?: unsupported("mixed Long operation $operator")
             }
             // Shift counts remain Int, including negative and oversized counts.
@@ -1738,8 +1733,8 @@ private class IrModuleToLuaTransformer(
                 return intrinsics.floatingPredicate(predicate, receiver(call.arguments.single()))
             }
             when (symbols.floatingOperators[call.symbol]) {
-                OperatorNameConventions.COMPARE_TO -> return LuaCall((localRuntime ?: runtime).compareNumbers, arguments(call.arguments))
-                OperatorNameConventions.TO_INT -> return LuaCall((localRuntime ?: runtime).numberToInt, arguments(call.arguments))
+                OperatorNameConventions.COMPARE_TO -> return LuaCall(runtime.compareNumbers, arguments(call.arguments))
+                OperatorNameConventions.TO_INT -> return LuaCall(runtime.numberToInt, arguments(call.arguments))
             }
             when (val operator = symbols.integerOperators[call.symbol]) {
                 OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
@@ -1764,7 +1759,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
                     val left = receiver(call.arguments[0])
                     val right = receiver(call.arguments[1])
-                    return intrinsics.bitwise(call.symbol, left, right, localRuntime ?: runtime)
+                    return intrinsics.bitwise(call.symbol, left, right, runtime)
                 }
                 in symbols.arrayFactories -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))

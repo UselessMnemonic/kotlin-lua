@@ -443,7 +443,7 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun emitsBeyondTopLevelFunctionLimit(@TempDir directory: File) {
+    fun spillsBeyondTopLevelFunctionLimit(@TempDir directory: File) {
         val file = directory.resolve("Many.kt")
         val script = directory.resolve("many.lua")
         val args = arrayOf(
@@ -464,8 +464,49 @@ class LuaCompilerInvocationTest {
             checkScript(target, script, listOf("7"))
             file.appendText("fun extra() = 200\n")
             checkInvocation(ExitCode.OK, "", "-lua-target", target.description, *args)
-            assertEquals(201, script.readLines().count { it.startsWith("local function f") })
+            checkScript(target, script, listOf("7"))
         }
+    }
+
+    @Test
+    fun largeRecursiveProgram(@TempDir directory: File) {
+        val source = directory.resolve("Recursive.kt").apply {
+            writeText(buildString {
+                appendLine("fun first(n: Int): Boolean = if (n == 0) true else last(n - 1)")
+                for (i in 1..997) appendLine("fun helper$i() = $i")
+                appendLine("fun last(n: Int): Boolean = if (n == 0) false else first(n - 1)")
+                appendLine("fun main() { println(first(8)); println(last(8)); println(helper997()) }")
+            })
+        }
+        checkLargeProgram(source, listOf("true", "false", "997"))
+    }
+
+    @Test
+    fun largeClassProgram(@TempDir directory: File) {
+        val source = directory.resolve("Classes.kt").apply {
+            writeText(buildString {
+                for (i in 1..110) appendLine("class Item$i(val n: Int)")
+                appendLine("val item = Item110(42)")
+                appendLine("fun value(n: Int = item.n) = n")
+                appendLine("fun main() { println(Item1(1).n); println(value()); println(item === item) }")
+            })
+        }
+        checkLargeProgram(source, listOf("1", "42", "true"))
+    }
+
+    @Test
+    fun manyChunkCaptures(@TempDir directory: File) {
+        val source = directory.resolve("Captures.kt").apply {
+            writeText(buildString {
+                for (i in 1..65) appendLine("fun helper$i() = println($i)")
+                appendLine("fun make(n: Int): () -> Unit = {")
+                for (i in 1..65) appendLine("    helper$i()")
+                appendLine("    println(n)")
+                appendLine("}")
+                appendLine("fun main() { make(66)() }")
+            })
+        }
+        checkLargeProgram(source, (1..66).map { it.toString() })
     }
 
     @Test
@@ -489,6 +530,18 @@ class LuaCompilerInvocationTest {
             )
             assertEquals(61, script.readLines().count { "print(" in it })
             if (target == LuaTarget.LUAU) checkScript(target, script, (1..61).map { it.toString() })
+        }
+    }
+
+    private fun checkLargeProgram(source: File, expected: List<String>) {
+        for (target in LuaTarget.entries) {
+            val script = source.resolveSibling("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, expected)
         }
     }
 

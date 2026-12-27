@@ -272,6 +272,19 @@ class LuaFrontendTest {
             fun stock() = remainingSeats
             fun stockReference() = ::remainingSeats
         """.trimIndent())
+        // Keep every helper reachable across the KLIB boundary. No individual
+        // function needs a large expression or a large number of temporaries.
+        producer.file("src/libraryMain/kotlin/Sections.kt").writeText(buildString {
+            appendLine("package reservations")
+            for (seat in 1..500) appendLine("private fun seat$seat() = $seat")
+            for (section in 0 until 25) {
+                val seats = (1..20).joinToString(" + ") { "seat${section * 20 + it}()" }
+                appendLine("private fun section$section() = $seats")
+            }
+            val sections = (0 until 25).joinToString(" + ") { "section$it()" }
+            appendLine("fun totalSeats() = $sections")
+            appendLine("fun lastSeat(): () -> Int = ::seat500")
+        })
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
@@ -492,6 +505,9 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
+                        check(reservations.totalSeats() == 125250)
+                        check(reservations.lastSeat()() == 500)
+                        check(reservations.lastSeat() == reservations.lastSeat())
                         checkInventory()
                         checkExternalBindings()
                         checkCallableMetadata()
@@ -552,7 +568,7 @@ class LuaFrontendTest {
                 val stdout = ByteArrayOutputStream()
                 // Linked runtime helpers can have the same arity as recordSeats.
                 val code = script.readText()
-                val entry = Regex("""(?ms)^local function (f\d+)\(.*?^end$""").findAll(code)
+                val entry = Regex("""(?ms)^(?:local )?function ((?:chunk\.)?f\d+)\(.*?^end$""").findAll(code)
                     .single { "recordedSeats" in it.value }.groupValues[1]
                 val runner = project.file("build/$name-run.lua")
                 // The generated chunk can already use all 200 locals on Lua 5.1.
