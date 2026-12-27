@@ -1022,6 +1022,29 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportNativeArithmetic(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            external interface Scalar {
+                operator fun plus(n: Double): Double
+                operator fun minus(n: Double): Double
+                operator fun times(n: Double): Double
+                operator fun div(n: Double): Double
+                operator fun rem(n: Double): Double
+                operator fun unaryMinus(): Double
+            }
+            @LuaExport fun add(x: Scalar) = x + 3.0
+            @LuaExport fun subtract(x: Scalar) = x - 3.0
+            @LuaExport fun multiply(x: Scalar) = x * 3.0
+            @LuaExport fun divide(x: Scalar) = x / 2.0
+            @LuaExport fun modulo(x: Scalar) = x % 3.0
+            @LuaExport fun negate(x: Scalar) = -x
+        """, """
+            assert(api.add(5) == 8 and api.subtract(5) == 2 and api.multiply(5) == 15)
+            assert(api.divide(5) == 2.5 and api.modulo(-7) == 2 and api.negate(5) == -5)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
