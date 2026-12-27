@@ -181,7 +181,11 @@ private class IrModuleToLuaTransformer(
         emitted.add(symbol)
     }
 
-    private fun translateFunction(function: IrFunction, parent: FunctionBody? = null): Pair<List<LuaName>, LuaBlock> {
+    private fun translateFunction(
+        function: IrFunction,
+        parent: FunctionBody? = null,
+        captures: List<LuaName> = emptyList(),
+    ): Pair<List<LuaName>, LuaBlock> {
         if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.any { it.isReified } ||
             (!function.returnType.isUnit() && !function.returnType.isSupported())
         ) unsupported("function signature of ${function.name}")
@@ -192,7 +196,9 @@ private class IrModuleToLuaTransformer(
             if (parameter.kind == IrParameterKind.Context || !parameter.type.isSupported()) {
                 unsupported("parameter of ${function.name}")
             }
-            parameters += body.declare(parameter.symbol)
+            val capture = captures.getOrNull(parameter.indexInParameters)
+            if (capture == null) parameters += body.declare(parameter.symbol)
+            else body.bind(parameter.symbol, capture)
         }
         return parameters to body.translate()
     }
@@ -245,6 +251,10 @@ private class IrModuleToLuaTransformer(
         // Nested parameters must never shadow a captured binding. Allocate names
         // from the outermost body and let Lua close over its lexical locals.
         private fun freshName(): LuaName = parent?.freshName() ?: LuaName("v${nextId++}")
+
+        fun bind(symbol: IrValueSymbol, name: LuaName) {
+            locals[symbol] = name
+        }
 
         fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
 
@@ -662,6 +672,13 @@ private class IrModuleToLuaTransformer(
                         enumOperation(statement)
                         return
                     }
+                    if (statement.symbol in symbols.propertyWrites) {
+                        val property = receiver(statement.dispatchReceiver)
+                        val metadata = temporary(LuaIndex(runtime.propertyMetadata, property))
+                        val setter = temporary(LuaIndex(metadata, LuaIntegerLiteral(2)))
+                        add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
+                        return
+                    }
                     if (statement.isFunctionInvoke()) {
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
@@ -883,13 +900,10 @@ private class IrModuleToLuaTransformer(
         }
 
         // UpgradeCallableReferences supplies adapters with bound receivers before ordinary arguments.
-        private fun MutableList<LuaStatement>.adapter(function: IrSimpleFunction, boundValues: List<IrExpression>): LuaName {
-            val [parameters, body] = translateFunction(function, this@FunctionBody)
-            for ([index, bound] in boundValues.withIndex()) {
-                add(LuaLocalVariable(parameters[index], expression(bound)))
-            }
+        private fun MutableList<LuaStatement>.adapter(function: IrSimpleFunction, captures: List<LuaName>): LuaName {
+            val [parameters, body] = translateFunction(function, this@FunctionBody, captures)
             val result = freshName()
-            add(LuaLocalFunction(result, parameters.drop(boundValues.size), body))
+            add(LuaLocalFunction(result, parameters, body))
             return result
         }
 
@@ -909,13 +923,16 @@ private class IrModuleToLuaTransformer(
             }
             if (value is IrRichPropertyReference) {
                 val property = value.reflectionTargetSymbol as? IrPropertySymbol ?: unsupported("property reference")
-                val getter = adapter(value.getterFunction, value.boundValues)
+                // Both adapters must retain the same receiver, even when evaluating it has side effects.
+                val captures = value.boundValues.map { temporary(expression(it)) }
+                val getter = adapter(value.getterFunction, captures)
+                val setter = value.setterFunction?.let { adapter(it, captures) }
                 val name = LuaStringLiteral(property.owner.name.asString().encodeToByteArray())
-                add(LuaIndexAssignment(LuaIndex(runtime.propertyMetadata, getter), LuaTableLiteral(listOf(name))))
+                add(LuaIndexAssignment(LuaIndex(runtime.propertyMetadata, getter), LuaTableLiteral(listOfNotNull(name, setter))))
                 return getter
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
-                return adapter(value.invokeFunction, value.boundValues)
+                return adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
