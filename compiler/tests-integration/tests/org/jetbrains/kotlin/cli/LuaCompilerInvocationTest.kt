@@ -649,6 +649,8 @@ class LuaCompilerInvocationTest {
             )
         }
         reject("@LuaExport class A { fun f() = 1; fun f(i: Int) = i }", "duplicate Lua member 'f'")
+        reject("@LuaExport class A { val x get() = 1; val getX = 2 }", "duplicate Lua member 'getX'")
+        reject("@LuaExport class A(val __index: Int)", "reserved Lua member '__index'")
         reject("@LuaExport class A { @LuaName(\"__eq\") fun same() = true }", "reserved Lua member '__eq'")
         reject("@LuaExport class A { fun equals(i: Int) = i }", "reserved Lua member 'equals'")
         reject("""
