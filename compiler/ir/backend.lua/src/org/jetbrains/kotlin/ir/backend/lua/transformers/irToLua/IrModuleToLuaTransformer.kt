@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrLocalDelegatedPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -87,6 +88,8 @@ private class IrModuleToLuaTransformer(
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
+    private val topLevelStorage = LuaName("topLevelStorage")
+    private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
     private val localProperties = LuaName("localProperties")
     private val localTokens = linkedMapOf<IrLocalDelegatedPropertySymbol, LuaIndex>()
     private val statements = mutableListOf<LuaStatement>()
@@ -94,7 +97,7 @@ private class IrModuleToLuaTransformer(
     fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
         val source = module.files.flatMap { file ->
             file.declarations.onEach {
-                if (it !is IrSimpleFunction && it !is IrClass) unsupported("declaration in ${file.fileEntry.name}")
+                if (it !is IrSimpleFunction && it !is IrClass && it !is IrProperty) unsupported("declaration in ${file.fileEntry.name}")
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
@@ -102,7 +105,15 @@ private class IrModuleToLuaTransformer(
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>()
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
-        val functions = declarations.filterIsInstance<IrSimpleFunction>()
+        val functions = declarations.filterIsInstance<IrSimpleFunction>().toMutableList()
+        for (property in declarations.filterIsInstance<IrProperty>()) {
+            property.backingField?.let { field ->
+                if (field.initializer != null) unsupported("top-level initializer for ${property.name}")
+                topLevelFields[field.symbol] = LuaIndex(topLevelStorage, LuaIntegerLiteral(topLevelFields.size + 1L))
+            }
+            property.getter?.let(functions::add)
+            property.setter?.let(functions::add)
+        }
         // TODO: Check per-function upvalue limits when lowering closures and captured top-level references.
         // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
         if (functions.size > MAX_LOCALS) {
@@ -131,6 +142,7 @@ private class IrModuleToLuaTransformer(
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
             addAll(runtime.declarations)
+            if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (localTokens.isNotEmpty()) {
                 val tokens = localTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.owner.name.asString().encodeToByteArray()))) }
                 add(LuaLocalVariable(localProperties, LuaTableLiteral(tokens)))
@@ -582,10 +594,7 @@ private class IrModuleToLuaTransformer(
                     val value = construct(statement)
                     if (value is LuaCall) add(LuaCallStatement(value))
                 }
-                is IrSetField -> {
-                    val receiver = receiver(statement.receiver)
-                    add(LuaIndexAssignment(LuaIndex(receiver, classes.field(statement.symbol)), expression(statement.value)))
-                }
+                is IrSetField -> add(LuaIndexAssignment(fieldAccess(statement), expression(statement.value)))
                 is IrSetValue -> add(LuaAssignment(valueName(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
                     if (statement.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) statement(statement.argument)
@@ -907,7 +916,7 @@ private class IrModuleToLuaTransformer(
                 }
                 is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
-                is IrGetField -> LuaIndex(receiver(value.receiver), classes.field(value.symbol))
+                is IrGetField -> fieldAccess(value)
                 is IrGetValue -> readValue(value.symbol, this)
                 is IrReturn, is IrBreakContinue -> {
                     // Like K/JS BlockDecomposerLowering, execute the jump at the point
@@ -1599,6 +1608,9 @@ private class IrModuleToLuaTransformer(
             add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.NEQ, array, LuaNilLiteral), LuaBlock(statements)))
             return result
         }
+
+        private fun MutableList<LuaStatement>.fieldAccess(access: IrFieldAccessExpression): LuaIndex =
+            topLevelFields[access.symbol] ?: LuaIndex(receiver(access.receiver), classes.field(access.symbol))
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
             val result = expression(value ?: unsupported("missing receiver"))
