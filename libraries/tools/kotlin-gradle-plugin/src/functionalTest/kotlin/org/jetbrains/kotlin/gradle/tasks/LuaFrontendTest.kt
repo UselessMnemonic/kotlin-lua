@@ -239,6 +239,16 @@ class LuaFrontendTest {
                 }
             """.trimIndent())
         }
+        producer.file("src/libraryMain/kotlin/Inventory.kt").writeText("""
+            package reservations
+
+            object InventoryLog { var starts = 0 }
+            private val registration = register()
+            private fun register(): Int = ++InventoryLog.starts
+            var remainingSeats = 7
+            val inventoryName by Label()
+            fun stock() = remainingSeats
+        """.trimIndent())
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
@@ -312,6 +322,14 @@ class LuaFrontendTest {
                     fun status(booking: Booking): Int = when (booking) {
                         Booking.Pending -> 0
                         is Decision -> if (booking.accepted()) 1 else -1
+                    }
+                    fun checkInventory() {
+                        check(reservations.InventoryLog.starts == 0)
+                        reservations.remainingSeats = 5
+                        check(reservations.InventoryLog.starts == 1)
+                        check(reservations.remainingSeats == 5 && reservations.stock() == 5)
+                        check(reservations.inventoryName == "inventoryName")
+                        check(reservations.InventoryLog.starts == 1)
                     }
                     fun checkCaptures() {
                         val tickets = reservations.Tickets(7)
@@ -403,6 +421,7 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
+                        checkInventory()
                         checkCaptures()
                         checkBookings()
                         checkIdentifiers(squares)
