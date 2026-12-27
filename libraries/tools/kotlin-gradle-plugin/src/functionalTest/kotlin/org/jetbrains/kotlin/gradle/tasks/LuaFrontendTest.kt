@@ -157,6 +157,18 @@ class LuaFrontendTest {
             parentFile.mkdirs()
             writeText("""
                 package reservations
+                external object math {
+                    @kotlin.lua.LuaStatic fun abs(value: Int): Int
+                }
+                external fun tonumber(text: String, base: Int = kotlin.lua.definedExternally): Int?
+                external interface Text {
+                    fun sub(first: Int, last: Int): String
+                }
+                @Suppress("UNCHECKED_CAST_TO_EXTERNAL_INTERFACE")
+                fun text(value: Any) = value as Text
+                fun absolute() = math::abs
+                fun asTable(value: Any) = value as kotlin.lua.LuaTable
+
                 interface Counter {
                     fun next(): Int
                 }
@@ -352,6 +364,14 @@ class LuaFrontendTest {
                     class IsReady : reservations.Readiness() {
                         override fun invoke(tickets: reservations.Tickets) = tickets.ready()
                     }
+                    fun checkExternalBindings() {
+                        check(reservations.math.abs(-2) == 2 && reservations.absolute()(-7) == 7)
+                        check(reservations.tonumber("42") == 42 && reservations.tonumber("11", 2) == 3)
+                        check(reservations.text("abcd").sub(2, 3) == "bc")
+                        val table = reservations.asTable(reservations.Tickets(1))
+                        table[-1] = 17
+                        check(table[-1] == 17)
+                    }
                     fun checkCallableMetadata() {
                         val tickets = reservations.Tickets(2)
                         val ready = reservations.readiness(tickets)
@@ -473,6 +493,7 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         checkInventory()
+                        checkExternalBindings()
                         checkCallableMetadata()
                         checkPropertyReferences()
                         checkCaptures()
@@ -534,7 +555,13 @@ class LuaFrontendTest {
                 val entry = Regex("""(?ms)^local function (f\d+)\(.*?^end$""").findAll(code)
                     .single { "recordedSeats" in it.value }.groupValues[1]
                 val runner = project.file("build/$name-run.lua")
-                runner.writeText(code + "local t = {}\n$entry(t, 12, -1, 0)\nassert(t[0] == 7 and t[-1] == 7 and t.recordedSeats == 7)\n")
+                // The generated chunk can already use all 200 locals on Lua 5.1.
+                runner.writeText(code + """
+                    assert((function(t)
+                        $entry(t, 12, -1, 0)
+                        return t[0] == 7 and t[-1] == 7 and t.recordedSeats == 7
+                    end)({}))
+                """.trimIndent())
                 exec.exec {
                     it.commandLine(interpreter, runner.absolutePath)
                     it.standardOutput = stdout

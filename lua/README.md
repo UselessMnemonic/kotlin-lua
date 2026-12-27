@@ -648,8 +648,9 @@ inherits from a base class. In that case the backend uses the original
 field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
-These bindings are script-local. External interfaces,
-public exports and overloaded methods remain outside the executable subset.
+These bindings are script-local. Public exports and overloaded methods
+remain outside the executable subset. External interfaces describe native
+values separately from Kotlin's nominal interface hierarchy.
 
 Sealed classes and interfaces (1C.74) use the same nominal checks as open
 classes. Non-inner nested types have their own class tables. FIR checks
@@ -947,6 +948,48 @@ KL-016 distinguishes an ordinary dynamic argument (one value), a spread
 of an open dynamic result (every result) and a spread of a stored dynamic
 value (one value). Mixed arguments use an explicit count. A Kotlin call
 receives the finished KArray. A dynamic call unpacks the counted buffer.
+
+### Native values and external bindings (1C.99–104)
+
+`kotlin.lua.LuaTable` and `LuaThread` test the native Lua type. A table
+view preserves identity and metatable behavior, including for Kotlin
+objects and arrays. Indexing this view passes the key through unchanged.
+For example, `array[0]` and `(array as Any as LuaTable)[1]` read the same
+element. A native table alone does not satisfy a Kotlin array type check.
+`LuaNumber` is a type alias for `Double`.
+
+Top-level external functions, properties and objects use their declared
+name in the script environment obtained with `getfenv(1)`. An external
+interface describes operations on an existing value. Its companion binds
+to the interface's global name. Casts to these interfaces cannot verify
+their shape. FIR rejects runtime type tests, class literals and reified
+uses that require such a check.
+
+```kotlin
+import kotlin.lua.*
+
+external object math {
+    @LuaStatic fun abs(value: Int): Int
+}
+
+external fun tonumber(text: String, base: Int = definedExternally): Int?
+```
+
+Ordinary external methods receive the table as their first argument.
+`@LuaStatic` omits that receiver, including through bound references.
+Properties access slots directly, single-key indexers use native indexing,
+and an operator `invoke` calls the receiver itself. Typed calls keep one
+result. Dynamic calls can forward multiple results in open contexts.
+
+`definedExternally` marks an optional external parameter. Omitted trailing
+arguments disappear, explicit null passes nil, and gaps before supplied
+arguments occupy nil slots. Only a final vararg is supported. An empty
+spread does not force omitted parameters into the argument list.
+
+The KMP fixture links a producer KLIB into both dialects and executes the
+bindings above alongside structural method calls and native indexing.
+These bindings assume the environment already provides the requested
+names. Module loading, public exports and external classes are out of scope.
 
 ### Function values and invocation (1C.20)
 
@@ -1375,7 +1418,13 @@ requirements such as the module loading mechanism.
     across Kotlin/Lua libraries, including bound properties and methods.
 70. **1C.98 – Native functions.** Check strict casts and native invocation,
     including argument spreads and result counts on both dialects.
-71. **Library and publication coverage.** Round-trip a local Maven publication
+71. **1C.99–100 – Native types and indexing.** Check native values and
+    preserve table keys, evaluation order and nil deletion.
+72. **1C.101–103 – External bindings.** Bind globals, structural members,
+    static functions and optional parameters on both dialects.
+73. **1C.104 – Linked bindings.** Exercise external declarations and
+    native table access across a KMP producer and its consumers.
+74. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
