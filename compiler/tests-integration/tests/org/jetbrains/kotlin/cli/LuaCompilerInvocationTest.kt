@@ -191,7 +191,8 @@ class LuaCompilerInvocationTest {
                 appendLine("    local function loadArtifact()")
                 appendLine(artifact.code)
                 appendLine("    end")
-                appendLine("    loadArtifact()(chunk)")
+                if (artifact === output.last()) appendLine("    return loadArtifact()(chunk)")
+                else appendLine("    loadArtifact()(chunk)")
                 appendLine("end")
             }
         }
@@ -374,6 +375,43 @@ class LuaCompilerInvocationTest {
             "-output", script.path, left.path, right.path,
         )
         assertTrue(!script.exists())
+    }
+
+    @Test
+    fun exportLibrary(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Geometry.kt").apply {
+            writeText("""
+                package geometry
+                import kotlin.lua.*
+                private fun initialize(): Int { println("init"); return 2 }
+                private val factor = initialize()
+                @LuaExport fun area(w: Int, h: Int) = w * h
+                @LuaExport @LuaName("outer-length") fun perimeter(w: Int, h: Int) = factor * (w + h)
+                @LuaName("area") fun hidden() = 0
+                fun ordinary() = 0
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val program = linkProgram(target, libraries, listOf(source))
+            for (mode in JsGenerationGranularity.entries) {
+                val artifacts = program.generate(mode)
+                val code = if (mode == JsGenerationGranularity.WHOLE_PROGRAM) artifacts.single().code else loadArtifacts(artifacts)
+                val runner = directory.resolve("$target-$mode.lua")
+                runner.writeText("""
+                    local function load()
+                    $code
+                    end
+                    local api = load()
+                    local area = api.area
+                    assert(api.ordinary == nil and api.hidden == nil and api.perimeter == nil)
+                    print("loaded")
+                    print(area(3, 4))
+                    print(api["outer-length"](3, 4))
+                """.trimIndent())
+                checkScript(target, runner, listOf("loaded", "init", "12", "14"))
+            }
+        }
     }
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
