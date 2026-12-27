@@ -981,6 +981,11 @@ receivers at the call site. Constructing a reference does not run the getter
 or initialize its Kotlin file. A private weak-key table holds metadata for
 `name` without attaching fields to Lua functions. This layout is internal.
 
+Mutable references (1C.92) retain the setter adapter when supplied by IR.
+The getter and setter close over the same evaluated receiver. Unbound
+setters receive the receiver before the new value. Both paths call the
+resolved Kotlin accessors, including delegated properties.
+
 ### Lexical captures (1C.21)
 
 Resolve captured values by IR symbol in enclosing function bodies. Nested

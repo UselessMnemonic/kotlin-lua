@@ -228,8 +228,14 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol in arrayKinds
 
+    private val mutablePropertyClasses by lazy {
+        with(builtIns) { setOf(kMutableProperty0Class, kMutableProperty1Class, kMutableProperty2Class) }
+    }
+    internal val propertyWrites by lazy {
+        mutablePropertyClasses.mapNotNullTo(mutableSetOf()) { it.getSimpleFunction("set") }
+    }
     internal val propertyClasses by lazy {
-        with(builtIns) { setOf(kProperty0Class, kProperty1Class, kProperty2Class) }
+        mutablePropertyClasses + with(builtIns) { setOf(kProperty0Class, kProperty1Class, kProperty2Class) }
     }
     internal val propertyNames by lazy {
         (propertyClasses + builtIns.kPropertyClass).mapNotNullTo(mutableSetOf()) { it.getPropertyGetter("name") }
