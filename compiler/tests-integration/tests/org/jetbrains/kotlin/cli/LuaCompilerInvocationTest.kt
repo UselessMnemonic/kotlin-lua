@@ -1079,6 +1079,41 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportNativeOperatorReferences(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            external interface Vector {
+                operator fun plus(n: Double): Double
+                operator fun invoke(n: Double): Double
+            }
+            external interface tonumber {
+                companion object {
+                    operator fun invoke(text: String): Double
+                }
+            }
+            @LuaExport fun bound(next: () -> Vector): Double {
+                val plus = next()::plus
+                return plus(1.0) + plus(2.0)
+            }
+            @LuaExport fun unbound(v: Vector) = (Vector::plus)(v, 3.0)
+            @LuaExport fun call(v: Vector) = (v::invoke)(4.0)
+            @LuaExport fun factory(): Double {
+                val parse = tonumber.Companion::invoke
+                return tonumber("1") + tonumber.invoke("2") + parse("3")
+            }
+        """, """
+            local calls = 0
+            local v = setmetatable({n = 5}, {
+                __add = function(self, x) return self.n + x end,
+                __call = function(self, x) return self.n * x end,
+                __index = function() error("unexpected method lookup") end
+            })
+            assert(api.bound(function() calls = calls + 1; return v end) == 13 and calls == 1)
+            assert(api.unbound(v) == 8 and api.call(v) == 20)
+            assert(api.factory() == 6)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
