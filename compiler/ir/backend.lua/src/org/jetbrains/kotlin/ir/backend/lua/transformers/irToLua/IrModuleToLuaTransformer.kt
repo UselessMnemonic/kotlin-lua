@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.ir.util.allOverridden
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.constructors
@@ -90,6 +91,7 @@ private class IrModuleToLuaTransformer(
     private val luaFunction = ClassId.topLevel(FqName("kotlin.lua.LuaFunction"))
     private val luaTable = ClassId.topLevel(FqName("kotlin.lua.LuaTable"))
     private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
+    private val luaStatic = ClassId.topLevel(FqName("kotlin.lua.LuaStatic"))
     private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
@@ -115,7 +117,7 @@ private class IrModuleToLuaTransformer(
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in nativeTypes })
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId == luaStatic || it.classId in nativeTypes })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
@@ -1277,10 +1279,44 @@ private class IrModuleToLuaTransformer(
             val callee = if (direct) requireNotNull(self) else temporary(
                 LuaIndex(self ?: runtime.globals, LuaStringLiteral(function.name.asString().encodeToByteArray()))
             )
-            if (call.symbol.owner.isSuspend) unsupported("external suspend call")
-            if (call.symbol.owner.parameters.any { it.varargElementType != null }) unsupported("external vararg")
-            val args = arguments(call.arguments.drop(if (self == null) 0 else 1))
-            return LuaCall(callee, if (self != null && !direct) listOf(self) + args else args)
+            if (function.isSuspend) unsupported("external suspend call")
+            val passSelf = self != null && !direct && !function.hasAnnotation(luaStatic)
+            val args = call.arguments.drop(if (self == null) 0 else 1)
+            val vararg = function.parameters.indexOfFirst { it.varargElementType != null }
+            if (vararg >= 0 && vararg != function.parameters.lastIndex) unsupported("non-final external vararg")
+            val fixed = if (vararg < 0) args else args.dropLast(1)
+            val tail = if (vararg < 0) null else args.last()
+            val prefix = mutableListOf<LuaExpression>()
+            if (passSelf) prefix += requireNotNull(self)
+            // FIR has already ordered named argument effects. Explicit null is an IR
+            // expression. Only missing slots after the last supplied value disappear.
+            val supplied = fixed.indexOfLast { it != null } + 1
+            for (argument in fixed.take(supplied)) {
+                prefix += if (argument == null) LuaNilLiteral else temporary(ordinaryArgument(argument))
+            }
+            if (tail == null || tail is IrVararg && tail.elements.isEmpty()) return LuaCall(callee, prefix)
+            if (tail is IrVararg && supplied == fixed.size) {
+                val invocation = nativeCall(callee, tail.elements)
+                return invocation.copy(arguments = prefix + invocation.arguments)
+            }
+            // A spread producing zero arguments must not force trailing omissions
+            // to become nil. Count the results before deciding whether to keep gaps.
+            val buffer = LuaArgumentBuffer(::freshName)
+            buffer.declare(this)
+            val gaps = LuaIntegerLiteral((fixed.size - supplied).toLong())
+            add(LuaAssignment(buffer.size, gaps))
+            if (tail is IrVararg) {
+                for (element in tail.elements) {
+                    when (element) {
+                        is IrSpreadElement -> appendSpread(buffer, element.expression)
+                        is IrExpression -> addAll(buffer.append(ordinaryArgument(element)))
+                        else -> unsupported("external vararg element")
+                    }
+                }
+            } else appendSpread(buffer, tail)
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, buffer.size, gaps),
+                LuaBlock(listOf(LuaAssignment(buffer.size, LuaIntegerLiteral(0))))))
+            return LuaCall(callee, prefix + buffer.unpack())
         }
 
         private fun IrCall.isNativeIndexer(): Boolean {

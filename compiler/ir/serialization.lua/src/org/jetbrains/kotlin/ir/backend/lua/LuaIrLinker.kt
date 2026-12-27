@@ -337,6 +337,10 @@ class LuaIrLinker(
                     for (function in klass.symbol.functions) {
                         symbols[signature(function.owner)] = function
                     }
+                    // Annotation arguments in linked bindings can name metadata-only enum entries.
+                    for (entry in klass.declarations.filterIsInstance<IrEnumEntry>()) {
+                        symbols[signature(entry)] = entry.symbol
+                    }
                     // Property accessors such as Array.size are not in IrClass.functions.
                     for (property in klass.declarations.filterIsInstance<IrProperty>()) {
                         symbols.registerProperty(property)
