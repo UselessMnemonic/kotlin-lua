@@ -1545,7 +1545,9 @@ private class IrModuleToLuaTransformer(
                 return longCall(LuaLongIntrinsic.ERASED_EQUALS, arguments(call.arguments))
             }
             // Callable fake overrides can resolve to a common metadata stub of Any.
-            if (call.superQualifierSymbol == null && (call.symbol.owner.isEquals() || call.symbol.owner.isHashCode())) {
+            if (call.superQualifierSymbol == null && call.dispatchReceiver?.type?.classOrNull !in classes.symbols &&
+                (call.symbol.owner.isEquals() || call.symbol.owner.isHashCode())
+            ) {
                 val type = call.symbol.owner.dispatchReceiverParameter?.type
                 if (type != null && (type.isAny() || type.isCallableType())) {
                     if (call.symbol.owner.isHashCode()) return erasedHashCode(receiver(call.dispatchReceiver))
