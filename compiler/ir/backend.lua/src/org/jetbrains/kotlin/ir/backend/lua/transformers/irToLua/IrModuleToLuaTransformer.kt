@@ -151,7 +151,7 @@ private class IrModuleToLuaTransformer(
             val value = symbol.owner.initializer?.expression ?: continue
             statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
         }
-        for (token in scriptTokens.values) statements += runtime.registerDelegate(token)
+        val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
@@ -159,7 +159,6 @@ private class IrModuleToLuaTransformer(
             addAll(fileInitializers.declarations())
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (scriptTokens.isNotEmpty()) {
-                val tokens = scriptTokens.keys.map { runtime.propertyDescriptor(it.name.asString()) }
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
             }
         }
@@ -677,8 +676,7 @@ private class IrModuleToLuaTransformer(
                     }
                     if (statement.symbol in symbols.propertyWrites) {
                         val property = receiver(statement.dispatchReceiver)
-                        val metadata = temporary(LuaIndex(runtime.callableMetadata, property))
-                        val setter = temporary(LuaIndex(metadata, LuaIntegerLiteral(2)))
+                        val setter = temporary(LuaIndex(property, LuaIntegerLiteral(2)))
                         add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
                         return
                     }
@@ -930,20 +928,14 @@ private class IrModuleToLuaTransformer(
                 val captures = value.boundValues.map { temporary(expression(it)) }
                 val getter = adapter(value.getterFunction, captures)
                 val setter = value.setterFunction?.let { adapter(it, captures) }
-                val arity = value.getterFunction.parameters.size - captures.size
-                val metadata = runtime.propertyDescriptor(property.owner.name.asString(), setter, arity)
-                add(LuaIndexAssignment(LuaIndex(runtime.callableMetadata, getter), metadata))
-                return getter
+                val receivers = value.getterFunction.parameters.size - captures.size
+                return runtime.callableReference(property.owner.name.asString(), getter, setter, receivers)
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 val function = adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
-                val target = value.reflectionTargetSymbol?.owner
-                if (target != null && value.type.isKFunction()) {
-                    val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
-                    val metadata = LuaTableLiteral(listOf(LuaStringLiteral(name.asString().encodeToByteArray())))
-                    add(LuaIndexAssignment(LuaIndex(runtime.callableMetadata, function), metadata))
-                }
-                return function
+                val target = value.reflectionTargetSymbol?.owner ?: return function
+                val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
+                return runtime.callableReference(name.asString(), function)
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
@@ -1131,22 +1123,24 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.callableCheck(value: LuaName, type: IrType): LuaExpression {
             val target = type.classOrNull
-            val metadata = temporary(LuaIndex(runtime.callableMetadata, value))
-            var result = LuaBinaryOperation(LuaBinaryOperator.NEQ, metadata, LuaNilLiteral)
-            if (target == symbols.builtIns.kCallableClass) return result
+            val mt = temporary(LuaCall(LuaBuiltIns.getmetatable, listOf(value)))
+            val reference = LuaCall(LuaBuiltIns.rawequal, listOf(mt, runtime.callableMT))
+            val delegate = LuaCall(LuaBuiltIns.rawequal, listOf(mt, runtime.delegateMT))
+            if (target == symbols.builtIns.kCallableClass) return LuaBinaryOperation(LuaBinaryOperator.OR, reference, delegate)
 
-            val arity = LuaIndex(metadata, LuaIntegerLiteral(3))
+            val receivers = LuaIndex(value, LuaIntegerLiteral(4))
             val mutable = target == symbols.mutablePropertyClass || target in symbols.mutablePropertyClasses
             val family = if (mutable) symbols.mutablePropertyClasses else symbols.readOnlyPropertyClasses
             val count = family.indexOf(target)
             val kind = when {
-                type.isKFunction() -> LuaBinaryOperation(LuaBinaryOperator.EQ, arity, LuaNilLiteral)
-                count >= 0 -> LuaBinaryOperation(LuaBinaryOperator.EQ, arity, LuaIntegerLiteral(count.toLong()))
-                else -> LuaBinaryOperation(LuaBinaryOperator.NEQ, arity, LuaNilLiteral)
+                type.isKFunction() -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaNilLiteral)
+                count >= 0 -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaIntegerLiteral(count.toLong()))
+                else -> LuaBinaryOperation(LuaBinaryOperator.NEQ, receivers, LuaNilLiteral)
             }
-            result = LuaBinaryOperation(LuaBinaryOperator.AND, result, kind)
+            val result = LuaBinaryOperation(LuaBinaryOperator.AND, reference, kind)
+            if (target == symbols.builtIns.kPropertyClass) return LuaBinaryOperation(LuaBinaryOperator.OR, delegate, result)
             if (!mutable) return result
-            val writable = LuaBinaryOperation(LuaBinaryOperator.NEQ, LuaIndex(metadata, LuaIntegerLiteral(2)), LuaNilLiteral)
+            val writable = LuaBinaryOperation(LuaBinaryOperator.NEQ, LuaIndex(value, LuaIntegerLiteral(2)), LuaNilLiteral)
             return LuaBinaryOperation(LuaBinaryOperator.AND, result, writable)
         }
 
@@ -1181,7 +1175,7 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
                 target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
-                type.isFunctionMarker() || type.isFunction() -> nativeType("function")
+                type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
@@ -1433,8 +1427,7 @@ private class IrModuleToLuaTransformer(
             }
             if (symbols.isCallableName(call.symbol)) {
                 val callable = receiver(call.dispatchReceiver)
-                val metadata = temporary(LuaIndex(runtime.callableMetadata, callable))
-                return LuaIndex(metadata, LuaIntegerLiteral(1))
+                return LuaIndex(callable, LuaIntegerLiteral(1))
             }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))

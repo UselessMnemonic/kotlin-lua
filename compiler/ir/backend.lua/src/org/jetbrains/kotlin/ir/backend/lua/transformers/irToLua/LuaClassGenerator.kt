@@ -380,8 +380,7 @@ internal class LuaClassGenerator(
                         // One token per declaration, shared by provideDelegate and both accessors.
                         val token = name.member(freshKey("_property_$property"))
                         delegateTokens[member.symbol] = token
-                        declarations += LuaIndexAssignment(token, runtime.propertyDescriptor(property))
-                        declarations += runtime.registerDelegate(token)
+                        declarations += LuaIndexAssignment(token, runtime.delegateToken(property))
                     }
                     val field = member.backingField
                     if (!member.isLateinit && !member.isDelegated && member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
