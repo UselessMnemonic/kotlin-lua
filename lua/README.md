@@ -685,9 +685,44 @@ and setter visibility. A static `invoke` adds only `Ticket.invoke`.
 The class call still uses its public constructor, if any. A callable
 companion does not confer its function interface on the class or instances.
 
-Secondary constructor exports, additional
-operator hooks, enum and value class exports, inline and suspend exports,
-loader resolution and publication remain open.
+### Factories, operators and enum entries (1C.131–135)
+
+```kotlin
+@LuaExport enum class Size(val seats: Int) { SMALL(2), LARGE(8) }
+
+@LuaExport class Group(val count: Int) {
+    @LuaName("ofSize") constructor(size: Size) : this(size.seats)
+    operator fun plus(other: Group) = Group(count + other.count)
+    operator fun compareTo(other: Group) = count - other.count
+}
+```
+
+```lua
+local small = api.Group.ofSize(api.Size.SMALL)
+local large = api.Group(8)
+assert(small < large and (small + large).count == 10)
+```
+
+A public secondary constructor on an exported concrete class needs an
+explicit `@LuaName` to supply a receiverless factory. Factories share
+the class namespace with companions and static forwarders. Delegation
+initializes one instance. Only the primary constructor controls class calls.
+
+An exported member operator can supply `+`, `-`, `*`, `/`, `%` or unary
+minus alongside its named method. Renaming a method preserves the hook.
+Exclude competing overloads with `@LuaExport.Ignore`. A right-hand
+fallback must still have a valid Kotlin receiver on the left. Self-type
+`compareTo` contracts share ordering hooks across overrides. Heterogeneous
+ordering remains a named method. Ordinary `get`, `set` and `invoke`
+methods do not opt instances into native indexing or calls.
+
+An exported enum exposes its singleton entries as class fields after
+successful initialization. Entry-specific overrides and ordinal ordering
+work across the same enum. Kotlin `values()` and `valueOf()` use the same
+instances. This does not export the generated enumeration functions.
+
+Value class exports, inline and suspend exports, loader resolution and
+publication remain open.
 
 ### Classes and instance members (1C.11)
 
@@ -1579,7 +1614,9 @@ requirements such as the module loading mechanism.
     identities, constructors, method aliases and property contracts through KMP and CLI.
 78. **1C.127–130 – Companion exports.** Verify static functions, property
     accessors and first-access publication through CLI and KMP.
-79. **Library and publication coverage.** Round-trip a local Maven publication
+79. **1C.131–135 – Factories, operators and enums.** Check named secondary
+    constructors, arithmetic, ordering and lazy entry identity through CLI and KMP.
+80. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
