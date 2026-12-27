@@ -570,7 +570,7 @@ class LuaCompilerInvocationTest {
         compile("@LuaExport internal class Hidden", diagnostic)
         compile("class Outer { @LuaExport class Nested }", diagnostic)
         compile("@LuaExport external interface Native", diagnostic)
-        compile("@LuaExport enum class Color { RED }", "enum")
+        compile("@LuaExport enum class Color { RED }")
         compile("@LuaExport @LuaName(\"Ticket\") class Pass(val id: Int)")
         ZipFile(output).use { archive ->
             val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
@@ -956,6 +956,48 @@ class LuaCompilerInvocationTest {
             assert(a:compare(c) == 2 and not (a < c) and not (a <= c))
             local mixed = api.Mixed()
             assert(mixed:compareTo(1) == 1 and not pcall(function() return mixed < mixed end))
+        """)
+    }
+
+    @Test
+    fun exportEnumEntries(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var starts = 0
+            @LuaExport fun initialized() = starts
+            @LuaExport enum class Priority(val level: Int) {
+                LOW(1), HIGH(2) { override fun score() = 10 };
+                init { ++starts }
+                open fun score() = level
+                companion object {
+                    @LuaStatic fun highest() = HIGH
+                }
+            }
+            @LuaExport fun low() = Priority.values()[0]
+            @LuaExport fun high() = Priority.valueOf("HIGH")
+        """, """
+            local P = api.Priority
+            assert(P.missing == nil and rawget(P, "LOW") == nil and api.initialized() == 0)
+            local high = P.HIGH
+            assert(api.initialized() == 2 and not pcall(P))
+            assert(rawequal(high, api.high()) and rawequal(rawget(P, "LOW"), api.low()))
+            assert(P.LOW:score() == 1 and high:score() == 10 and high.level == 2)
+            assert(tostring(P.LOW) == "LOW" and not rawequal(P.LOW, high))
+            assert(rawequal(P.highest(), high) and rawequal(P.Companion:highest(), high))
+        """)
+    }
+
+    @Test
+    fun exportDirectEnum(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport.Default enum class Status {
+                READY;
+                companion object {
+                    @LuaStatic fun first() = READY
+                }
+            }
+        """, """
+            assert(rawequal(api.first(), rawget(api, "READY")) and api.READY ~= nil)
+            assert(rawequal(api.Companion:first(), api.READY) and getmetatable(api) == nil)
         """)
     }
 
