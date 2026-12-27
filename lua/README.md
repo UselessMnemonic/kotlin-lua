@@ -682,7 +682,7 @@ Keep the initializer and accessor calls resolved by FIR, including
 `provideDelegate`. Store the delegate in private instance storage. The
 compiler-generated property reference uses one private token per declaration
 on the class table, supporting identity and `KProperty.name`. This does not
-implement general reflection or callable property references.
+implement general reflection.
 
 Local delegates use the common declaration passes to lift accessors while
 keeping delegate construction in the original scope. A script-local table
@@ -970,7 +970,16 @@ Function references use the invoke adapter from `UpgradeCallableReferences`
 are supplied at invocation. The adapter retains virtual calls and evaluates
 omitted defaults on invocation. This covers calls through references to
 functions, methods, extensions and constructors. Reference metadata,
-structural reference equality, property references and suspension remain open.
+structural reference equality and suspension remain open.
+
+### Callable property references (1C.91)
+
+Use the getter adapter from `UpgradeCallableReferences` as a native Lua
+function. Both `get` and function invocation execute the adapter, preserving
+virtual and custom accessors. Capture bound receivers once and pass unbound
+receivers at the call site. Constructing a reference does not run the getter
+or initialize its Kotlin file. A private weak-key table holds metadata for
+`name` without attaching fields to Lua functions. This layout is internal.
 
 ### Lexical captures (1C.21)
 

@@ -214,7 +214,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == symbols.builtIns.kPropertyClass) return true
+        if (classOrNull == symbols.builtIns.kPropertyClass || classOrNull in symbols.propertyClasses) return true
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
@@ -882,6 +882,17 @@ private class IrModuleToLuaTransformer(
             return normal
         }
 
+        // UpgradeCallableReferences supplies adapters with bound receivers before ordinary arguments.
+        private fun MutableList<LuaStatement>.adapter(function: IrSimpleFunction, boundValues: List<IrExpression>): LuaName {
+            val [parameters, body] = translateFunction(function, this@FunctionBody)
+            for ([index, bound] in boundValues.withIndex()) {
+                add(LuaLocalVariable(parameters[index], expression(bound)))
+            }
+            val result = freshName()
+            add(LuaLocalFunction(result, parameters.drop(boundValues.size), body))
+            return result
+        }
+
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichPropertyReference && value.origin == IrStatementOrigin.PROPERTY_REFERENCE_FOR_DELEGATE) {
                 val declaration = when (val property = value.reflectionTargetSymbol) {
@@ -896,17 +907,15 @@ private class IrModuleToLuaTransformer(
                     LuaIndex(scriptProperties, LuaIntegerLiteral(scriptTokens.size + 1L))
                 }
             }
+            if (value is IrRichPropertyReference) {
+                val property = value.reflectionTargetSymbol as? IrPropertySymbol ?: unsupported("property reference")
+                val getter = adapter(value.getterFunction, value.boundValues)
+                val name = LuaStringLiteral(property.owner.name.asString().encodeToByteArray())
+                add(LuaIndexAssignment(LuaIndex(runtime.propertyMetadata, getter), LuaTableLiteral(listOf(name))))
+                return getter
+            }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
-                // UpgradeCallableReferences gives lambdas and bound callbacks the same shape.
-                // Invoke the generated adapter to retain virtual dispatch, default
-                // arguments and receiver placement chosen by the common lowering.
-                val [parameters, body] = translateFunction(value.invokeFunction, this@FunctionBody)
-                for ([index, bound] in value.boundValues.withIndex()) {
-                    add(LuaLocalVariable(parameters[index], expression(bound)))
-                }
-                val result = freshName()
-                add(LuaLocalFunction(result, parameters.drop(value.boundValues.size), body))
-                return result
+                return adapter(value.invokeFunction, value.boundValues)
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
@@ -1147,7 +1156,8 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun IrCall.isFunctionInvoke(): Boolean =
-            symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunction() == true
+            symbol in symbols.propertyReads ||
+                    symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunction() == true
 
         private fun MutableList<LuaStatement>.invokeFunction(call: IrCall): LuaCall {
             val callee = receiver(call.dispatchReceiver)
@@ -1370,7 +1380,12 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
                 return concatenate(call.arguments.map { requireNotNull(it) })
             }
-            if (call.symbol == symbols.propertyName) return LuaIndex(temporary(expression(call.arguments[0]!!)), LuaIntegerLiteral(1))
+            if (call.symbol in symbols.propertyNames) {
+                val property = receiver(call.dispatchReceiver)
+                // A delegate token already carries its own metadata.
+                val metadata = temporary(LuaBinaryOperation(LuaBinaryOperator.OR, LuaIndex(runtime.propertyMetadata, property), property))
+                return LuaIndex(metadata, LuaIntegerLiteral(1))
+            }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }

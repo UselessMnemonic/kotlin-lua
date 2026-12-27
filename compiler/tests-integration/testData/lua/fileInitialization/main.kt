@@ -6,8 +6,9 @@ fun record(value: String): String {
 }
 
 fun main() {
-    if (trace != "" || constant != 42) return println("early")
-    if (version() != 1 || trace != "AB" || second != "AB") return println("order")
+    val read = ::second
+    if (trace != "" || constant != 42 || read.name != "second") return println("early")
+    if (version() != 1 || trace != "AB" || read() != "AB") return println("order")
     version()
     writable = "changed"
     if (trace != "ABC" || writable != "changed") return println("write")
