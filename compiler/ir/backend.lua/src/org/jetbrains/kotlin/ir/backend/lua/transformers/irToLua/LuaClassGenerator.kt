@@ -41,6 +41,7 @@ internal class LuaClassGenerator(
     private val anyClass: IrClassSymbol,
     private val enumClass: IrClassSymbol,
     private val runtime: LuaRuntime,
+    private val record: (IrDeclaration, LuaStatement) -> Unit,
 ) {
     class Method(spelling: String, val isPrivate: Boolean = false) {
         val key = LuaStringLiteral(spelling.encodeToByteArray())
@@ -170,7 +171,7 @@ internal class LuaClassGenerator(
     fun generateEnums(translate: (IrClass, LuaName) -> LuaBlock): List<LuaStatement> =
         enumHolders.map { [klass, holder] ->
             val entries = LuaName("entries")
-            LuaFunctionAssignment(LuaIndex(holder, constructorKey), listOf(entries), translate(klass, entries))
+            LuaFunctionAssignment(LuaIndex(holder, constructorKey), listOf(entries), translate(klass, entries)).also { record(klass, it) }
         }
 
     private fun declareEnum(klass: IrClass) {
@@ -422,7 +423,7 @@ internal class LuaClassGenerator(
     fun generate(translate: (IrFunction) -> Pair<List<LuaName>, LuaBlock>): List<LuaStatement> =
         functions.map { [function, target] ->
             val [parameters, body] = translate(function)
-            LuaFunctionAssignment(target, parameters, body)
+            LuaFunctionAssignment(target, parameters, body).also { record(function, it) }
         } + inherited + typeMarkers()
 
     // All bodies have now been translated. Retain only membership queried by this link.

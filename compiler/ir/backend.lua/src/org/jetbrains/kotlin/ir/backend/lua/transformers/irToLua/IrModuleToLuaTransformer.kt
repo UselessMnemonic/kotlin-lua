@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.ir.util.allOverridden
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
+import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isEnumClass
@@ -61,7 +62,7 @@ import org.jetbrains.kotlin.util.OperatorNameConventions
 
 class LuaCodegenException(message: String) : Exception(message)
 
-fun generateLuaScript(
+fun generateLuaProgram(
     module: IrModuleFragment,
     dependencies: List<IrModuleFragment>,
     symbols: BackendLuaSymbols,
@@ -70,18 +71,17 @@ fun generateLuaScript(
     longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol>,
     enableArrayRangeChecks: Boolean,
     integerDivisionCheck: Boolean,
-): String =
-    LuaPrinter(target).print(
-        IrModuleToLuaTransformer(symbols, target, appendResults, longFunctions, enableArrayRangeChecks, integerDivisionCheck)
-            .translate(module, dependencies)
-    )
+): LuaProgram {
+    val transformer = IrModuleToLuaTransformer(symbols, target, appendResults, longFunctions, enableArrayRangeChecks, integerDivisionCheck)
+    return transformer.generate(module, dependencies)
+}
 
 private const val MAX_LOCALS = 200
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(
     private val symbols: BackendLuaSymbols,
-    target: LuaTarget,
+    private val target: LuaTarget,
     private val appendResults: IrSimpleFunctionSymbol?,
     private val longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol>,
     private val enableArrayRangeChecks: Boolean,
@@ -95,7 +95,7 @@ private class IrModuleToLuaTransformer(
     private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
-    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime)
+    private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime, ::record)
     private val intrinsics = LuaIntrinsics(symbols, target)
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
@@ -110,7 +110,13 @@ private class IrModuleToLuaTransformer(
     private val scriptTokens = linkedMapOf<IrDeclarationWithName, LuaIndex>()
     private val statements = mutableListOf<LuaStatement>()
 
-    fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
+    private val definitions = mutableMapOf<IrFile, MutableList<LuaStatement>>()
+
+    private fun record(owner: IrDeclaration, definition: LuaStatement) {
+        definitions.getOrPut(owner.file) { mutableListOf() }.add(definition)
+    }
+
+    fun generate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaProgram {
         val source = module.files.flatMap { file ->
             file.declarations.onEach {
                 if (it !is IrSimpleFunction && it !is IrClass && it !is IrProperty) unsupported("declaration in ${file.fileEntry.name}")
@@ -132,13 +138,6 @@ private class IrModuleToLuaTransformer(
             property.getter?.let(functions::add)
             property.setter?.let(functions::add)
         }
-        // TODO: Check per-function upvalue limits when lowering closures and captured top-level references.
-        // TODO: Lift the shared Lua 5.1 limit when functions no longer occupy one local each.
-        if (functions.size > MAX_LOCALS) {
-            throw LuaCodegenException("Kotlin/Lua supports at most $MAX_LOCALS top-level functions including main, found ${functions.size}")
-        }
-        if (functions.size + classes.localCount > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
-        statements += classes.declarations
         functions.forEachIndexed { index, function -> names[function.symbol] = LuaName("f$index") }
         for (function in functions) {
             if (!function.isInline && function.symbol != appendResults && function.symbol !in longFunctions.values) emit(function)
@@ -158,7 +157,7 @@ private class IrModuleToLuaTransformer(
         statements += classes.generate(::translateFunction)
         for (initializer in initializers) {
             val body = translateFunction(initializer).second
-            statements += LuaFunctionAssignment(fileInitializers.target(initializer.symbol), emptyList(), body)
+            statements += LuaFunctionAssignment(fileInitializers.target(initializer.symbol), emptyList(), body).also { record(initializer, it) }
         }
         for ([symbol, slot] in topLevelFields) {
             val value = symbol.owner.initializer?.expression ?: continue
@@ -183,10 +182,13 @@ private class IrModuleToLuaTransformer(
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
             }
         }
-        val locals = emitted.size + defaultProviders.size + classes.localCount +
-                runtimeDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
-        if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
-        return LuaBlock(runtimeDeclarations + statements)
+        val modules = (dependencies + module).map { fragment ->
+            LuaModule(fragment.name.asString().removeSurrounding("<", ">"), fragment.files.map { file ->
+                val name = file.fileEntry.name.substringAfterLast('/').substringAfterLast('\\')
+                LuaFile(file.packageFqName.asString(), name, definitions[file].orEmpty())
+            })
+        }
+        return LuaProgram(target, runtimeDeclarations + classes.declarations, statements, modules)
     }
 
     // Local functions must be declared before any caller that captures them.
@@ -199,7 +201,7 @@ private class IrModuleToLuaTransformer(
             return
         }
         val [parameters, block] = translateFunction(function)
-        statements += LuaLocalFunction(names.getValue(symbol), parameters, block, forwardDeclared = symbol in forwardDeclared)
+        statements += LuaLocalFunction(names.getValue(symbol), parameters, block, forwardDeclared = symbol in forwardDeclared).also { record(function, it) }
         visiting.remove(symbol)
         emitted.add(symbol)
     }
@@ -238,7 +240,7 @@ private class IrModuleToLuaTransformer(
         val body = FunctionBody(owner, null)
         val inputs = owner.parameters.take(parameter.indexInParameters).map { body.declare(it.symbol) }
         val block = body.translateDefault(requireNotNull(parameter.defaultValue).expression)
-        statements += LuaLocalFunction(name, inputs, block, forwardDeclared = true)
+        statements += LuaLocalFunction(name, inputs, block, forwardDeclared = true).also { record(owner, it) }
         return name
     }
 

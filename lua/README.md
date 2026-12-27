@@ -533,15 +533,41 @@ Symbols receive local names independent of source spelling. Callees usually
 precede callers. Direct recursion uses Lua's `local function` binding.
 For mutual recursion the compiler declares the captured local before the
 first caller and defines the function in that same slot before invoking
-`main`. Each function occupies one local in the script. To stay within
-Lua 5.1's local limit, the compiler currently accepts at most 200 top-level
-functions per script, including `main`, for both dialects. It rejects larger
-inputs before writing output.
+`main`. Top-level functions use local bindings. The compiler
+emits the complete program even if the host VM cannot load all its locals
+or captures. No function bodies are split to accommodate VM limits.
 
 Default arguments, general typed iteration, general `when` matching, general
 string operations and general library calls are outside this subset. The executable example
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
+
+### Output granularity (1C.110)
+
+The backend uses Kotlin/JS's `JsGenerationGranularity`, `JsArtifactProducer`
+and `PerFileGenerator` from `:js:js.config`. Lua supplies the definitions,
+runtime setup and entry point. The granularity is explicit and independent
+of dialect, source size and VM limits. No mode splits a Kotlin function.
+
+| Granularity | Linked output |
+|---|---|
+| `WHOLE_PROGRAM` | One executable script, as used by the CLI and KMP tasks. |
+| `PER_MODULE` | One artifact per linked module, with the main module last. |
+| `PER_FILE` | One artifact per module, package and source basename. Matching files within a module share an artifact. |
+
+An embedded `LuaCliPipeline` can consume a `LuaProgram` when compiling
+without an output path. Call `generate(granularity)` to obtain ordered
+outputs from the same link. In the two split modes each output returns
+a function. Invoke these functions in order with one fresh private table
+per program. The first sets up shared runtime state and class identities.
+The last installs inherited aliases and starts the program. File property
+initialization remains lazy (KL-039).
+
+These artifacts are parts of one link. Their logical names do not specify
+loader paths or native exports. A deployment chooses how to load them.
+Standalone and Gradle builds still write a single script. Selecting a
+multi-file output directory, tracking it as a Gradle output and resolving
+native modules remain separate packaging work.
 
 ### Classes and instance members (1C.11)
 
@@ -1424,7 +1450,9 @@ requirements such as the module loading mechanism.
     static functions and optional parameters on both dialects.
 73. **1C.104 – Linked bindings.** Exercise external declarations and
     native table access across a KMP producer and its consumers.
-74. **Library and publication coverage.** Round-trip a local Maven publication
+74. **1C.110 – Output granularity.** Reuse Kotlin/JS artifact grouping and
+    execute whole-program, per-module and per-file output on both dialects.
+75. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
