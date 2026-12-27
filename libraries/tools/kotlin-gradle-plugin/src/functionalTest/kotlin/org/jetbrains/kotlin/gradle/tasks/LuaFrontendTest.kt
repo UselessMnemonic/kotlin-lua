@@ -344,7 +344,10 @@ class LuaFrontendTest {
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
                     class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
                         override fun remaining(capacity: Int) = super.remaining(capacity) - 2
-                        companion object { fun create() = Group() }
+                        companion object {
+                            @LuaStatic var capacity = 12
+                            @LuaStatic fun create() = Group()
+                        }
                     }
                     object BookingDesk { fun group() = Group.Companion.create() }
                 """,
@@ -352,6 +355,11 @@ class LuaFrontendTest {
                     assert(api.available() == 7 and api.available(9) == 4)
                     assert(api.reserved == nil and api.seatsLeft == nil and api.reservationCount == nil)
                     assert(api.Reservation == nil)
+                    assert(rawget(api.Group, "Companion") == nil)
+                    api.Group.setCapacity(18)
+                    assert(rawget(api.Group, "Companion").capacity == 18)
+                    api.Group.Companion.capacity = 20
+                    assert(api.Group.getCapacity() == 20 and api.Group.create():free() == 8)
                     local g = api.Group()
                     assert(rawequal(getmetatable(g), api.Group))
                     assert(g.reserved == 5 and g:free() == 8 and g:free(20) == 13)
