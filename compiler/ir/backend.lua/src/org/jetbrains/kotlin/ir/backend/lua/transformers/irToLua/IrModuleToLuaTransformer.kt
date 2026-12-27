@@ -674,10 +674,7 @@ private class IrModuleToLuaTransformer(
                         }
                         return
                     }
-                    val method = classes.method(statement)
-                    val invocation = if (method != null) {
-                        methodCall(statement, method)
-                    } else if (statement.symbol in names) {
+                    val invocation = classCall(statement) ?: if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
@@ -1519,7 +1516,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
-            classes.method(call)?.let { return methodCall(call, it) }
+            classCall(call)?.let { return it }
             val name = names[call.symbol]
             if (name != null) return functionCall(call, name)
             return intrinsics.translate(call, arguments(call.arguments)) ?: unsupported("call to ${call.symbol.owner.name}")
@@ -1603,7 +1600,11 @@ private class IrModuleToLuaTransformer(
             return if (result is LuaName && value.isPure(anyVariable = false)) result else temporary(result)
         }
 
-        private fun MutableList<LuaStatement>.methodCall(call: IrCall, method: LuaClassGenerator.Method): LuaCall {
+        private fun MutableList<LuaStatement>.classCall(call: IrCall): LuaCall? {
+            classes.staticFunction(call.symbol)?.let { target ->
+                return LuaCall(temporary(target), arguments(call.arguments, call.symbol.owner.parameters))
+            }
+            val method = classes.method(call) ?: return null
             val self = receiver(call.dispatchReceiver)
             val args = arguments(call.arguments.drop(1), call.symbol.owner.parameters.drop(1), self)
             // A qualified super call selects a body statically but retains the actual receiver.
