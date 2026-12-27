@@ -454,6 +454,31 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportOverloads(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var calls = 0
+            @LuaExport @LuaOverloads
+            fun score(base: Int = 10, points: Int?, bonus: Int = 5) = base + (points ?: 0) + bonus
+            @LuaExport @LuaOverloads
+            fun Int.mix(a: Int = ++calls, b: Int, c: Int = a + b, d: Int) = this + a + b + c + d
+            @LuaExport fun values() = intArrayOf(4, 5)
+            @LuaExport @LuaOverloads
+            fun sum(base: Int = 10, vararg parts: Int) = base + parts[0] + parts[1]
+        """, """
+            assert(api.score(2, 3, 4) == 9)
+            assert(api.score(2, 3) == 10)
+            assert(api.score(3) == 18)
+            assert(api.score(nil) == 15)
+            assert(api.mix(100, 5, 6, 7, 8) == 126)
+            assert(api.mix(100, 5, 6, 8) == 130)
+            assert(api.mix(100, 6, 8) == 122)
+            assert(api.mix(100, 6, 8) == 124)
+            assert(api.sum(api.values()) == 19)
+            assert(api.sum(1, api.values()) == 10)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("import kotlin.lua.*\n" + declarations.trimIndent()) }
