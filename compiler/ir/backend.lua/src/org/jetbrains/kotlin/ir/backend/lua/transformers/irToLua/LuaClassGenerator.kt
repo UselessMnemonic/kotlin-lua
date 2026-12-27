@@ -105,6 +105,9 @@ internal class LuaClassGenerator(
     fun initializer(symbol: IrConstructorSymbol): LuaIndex =
         functions[symbol.owner] ?: unsupported("superclass constructor")
 
+    fun staticFunction(symbol: IrSimpleFunctionSymbol): LuaIndex? =
+        if (symbol.owner.dispatchReceiverParameter == null) functions[symbol.owner] else null
+
     fun implementation(symbol: IrSimpleFunctionSymbol): LuaExpression {
         val target = symbol.owner.resolveFakeOverride()
         if (target != null && target.parent == anyClass.owner && target.isEquals()) return LuaBuiltIns.rawequal
@@ -362,7 +365,14 @@ internal class LuaClassGenerator(
                     // Delegation calls these initializers on the already allocated receiver.
                     functions[member] = if (member.isPrimary) LuaIndex(name, constructorKey) else name.member(freshKey("_init"))
                 }
-                is IrSimpleFunction -> method(member, member.name.asString())
+                is IrSimpleFunction -> {
+                    if (member.dispatchReceiverParameter == null) {
+                        // LocalDeclarationsLowering lifts local functions into the nearest class or file.
+                        functions[member] = name.member(freshKey(member.name.asString()))
+                    } else {
+                        method(member, member.name.asString())
+                    }
+                }
                 is IrAnonymousInitializer -> Unit // Emitted at the instance initializer call.
                 is IrProperty -> {
                     val property = member.name.asString()

@@ -20,7 +20,15 @@ fun counter(start: Int): () -> Int {
     return { ++number }
 }
 
+class Factory {
+    fun reader(): () -> Int {
+        var number by Slot(11)
+        return { ++number }
+    }
+}
+
 fun box(): String {
+    if (Factory().reader()() != 12) return "member"
     val a = counter(3)
     val b = counter(7)
     if (a() != 4 || a() != 5 || b() != 8) return "capture"
