@@ -369,7 +369,7 @@ class LuaCompilerInvocationTest {
         }
         val script = directory.resolve("geometry.lua")
         checkInvocation(
-            ExitCode.COMPILATION_ERROR, "Duplicate Lua export 'area' for 'left.measure' and 'right.area'",
+            ExitCode.COMPILATION_ERROR, "duplicate Lua export 'area' for 'left.measure' and 'right.area'",
             "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
             "-output", script.path, left.path, right.path,
         )
