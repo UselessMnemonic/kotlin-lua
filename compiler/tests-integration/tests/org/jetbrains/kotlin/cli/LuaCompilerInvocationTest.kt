@@ -6,11 +6,17 @@
 package org.jetbrains.kotlin.cli
 
 import org.jetbrains.kotlin.cli.common.ExitCode
+import org.jetbrains.kotlin.cli.common.messages.MessageRenderer
+import org.jetbrains.kotlin.cli.common.messages.PrintingMessageCollector
 import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
+import org.jetbrains.kotlin.cli.pipeline.lua.LuaCliPipeline
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaConfigurationUpdater
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.targetPlatform
+import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
+import org.jetbrains.kotlin.js.config.JsGenerationGranularity
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
@@ -28,6 +34,90 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 
 class LuaCompilerInvocationTest {
+    @Test
+    fun luaOutputGranularity(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        fun source(path: String, text: String) = directory.resolve(path).apply {
+            parentFile.mkdirs()
+            writeText(text.trimIndent())
+        }
+        val producer = source("lib/Same.kt", """
+            package p
+            class Value(val n: Int) { fun read() = n }
+            fun answer(n: Int = 42) = Value(n)
+        """)
+        val library = directory.resolve("lib.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, producer.path,
+        )
+        val files = listOf(
+            source("a/Same.kt", """
+                package p
+                private fun initialize(): Int {
+                    println("init")
+                    return answer().read()
+                }
+                private val value = initialize()
+                fun read() = value
+            """),
+            source("b/Same.kt", """
+                package p
+                fun display() = println(read())
+            """),
+            source("Main.kt", """
+                package q
+                fun main() {
+                    println("main")
+                    p.display()
+                    p.display()
+                }
+            """),
+        )
+        for (target in LuaTarget.entries) {
+            val compiler = K2LuaCompiler()
+            val arguments = compiler.createArguments().apply {
+                luaTarget = target.description
+                libraries = listOf(metadata, library).joinToString(File.pathSeparator)
+                freeArgs = files.map { it.path }
+            }
+            lateinit var program: LuaProgram
+            val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager) { program = it }
+            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+            assertEquals(ExitCode.OK, pipeline.execute(arguments, Services.EMPTY, messages))
+            for (mode in JsGenerationGranularity.entries) {
+                val output = program.generate(mode)
+                val expected = when (mode) {
+                    JsGenerationGranularity.WHOLE_PROGRAM -> listOf("main")
+                    JsGenerationGranularity.PER_MODULE -> listOf("lib", "main")
+                    JsGenerationGranularity.PER_FILE -> listOf("lib/p/Same.kt", "main/p/Same.kt", "main/q/Main.kt")
+                }
+                // Dependency modules precede main. File order within a module follows IR order.
+                val names = output.map { it.name }
+                assertEquals(expected.sorted(), names.sorted())
+                assertEquals(expected.first(), names.first())
+                val script = directory.resolve("$target-$mode.lua")
+                if (mode == JsGenerationGranularity.WHOLE_PROGRAM) {
+                    script.writeText(output.single().code)
+                } else {
+                    // Simulate a loader with separate lexical scopes on both dialects.
+                    script.writeText(buildString {
+                        appendLine("local chunk = {}")
+                        for (artifact in output) {
+                            appendLine("do")
+                            appendLine("    local function loadArtifact()")
+                            appendLine(artifact.code)
+                            appendLine("    end")
+                            appendLine("    loadArtifact()(chunk)")
+                            appendLine("end")
+                        }
+                    })
+                }
+                checkScript(target, script, listOf("main", "init", "42", "42"))
+            }
+        }
+    }
+
     @TestFactory
     fun boxTests(@TempDir directory: File): List<DynamicTest> {
         val root = File("compiler/tests-integration/testData/lua/box")
@@ -353,7 +443,7 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun respectsTopLevelFunctionLimit(@TempDir directory: File) {
+    fun emitsBeyondTopLevelFunctionLimit(@TempDir directory: File) {
         val file = directory.resolve("Many.kt")
         val script = directory.resolve("many.lua")
         val args = arrayOf(
@@ -372,14 +462,33 @@ class LuaCompilerInvocationTest {
             file.writeText(program)
             checkInvocation(ExitCode.OK, "", "-lua-target", target.description, *args)
             checkScript(target, script, listOf("7"))
-            val original = script.readText()
-
             file.appendText("fun extra() = 200\n")
+            checkInvocation(ExitCode.OK, "", "-lua-target", target.description, *args)
+            assertEquals(201, script.readLines().count { it.startsWith("local function f") })
+        }
+    }
+
+    @Test
+    fun emitsOversizedClosureIntact(@TempDir directory: File) {
+        // Code generation remains independent of whether a particular VM can load this closure.
+        val source = directory.resolve("Wide.kt").apply {
+            writeText(buildString {
+                val parameters = (1..61).joinToString { "p$it: Int" }
+                appendLine("fun wide($parameters): () -> Unit = {")
+                for (i in 1..61) appendLine("    println(p$i)")
+                appendLine("}")
+                appendLine("fun main() { wide(${(1..61).joinToString()})() }")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
             checkInvocation(
-                ExitCode.COMPILATION_ERROR, "at most 200 top-level functions including main, found 201",
-                "-lua-target", target.description, *args,
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-output", script.path, source.path,
             )
-            assertEquals(original, script.readText())
+            assertEquals(61, script.readLines().count { "print(" in it })
+            if (target == LuaTarget.LUAU) checkScript(target, script, (1..61).map { it.toString() })
         }
     }
 
