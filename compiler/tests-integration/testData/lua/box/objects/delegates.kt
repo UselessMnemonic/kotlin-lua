@@ -25,12 +25,15 @@ class Holder(val start: Int) {
     var count by delegate
 }
 
+private fun isProperty(value: Any?) = value is KProperty<*>
+
 fun box(): String {
     val first = Holder(3)
     val second = Holder(5)
     if (first.count != 3 || second.count != 5) return "provide"
     first.count++
     if (first.count != 4 || second.count != 5) return "update"
+    if (!isProperty(first.delegate.token)) return "metadata"
     if (first.delegate.token !== second.delegate.token) return "token"
     return "OK"
 }

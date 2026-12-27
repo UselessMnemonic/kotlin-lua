@@ -960,11 +960,13 @@ values with a function-valued `__call` on their exposed metatable (KL-014).
 Use raw lookup without invoking the value or consulting `__index`. A
 successful cast preserves the value and makes no guarantee about arity.
 
-As in Kotlin/JS, FIR rejects implementing function types directly or
-through supertypes, including suspend function types. Declaring an
-`operator fun invoke` method allows Kotlin call syntax without making
-the instance a function. For an ordinary callback parameter, pass a forwarding lambda or a bound
-`receiver::invoke` reference (1C.21).
+A class can implement one effective ordinary function signature (1C.95).
+FIR counts distinct signatures after substitution, rejecting direct marker
+inheritance and conflicting signatures. Suspend implementations remain
+unsupported. Only the override of `FunctionN.invoke` supplies the instance
+`__call` hook. Share its body with the exposed class table for membership
+checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
+The native-only `LuaFunction` intrinsic remains to be implemented.
 
 Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
@@ -993,6 +995,12 @@ The getter and setter close over the same evaluated receiver. Unbound
 setters receive the receiver before the new value. Both paths call the
 resolved Kotlin accessors, including delegated properties.
 
+Callable type checks (1C.95) use that metadata to distinguish function
+references, property references and ordinary functions after erasure.
+Property checks use the number of unbound receivers and the presence of
+a visible setter. Delegate tokens support `KCallable` and `KProperty`
+metadata only. Ordinary function checks continue to ignore input arity.
+
 ### Lexical captures (1C.21)
 
 Resolve captured values by IR symbol in enclosing function bodies. Nested
@@ -1001,7 +1009,7 @@ shadow a captured local. Lua upvalues preserve writes across sibling
 closures and isolate separate invocations. Loop captures use the existing
 iteration bindings. Each nested function owns its returns and jumps.
 A bound `receiver::invoke` evaluates the receiver once and captures it
-in a native function. The IR adapter preserves virtual dispatch. In
+in the reference adapter. The adapter preserves virtual dispatch. In
 contrast, `{ receiver(it) }` reads the captured variable on every call.
 
 ### Array initializers (1C.22, 1C.26)

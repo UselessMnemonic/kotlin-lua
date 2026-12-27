@@ -151,6 +151,7 @@ private class IrModuleToLuaTransformer(
             val value = symbol.owner.initializer?.expression ?: continue
             statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
         }
+        val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
@@ -158,7 +159,6 @@ private class IrModuleToLuaTransformer(
             addAll(fileInitializers.declarations())
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (scriptTokens.isNotEmpty()) {
-                val tokens = scriptTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.name.asString().encodeToByteArray()))) }
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
             }
         }
@@ -222,7 +222,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == symbols.builtIns.kCallableClass || classOrNull == symbols.builtIns.kPropertyClass || classOrNull in symbols.propertyClasses) return true
+        if (classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)) return true
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
@@ -928,7 +928,8 @@ private class IrModuleToLuaTransformer(
                 val captures = value.boundValues.map { temporary(expression(it)) }
                 val getter = adapter(value.getterFunction, captures)
                 val setter = value.setterFunction?.let { adapter(it, captures) }
-                return runtime.callableReference(property.owner.name.asString(), getter, setter)
+                val receivers = value.getterFunction.parameters.size - captures.size
+                return runtime.callableReference(property.owner.name.asString(), getter, setter, receivers)
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 val function = adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
@@ -1120,6 +1121,29 @@ private class IrModuleToLuaTransformer(
             return LuaBinaryOperation(LuaBinaryOperator.AND, value, LuaBooleanLiteral(true))
         }
 
+        private fun MutableList<LuaStatement>.callableCheck(value: LuaName, type: IrType): LuaExpression {
+            val target = type.classOrNull
+            val mt = temporary(LuaCall(LuaBuiltIns.getmetatable, listOf(value)))
+            val reference = LuaCall(LuaBuiltIns.rawequal, listOf(mt, runtime.callableMT))
+            val delegate = LuaCall(LuaBuiltIns.rawequal, listOf(mt, runtime.delegateMT))
+            if (target == symbols.builtIns.kCallableClass) return LuaBinaryOperation(LuaBinaryOperator.OR, reference, delegate)
+
+            val receivers = LuaIndex(value, LuaIntegerLiteral(4))
+            val mutable = target == symbols.mutablePropertyClass || target in symbols.mutablePropertyClasses
+            val family = if (mutable) symbols.mutablePropertyClasses else symbols.readOnlyPropertyClasses
+            val count = family.indexOf(target)
+            val kind = when {
+                type.isKFunction() -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaNilLiteral)
+                count >= 0 -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaIntegerLiteral(count.toLong()))
+                else -> LuaBinaryOperation(LuaBinaryOperator.NEQ, receivers, LuaNilLiteral)
+            }
+            val result = LuaBinaryOperation(LuaBinaryOperator.AND, reference, kind)
+            if (target == symbols.builtIns.kPropertyClass) return LuaBinaryOperation(LuaBinaryOperator.OR, delegate, result)
+            if (!mutable) return result
+            val writable = LuaBinaryOperation(LuaBinaryOperator.NEQ, LuaIndex(value, LuaIntegerLiteral(2)), LuaNilLiteral)
+            return LuaBinaryOperation(LuaBinaryOperator.AND, result, writable)
+        }
+
         private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
             if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
@@ -1149,6 +1173,8 @@ private class IrModuleToLuaTransformer(
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
+                target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
+                    callableCheck(value, type)
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }

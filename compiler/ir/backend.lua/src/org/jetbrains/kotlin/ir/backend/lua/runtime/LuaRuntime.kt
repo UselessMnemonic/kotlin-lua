@@ -190,9 +190,20 @@ internal class LuaRuntime {
         mt
     }
 
-    fun callableReference(name: String, invoke: LuaName, setter: LuaName? = null): LuaCall {
-        val fields = listOf(LuaStringLiteral(name.encodeToByteArray()), setter ?: LuaNilLiteral, invoke)
+    fun callableReference(name: String, invoke: LuaName, setter: LuaName? = null, receivers: Int? = null): LuaCall {
+        val fields = listOf(LuaStringLiteral(name.encodeToByteArray()), setter ?: LuaNilLiteral, invoke) +
+                listOfNotNull(receivers?.let { LuaIntegerLiteral(it.toLong()) })
         return LuaCall(LuaBuiltIns.setmetatable, listOf(LuaTableLiteral(fields), callableMT))
+    }
+
+    // Delegation metadata implements KProperty without being invokable as a getter.
+    val delegateMT: LuaName by lazy {
+        LuaName("delegateMT").also { functions += LuaLocalVariable(it, LuaEmptyTable) }
+    }
+
+    fun delegateToken(name: String): LuaCall {
+        val fields = LuaTableLiteral(listOf(LuaStringLiteral(name.encodeToByteArray())))
+        return LuaCall(LuaBuiltIns.setmetatable, listOf(fields, delegateMT))
     }
 
     private val weakKeys: LuaName by lazy {
