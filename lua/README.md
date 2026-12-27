@@ -991,6 +991,12 @@ The getter and setter close over the same evaluated receiver. Unbound
 setters receive the receiver before the new value. Both paths call the
 resolved Kotlin accessors, including delegated properties.
 
+Callable type checks (1C.95) use that metadata to distinguish function
+references, property references and ordinary functions after erasure.
+Property checks use the number of unbound receivers and the presence of
+a visible setter. Delegate tokens support `KCallable` and `KProperty`
+metadata only. Ordinary function checks continue to ignore input arity.
+
 ### Lexical captures (1C.21)
 
 Resolve captured values by IR symbol in enclosing function bodies. Nested

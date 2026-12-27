@@ -229,21 +229,26 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     fun isSupportedArray(symbol: IrClassSymbol?): Boolean = symbol in arrayKinds
 
-    private val mutablePropertyClasses by lazy {
-        with(builtIns) { setOf(kMutableProperty0Class, kMutableProperty1Class, kMutableProperty2Class) }
+    internal val mutablePropertyClass by lazy { finder.findClass(StandardClassIds.KMutableProperty) }
+    internal val mutablePropertyClasses by lazy {
+        with(builtIns) { listOf(kMutableProperty0Class, kMutableProperty1Class, kMutableProperty2Class) }
     }
     internal val propertyWrites by lazy {
         mutablePropertyClasses.mapNotNullTo(mutableSetOf()) { it.getSimpleFunction("set") }
     }
-    internal val propertyClasses by lazy {
-        mutablePropertyClasses + with(builtIns) { setOf(kProperty0Class, kProperty1Class, kProperty2Class) }
+    internal val readOnlyPropertyClasses by lazy {
+        with(builtIns) { listOf(kProperty0Class, kProperty1Class, kProperty2Class) }
     }
+    private val propertyClasses by lazy { mutablePropertyClasses + readOnlyPropertyClasses }
+    internal fun isPropertyClass(symbol: IrClassSymbol?): Boolean =
+        symbol != null && (symbol == builtIns.kPropertyClass || symbol == mutablePropertyClass || symbol in propertyClasses)
+
     internal fun isCallableName(symbol: IrSimpleFunctionSymbol): Boolean {
         val function = symbol.owner
         if (function.correspondingPropertySymbol?.owner?.name != StandardNames.NAME) return false
         val type = function.dispatchReceiverParameter?.type ?: return false
         return type.classOrNull == builtIns.kCallableClass || type.isKFunction() ||
-                type.classOrNull == builtIns.kPropertyClass || type.classOrNull in propertyClasses
+                isPropertyClass(type.classOrNull)
     }
     internal val propertyReads by lazy {
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }

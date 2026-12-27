@@ -164,6 +164,15 @@ internal class LuaRuntime {
         name
     }
 
+    // Slots hold the name, optional setter and number of unbound receivers.
+    // Metadata-only delegate tokens have no callable arity. Functions omit the third slot.
+    fun propertyDescriptor(name: String, setter: LuaName? = null, arity: Int? = null): LuaTableLiteral {
+        val receivers = arity?.let { LuaIntegerLiteral(it.toLong()) } ?: LuaBooleanLiteral(false)
+        return LuaTableLiteral(listOf(LuaStringLiteral(name.encodeToByteArray()), setter ?: LuaNilLiteral, receivers))
+    }
+
+    fun registerDelegate(token: LuaIndex): LuaStatement = LuaIndexAssignment(LuaIndex(callableMetadata, token), token)
+
     private val weakKeys: LuaName by lazy {
         val mode = LuaName("weakKeys")
         functions += LuaLocalVariable(mode, LuaEmptyTable)
