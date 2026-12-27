@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEnumEntry
 import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.isEquals
+import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
@@ -125,6 +126,13 @@ internal class LuaClassGenerator(
         val function = call.symbol.owner
         return if (function.isEquals() && function.resolveFakeOverride()?.parent == anyClass.owner) equalsMethod else null
     }
+
+    // Only the operation overriding FunctionN.invoke supplies the hook. An unrelated
+    // operator overload with the same Kotlin name remains an ordinary method.
+    private fun IrSimpleFunction.implementsFunctionInvoke(): Boolean =
+        name == OperatorNameConventions.INVOKE && overriddenSymbols.any {
+            it.owner.dispatchReceiverParameter?.type?.isFunction() == true || it.owner.implementsFunctionInvoke()
+        }
 
     private fun declareSharedDispatch() {
         // Lua 5.1 compares __eq by function identity. Dispatch through the receiver's equals slot.
@@ -231,7 +239,7 @@ internal class LuaClassGenerator(
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
-                if (type.isAny() || klass.isEnumClass && type.classOrNull == enumClass) continue
+                if (type.isAny() || type.isFunction() || klass.isEnumClass && type.classOrNull == enumClass) continue
                 val parent = type.classOrNull?.owner
                 if (parent == null || parent !in available) unsupported("supertype of ${klass.name}")
                 visit(parent)
@@ -345,6 +353,12 @@ internal class LuaClassGenerator(
             // A final field can acquire an interface obligation in a subclass. Emit its original
             // IR accessor once as a bridge, retaining direct access for concrete receivers.
             val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
+            if (function.implementsFunctionInvoke()) {
+                // Lua calls the real metatable. getmetatable exposes the protected class
+                // table instead, so publish the same function there for KL-014 checks.
+                inherited += LuaIndexAssignment(mt.member("__call"), body)
+                inherited += LuaIndexAssignment(name.member("__call"), body)
+            }
             if (target.isToString()) {
                 // Kotlin strings currently use native strings, so the bridge can share the body.
                 inherited += LuaIndexAssignment(mt.member("__tostring"), body)

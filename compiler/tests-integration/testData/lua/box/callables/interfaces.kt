@@ -5,6 +5,7 @@ private open class Scale : Unary<Int>, IntUnary {
     override fun invoke(x: Int) = x * 2
     operator fun invoke() = 7
 }
+private class Inherited : Scale()
 private class Derived : Scale() {
     override fun invoke(x: Int) = x + 1
 }
@@ -18,5 +19,6 @@ fun box(): String {
     if (apply(base) != 4 || base(3) != 4 || base() != 7) return "override"
     if (!accepts(base) || reflected(base)) return "membership"
     if (apply(Scale()) != 6) return "diamond"
+    if (apply(Inherited()) != 6) return "inherited"
     return "OK"
 }
