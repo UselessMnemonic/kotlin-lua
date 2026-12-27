@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
@@ -84,6 +85,15 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
             if (function.parameters.size != (if (hook == "__unm") 1 else 2)) return null
             if (!operators.add(hook)) throw LuaCodegenException("Ambiguous Lua operator '$hook' in '${klass.name}'.")
             return hook
+        }
+
+        fun orderingContract(function: IrSimpleFunction): IrSimpleFunction? {
+            if (function.name != OperatorNameConventions.COMPARE_TO || !function.isOperator) return null
+            val contract = contracts[function.symbol]?.values?.firstOrNull { candidate ->
+                candidate.parameters.size == 2 && candidate.parameters.last().type.classOrNull?.owner == candidate.parent
+            } ?: return null
+            if (!operators.add("__lt")) throw LuaCodegenException("Ambiguous Lua ordering in '${klass.name}'.")
+            return contract
         }
 
         fun reserve(key: String) {
