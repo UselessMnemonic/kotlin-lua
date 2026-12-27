@@ -1335,7 +1335,9 @@ requirements such as the module loading mechanism.
     delegates and string addition in a closure returned by a KLIB producer.
 66. **1C.87–90 – File properties.** Initialize linked files lazily and verify
     top-level delegation and first-write behavior on both dialects.
-67. **Library and publication coverage.** Round-trip a local Maven publication
+67. **1C.91–93 – Callable property references.** Consume bound, unbound and
+    top-level references across KLIBs with the same accessor behavior on both dialects.
+68. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

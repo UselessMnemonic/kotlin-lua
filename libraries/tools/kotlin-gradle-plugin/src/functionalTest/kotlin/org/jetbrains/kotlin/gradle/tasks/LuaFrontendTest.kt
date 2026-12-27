@@ -161,6 +161,8 @@ class LuaFrontendTest {
                     fun next(): Int
                 }
 
+                fun prefixReference(tickets: Tickets) = tickets::prefix
+                fun unboundPrefix() = Tickets::prefix
                 class Tickets(val first: Int) {
                     inner class Batch(val size: Int) {
                         fun end() = first + size
@@ -248,6 +250,7 @@ class LuaFrontendTest {
             var remainingSeats = 7
             val inventoryName by Label()
             fun stock() = remainingSeats
+            fun stockReference() = ::remainingSeats
         """.trimIndent())
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
@@ -303,6 +306,8 @@ class LuaFrontendTest {
                     import reservations.Booking.Decision
                     import reservations.convert
                     import reservations.mapSeat
+                    import reservations.remainingSeats
+                    import reservations.inventoryName
 
                     actual fun reservationCount(): Int = reservations.reserved()
                     class Group : reservations.Reservation(reservationCount()) {
@@ -324,12 +329,27 @@ class LuaFrontendTest {
                         is Decision -> if (booking.accepted()) 1 else -1
                     }
                     fun checkInventory() {
+                        val stock = ::remainingSeats
+                        val label = ::inventoryName
+                        check(stock.name == "remainingSeats" && label.name == "inventoryName")
                         check(reservations.InventoryLog.starts == 0)
                         reservations.remainingSeats = 5
                         check(reservations.InventoryLog.starts == 1)
                         check(reservations.remainingSeats == 5 && reservations.stock() == 5)
-                        check(reservations.inventoryName == "inventoryName")
+                        check(reservations.inventoryName == "inventoryName" && label.get() == "inventoryName")
+                        stock.set(6)
+                        check(reservations.stockReference()() == 6)
                         check(reservations.InventoryLog.starts == 1)
+                    }
+                    fun checkPropertyReferences() {
+                        val tickets = reservations.Tickets(1)
+                        val bound = reservations.prefixReference(tickets)
+                        val unbound = reservations.unboundPrefix()
+                        check(bound.name == "prefix" && !tickets.ready())
+                        unbound.set(tickets, "A")
+                        check(bound.get() == "A" && (tickets::prefix)() == "A")
+                        bound.set("B")
+                        check(unbound(tickets) == "B" && reservations.Tickets::prefix.get(tickets) == "B")
                     }
                     fun checkCaptures() {
                         val tickets = reservations.Tickets(7)
@@ -422,6 +442,7 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         checkInventory()
+                        checkPropertyReferences()
                         checkCaptures()
                         checkBookings()
                         checkIdentifiers(squares)
