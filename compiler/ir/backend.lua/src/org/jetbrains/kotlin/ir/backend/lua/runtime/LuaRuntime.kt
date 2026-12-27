@@ -157,11 +157,42 @@ internal class LuaRuntime {
         name
     }
 
-    // Property references remain native functions. Attach metadata without keeping dead getters alive.
-    val propertyMetadata: LuaName by lazy {
-        val name = LuaName("propertyMetadata")
-        functions += LuaLocalVariable(name, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, weakKeys)))
+    // KL-014 observes the exposed metatable. Neither lookup nor testing may run user code.
+    val isFunction: LuaName by lazy {
+        val name = LuaName("isFunction")
+        val value = LuaName("value")
+        val mt = LuaName("mt")
+        fun hasType(input: LuaExpression, type: String) =
+            LuaBinaryOperation(EQ, LuaCall(LuaBuiltIns.type, listOf(input)), LuaStringLiteral(type.encodeToByteArray()))
+
+        val hook = LuaCall(LuaBuiltIns.rawget, listOf(mt, LuaStringLiteral("__call".encodeToByteArray())))
+        val body = LuaBlock(listOf(
+            LuaIf(hasType(value, "function"), LuaBlock(emptyList(), LuaReturn(LuaBooleanLiteral(true)))),
+            LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), LuaBlock(emptyList(), LuaReturn(LuaBooleanLiteral(false)))),
+            LuaLocalVariable(mt, LuaCall(LuaBuiltIns.getmetatable, listOf(value))),
+        ), LuaReturn(LuaBinaryOperation(AND, hasType(mt, "table"), hasType(hook, "function"))))
+        functions += LuaLocalFunction(name, listOf(value), body)
         name
+    }
+
+    // One metatable for all materialized references. Tail-call the IR adapter so a dynamic
+    // result keeps its full arity. Plain lambdas never enter this path.
+    val callableMT: LuaName by lazy {
+        val mt = LuaName("KCallableReferenceMT")
+        val self = LuaName("self")
+        val adapter = LuaName("adapter")
+        val invoke = LuaCall(adapter, listOf(LuaVararg))
+        functions += LuaLocalVariable(mt, LuaEmptyTable)
+        functions += LuaFunctionAssignment(
+            LuaIndex(mt, LuaStringLiteral("__call".encodeToByteArray())), listOf(self),
+            LuaBlock(listOf(LuaLocalVariable(adapter, LuaIndex(self, LuaIntegerLiteral(3)))), LuaReturn(invoke)), isVararg = true,
+        )
+        mt
+    }
+
+    fun callableReference(name: String, invoke: LuaName, setter: LuaName? = null): LuaCall {
+        val fields = listOf(LuaStringLiteral(name.encodeToByteArray()), setter ?: LuaNilLiteral, invoke)
+        return LuaCall(LuaBuiltIns.setmetatable, listOf(LuaTableLiteral(fields), callableMT))
     }
 
     private val weakKeys: LuaName by lazy {

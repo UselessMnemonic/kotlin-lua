@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
+import org.jetbrains.kotlin.ir.customNameInReflection
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
@@ -39,6 +40,7 @@ import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isImmutable
+import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isThrowable
@@ -220,7 +222,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == symbols.builtIns.kPropertyClass || classOrNull in symbols.propertyClasses) return true
+        if (classOrNull == symbols.builtIns.kCallableClass || classOrNull == symbols.builtIns.kPropertyClass || classOrNull in symbols.propertyClasses) return true
         if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
@@ -674,8 +676,7 @@ private class IrModuleToLuaTransformer(
                     }
                     if (statement.symbol in symbols.propertyWrites) {
                         val property = receiver(statement.dispatchReceiver)
-                        val metadata = temporary(LuaIndex(runtime.propertyMetadata, property))
-                        val setter = temporary(LuaIndex(metadata, LuaIntegerLiteral(2)))
+                        val setter = temporary(LuaIndex(property, LuaIntegerLiteral(2)))
                         add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
                         return
                     }
@@ -927,12 +928,13 @@ private class IrModuleToLuaTransformer(
                 val captures = value.boundValues.map { temporary(expression(it)) }
                 val getter = adapter(value.getterFunction, captures)
                 val setter = value.setterFunction?.let { adapter(it, captures) }
-                val name = LuaStringLiteral(property.owner.name.asString().encodeToByteArray())
-                add(LuaIndexAssignment(LuaIndex(runtime.propertyMetadata, getter), LuaTableLiteral(listOfNotNull(name, setter))))
-                return getter
+                return runtime.callableReference(property.owner.name.asString(), getter, setter)
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
-                return adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
+                val function = adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
+                val target = value.reflectionTargetSymbol?.owner ?: return function
+                val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
+                return runtime.callableReference(name.asString(), function)
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
@@ -1147,7 +1149,7 @@ private class IrModuleToLuaTransformer(
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
-                type.isFunctionMarker() || type.isFunction() -> nativeType("function")
+                type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
@@ -1174,7 +1176,7 @@ private class IrModuleToLuaTransformer(
 
         private fun IrCall.isFunctionInvoke(): Boolean =
             symbol in symbols.propertyReads ||
-                    symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunction() == true
+                    symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunctionOrKFunction() == true
 
         private fun MutableList<LuaStatement>.invokeFunction(call: IrCall): LuaCall {
             val callee = receiver(call.dispatchReceiver)
@@ -1397,11 +1399,9 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
                 return concatenate(call.arguments.map { requireNotNull(it) })
             }
-            if (call.symbol in symbols.propertyNames) {
-                val property = receiver(call.dispatchReceiver)
-                // A delegate token already carries its own metadata.
-                val metadata = temporary(LuaBinaryOperation(LuaBinaryOperator.OR, LuaIndex(runtime.propertyMetadata, property), property))
-                return LuaIndex(metadata, LuaIntegerLiteral(1))
+            if (symbols.isCallableName(call.symbol)) {
+                val callable = receiver(call.dispatchReceiver)
+                return LuaIndex(callable, LuaIntegerLiteral(1))
             }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))

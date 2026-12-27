@@ -59,6 +59,7 @@ class LuaCompilerInvocationTest {
             "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
             "innerNested/superConstructorCall/objectExtendsInner.kt",
         ).map { File("compiler/testData/codegen/box", it) }
+        val localFunctionName = File("compiler/testData/codegen/box/callableReference/function/local/localFunctionName.kt")
         val propertyCases = listOf(
             "overriddenInSubclass.kt", "accessViaSubclass.kt", "nullableExtensionProperty.kt",
             "delegatedMutable.kt", "inReceiverOfAnother.kt",
@@ -74,7 +75,7 @@ class LuaCompilerInvocationTest {
         val localDelegateCases = listOf("localVal.kt", "localVar.kt", "localValNoExplicitType.kt", "localVarNoExplicitType.kt").map {
             File("compiler/testData/codegen/box/delegatedProperty/local", it)
         }
-        val upstreamCases = propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
+        val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
@@ -751,6 +752,7 @@ class LuaCompilerInvocationTest {
                     return value is Function<*> && value is Function0<*> && value is Function1<*, *> && cast === value
                 }
                 fun create(): (dynamic) -> dynamic = { producer -> producer() }
+                fun reference(): (Any?) -> Boolean = ::inspect
                 fun main() {}
             """.trimIndent())
         }
@@ -764,12 +766,20 @@ class LuaCompilerInvocationTest {
             val code = script.readText()
             val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val create = Regex("""local function (f\d+)\(\)""").find(code)!!.groupValues[1]
+            val reference = Regex("""local function (f\d+)\(\)""").findAll(code).elementAt(1).groupValues[1]
             script.appendText("""
                 local f = $create()
                 local function produce() return false, nil, 3, nil end
                 assert(type(f) == "function" and $inspect(f))
                 assert($inspect(produce) and $inspect(print))
-                assert(not $inspect(setmetatable({}, {__call = produce, __index = function() error("lookup") end})))
+                local function fail() error("unexpected lookup or call") end
+                assert($inspect(setmetatable({}, {__call = fail, __index = fail})))
+                assert(not $inspect(setmetatable({}, setmetatable({}, {__index = fail}))))
+                assert(not $inspect(setmetatable({}, {__call = true})))
+                assert(not $inspect(setmetatable({}, {__call = fail, __metatable = false})))
+                assert(not $inspect({invoke = fail}) and not $inspect(nil))
+                local ref = $reference()
+                assert(type(ref) == "table" and $inspect(ref) and ref(f))
                 assert(select("#", f(produce)) == 4)
                 local a, b, c = f(produce)
                 assert(a == false and b == nil and c == 3)
