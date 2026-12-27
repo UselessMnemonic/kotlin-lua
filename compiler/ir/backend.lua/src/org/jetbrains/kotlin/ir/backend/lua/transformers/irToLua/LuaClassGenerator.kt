@@ -253,7 +253,10 @@ internal class LuaClassGenerator(
         // Protect stable keys before assigning any internal names, including those of dependencies.
         for (klass in available) exports.collect(klass, reserved)
         val companions = available.filter { it.isCompanion && it.isExported() }
-        for (companion in companions) reserved += companion.companionKey()
+        for (companion in companions) {
+            exports.reserveClassKey(companion.parent as IrClass, companion.companionKey())
+            reserved += companion.companionKey()
+        }
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
@@ -484,8 +487,10 @@ internal class LuaClassGenerator(
         functions.map { [function, target] ->
             val [parameters, body] = translate(function)
             val init = LuaName("init")
-            val adapter = if (function is IrConstructor && function.isCallablePrimary() && function.constructedClass.isExported()) {
-                // The shared __call dispatcher allocates self. It is not a Kotlin constructor parameter.
+            val exported = function is IrConstructor &&
+                    (function in exports.factories || function.isCallablePrimary() && function.constructedClass.isExported())
+            val adapter = if (exported) {
+                // The class dispatcher or named factory allocates self. It is not a Kotlin constructor parameter.
                 exportAdapter(function, init, defaultProvider, listOf(parameters.first()))
             } else null
             val definition = if (adapter == null) {
@@ -497,6 +502,16 @@ internal class LuaClassGenerator(
                 )))
             }
             definition.also { record(function, it) }
+        } + exports.factories.map { [constructor, name] ->
+            val owner = constructor.constructedClass
+            val init = LuaName("init")
+            val self = LuaName("self")
+            val body = LuaBlock(listOf(
+                LuaLocalVariable(self, allocate(owner)),
+                LuaLocalVariable(init, initializer(constructor.symbol)),
+                LuaCallStatement(LuaCall(init, listOf(self, LuaVararg))),
+            ), LuaReturn(self))
+            LuaFunctionAssignment(classValue(owner).member(name), emptyList(), body, isVararg = true)
         } + inherited + exports.generate(defaultProvider) + typeMarkers()
 
     // All bodies have now been translated. Retain only membership queried by this link.

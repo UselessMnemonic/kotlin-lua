@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -25,10 +26,28 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
     private val fields = mutableMapOf<IrPropertySymbol, String>()
     private val accessors = mutableMapOf<IrSimpleFunctionSymbol, String>()
 
+    private val classKeys = mutableMapOf<IrClass, MutableSet<String>>()
+    val factories = mutableMapOf<IrConstructor, String>()
+
+    fun reserveClassKey(owner: IrClass, name: String) {
+        if (!classKeys.getOrPut(owner) { mutableSetOf() }.add(name)) {
+            throw LuaCodegenException("Duplicate Lua class member '$name'.")
+        }
+    }
+
     fun collect(klass: IrClass, reserved: MutableSet<String>) {
         if (!klass.isExported()) return
         for (member in klass.declarations) {
             when (member) {
+                is IrConstructor -> {
+                    if (member.visibility != DescriptorVisibilities.PUBLIC || member.hasAnnotation(luaIgnore)) continue
+                    val name = member.explicitLuaName() ?: continue
+                    if (klass.modality == Modality.ABSTRACT || klass.modality == Modality.SEALED) continue
+                    if (member.isPrimary) throw LuaCodegenException("Use @LuaName on a secondary constructor or the class itself.")
+                    reserveClassKey(klass, name)
+                    reserved += name
+                    factories[member] = name
+                }
                 is IrSimpleFunction -> reserved += member.explicitLuaName() ?: member.name.asString()
                 is IrProperty -> {
                     if (member.isFakeOverride || member.visibility != DescriptorVisibilities.PUBLIC || member.hasAnnotation(luaIgnore)) continue
@@ -94,10 +113,10 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
     // KL-037. Reuse the companion's exported operations and their call adapters.
     // Only construction owns the class metatable's __call, even for a forwarded invoke.
     fun staticForwarders(companion: IrClass, owner: LuaName, instance: LuaCall): List<LuaStatement> = buildList {
-        val used = mutableSetOf(companion.explicitLuaName() ?: companion.name.asString())
+        val klass = companion.parent as IrClass
         val self = LuaName("self")
         fun destination(name: String): LuaIndex {
-            if (!used.add(name)) throw LuaCodegenException("Duplicate Lua class member '$name'.")
+            reserveClassKey(klass, name)
             return LuaIndex(owner, LuaStringLiteral(name.encodeToByteArray()))
         }
 

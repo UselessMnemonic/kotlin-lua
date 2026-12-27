@@ -650,6 +650,7 @@ class LuaCompilerInvocationTest {
         }
         reject("@LuaExport class A { fun f() = 1; fun f(i: Int) = i }", "duplicate Lua member 'f'")
         reject("@LuaExport class A { val x get() = 1; val getX = 2 }", "duplicate Lua member 'getX'")
+        reject("""@LuaExport class A { @LuaName("create") constructor(i: Int); companion object { @LuaStatic fun create() = 1 } }""", "duplicate Lua class member")
         reject("@LuaExport class A(val __index: Int)", "reserved Lua member '__index'")
         reject("@LuaExport class A { @LuaName(\"__eq\") fun same() = true }", "reserved Lua member '__eq'")
         reject("@LuaExport class A { fun equals(i: Int) = i }", "reserved Lua member 'equals'")
@@ -878,6 +879,30 @@ class LuaCompilerInvocationTest {
             local again, second = pcall(function() return B.Companion end)
             assert(not again and rawequal(err, second))
             assert(not pcall(B) and api.initialized() == 1 and rawget(B, "Companion") == nil)
+        """)
+    }
+
+    @Test
+    fun exportSecondaryConstructors(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport class Ticket private constructor(val id: Int) {
+                var count = 1
+                @LuaName("issue") constructor(id: Int, extra: Int = 2) : this(id) { count += extra }
+                @LuaName("blank") constructor() : this(0, 0)
+                @LuaExport.Ignore @LuaName("hidden") constructor(flag: Boolean) : this(1)
+                companion object { val ready = true }
+            }
+            @LuaExport class Public(val id: Int) {
+                @LuaName("empty") constructor() : this(0)
+            }
+        """, """
+            local T = api.Ticket
+            assert(not pcall(T, 2) and T.hidden == nil)
+            local t = T.issue(7)
+            assert(rawequal(getmetatable(t), T) and t.id == 7 and t.count == 3)
+            assert(rawget(T, "Companion").ready and T.issue(2, 4).count == 5)
+            assert(T.blank().count == 1 and not pcall(T))
+            assert(api.Public(5).id == 5 and api.Public.empty().id == 0)
         """)
     }
 
