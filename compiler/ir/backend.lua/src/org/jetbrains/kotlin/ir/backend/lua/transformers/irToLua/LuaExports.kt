@@ -5,44 +5,117 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
+import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
-import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
 
-private fun IrSimpleFunction.explicitLuaName(): String? {
+private fun IrDeclarationWithName.explicitLuaName(): String? {
     val annotation = getAnnotation(luaName.asSingleFqName()) ?: return null
     val argument = annotation.argumentMapping[Name.identifier("name")]
     return (argument as? IrConst)?.value as? String
-        ?: throw LuaCodegenException("Expected a constant Lua name for '$kotlinFqName'.")
+        ?: throw LuaCodegenException("Expected a constant Lua name for '$fqNameWhenAvailable'.")
 }
 
+private val IrProperty.publicSetter: IrSimpleFunction?
+    get() = setter?.takeIf { it.visibility == DescriptorVisibilities.PUBLIC }
+
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
-internal fun collectLuaExports(source: List<IrDeclaration>): Map<String, IrSimpleFunction> {
-    val exports = mutableMapOf<String, IrSimpleFunction>()
+internal fun collectLuaExports(source: List<IrDeclaration>): Map<String, IrDeclarationWithName> {
+    val exports = mutableMapOf<String, IrDeclarationWithName>()
+    fun bind(key: String, declaration: IrDeclarationWithName) {
+        val previous = exports.put(key, declaration) ?: return
+        throw LuaCodegenException("Duplicate Lua export '$key' for '${previous.fqNameWhenAvailable}' and '${declaration.fqNameWhenAvailable}'.")
+    }
     for (declaration in source) {
         if (!declaration.hasAnnotation(luaExport)) continue
-        if (declaration !is IrSimpleFunction) throw LuaCodegenException("Lua property exports are not supported yet.")
-        val key = declaration.explicitLuaName() ?: declaration.name.asString()
-        val previous = exports.put(key, declaration) ?: continue
-        throw LuaCodegenException("Duplicate Lua export '$key' for '${previous.kotlinFqName}' and '${declaration.kotlinFqName}'.")
+        when (declaration) {
+            is IrSimpleFunction -> bind(declaration.explicitLuaName() ?: declaration.name.asString(), declaration)
+            is IrProperty -> {
+                val name = declaration.name.asString()
+                val getter = requireNotNull(declaration.getter)
+                val setter = declaration.publicSetter
+                val fieldName = declaration.explicitLuaName()
+                val getterName = getter.explicitLuaName()
+                val setterName = setter?.explicitLuaName()
+                if (declaration.isSimpleProperty && !declaration.isDelegated && declaration.backingField != null) {
+                    if (getterName != null || setterName != null) {
+                        throw LuaCodegenException("Name the exported field '$name' on the property itself.")
+                    }
+                    bind(fieldName ?: name, declaration)
+                } else {
+                    if (fieldName != null || setter != null && (getterName == null) != (setterName == null)) {
+                        throw LuaCodegenException("Name the exported accessors of '$name' together or use their default names.")
+                    }
+                    val prefixed = name.startsWith("is") && name.length > 2 && name[2] !in 'a'..'z'
+                    val suffix = if (prefixed) name.drop(2) else name.capitalizeAsciiOnly()
+                    bind(getterName ?: if (prefixed) name else "get$suffix", getter)
+                    if (setter != null) bind(setterName ?: "set$suffix", setter)
+                }
+            }
+        }
     }
     return exports
 }
 
+internal fun generateLuaExports(
+    exports: Map<String, IrDeclarationWithName>,
+    implementation: (IrSimpleFunction) -> LuaName,
+    defaultProvider: (IrValueParameter) -> LuaName,
+): LuaBlock {
+    val table = LuaName("exports")
+    val bindings = mutableListOf<LuaStatement>(LuaLocalVariable(table, LuaEmptyTable))
+    val reads = mutableListOf<LuaStatement>()
+    val writes = mutableListOf<LuaStatement>()
+    val key = LuaName("key")
+    val value = LuaName("value")
+    for ([name, declaration] in exports) {
+        val literal = LuaStringLiteral(name.encodeToByteArray())
+        when (declaration) {
+            is IrSimpleFunction -> bindings += exportFunction(LuaIndex(table, literal), declaration, implementation(declaration), defaultProvider)
+            is IrProperty -> {
+                // Keep the public key absent so every read and write reaches the same guarded Kotlin storage.
+                val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, key, literal)
+                val read = LuaCall(implementation(requireNotNull(declaration.getter)), emptyList())
+                reads += LuaIf(matches, LuaBlock(emptyList(), LuaReturn(read)))
+                val setter = declaration.publicSetter
+                val write = if (setter != null) LuaCall(implementation(setter), listOf(value))
+                else LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Read-only property '$name'".encodeToByteArray())))
+                writes += LuaIf(matches, LuaBlock(emptyList(), LuaReturn(write)))
+            }
+        }
+    }
+    if (reads.isNotEmpty()) {
+        val meta = LuaName("exportMT")
+        val self = LuaName("self")
+        fun hook(name: String) = LuaIndex(meta, LuaStringLiteral(name.encodeToByteArray()))
+        bindings += LuaLocalVariable(meta, LuaEmptyTable)
+        bindings += LuaFunctionAssignment(hook("__index"), listOf(self, key), LuaBlock(reads))
+        writes += LuaCallStatement(LuaCall(LuaBuiltIns.rawset, listOf(self, key, value)))
+        bindings += LuaFunctionAssignment(hook("__newindex"), listOf(self, key, value), LuaBlock(writes))
+        bindings += LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(table, meta)))
+    }
+    return LuaBlock(bindings, LuaReturn(table))
+}
+
 /** KL-036. Only trailing defaults are omissible. A supplied nil occupies one position. */
-internal fun exportFunction(
+private fun exportFunction(
     slot: LuaIndex,
     function: IrSimpleFunction,
     implementation: LuaName,

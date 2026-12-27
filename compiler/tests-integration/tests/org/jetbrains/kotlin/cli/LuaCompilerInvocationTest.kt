@@ -455,6 +455,52 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun exportProperties(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private fun initialize() = 42
+            @LuaExport @LuaName("value") var count: Int? = initialize()
+            @LuaExport fun reset() { count = 10 }
+            @LuaExport val doubled get() = (count ?: 0) * 2
+            @LuaExport val isEmpty get() = count == null
+            @LuaExport @get:LuaName("read") @set:LuaName("write")
+            var adjusted: Int
+                get() = count ?: 0
+                set(n) { count = n + 1 }
+            @LuaExport var locked = 5
+                private set
+        """, """
+            api.value = 7
+            assert(api.getDoubled() == 14)
+            api.value = nil
+            assert(api.isEmpty() and api.value == nil)
+            api.reset()
+            assert(api.value == 10)
+            api.write(4)
+            assert(api.read() == 5 and api.value == 5)
+            assert(api.count == nil and api.setDoubled == nil)
+            assert(api.locked == 5 and api.setLocked == nil)
+            assert(not pcall(function() api.locked = 0 end))
+        """)
+    }
+
+    @Test
+    fun exportPropertyNames(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Api.kt")
+        fun reject(declarations: String, error: String) {
+            source.writeText("import kotlin.lua.*\n$declarations")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, error, "-lua-target", "5.1", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", directory.resolve("api.lua").path, source.path,
+            )
+        }
+        reject("@LuaExport val size get() = 1\n@LuaExport fun getSize() = 0", "duplicate Lua export 'getSize'")
+        reject("@LuaExport @LuaName(\"size\") val n get() = 1", "name the exported accessors")
+        reject("@LuaExport @get:LuaName(\"read\") var n = 0\n    set(value) { field = value }", "name the exported accessors")
+        reject("@LuaExport @get:LuaName(\"read\") val n = 1", "name the exported field")
+    }
+
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
     private fun compileStandardLibrary(directory: File, source: String): File {

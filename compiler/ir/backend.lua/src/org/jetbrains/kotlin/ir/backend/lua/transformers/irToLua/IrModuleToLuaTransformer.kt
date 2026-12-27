@@ -179,15 +179,7 @@ private class IrModuleToLuaTransformer(
         val entry = if (exports.isEmpty()) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
         } else {
-            val table = LuaName("exports")
-            val bindings = buildList {
-                add(LuaLocalVariable(table, LuaEmptyTable))
-                for ([key, function] in exports) {
-                    val slot = LuaIndex(table, LuaStringLiteral(key.encodeToByteArray()))
-                    add(exportFunction(slot, function, names.getValue(function.symbol), ::defaultProvider))
-                }
-            }
-            LuaBlock(bindings, LuaReturn(table))
+            generateLuaExports(exports, { names.getValue(it.symbol) }, ::defaultProvider)
         }
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
