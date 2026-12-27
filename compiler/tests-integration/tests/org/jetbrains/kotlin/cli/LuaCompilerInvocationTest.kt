@@ -651,6 +651,7 @@ class LuaCompilerInvocationTest {
         reject("@LuaExport class A { fun f() = 1; fun f(i: Int) = i }", "duplicate Lua member 'f'")
         reject("@LuaExport class A { val x get() = 1; val getX = 2 }", "duplicate Lua member 'getX'")
         reject("""@LuaExport class A { @LuaName("create") constructor(i: Int); companion object { @LuaStatic fun create() = 1 } }""", "duplicate Lua class member")
+        reject("""@LuaExport class A { operator fun plus(x: Int) = x; @LuaName("add") operator fun plus(a: A) = 0 }""", "ambiguous Lua operator")
         reject("@LuaExport class A(val __index: Int)", "reserved Lua member '__index'")
         reject("@LuaExport class A { @LuaName(\"__eq\") fun same() = true }", "reserved Lua member '__eq'")
         reject("@LuaExport class A { fun equals(i: Int) = i }", "reserved Lua member 'equals'")
@@ -903,6 +904,36 @@ class LuaCompilerInvocationTest {
             assert(rawget(T, "Companion").ready and T.issue(2, 4).count == 5)
             assert(T.blank().count == 1 and not pcall(T))
             assert(api.Public(5).id == 5 and api.Public.empty().id == 0)
+        """)
+    }
+
+    @Test
+    fun exportArithmeticOperators(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var calls = 0
+            @LuaExport fun count() = calls
+            @LuaExport open class Score(val n: Int) {
+                @LuaName("add") open operator fun plus(other: Score) = n + other.n
+                @LuaExport.Ignore operator fun plus(i: Int) = n + i
+                operator fun minus(other: dynamic): Int { ++calls; return n }
+                operator fun times(i: Int) = n * i
+                operator fun div(i: Int) = n / i
+                operator fun rem(i: Int) = n % i
+                operator fun unaryMinus() = -n
+                operator fun get(i: Int) = n + i
+                operator fun invoke() = n
+            }
+            @LuaExport class Child : Score(4) {
+                override fun plus(other: Score) = other.n + 10
+            }
+        """, """
+            local a, b = api.Score(-7), api.Child()
+            assert(a + b == -3 and a:add(b) == -3 and a.plus == nil)
+            assert(b + a == 3 and b:add(a) == 3)
+            assert(not pcall(function() return 3 - a end) and api.count() == 0)
+            assert(a - false == -7 and api.count() == 1)
+            assert(a * 3 == -21 and a / 3 == -2 and a % 3 == -1 and -a == 7)
+            assert(a[3] == nil and a:get(3) == -4 and not pcall(a) and a:invoke() == -7)
         """)
     }
 

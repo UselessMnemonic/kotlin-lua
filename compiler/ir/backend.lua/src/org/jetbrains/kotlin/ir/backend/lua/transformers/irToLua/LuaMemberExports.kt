@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.util.OperatorNameConventions
 
 /** Native aliases are resolved after Kotlin overrides. Internal dispatch never depends on Lua arity. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -66,6 +67,24 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
     inner class Scope(val klass: IrClass) {
         val exported = klass.isExported()
         private val used = mutableSetOf<String>()
+
+        private val operators = mutableSetOf<String>()
+
+        fun arithmeticHook(function: IrSimpleFunction): String? {
+            if (function.symbol !in contracts || !function.isOperator) return null
+            val hook = when (function.name) {
+                OperatorNameConventions.PLUS -> "__add"
+                OperatorNameConventions.MINUS -> "__sub"
+                OperatorNameConventions.TIMES -> "__mul"
+                OperatorNameConventions.DIV -> "__div"
+                OperatorNameConventions.REM -> "__mod"
+                OperatorNameConventions.UNARY_MINUS -> "__unm"
+                else -> return null
+            }
+            if (function.parameters.size != (if (hook == "__unm") 1 else 2)) return null
+            if (!operators.add(hook)) throw LuaCodegenException("Ambiguous Lua operator '$hook' in '${klass.name}'.")
+            return hook
+        }
 
         fun reserve(key: String) {
             if (key in protocolKeys || key in setOf("equals", "hashCode", "toString")) {
