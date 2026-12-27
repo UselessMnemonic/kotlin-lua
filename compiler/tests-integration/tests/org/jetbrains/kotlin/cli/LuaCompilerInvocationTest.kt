@@ -18,8 +18,11 @@ import org.jetbrains.kotlin.config.targetPlatform
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
+import org.jetbrains.kotlin.library.metadata.KlibMetadataProtoBuf
+import org.jetbrains.kotlin.library.metadata.parsePackageFragment
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.luaTarget
+import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -314,6 +317,46 @@ class LuaCompilerInvocationTest {
             )
             checkScript(target, script, listOf("OK"))
         }
+    }
+
+    @Test
+    fun exportAnnotations(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
+        val source = directory.resolve("Api.kt")
+        val library = directory.resolve("api.klib")
+        fun compile(code: String, error: String? = null) {
+            source.writeText("import kotlin.lua.*\n$code")
+            checkInvocation(
+                if (error == null) ExitCode.OK else ExitCode.COMPILATION_ERROR, error.orEmpty(),
+                "-lua-target", "luau", "-libraries", libraries, "-output", library.path, source.path,
+            )
+        }
+        val diagnostic = "@LuaExport requires a public, non-external top-level declaration"
+        compile("@LuaExport private fun hidden() = 1", diagnostic)
+        compile("class C { @LuaExport fun member() = 1 }", diagnostic)
+        compile("@LuaExport external fun native(): Int", diagnostic)
+        compile("@LuaExport inline fun <reified T> token() = T::class", "inline")
+        compile("@LuaExport inline val computed get() = 7", "inline property accessors")
+        compile("@LuaExport @LuaName(\"answer\") fun value() = 42\n@LuaExport val count = 1")
+        ZipFile(library).use { archive ->
+            val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
+            val fragment = parsePackageFragment(archive.getInputStream(part).use { it.readBytes() })
+            val names = NameResolverImpl(fragment.strings, fragment.qualifiedNames)
+            val function = fragment.`package`.functionList.single()
+            val annotations = function.annotationList.ifEmpty { function.getExtension(KlibMetadataProtoBuf.functionAnnotation) }
+                .associateBy { names.getQualifiedClassName(it.id) }
+            assertTrue("kotlin/lua/LuaExport" in annotations)
+            val argument = annotations.getValue("kotlin/lua/LuaName").argumentList.single()
+            assertEquals("answer", names.getString(argument.value.stringValue))
+        }
+        source.writeText("fun main() = println(value() + count)")
+        val script = directory.resolve("app.lua")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
+            "-output", script.path, source.path,
+        )
+        checkScript(LuaTarget.LUA_5_1, script, listOf("43"))
     }
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
