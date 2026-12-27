@@ -157,18 +157,29 @@ internal class LuaRuntime {
         name
     }
 
+    // Property references remain native functions. Attach metadata without keeping dead getters alive.
+    val propertyMetadata: LuaName by lazy {
+        val name = LuaName("propertyMetadata")
+        functions += LuaLocalVariable(name, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, weakKeys)))
+        name
+    }
+
+    private val weakKeys: LuaName by lazy {
+        val mode = LuaName("weakKeys")
+        functions += LuaLocalVariable(mode, LuaEmptyTable)
+        functions += LuaIndexAssignment(LuaIndex(mode, LuaStringLiteral("__mode".encodeToByteArray())), LuaStringLiteral("k".encodeToByteArray()))
+        mode
+    }
+
     // Weak keys keep an identity hash stable without retaining its owner.
     val identityHashCode: LuaName by lazy {
         val name = LuaName("identityHashCode")
         val hashes = LuaName("hashes")
-        val mode = LuaName("weakKeys")
         val next = LuaName("nextHash")
         val value = LuaName("value")
         val hash = LuaName("hash")
         val slot = LuaIndex(hashes, value)
-        functions += LuaLocalVariable(mode, LuaEmptyTable)
-        functions += LuaIndexAssignment(LuaIndex(mode, LuaStringLiteral("__mode".encodeToByteArray())), LuaStringLiteral("k".encodeToByteArray()))
-        functions += LuaLocalVariable(hashes, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, mode)))
+        functions += LuaLocalVariable(hashes, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, weakKeys)))
         functions += LuaLocalVariable(next, LuaIntegerLiteral(0))
         val assign = LuaBlock(listOf(
             LuaAssignment(next, LuaBinaryOperation(MOD, LuaBinaryOperation(ADD, next, LuaIntegerLiteral(1)), LuaIntegerLiteral(1L shl 31))),
