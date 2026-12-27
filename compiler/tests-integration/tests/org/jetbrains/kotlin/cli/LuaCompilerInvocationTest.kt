@@ -553,6 +553,37 @@ class LuaCompilerInvocationTest {
         reject("@LuaExport.Ignore @LuaExport.Default fun foo() = 1", "cannot combine")
     }
 
+    @Test
+    fun exportClassEligibility(@TempDir directory: File) {
+        val source = directory.resolve("Api.kt")
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val output = directory.resolve("api.klib")
+        fun compile(code: String, error: String? = null) {
+            source.writeText("import kotlin.lua.*\n$code")
+            checkInvocation(
+                if (error == null) ExitCode.OK else ExitCode.COMPILATION_ERROR, error.orEmpty(),
+                "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", output.path, source.path,
+            )
+        }
+        val diagnostic = "@LuaExport requires a public, non-external top-level declaration"
+        compile("@LuaExport internal class Hidden", diagnostic)
+        compile("class Outer { @LuaExport class Nested }", diagnostic)
+        compile("@LuaExport external interface Native", diagnostic)
+        compile("@LuaExport enum class Color { RED }", "enum")
+        compile("@LuaExport @LuaName(\"Ticket\") class Pass(val id: Int)")
+        ZipFile(output).use { archive ->
+            val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
+            val fragment = parsePackageFragment(archive.getInputStream(part).use { it.readBytes() })
+            val names = NameResolverImpl(fragment.strings, fragment.qualifiedNames)
+            val klass = fragment.class_List.single()
+            val annotations = klass.annotationList.ifEmpty { klass.getExtension(KlibMetadataProtoBuf.classAnnotation) }
+                .associateBy { names.getQualifiedClassName(it.id) }
+            assertTrue("kotlin/lua/LuaExport" in annotations)
+            assertEquals("Ticket", names.getString(annotations.getValue("kotlin/lua/LuaName").argumentList.single().value.stringValue))
+        }
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
