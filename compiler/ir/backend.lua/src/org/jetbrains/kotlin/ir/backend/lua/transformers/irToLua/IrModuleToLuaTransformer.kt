@@ -125,10 +125,12 @@ private class IrModuleToLuaTransformer(
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
         classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in compilerAnnotations || it.classId in nativeTypes })
-        collectLuaExports(source)
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
-        val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
-            ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
+        val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
+        val exports = if (mains.isEmpty()) collectLuaExports(source) else emptyMap()
+        if (mains.size != 1 && exports.isEmpty()) {
+            throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
+        }
         val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_FILE_INITIALIZER }
         initializers.forEach(fileInitializers::register)
         val functions = ordinary.toMutableList()
@@ -174,7 +176,22 @@ private class IrModuleToLuaTransformer(
             statements += references.methods(classes, equals, hash)
         }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
-        statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
+        val entry = if (exports.isEmpty()) {
+            LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
+        } else {
+            val table = LuaName("exports")
+            val bindings = buildList {
+                add(LuaLocalVariable(table, LuaEmptyTable))
+                for ([key, function] in exports) {
+                    if (function.parameters.any { it.defaultValue != null }) {
+                        throw LuaCodegenException("Lua exports with default arguments are not supported yet.")
+                    }
+                    val slot = LuaIndex(table, LuaStringLiteral(key.encodeToByteArray()))
+                    add(LuaIndexAssignment(slot, names.getValue(function.symbol)))
+                }
+            }
+            LuaBlock(bindings, LuaReturn(table))
+        }
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
             addAll(runtime.declarations)
@@ -190,7 +207,7 @@ private class IrModuleToLuaTransformer(
                 LuaFile(file.packageFqName.asString(), name, definitions[file].orEmpty())
             })
         }
-        return LuaProgram(target, runtimeDeclarations + classes.declarations, statements, modules)
+        return LuaProgram(target, runtimeDeclarations + classes.declarations, statements, modules, entry)
     }
 
     // Local functions must be declared before any caller that captures them.
