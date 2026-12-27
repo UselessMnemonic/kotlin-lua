@@ -316,6 +316,34 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun exportAnnotations(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
+        val source = directory.resolve("Api.kt")
+        val library = directory.resolve("api.klib")
+        fun compile(code: String, error: String? = null) {
+            source.writeText("import kotlin.lua.*\n$code")
+            checkInvocation(
+                if (error == null) ExitCode.OK else ExitCode.COMPILATION_ERROR, error.orEmpty(),
+                "-lua-target", "luau", "-libraries", libraries, "-output", library.path, source.path,
+            )
+        }
+        val diagnostic = "@LuaExport requires a public, non-external top-level declaration"
+        compile("@LuaExport private fun hidden() = 1", diagnostic)
+        compile("class C { @LuaExport fun member() = 1 }", diagnostic)
+        compile("@LuaExport external fun native(): Int", diagnostic)
+        compile("@LuaExport inline fun <reified T> token() = T::class", "inline")
+        compile("@LuaExport @LuaName(\"answer\") fun value() = 42\n@LuaExport val count = 1")
+        source.writeText("fun main() = println(value() + count)")
+        val script = directory.resolve("app.lua")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
+            "-output", script.path, source.path,
+        )
+        checkScript(LuaTarget.entries.single { it.description == "5.1" }, script, listOf("43"))
+    }
+
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
     private fun compileStandardLibrary(directory: File, source: String): File {
