@@ -22,10 +22,12 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
+import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
+import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -136,6 +138,16 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val erasedEquals by lazy {
         setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
+    internal val memberStringPlus by lazy { builtIns.stringClass.getSimpleFunction("plus") }
+    internal val extensionStringPlus by lazy {
+        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, OperatorNameConventions.PLUS)).singleOrNull {
+            it.owner.hasShape(
+                extensionReceiver = true, regularParameters = 1,
+                parameterTypes = listOf(builtIns.stringType.makeNullable(), builtIns.anyNType),
+            )
+        }
+    }
+
     internal val nullableToString by lazy {
         finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).singleOrNull {
             it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true

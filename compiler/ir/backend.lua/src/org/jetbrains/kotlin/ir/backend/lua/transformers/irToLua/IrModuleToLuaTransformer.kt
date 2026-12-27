@@ -900,14 +900,7 @@ private class IrModuleToLuaTransformer(
                     }
                     else -> unsupported("composite expression")
                 }
-                is IrStringConcatenation -> {
-                    val parts = value.arguments.map { argument ->
-                        // An override may mutate state read by the next interpolation.
-                        val part = stringValue(ordinaryArgument(argument), argument.type)
-                        if (value.arguments.size == 1 || part is LuaStringLiteral) part else temporary(part)
-                    }
-                    parts.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) }
-                }
+                is IrStringConcatenation -> concatenate(value.arguments)
                 is IrVararg -> packVararg(value.elements, value.type.arrayKind())
                 is IrTypeOperatorCall -> typeOperator(value)
                 is IrConst -> constant(value)
@@ -1148,6 +1141,15 @@ private class IrModuleToLuaTransformer(
             return longCall(LuaLongIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
         }
 
+        private fun MutableList<LuaStatement>.concatenate(arguments: List<IrExpression>): LuaExpression {
+            val parts = arguments.map { argument ->
+                // An override may mutate state read by the next interpolation.
+                val part = stringValue(ordinaryArgument(argument), argument.type)
+                if (arguments.size == 1 || part is LuaStringLiteral) part else temporary(part)
+            }
+            return parts.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) }
+        }
+
         private fun MutableList<LuaStatement>.stringValue(value: LuaExpression, type: IrType): LuaExpression {
             val kind = symbols.unsignedKinds[type.classOrNull]
             return when {
@@ -1338,6 +1340,9 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
+                return concatenate(call.arguments.map { requireNotNull(it) })
+            }
             if (call.symbol == symbols.propertyName) return LuaIndex(temporary(expression(call.arguments[0]!!)), LuaIntegerLiteral(1))
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
