@@ -743,6 +743,59 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportStaticFunctions(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var starts = 0
+            @LuaExport fun initialized() = starts
+            @LuaExport class Factory(val id: Int) {
+                fun label() = id
+                companion object Creator : (Int) -> Int {
+                    init { ++starts }
+                    @LuaStatic override fun invoke(n: Int) = n + 1
+                    @LuaStatic fun label() = 0
+                    @LuaStatic @LuaName("run") fun relay(callback: dynamic, n: Int? = 7): dynamic = callback(n)
+                }
+            }
+            @LuaExport class Hidden private constructor() {
+                companion object : (Int) -> Int {
+                    @LuaStatic override fun invoke(n: Int) = n + 2
+                }
+            }
+            @LuaExport fun callable(x: Any) = x is Function1<*, *>
+        """, """
+            local F, H = api.Factory, api.Hidden
+            local invoke = F.invoke
+            assert(api.initialized() == 0)
+            assert(invoke(4) == 5 and api.initialized() == 1)
+            assert(F.Creator(4) == 5 and F.Creator:invoke(4) == 5)
+            assert(F(4).id == 4 and F(4):label() == 4 and F.label() == 0)
+            assert(not api.callable(F(4)) and api.callable(F.Creator))
+            assert(H.invoke(4) == 6 and not pcall(H, 4) and not api.callable(H))
+            local function echo(n) return n, nil, false end
+            assert(F.relay == nil and F.run(echo) == 7 and F.run(echo, nil) == nil)
+            assert(select("#", F.run(echo)) == 3 and F.Creator:run(echo) == 7)
+            assert(api.initialized() == 1)
+        """)
+    }
+
+    @Test
+    fun exportStaticConflict(@TempDir directory: File) {
+        val source = directory.resolve("Api.kt").apply {
+            writeText("""
+                import kotlin.lua.*
+                @LuaExport class Ticket {
+                    companion object Factory { @LuaStatic fun Factory() = 1 }
+                }
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "duplicate Lua class member 'Factory'", "-lua-target", "luau",
+            "-libraries", libraries.joinToString(File.pathSeparator), "-output", directory.resolve("api.lua").path, source.path,
+        )
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
