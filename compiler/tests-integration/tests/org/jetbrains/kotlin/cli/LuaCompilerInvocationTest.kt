@@ -482,6 +482,19 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun largeClassProgram(@TempDir directory: File) {
+        val source = directory.resolve("Classes.kt").apply {
+            writeText(buildString {
+                for (i in 1..110) appendLine("class Item$i(val n: Int)")
+                appendLine("val item = Item110(42)")
+                appendLine("fun value(n: Int = item.n) = n")
+                appendLine("fun main() { println(Item1(1).n); println(value()); println(item === item) }")
+            })
+        }
+        checkLargeProgram(source, listOf("1", "42", "true"))
+    }
+
+    @Test
     fun emitsOversizedClosureIntact(@TempDir directory: File) {
         // Code generation remains independent of whether a particular VM can load this closure.
         val source = directory.resolve("Wide.kt").apply {
