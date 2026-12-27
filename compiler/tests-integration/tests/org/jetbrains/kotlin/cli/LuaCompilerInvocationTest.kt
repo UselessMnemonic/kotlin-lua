@@ -613,6 +613,50 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportMethods(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport interface Left { @LuaName("first") fun read(): Int }
+            @LuaExport interface Right { @LuaName("second") fun read(): Int }
+            @LuaExport open class Base : Left, Right {
+                override fun read() = 1
+                @LuaExport.Ignore fun hidden() = 2
+                @LuaName("read-more") fun more(n: Int = read()) = n + 1
+            }
+            @LuaExport class Child : Base() {
+                override fun read() = super.read() + 10
+            }
+            @LuaExport fun throughLeft(value: Left) = value.read()
+        """, """
+            local c = api.Child()
+            assert(c:first() == 11 and c:second() == 11 and api.throughLeft(c) == 11)
+            assert(rawequal(c.first, c.second))
+            assert(c["read-more"](c) == 12 and c["read-more"](c, 5) == 6)
+            assert(c.read == nil and c.hidden == nil and c.more == nil)
+            assert(api.Base():first() == 1)
+        """)
+    }
+
+    @Test
+    fun exportMemberConflicts(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Api.kt")
+        fun reject(code: String, error: String) {
+            source.writeText("import kotlin.lua.*\n$code")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, error, "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", directory.resolve("api.lua").path, source.path,
+            )
+        }
+        reject("@LuaExport class A { fun f() = 1; fun f(i: Int) = i }", "duplicate Lua member 'f'")
+        reject("@LuaExport class A { @LuaName(\"__eq\") fun same() = true }", "reserved Lua member '__eq'")
+        reject("@LuaExport class A { fun equals(i: Int) = i }", "reserved Lua member 'equals'")
+        reject("""
+            @LuaExport interface I { fun read(): Int }
+            @LuaExport class A : I { @LuaName("fetch") override fun read() = 2 }
+        """, "cannot rename")
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
