@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.targetPlatform
+import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -75,16 +76,7 @@ class LuaCompilerInvocationTest {
             """),
         )
         for (target in LuaTarget.entries) {
-            val compiler = K2LuaCompiler()
-            val arguments = compiler.createArguments().apply {
-                luaTarget = target.description
-                libraries = listOf(metadata, library).joinToString(File.pathSeparator)
-                freeArgs = files.map { it.path }
-            }
-            lateinit var program: LuaProgram
-            val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager) { program = it }
-            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
-            assertEquals(ExitCode.OK, pipeline.execute(arguments, Services.EMPTY, messages))
+            val program = linkProgram(target, listOf(metadata, library), files)
             for (mode in JsGenerationGranularity.entries) {
                 val output = program.generate(mode)
                 val expected = when (mode) {
@@ -100,20 +92,104 @@ class LuaCompilerInvocationTest {
                 if (mode == JsGenerationGranularity.WHOLE_PROGRAM) {
                     script.writeText(output.single().code)
                 } else {
-                    // Simulate a loader with separate lexical scopes on both dialects.
-                    script.writeText(buildString {
-                        appendLine("local chunk = {}")
-                        for (artifact in output) {
-                            appendLine("do")
-                            appendLine("    local function loadArtifact()")
-                            appendLine(artifact.code)
-                            appendLine("    end")
-                            appendLine("    loadArtifact()(chunk)")
-                            appendLine("end")
-                        }
-                    })
+                    script.writeText(loadArtifacts(output))
                 }
                 checkScript(target, script, listOf("main", "init", "42", "42"))
+            }
+        }
+    }
+
+    @Test
+    fun largeLinkedOutputGranularity(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val seats = directory.resolve("Seats.kt").apply {
+            writeText(buildString {
+                appendLine("package seats")
+                for (seat in 1..500) appendLine("fun seat$seat() = $seat")
+                for (section in 0 until 25) {
+                    val values = (1..20).joinToString(" + ") { "seat${section * 20 + it}()" }
+                    appendLine("private fun section$section() = $values")
+                }
+                val sections = (0 until 25).joinToString(" + ") { "section$it()" }
+                appendLine("fun total() = $sections")
+            })
+        }
+        val lookup = directory.resolve("Lookup.kt").apply {
+            writeText("""
+                package seats
+                private fun initialize(): () -> Int {
+                    println("init")
+                    return ::seat500
+                }
+                val lastSeat = initialize()
+            """.trimIndent())
+        }
+        val library = directory.resolve("inventory.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error", "-libraries", metadata.path,
+            "-output", library.path, seats.path, lookup.path,
+        )
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                package app
+                import seats.*
+                fun main() {
+                    println(total())
+                    println(lastSeat())
+                    println(lastSeat == ::seat500)
+                    println(lastSeat == ::seat499)
+                }
+            """.trimIndent())
+        }
+        val runtime = compileRuntime(directory)
+        for (target in LuaTarget.entries) {
+            val program = linkProgram(target, listOf(metadata, library, runtime), listOf(main))
+            // Emission must succeed even if a VM cannot load the entire script in one scope.
+            val whole = program.generate(JsGenerationGranularity.WHOLE_PROGRAM).single()
+            assertTrue(whole.code.isNotBlank())
+            for (mode in listOf(JsGenerationGranularity.PER_MODULE, JsGenerationGranularity.PER_FILE)) {
+                val output = program.generate(mode)
+                val expected = if (mode == JsGenerationGranularity.PER_MODULE) {
+                    listOf("inventory", "main")
+                } else {
+                    listOf("inventory/seats/Seats.kt", "inventory/seats/Lookup.kt", "main/app/Main.kt")
+                }
+                // Runtime file layout can change independently of the producer and consumer.
+                val names = output.map { it.name }.filterNot { it.substringBefore('/') == runtime.nameWithoutExtension }
+                assertEquals(expected.sorted(), names.sorted())
+                assertEquals(expected.last(), output.last().name)
+                val script = directory.resolve("$target-$mode.lua")
+                script.writeText(loadArtifacts(output))
+                checkScript(target, script, listOf("125250", "init", "500", "true", "false"))
+            }
+        }
+    }
+
+    private fun linkProgram(target: LuaTarget, dependencies: List<File>, files: List<File>): LuaProgram {
+        val compiler = K2LuaCompiler()
+        val arguments = compiler.createArguments().apply {
+            luaTarget = target.description
+            libraries = dependencies.joinToString(File.pathSeparator)
+            freeArgs = files.map { it.path }
+        }
+        lateinit var program: LuaProgram
+        val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager) { program = it }
+        val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+        assertEquals(ExitCode.OK, pipeline.execute(arguments, Services.EMPTY, messages))
+        return program
+    }
+
+    private fun loadArtifacts(output: List<LuaOutput>): String {
+        // Simulate a loader with separate lexical scopes on both dialects.
+        return buildString {
+            appendLine("local chunk = {}")
+            for (artifact in output) {
+                appendLine("do")
+                appendLine("    local function loadArtifact()")
+                appendLine(artifact.code)
+                appendLine("    end")
+                appendLine("    loadArtifact()(chunk)")
+                appendLine("end")
             }
         }
     }
