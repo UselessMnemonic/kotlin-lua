@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEnumEntry
 import org.jetbrains.kotlin.ir.util.isEnumClass
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
@@ -93,7 +94,10 @@ internal class LuaClassGenerator(
         return LuaCall(klass, listOf(message))
     }
 
-    private fun IrConstructor.isCallablePrimary(): Boolean = isPrimary && visibility == DescriptorVisibilities.PUBLIC
+    fun classValue(klass: IrClass): LuaName = classes.getValue(klass.symbol)
+
+    private fun IrConstructor.isCallablePrimary(): Boolean =
+        isPrimary && visibility == DescriptorVisibilities.PUBLIC && !hasAnnotation(luaIgnore)
 
     fun constructor(symbol: IrConstructorSymbol): LuaName? =
         if (symbol.owner.isCallablePrimary()) classes[symbol.owner.constructedClass.symbol] else null
@@ -420,10 +424,26 @@ internal class LuaClassGenerator(
         inherited += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), implementation)
     }
 
-    fun generate(translate: (IrFunction) -> Pair<List<LuaName>, LuaBlock>): List<LuaStatement> =
+    fun generate(
+        translate: (IrFunction) -> Pair<List<LuaName>, LuaBlock>,
+        defaultProvider: (IrValueParameter) -> LuaName,
+    ): List<LuaStatement> =
         functions.map { [function, target] ->
             val [parameters, body] = translate(function)
-            LuaFunctionAssignment(target, parameters, body).also { record(function, it) }
+            val init = LuaName("init")
+            val adapter = if (function is IrConstructor && function.isCallablePrimary() && function.constructedClass.isExported()) {
+                // The shared __call dispatcher allocates self. It is not a Kotlin constructor parameter.
+                exportAdapter(function, init, defaultProvider, listOf(parameters.first()))
+            } else null
+            val definition = if (adapter == null) {
+                LuaFunctionAssignment(target, parameters, body)
+            } else {
+                LuaDo(LuaBlock(listOf(
+                    LuaLocalFunction(init, parameters, body),
+                    LuaFunctionAssignment(target, adapter.parameters, adapter.body, isVararg = true),
+                )))
+            }
+            definition.also { record(function, it) }
         } + inherited + typeMarkers()
 
     // All bodies have now been translated. Retain only membership queried by this link.

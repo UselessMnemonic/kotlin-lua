@@ -10,7 +10,7 @@ package kotlin.lua
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaExport {
     /** Exclude a declaration from file-wide export selection. */
-    @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
+    @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY, AnnotationTarget.CONSTRUCTOR)
     @Retention(AnnotationRetention.BINARY)
     public annotation class Ignore
 
@@ -26,6 +26,6 @@ public annotation class LuaExport {
 public annotation class LuaName(val name: String)
 
 /** Allow Lua callers to omit defaulted parameters from right to left, retaining required arguments. */
-@Target(AnnotationTarget.FUNCTION)
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.CONSTRUCTOR)
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaOverloads
