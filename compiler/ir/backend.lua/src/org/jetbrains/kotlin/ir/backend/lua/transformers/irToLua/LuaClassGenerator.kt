@@ -60,7 +60,7 @@ internal class LuaClassGenerator(
 
     private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
-    private val staticMT = LuaName("staticMT")
+    private var staticMT: LuaName? = null
     private val inherited = mutableListOf<LuaStatement>()
     val hashMethod = Method("hashCode")
     private val exports = LuaMemberExports(protocolKeys)
@@ -242,7 +242,6 @@ internal class LuaClassGenerator(
         for (klass in available) exports.collect(klass, reserved)
         val companions = available.filter { it.isCompanion && it.isExported() }
         for (companion in companions) reserved += companion.explicitLuaName() ?: companion.name.asString()
-        if (companions.isNotEmpty()) this.declarations += LuaLocalVariable(staticMT, LuaEmptyTable)
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
@@ -271,7 +270,7 @@ internal class LuaClassGenerator(
             LuaIf(LuaBinaryOperation(LuaBinaryOperator.AND, matches, owner), body)
         }
         declarations += LuaFunctionAssignment(classMT.member("__index"), listOf(klass, key), LuaBlock(reads))
-        declarations += LuaIndexAssignment(staticMT.member("__index"), classMT.member("__index"))
+        staticMT?.let { declarations += LuaIndexAssignment(it.member("__index"), classMT.member("__index")) }
     }
 
     // Read the dispatch slot from the protected Kotlin class. Never invoke a
@@ -315,7 +314,14 @@ internal class LuaClassGenerator(
         val callable = concrete && klass.kind == ClassKind.CLASS && klass.primaryConstructor?.isCallablePrimary() == true
         val classValue = when {
             callable -> LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT))
-            klass.companionObject()?.isExported() == true -> LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, staticMT))
+            klass.companionObject()?.isExported() == true -> {
+                // Only non-constructible owners need a lookup metatable without __call.
+                val lookup = staticMT ?: LuaName("staticMT").also {
+                    staticMT = it
+                    declarations += LuaLocalVariable(it, LuaEmptyTable)
+                }
+                LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, lookup))
+            }
             else -> LuaEmptyTable
         }
         declarations += LuaLocalVariable(name, classValue)
