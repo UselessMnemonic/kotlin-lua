@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.declarations.*
+import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -21,6 +22,28 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
 
     private class Binding(val slot: LuaIndex, val body: LuaIndex, val contract: IrSimpleFunction)
 
+    private val fields = mutableMapOf<IrPropertySymbol, String>()
+    private val accessors = mutableMapOf<IrSimpleFunctionSymbol, String>()
+
+    fun collect(klass: IrClass, reserved: MutableSet<String>) {
+        if (!klass.isExported()) return
+        for (member in klass.declarations) {
+            when (member) {
+                is IrSimpleFunction -> reserved += member.explicitLuaName() ?: member.name.asString()
+                is IrProperty -> {
+                    if (member.isFakeOverride || member.visibility != DescriptorVisibilities.PUBLIC || member.hasAnnotation(luaIgnore)) continue
+                    member.forEachLuaExport { key, operation ->
+                        reserved += key
+                        when (operation) {
+                            is IrProperty -> fields[operation.symbol] = key
+                            is IrSimpleFunction -> accessors[operation.symbol] = key
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     inner class Scope(val klass: IrClass) {
         val exported = klass.isExported()
         private val used = mutableSetOf<String>()
@@ -30,6 +53,12 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
                 throw LuaCodegenException("Reserved Lua member '$key' in '${klass.name}'.")
             }
             if (!used.add(key)) throw LuaCodegenException("Duplicate Lua member '$key' in '${klass.name}'.")
+        }
+
+        fun field(property: IrProperty): String? {
+            val inherited = property.overriddenSymbols.firstNotNullOfOrNull { fields[it] }
+            if (inherited != null) fields[property.symbol] = inherited
+            return fields[property.symbol]?.also(::reserve)
         }
 
         fun method(function: IrSimpleFunction) {
@@ -43,6 +72,11 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
                     inherited.associate { it.key to it.value }
                 }
                 !exported || function.visibility != DescriptorVisibilities.PUBLIC || target.hasAnnotation(luaIgnore) -> return
+                function.correspondingPropertySymbol != null -> {
+                    val name = accessors[function.symbol] ?: return
+                    if (target.correspondingPropertySymbol in fields) return
+                    mapOf(name to target)
+                }
                 else -> mapOf((target.explicitLuaName() ?: function.name.asString()) to target)
             }
             names.keys.forEach(::reserve)

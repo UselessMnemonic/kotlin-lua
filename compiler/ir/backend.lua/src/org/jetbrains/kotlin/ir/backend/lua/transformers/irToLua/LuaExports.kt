@@ -45,6 +45,32 @@ internal fun IrDeclarationWithName.explicitLuaName(): String? {
 private val IrProperty.publicSetter: IrSimpleFunction?
     get() = setter?.takeIf { it.visibility == DescriptorVisibilities.PUBLIC }
 
+internal val IrProperty.usesFieldStorage: Boolean
+    get() = isSimpleProperty && !isDelegated && backingField != null && overriddenSymbols.isEmpty()
+
+internal fun IrProperty.forEachLuaExport(bind: (String, IrDeclarationWithName) -> Unit) {
+    val name = this.name.asString()
+    val getter = requireNotNull(this.getter)
+    val setter = this.publicSetter
+    val fieldName = this.explicitLuaName()
+    val getterName = getter.explicitLuaName()
+    val setterName = setter?.explicitLuaName()
+    if (usesFieldStorage) {
+        if (getterName != null || setterName != null) {
+            throw LuaCodegenException("Name the exported field '$name' on the property itself.")
+        }
+        bind(fieldName ?: name, this)
+    } else {
+        if (fieldName != null || setter != null && (getterName == null) != (setterName == null)) {
+            throw LuaCodegenException("Name the exported accessors of '$name' together or use their default names.")
+        }
+        val prefixed = name.startsWith("is") && name.length > 2 && name[2] !in 'a'..'z'
+        val suffix = if (prefixed) name.drop(2) else name.capitalizeAsciiOnly()
+        bind(getterName ?: if (prefixed) name else "get$suffix", getter)
+        if (setter != null) bind(setterName ?: "set$suffix", setter)
+    }
+}
+
 internal sealed interface LuaExports {
     class Direct(val declaration: IrDeclarationWithName) : LuaExports
     class Named(val bindings: Map<String, IrDeclarationWithName>) : LuaExports
@@ -84,28 +110,7 @@ internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
     for (declaration in selected) {
         when (declaration) {
             is IrClass, is IrSimpleFunction -> bind(declaration.explicitLuaName() ?: declaration.name.asString(), declaration)
-            is IrProperty -> {
-                val name = declaration.name.asString()
-                val getter = requireNotNull(declaration.getter)
-                val setter = declaration.publicSetter
-                val fieldName = declaration.explicitLuaName()
-                val getterName = getter.explicitLuaName()
-                val setterName = setter?.explicitLuaName()
-                if (declaration.isSimpleProperty && !declaration.isDelegated && declaration.backingField != null) {
-                    if (getterName != null || setterName != null) {
-                        throw LuaCodegenException("Name the exported field '$name' on the property itself.")
-                    }
-                    bind(fieldName ?: name, declaration)
-                } else {
-                    if (fieldName != null || setter != null && (getterName == null) != (setterName == null)) {
-                        throw LuaCodegenException("Name the exported accessors of '$name' together or use their default names.")
-                    }
-                    val prefixed = name.startsWith("is") && name.length > 2 && name[2] !in 'a'..'z'
-                    val suffix = if (prefixed) name.drop(2) else name.capitalizeAsciiOnly()
-                    bind(getterName ?: if (prefixed) name else "get$suffix", getter)
-                    if (setter != null) bind(setterName ?: "set$suffix", setter)
-                }
-            }
+            is IrProperty -> declaration.forEachLuaExport(::bind)
         }
     }
     return LuaExports.Named(exports)
