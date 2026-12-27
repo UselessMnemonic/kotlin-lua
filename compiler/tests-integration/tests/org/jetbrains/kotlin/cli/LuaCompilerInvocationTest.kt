@@ -337,6 +337,7 @@ class LuaCompilerInvocationTest {
         compile("class C { @LuaExport fun member() = 1 }", diagnostic)
         compile("@LuaExport external fun native(): Int", diagnostic)
         compile("@LuaExport inline fun <reified T> token() = T::class", "inline")
+        compile("@LuaExport inline val computed get() = 7", "inline property accessors")
         compile("@LuaExport @LuaName(\"answer\") fun value() = 42\n@LuaExport val count = 1")
         ZipFile(library).use { archive ->
             val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
