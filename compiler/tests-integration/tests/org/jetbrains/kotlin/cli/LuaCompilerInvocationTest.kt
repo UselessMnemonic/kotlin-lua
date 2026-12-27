@@ -59,7 +59,7 @@ class LuaCompilerInvocationTest {
             "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
             "innerNested/superConstructorCall/objectExtendsInner.kt",
         ).map { File("compiler/testData/codegen/box", it) }
-        val propertyCases = listOf("overriddenInSubclass.kt", "accessViaSubclass.kt", "nullableExtensionProperty.kt").map {
+        val propertyCases = listOf("overriddenInSubclass.kt", "accessViaSubclass.kt", "nullableExtensionProperty.kt", "delegatedMutable.kt", "inReceiverOfAnother.kt").map {
             File("compiler/testData/codegen/box/callableReference/property", it)
         }
         val delegateCases = listOf(
