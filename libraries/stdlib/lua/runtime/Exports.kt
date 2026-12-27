@@ -14,3 +14,8 @@ public annotation class LuaExport
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY, AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.PROPERTY_SETTER)
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaName(val name: String)
+
+/** Allow Lua callers to omit defaulted parameters from right to left, retaining required arguments. */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+public annotation class LuaOverloads

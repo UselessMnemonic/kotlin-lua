@@ -569,7 +569,7 @@ Standalone and Gradle builds still write a single script. Selecting a
 multi-file output directory, tracking it as a Gradle output and resolving
 native modules remain separate packaging work.
 
-### Named Lua libraries (1C.111–116)
+### Named Lua libraries (1C.111–117)
 
 For script output the CLI and KMP compiler task use the same entry point
 selection. A single parameterless `Unit` main runs the program. Without
@@ -604,7 +604,13 @@ Only public, non-external top-level functions and properties can opt in.
 unique across packages and overloads. Call functions with dot syntax and
 pass extension receivers explicitly. Omitted trailing defaults use Kotlin
 providers in order. An explicit nil occupies a position. A vararg takes
-one Kotlin array. Dynamic returns retain their full result list.
+one required Kotlin array. Dynamic returns retain their full result list.
+
+With `@LuaOverloads`, each shorter call omits the rightmost remaining
+defaulted parameter, even before required parameters. For example,
+`fun score(base: Int = 10, points: Int?, bonus: Int = 5)` accepts
+`score(3)` with `points = 3` and both defaults. Only the argument count
+selects a mapping. The annotation alone does not request export.
 
 Stored properties with default access use field syntax. A module metatable
 forwards reads and writes to guarded Kotlin accessors, so these virtual
@@ -614,7 +620,7 @@ operations together using `@get:LuaName` and `@set:LuaName`. Retrieving a
 function handle leaves its file initialization pending (KL-039).
 
 Class, object, file-wide, inline and suspend exports, direct module values,
-`@LuaOverloads`, loader resolution and publication remain open.
+loader resolution and publication remain open.
 
 ### Classes and instance members (1C.11)
 
