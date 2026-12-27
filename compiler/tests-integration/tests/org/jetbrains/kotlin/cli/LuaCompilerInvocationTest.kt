@@ -586,6 +586,20 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsLuaFunctionImplementations(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("interface Callback : kotlin.lua.LuaFunction")
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        for (target in LuaTarget.entries) {
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "inheriting LuaFunction", "-lua-target", target.description,
+                "-libraries", libraries.joinToString(File.pathSeparator), source.path,
+            )
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedFunctionSupertypes(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
