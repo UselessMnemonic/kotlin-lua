@@ -479,6 +479,45 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportDefaultFunction(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport.Default @LuaOverloads
+            fun relay(value: Int = 7, callback: dynamic): dynamic = callback(value)
+        """, """
+            assert(type(api) == "function")
+            local function results(n) return n, nil, false end
+            local n, blank, flag = api(results)
+            assert(n == 7 and blank == nil and flag == false)
+            assert(select("#", api(8, results)) == 3)
+        """)
+    }
+
+    @Test
+    fun exportDefaultSelection(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val first = directory.resolve("First.kt").apply {
+            writeText("package a\n@kotlin.lua.LuaExport.Default fun answer() = 42")
+        }
+        val second = directory.resolve("Second.kt")
+        for (annotation in listOf("LuaExport", "LuaExport.Default")) {
+            second.writeText("package b\n@kotlin.lua.$annotation fun other() = 1")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, "direct Lua export 'a.answer' conflicts with 'b.other'",
+                "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", directory.resolve("out.lua").path, first.path, second.path,
+            )
+        }
+        for (target in LuaTarget.entries) {
+            val program = linkProgram(target, libraries, listOf(first))
+            for (mode in listOf(JsGenerationGranularity.PER_FILE, JsGenerationGranularity.PER_MODULE)) {
+                val runner = directory.resolve("direct.lua")
+                runner.writeText("local function load()\n" + loadArtifacts(program.generate(mode)) + "end\nprint(load()())")
+                checkScript(target, runner, listOf("42"))
+            }
+        }
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("import kotlin.lua.*\n" + declarations.trimIndent()) }

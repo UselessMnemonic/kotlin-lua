@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
+private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
 internal val luaOverloads = ClassId.topLevel(FqName("kotlin.lua.LuaOverloads"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
 
@@ -37,15 +38,29 @@ private fun IrDeclarationWithName.explicitLuaName(): String? {
 private val IrProperty.publicSetter: IrSimpleFunction?
     get() = setter?.takeIf { it.visibility == DescriptorVisibilities.PUBLIC }
 
+internal sealed interface LuaExports {
+    class Direct(val function: IrSimpleFunction) : LuaExports
+    class Named(val bindings: Map<String, IrDeclarationWithName>) : LuaExports
+}
+
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
-internal fun collectLuaExports(source: List<IrDeclaration>): Map<String, IrDeclarationWithName> {
+internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
+    val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.hasAnnotation(luaExport) || it.hasAnnotation(luaDefault) }
+    val direct = selected.filterIsInstance<IrSimpleFunction>().firstOrNull { it.hasAnnotation(luaDefault) }
+    if (direct != null) {
+        val other = selected.firstOrNull { it !== direct }
+        if (other != null) {
+            throw LuaCodegenException("A direct Lua export '${direct.fqNameWhenAvailable}' conflicts with '${other.fqNameWhenAvailable}'.")
+        }
+        return LuaExports.Direct(direct)
+    }
+    if (selected.isEmpty()) return null
     val exports = mutableMapOf<String, IrDeclarationWithName>()
     fun bind(key: String, declaration: IrDeclarationWithName) {
         val previous = exports.put(key, declaration) ?: return
         throw LuaCodegenException("Duplicate Lua export '$key' for '${previous.fqNameWhenAvailable}' and '${declaration.fqNameWhenAvailable}'.")
     }
-    for (declaration in source) {
-        if (!declaration.hasAnnotation(luaExport)) continue
+    for (declaration in selected) {
         when (declaration) {
             is IrSimpleFunction -> bind(declaration.explicitLuaName() ?: declaration.name.asString(), declaration)
             is IrProperty -> {
@@ -72,24 +87,39 @@ internal fun collectLuaExports(source: List<IrDeclaration>): Map<String, IrDecla
             }
         }
     }
-    return exports
+    return LuaExports.Named(exports)
 }
 
 internal fun generateLuaExports(
-    exports: Map<String, IrDeclarationWithName>,
+    exports: LuaExports,
     implementation: (IrSimpleFunction) -> LuaName,
     defaultProvider: (IrValueParameter) -> LuaName,
 ): LuaBlock {
+    if (exports is LuaExports.Direct) {
+        val function = implementation(exports.function)
+        val adapter = exportAdapter(exports.function, function, defaultProvider)
+            ?: return LuaBlock(emptyList(), LuaReturn(function))
+        val name = LuaName("entry")
+        val wrapper = LuaLocalFunction(name, adapter.parameters, adapter.body, isVararg = true)
+        return LuaBlock(listOf(wrapper), LuaReturn(name))
+    }
+    require(exports is LuaExports.Named)
     val table = LuaName("exports")
     val bindings = mutableListOf<LuaStatement>(LuaLocalVariable(table, LuaEmptyTable))
     val reads = mutableListOf<LuaStatement>()
     val writes = mutableListOf<LuaStatement>()
     val key = LuaName("key")
     val value = LuaName("value")
-    for ([name, declaration] in exports) {
+    for ([name, declaration] in exports.bindings) {
         val literal = LuaStringLiteral(name.encodeToByteArray())
         when (declaration) {
-            is IrSimpleFunction -> bindings += exportFunction(LuaIndex(table, literal), declaration, implementation(declaration), defaultProvider)
+            is IrSimpleFunction -> {
+                val slot = LuaIndex(table, literal)
+                val function = implementation(declaration)
+                val adapter = exportAdapter(declaration, function, defaultProvider)
+                bindings += if (adapter == null) LuaIndexAssignment(slot, function)
+                else LuaFunctionAssignment(slot, adapter.parameters, adapter.body, isVararg = true)
+            }
             is IrProperty -> {
                 // Keep the public key absent so every read and write reaches the same guarded Kotlin storage.
                 val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, key, literal)
@@ -115,17 +145,18 @@ internal fun generateLuaExports(
     return LuaBlock(bindings, LuaReturn(table))
 }
 
+private class ExportAdapter(val parameters: List<LuaName>, val body: LuaBlock)
+
 /** KL-036. Only @LuaOverloads permits omitting non-trailing defaults. A supplied nil occupies one position. */
-private fun exportFunction(
-    slot: LuaIndex,
+private fun exportAdapter(
     function: IrSimpleFunction,
     implementation: LuaName,
     defaultProvider: (IrValueParameter) -> LuaName,
-): LuaStatement {
+): ExportAdapter? {
     val parameters = function.parameters
     val trailing = parameters.indexOfLast { it.defaultValue == null } + 1
     val first = if (function.hasAnnotation(luaOverloads)) parameters.takeWhile { it.defaultValue == null }.size else trailing
-    if (first == parameters.size) return LuaIndexAssignment(slot, implementation)
+    if (first == parameters.size) return null
 
     val arguments = parameters.indices.map { LuaName("arg$it") }
     val count = LuaName("count")
@@ -154,5 +185,5 @@ private fun exportFunction(
     }
     // Tail position preserves both dynamic multiple results and a Unit function's zero results.
     val block = LuaBlock(body, LuaReturn(LuaCall(implementation, arguments)))
-    return LuaFunctionAssignment(slot, arguments.take(first), block, isVararg = true)
+    return ExportAdapter(arguments.take(first), block)
 }

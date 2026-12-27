@@ -8,7 +8,12 @@ package kotlin.lua
 /** Include this declaration in the linked Lua library's public table. */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class LuaExport
+public annotation class LuaExport {
+    /** Return the annotated function itself as the library value. */
+    @Target(AnnotationTarget.FUNCTION)
+    @Retention(AnnotationRetention.BINARY)
+    public annotation class Default
+}
 
 /** Specify a literal Lua key. Naming a declaration does not export it. */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY, AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.PROPERTY_SETTER)
