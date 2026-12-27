@@ -43,8 +43,7 @@ private object LuaArtifactProducer : JsArtifactProducer<LuaModule, LuaFile, Arti
             override val Artifacts.artifactName get() = this.mainModule.name
             override val Artifacts.packageFqn get() = this.mainModule.files.first().packageName
 
-            // File initialization is lazy. The linker owns the entry point. There
-            // are no native exports, test runners or module proxies at this stage.
+            // The linker owns the entry point and public table. Individual files install private definitions.
             override val Artifacts.hasEffect get() = false
             override val Artifacts.hasExport get() = false
             override val Artifacts.mainFunction: String? get() = null
@@ -77,12 +76,14 @@ class LuaProgram internal constructor(
     private val setup: List<LuaStatement>,
     private val statements: List<LuaStatement>,
     private val modules: List<LuaModule>,
+    private val entry: LuaBlock,
 ) {
     fun generate(granularity: JsGenerationGranularity): List<LuaOutput> {
         val artifacts = LuaArtifactProducer.generateArtifacts(modules, granularity)
         val block = LuaBlock(setup + statements)
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
-            return listOf(LuaOutput(artifacts.last().name, LuaPrinter(target).print(block)))
+            val program = LuaBlock(block.statements + entry.statements, entry.returnStatement)
+            return listOf(LuaOutput(artifacts.last().name, LuaPrinter(target).print(program)))
         }
 
         val names = block.statements.mapNotNull { it.localName }
@@ -99,9 +100,13 @@ class LuaProgram internal constructor(
             val body = buildList {
                 if (index == 0) addAll(setup)
                 for (file in artifact.files) addAll(file.definitions)
-                if (index == artifacts.lastIndex) addAll(finish)
+                if (index == artifacts.lastIndex) {
+                    addAll(finish)
+                    addAll(entry.statements)
+                }
             }
-            val code = printer.print(LuaBlock(body)).trimEnd().prependIndent("    ")
+            val result = if (index == artifacts.lastIndex) entry.returnStatement else null
+            val code = printer.print(LuaBlock(body, result)).trimEnd().prependIndent("    ")
             LuaOutput(artifact.name, "return function(chunk)\n$code\nend\n")
         }
     }
