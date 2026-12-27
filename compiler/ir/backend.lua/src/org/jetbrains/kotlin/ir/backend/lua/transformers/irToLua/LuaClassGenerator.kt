@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
-import org.jetbrains.kotlin.ir.util.isSimpleProperty
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.primaryConstructor
@@ -238,12 +237,7 @@ internal class LuaClassGenerator(
         }
         declarations.forEach(::collect)
         // Protect stable keys before assigning any internal names, including those of dependencies.
-        for (klass in available) {
-            if (!klass.isExported()) continue
-            for (member in klass.declarations.filterIsInstance<IrSimpleFunction>()) {
-                reserved += member.explicitLuaName() ?: member.name.asString()
-            }
-        }
+        for (klass in available) exports.collect(klass, reserved)
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
@@ -347,7 +341,7 @@ internal class LuaClassGenerator(
                 else -> null
             }
             if (anyMethod != null) overriddenMethods += anyMethod
-            else if (function.correspondingPropertySymbol == null) scope.method(function)
+            else scope.method(function)
 
             val field = directAccessors[target.symbol]
             if (field != null) {
@@ -409,8 +403,10 @@ internal class LuaClassGenerator(
                         declarations += LuaIndexAssignment(token, runtime.delegateToken(property))
                     }
                     val field = member.backingField
-                    if (!member.isLateinit && !member.isDelegated && member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
-                        val key = LuaStringLiteral(freshKey(property).encodeToByteArray())
+                    val exportedKey = scope.field(member)
+                    if (member.usesFieldStorage && field != null) {
+                        val storage = exportedKey ?: freshKey(if (scope.exported) "_$property" else property)
+                        val key = LuaStringLiteral(storage.encodeToByteArray())
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }
                         member.setter?.let { directAccessors[it.symbol] = key }
