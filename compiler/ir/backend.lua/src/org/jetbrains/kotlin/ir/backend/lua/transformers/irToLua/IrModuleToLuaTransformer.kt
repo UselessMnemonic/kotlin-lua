@@ -87,6 +87,9 @@ private class IrModuleToLuaTransformer(
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val luaFunction = ClassId.topLevel(FqName("kotlin.lua.LuaFunction"))
+    private val luaTable = ClassId.topLevel(FqName("kotlin.lua.LuaTable"))
+    private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
+    private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime)
@@ -111,7 +114,7 @@ private class IrModuleToLuaTransformer(
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.classId == luaFunction })
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.classId in nativeTypes })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>()
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
@@ -240,7 +243,7 @@ private class IrModuleToLuaTransformer(
                 classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
 
     private fun IrType.isSupported(): Boolean {
-        if (classifierOrNull is IrTypeParameterSymbol || isCallableType()) return true
+        if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || classOrNull?.owner?.classId in nativeTypes) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
@@ -1193,6 +1196,8 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
                 target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
+                target.owner.classId == luaTable -> nativeType("table")
+                target.owner.classId == luaThread -> nativeType("thread")
                 target.owner.classId == luaFunction -> nativeType("function")
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
