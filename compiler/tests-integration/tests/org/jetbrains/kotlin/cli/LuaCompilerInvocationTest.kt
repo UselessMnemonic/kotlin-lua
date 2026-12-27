@@ -693,6 +693,56 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportSingletons(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var starts = 0
+            @LuaExport fun initialized() = starts
+            @LuaExport object Log {
+                var count = ++starts
+                fun next() = ++count
+            }
+            @LuaExport class Ticket {
+                companion object Factory {
+                    val started = ++starts
+                    fun create() = Ticket()
+                }
+            }
+            @LuaExport class Hidden private constructor() {
+                companion object { val started = ++starts }
+            }
+            @LuaExport fun log() = Log
+            @LuaExport fun factory() = Ticket.Factory
+        """, """
+            local ticket = api.Ticket
+            assert(ticket.missing == nil and api.initialized() == 0)
+            local log = api.Log
+            assert(rawequal(log, api.log()) and log:next() == 2)
+            assert(api.Log.count == 2 and api.initialized() == 1)
+            local instance = ticket()
+            assert(api.initialized() == 2 and instance.Factory == nil)
+            local factory = ticket.Factory
+            assert(rawequal(factory, api.factory()) and factory.started == 2)
+            assert(rawequal(getmetatable(factory:create()), ticket))
+            assert(api.Hidden.Companion.started == 3 and not pcall(api.Hidden))
+            assert(api.initialized() == 3)
+        """)
+    }
+
+    @Test
+    fun exportDirectObject(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport.Default object Counter {
+                var count = 0
+                fun next() = ++count
+                fun self() = Counter
+            }
+        """, """
+            assert(rawequal(api, api:self()))
+            assert(api:next() == 1 and api.count == 1)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
