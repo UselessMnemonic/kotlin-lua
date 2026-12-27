@@ -94,10 +94,13 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
     fun generate(defaultProvider: (IrValueParameter) -> LuaName): List<LuaStatement> = bindings.map {
         val method = LuaName("method")
         val adapter = exportAdapter(it.contract, method, defaultProvider)
-        if (adapter == null) LuaIndexAssignment(it.slot, it.body)
-        else LuaDo(LuaBlock(listOf(
-            LuaLocalVariable(method, it.body),
-            LuaFunctionAssignment(it.slot, adapter.parameters, adapter.body, isVararg = true),
-        )))
+        if (adapter == null) {
+            LuaIndexAssignment(it.slot, it.body)
+        } else {
+            // Keep the implementation lookup inside the adapter. A local in an enclosing
+            // do block would still occupy a register in the module initializer.
+            val body = adapter.body.copy(statements = listOf(LuaLocalVariable(method, it.body)) + adapter.body.statements)
+            LuaFunctionAssignment(it.slot, adapter.parameters, body, isVararg = true)
+        }
     }
 }
