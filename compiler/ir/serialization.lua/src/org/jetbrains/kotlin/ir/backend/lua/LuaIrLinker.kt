@@ -21,9 +21,12 @@ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
+import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
+import org.jetbrains.kotlin.ir.expressions.IrRichPropertyReference
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrEnumEntrySymbol
+import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -153,6 +156,25 @@ class LuaIrLinker(
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
 
+            // Reflection targets are independent of the calls inside reference adapters.
+            override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
+                val target = expression.reflectionTargetSymbol?.owner
+                if (target != null && target.parent is IrExternalPackageFragment) {
+                    val linked = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.FUNCTION_SYMBOL)
+                    if (linked is IrFunctionSymbol) expression.reflectionTargetSymbol = linked
+                }
+                expression.acceptChildrenVoid(this)
+            }
+
+            override fun visitRichPropertyReference(expression: IrRichPropertyReference) {
+                val target = (expression.reflectionTargetSymbol as? IrPropertySymbol)?.owner
+                if (target != null && target.parent is IrExternalPackageFragment) {
+                    val linked = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.PROPERTY_SYMBOL)
+                    if (linked is IrPropertySymbol) expression.reflectionTargetSymbol = linked
+                }
+                expression.acceptChildrenVoid(this)
+            }
+
             override fun visitCall(expression: IrCall) {
                 val target = expression.symbol.owner
                 if (target.parent is IrExternalPackageFragment) {
@@ -237,6 +259,19 @@ class LuaIrLinker(
 
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
+                expression.reflectionTargetSymbol?.let {
+                    expression.reflectionTargetSymbol = linked(it.owner) as? IrFunctionSymbol ?: it
+                }
+                expression.acceptChildrenVoid(this)
+            }
+
+            override fun visitRichPropertyReference(expression: IrRichPropertyReference) {
+                val property = expression.reflectionTargetSymbol as? IrPropertySymbol
+                if (property != null) expression.reflectionTargetSymbol = linked(property.owner) as? IrPropertySymbol ?: property
+                expression.acceptChildrenVoid(this)
+            }
 
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrSimpleFunctionSymbol ?: it }

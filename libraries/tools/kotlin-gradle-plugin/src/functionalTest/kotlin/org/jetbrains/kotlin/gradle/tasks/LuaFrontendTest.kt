@@ -358,9 +358,11 @@ class LuaFrontendTest {
                         check(reservations.acceptsCallback(callback) && !reservations.isReference(callback))
                         check(ready.name == "ready" && !ready() && !callback(tickets))
                         check(reservations.isReference(ready))
+                        check(ready == tickets::ready && ready.hashCode() == (tickets::ready).hashCode())
                         check(reservations.callableName(reservations.Tickets::ready) == "ready")
                         val property: Any = reservations.prefixReference(tickets)
                         check(property is kotlin.reflect.KMutableProperty0<*>)
+                        check(property == tickets::prefix)
                         check(!reservations.isReference(property))
                         check(reservations.callableName(property) == "prefix")
                         tickets.prefix = "assigned"

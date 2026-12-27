@@ -175,6 +175,16 @@ internal class LuaRuntime {
         name
     }
 
+    // Lua 5.1 requires identical __eq functions for both operands.
+    val equalsDispatcher: LuaName by lazy {
+        val name = LuaName("equalsDispatcher")
+        val self = LuaName("self")
+        val other = LuaName("other")
+        val dispatch = LuaCall(self, listOf(other), LuaName("equals"))
+        functions += LuaLocalFunction(name, listOf(self, other), LuaBlock(emptyList(), LuaReturn(dispatch)))
+        name
+    }
+
     // One metatable for all materialized references. Tail-call the IR adapter so a dynamic
     // result keeps its full arity. Plain lambdas never enter this path.
     val callableMT: LuaName by lazy {
@@ -183,17 +193,13 @@ internal class LuaRuntime {
         val adapter = LuaName("adapter")
         val invoke = LuaCall(adapter, listOf(LuaVararg))
         functions += LuaLocalVariable(mt, LuaEmptyTable)
+        functions += LuaIndexAssignment(LuaIndex(mt, LuaStringLiteral("__index".encodeToByteArray())), mt)
+        functions += LuaIndexAssignment(LuaIndex(mt, LuaStringLiteral("__eq".encodeToByteArray())), equalsDispatcher)
         functions += LuaFunctionAssignment(
             LuaIndex(mt, LuaStringLiteral("__call".encodeToByteArray())), listOf(self),
             LuaBlock(listOf(LuaLocalVariable(adapter, LuaIndex(self, LuaIntegerLiteral(3)))), LuaReturn(invoke)), isVararg = true,
         )
         mt
-    }
-
-    fun callableReference(name: String, invoke: LuaName, setter: LuaName? = null, receivers: Int? = null): LuaCall {
-        val fields = listOf(LuaStringLiteral(name.encodeToByteArray()), setter ?: LuaNilLiteral, invoke) +
-                listOfNotNull(receivers?.let { LuaIntegerLiteral(it.toLong()) })
-        return LuaCall(LuaBuiltIns.setmetatable, listOf(LuaTableLiteral(fields), callableMT))
     }
 
     // Delegation metadata implements KProperty without being invokable as a getter.

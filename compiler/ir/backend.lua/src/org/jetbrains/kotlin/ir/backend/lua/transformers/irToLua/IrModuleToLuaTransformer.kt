@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.constructors
+import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
@@ -83,6 +84,7 @@ private class IrModuleToLuaTransformer(
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
     private val runtime = LuaRuntime()
+    private val references = LuaCallableReferences(runtime)
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime)
     private val intrinsics = LuaIntrinsics(symbols, target)
     private val arrays = LuaArrayRuntime()
@@ -150,6 +152,14 @@ private class IrModuleToLuaTransformer(
         for ([symbol, slot] in topLevelFields) {
             val value = symbol.owner.initializer?.expression ?: continue
             statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
+        }
+        if (references.isNotEmpty()) {
+            val equals = longFunctions[LuaLongIntrinsic.ERASED_EQUALS]?.let { names.getValue(it) }
+            val hash = longFunctions[LuaLongIntrinsic.ERASED_HASH_CODE]?.let {
+                emit(it.owner)
+                names.getValue(it)
+            }
+            statements += references.methods(classes, equals, hash)
         }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
@@ -221,9 +231,11 @@ private class IrModuleToLuaTransformer(
         return name
     }
 
+    private fun IrType.isCallableType(): Boolean =
+        isFunctionOrKFunction() || isFunctionMarker() || classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
+
     private fun IrType.isSupported(): Boolean {
-        if (classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)) return true
-        if (classifierOrNull is IrTypeParameterSymbol || isFunctionOrKFunction() || isFunctionMarker()) return true
+        if (classifierOrNull is IrTypeParameterSymbol || isCallableType()) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
@@ -929,13 +941,14 @@ private class IrModuleToLuaTransformer(
                 val getter = adapter(value.getterFunction, captures)
                 val setter = value.setterFunction?.let { adapter(it, captures) }
                 val receivers = value.getterFunction.parameters.size - captures.size
-                return runtime.callableReference(property.owner.name.asString(), getter, setter, receivers)
+                return references.property(property, getter, setter, receivers, captures)
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
-                val function = adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
+                val captures = value.boundValues.map { temporary(expression(it)) }
+                val function = adapter(value.invokeFunction, captures)
                 val target = value.reflectionTargetSymbol?.owner ?: return function
                 val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
-                return runtime.callableReference(name.asString(), function)
+                return references.function(value, name.asString(), function, captures)
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
@@ -1531,9 +1544,20 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull in symbols.floatingClasses }) {
                 return longCall(LuaLongIntrinsic.ERASED_EQUALS, arguments(call.arguments))
             }
+            // Callable fake overrides can resolve to a common metadata stub of Any.
+            if (call.superQualifierSymbol == null && call.dispatchReceiver?.type?.classOrNull !in classes.symbols &&
+                (call.symbol.owner.isEquals() || call.symbol.owner.isHashCode())
+            ) {
+                val type = call.symbol.owner.dispatchReceiverParameter?.type
+                if (type != null && (type.isAny() || type.isCallableType())) {
+                    if (call.symbol.owner.isHashCode()) return erasedHashCode(receiver(call.dispatchReceiver))
+                    return objectEquals(arguments(call.arguments), erased = true)
+                }
+            }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
-                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol ||
+                                it?.type?.isCallableType() == true
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
