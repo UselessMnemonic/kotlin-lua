@@ -18,8 +18,11 @@ import org.jetbrains.kotlin.config.targetPlatform
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
+import org.jetbrains.kotlin.library.metadata.KlibMetadataProtoBuf
+import org.jetbrains.kotlin.library.metadata.parsePackageFragment
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.luaTarget
+import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -335,13 +338,24 @@ class LuaCompilerInvocationTest {
         compile("@LuaExport external fun native(): Int", diagnostic)
         compile("@LuaExport inline fun <reified T> token() = T::class", "inline")
         compile("@LuaExport @LuaName(\"answer\") fun value() = 42\n@LuaExport val count = 1")
+        ZipFile(library).use { archive ->
+            val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
+            val fragment = parsePackageFragment(archive.getInputStream(part).use { it.readBytes() })
+            val names = NameResolverImpl(fragment.strings, fragment.qualifiedNames)
+            val function = fragment.`package`.functionList.single()
+            val annotations = function.annotationList.ifEmpty { function.getExtension(KlibMetadataProtoBuf.functionAnnotation) }
+                .associateBy { names.getQualifiedClassName(it.id) }
+            assertTrue("kotlin/lua/LuaExport" in annotations)
+            val argument = annotations.getValue("kotlin/lua/LuaName").argumentList.single()
+            assertEquals("answer", names.getString(argument.value.stringValue))
+        }
         source.writeText("fun main() = println(value() + count)")
         val script = directory.resolve("app.lua")
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
             "-output", script.path, source.path,
         )
-        checkScript(LuaTarget.entries.single { it.description == "5.1" }, script, listOf("43"))
+        checkScript(LuaTarget.LUA_5_1, script, listOf("43"))
     }
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
