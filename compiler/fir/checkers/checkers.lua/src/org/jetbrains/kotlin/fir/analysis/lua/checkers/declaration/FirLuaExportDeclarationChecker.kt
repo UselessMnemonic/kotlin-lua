@@ -30,10 +30,10 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirDeclaration) {
         if (declaration !is FirNamedFunction && declaration !is FirProperty && declaration !is FirRegularClass) return
-        if (declaration is FirNamedFunction && declaration.hasAnnotation(luaStatic, context.session)) {
+        if (declaration is FirCallableDeclaration && declaration.hasAnnotation(luaStatic, context.session)) {
             val owner = context.containingDeclarations.lastOrNull() as? FirRegularClassSymbol
-            val external = declaration.symbol.isEffectivelyExternal(context.session)
-            if (declaration.dispatchReceiverType == null || !external && owner?.isCompanion != true) {
+            val external = declaration is FirNamedFunction && declaration.symbol.isEffectivelyExternal(context.session)
+            if (declaration.dispatchReceiverType == null || (!external && owner?.isCompanion != true)) {
                 reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "@LuaStatic requires an external member function or a companion member.")
             }
         }

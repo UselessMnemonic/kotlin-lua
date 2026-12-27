@@ -114,7 +114,28 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
         }
 
         for (member in companion.declarations) {
-            if (member is IrSimpleFunction && member.hasAnnotation(luaStatic)) forward(member)
+            if (!member.hasAnnotation(luaStatic) || member.hasAnnotation(luaIgnore)) continue
+            when (member) {
+                is IrSimpleFunction -> forward(member)
+                is IrProperty -> {
+                    val field = fields[member.symbol]
+                    if (field == null) {
+                        member.getter?.let(::forward)
+                        member.publicSetter?.let(::forward)
+                        continue
+                    }
+                    // A stored companion property has no callable accessors to forward.
+                    val [read, write] = member.luaAccessorNames()
+                    val storage = LuaIndex(self, LuaStringLiteral(field.encodeToByteArray()))
+                    val initialize = LuaLocalVariable(self, instance)
+                    add(LuaFunctionAssignment(destination(read), emptyList(), LuaBlock(listOf(initialize), LuaReturn(storage))))
+                    if (member.publicSetter != null) {
+                        val value = LuaName("value")
+                        val body = LuaBlock(listOf(initialize, LuaIndexAssignment(storage, value)))
+                        add(LuaFunctionAssignment(destination(write), listOf(value), body))
+                    }
+                }
+            }
         }
     }
 

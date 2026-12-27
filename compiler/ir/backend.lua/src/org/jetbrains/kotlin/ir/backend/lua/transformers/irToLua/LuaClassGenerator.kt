@@ -32,7 +32,6 @@ import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLiteral(name.encodeToByteArray()))
 
@@ -447,10 +446,9 @@ internal class LuaClassGenerator(
                     } else {
                         if (field != null) fields[field.symbol] = LuaStringLiteral(freshKey("_${klass.name}_$property").encodeToByteArray())
                         // Use familiar accessor spellings as hints for new dispatch slots.
-                        val isPrefixed = property.startsWith("is") && property.length > 2 && property[2] !in 'a'..'z'
-                        val suffix = if (isPrefixed) property.drop(2) else property.capitalizeAsciiOnly()
-                        member.getter?.let { method(it, if (isPrefixed) property else "get$suffix") }
-                        member.setter?.let { method(it, "set$suffix") }
+                        val [read, write] = member.luaAccessorNames()
+                        member.getter?.let { method(it, read) }
+                        member.setter?.let { method(it, write) }
                     }
                 }
                 else -> unsupported("member of ${klass.name}")

@@ -43,11 +43,18 @@ internal fun IrDeclarationWithName.explicitLuaName(): String? {
         ?: throw LuaCodegenException("Expected a constant Lua name for '$fqNameWhenAvailable'.")
 }
 
-private val IrProperty.publicSetter: IrSimpleFunction?
+internal val IrProperty.publicSetter: IrSimpleFunction?
     get() = setter?.takeIf { it.visibility == DescriptorVisibilities.PUBLIC }
 
 internal val IrProperty.usesFieldStorage: Boolean
     get() = isSimpleProperty && !isDelegated && backingField != null && overriddenSymbols.isEmpty()
+
+internal fun IrProperty.luaAccessorNames(): Pair<String, String> {
+    val name = name.asString()
+    val prefixed = name.startsWith("is") && name.length > 2 && name[2] !in 'a'..'z'
+    val suffix = if (prefixed) name.drop(2) else name.capitalizeAsciiOnly()
+    return (if (prefixed) name else "get$suffix") to "set$suffix"
+}
 
 internal fun IrProperty.forEachLuaExport(bind: (String, IrDeclarationWithName) -> Unit) {
     val name = this.name.asString()
@@ -65,10 +72,9 @@ internal fun IrProperty.forEachLuaExport(bind: (String, IrDeclarationWithName) -
         if (fieldName != null || setter != null && (getterName == null) != (setterName == null)) {
             throw LuaCodegenException("Name the exported accessors of '$name' together or use their default names.")
         }
-        val prefixed = name.startsWith("is") && name.length > 2 && name[2] !in 'a'..'z'
-        val suffix = if (prefixed) name.drop(2) else name.capitalizeAsciiOnly()
-        bind(getterName ?: if (prefixed) name else "get$suffix", getter)
-        if (setter != null) bind(setterName ?: "set$suffix", setter)
+        val [read, write] = luaAccessorNames()
+        bind(getterName ?: read, getter)
+        if (setter != null) bind(setterName ?: write, setter)
     }
 }
 
