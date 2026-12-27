@@ -955,15 +955,18 @@ Emit native Lua functions directly. Invocation evaluates the receiver
 before its arguments and preserves dynamic result lists (KL-016).
 
 Typed calls check the signature at compile time. At runtime, `Function<*>`
-and ordinary star-projected `FunctionN` checks use `type(value) == "function"`
-regardless of origin or arity (KL-014). A successful cast preserves the
-original function. Tables with `__call` remain tables.
+and ordinary star-projected `FunctionN` checks accept native functions and
+values with a function-valued `__call` on their exposed metatable (KL-014).
+Use raw lookup without invoking the value or consulting `__index`. A
+successful cast preserves the value and makes no guarantee about arity.
 
-As in Kotlin/JS, FIR rejects implementing function types directly or
-through supertypes, including suspend function types. Declaring an
-`operator fun invoke` method allows Kotlin call syntax without making
-the instance a function. For an ordinary callback parameter, pass a forwarding lambda or a bound
-`receiver::invoke` reference (1C.21).
+A class can implement one effective ordinary function signature (1C.95).
+FIR counts distinct signatures after substitution, rejecting direct marker
+inheritance and conflicting signatures. Suspend implementations remain
+unsupported. Only the override of `FunctionN.invoke` supplies the instance
+`__call` hook. Share its body with the exposed class table for membership
+checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
+The native-only `LuaFunction` intrinsic remains to be implemented.
 
 Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
@@ -974,8 +977,9 @@ structural reference equality and suspension remain open.
 
 Callable names (1C.94) come from the IR reflection target, including
 the original name retained during local declaration lifting. Follow
-Kotlin/JS for constructors (`<init>`). Functions and properties share a
-private metadata table for `KCallable.name`. Plain lambdas have no target.
+Kotlin/JS for constructors (`<init>`). Materialized function and property
+references are tables with a shared `__call` bridge to the IR adapter.
+Widening preserves the same table. Plain lambdas have no reflection target.
 
 ### Callable property references (1C.91)
 
@@ -983,8 +987,8 @@ Use the getter adapter from `UpgradeCallableReferences` as a native Lua
 function. Both `get` and function invocation execute the adapter, preserving
 virtual and custom accessors. Capture bound receivers once and pass unbound
 receivers at the call site. Constructing a reference does not run the getter
-or initialize its Kotlin file. A private weak-key table holds metadata for
-`name` without attaching fields to Lua functions. This layout is internal.
+or initialize its Kotlin file. The reference holds its Kotlin name and
+adapters. This layout is internal.
 
 Mutable references (1C.92) retain the setter adapter when supplied by IR.
 The getter and setter close over the same evaluated receiver. Unbound
@@ -1005,7 +1009,7 @@ shadow a captured local. Lua upvalues preserve writes across sibling
 closures and isolate separate invocations. Loop captures use the existing
 iteration bindings. Each nested function owns its returns and jumps.
 A bound `receiver::invoke` evaluates the receiver once and captures it
-in a native function. The IR adapter preserves virtual dispatch. In
+in the reference adapter. The adapter preserves virtual dispatch. In
 contrast, `{ receiver(it) }` reads the captured variable on every call.
 
 ### Array initializers (1C.22, 1C.26)

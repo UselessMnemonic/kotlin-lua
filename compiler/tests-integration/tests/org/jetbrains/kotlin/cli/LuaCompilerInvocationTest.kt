@@ -586,15 +586,17 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun rejectsFunctionInterfaceImplementations(@TempDir directory: File) {
+    fun rejectsUnsupportedFunctionSupertypes(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                abstract class Callback : (Int) -> Int
-                abstract class Derived : Callback()
-                object Action : Function0<Int> { override fun invoke() = 1 }
+                abstract class Bare : Function<Int>
+                typealias Marker = Function<Int>
+                interface Aliased : Marker
+                abstract class Both : Function0<Int>, Function1<Int, Int>
+                interface First : () -> Int
+                interface Second : (Int) -> Int
+                abstract class Inherited : First, Second
                 interface Async : suspend () -> Unit
-                typealias Handler = () -> Unit
-                abstract class Aliased : Handler
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
@@ -605,8 +607,10 @@ class LuaCompilerInvocationTest {
                 )
             }
             assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
-            val errors = output.toString().lines().filter { "implementing a function interface is prohibited in Kotlin/Lua." in it }
-            assertEquals(5, errors.size, output.toString())
+            val errors = output.toString().lines()
+            assertEquals(2, errors.count { "inheriting the Function marker directly" in it }, output.toString())
+            assertEquals(2, errors.count { "implementing multiple function signatures" in it }, output.toString())
+            assertEquals(1, errors.count { "implementing a suspend function type" in it }, output.toString())
         }
     }
 
@@ -752,6 +756,7 @@ class LuaCompilerInvocationTest {
                     return value is Function<*> && value is Function0<*> && value is Function1<*, *> && cast === value
                 }
                 fun create(): (dynamic) -> dynamic = { producer -> producer() }
+                fun reference(): (Any?) -> Boolean = ::inspect
                 fun main() {}
             """.trimIndent())
         }
@@ -765,12 +770,20 @@ class LuaCompilerInvocationTest {
             val code = script.readText()
             val inspect = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val create = Regex("""local function (f\d+)\(\)""").find(code)!!.groupValues[1]
+            val reference = Regex("""local function (f\d+)\(\)""").findAll(code).elementAt(1).groupValues[1]
             script.appendText("""
                 local f = $create()
                 local function produce() return false, nil, 3, nil end
                 assert(type(f) == "function" and $inspect(f))
                 assert($inspect(produce) and $inspect(print))
-                assert(not $inspect(setmetatable({}, {__call = produce, __index = function() error("lookup") end})))
+                local function fail() error("unexpected lookup or call") end
+                assert($inspect(setmetatable({}, {__call = fail, __index = fail})))
+                assert(not $inspect(setmetatable({}, setmetatable({}, {__index = fail}))))
+                assert(not $inspect(setmetatable({}, {__call = true})))
+                assert(not $inspect(setmetatable({}, {__call = fail, __metatable = false})))
+                assert(not $inspect({invoke = fail}) and not $inspect(nil))
+                local ref = $reference()
+                assert(type(ref) == "table" and $inspect(ref) and ref(f))
                 assert(select("#", f(produce)) == 4)
                 local a, b, c = f(produce)
                 assert(a == false and b == nil and c == 3)
