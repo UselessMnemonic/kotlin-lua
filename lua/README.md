@@ -533,9 +533,20 @@ Symbols receive local names independent of source spelling. Callees usually
 precede callers. Direct recursion uses Lua's `local function` binding.
 For mutual recursion the compiler declares the captured local before the
 first caller and defines the function in that same slot before invoking
-`main`. Top-level functions use local bindings. The compiler
-emits the complete program even if the host VM cannot load all its locals
-or captures. No function bodies are split to accommodate VM limits.
+`main`. The storage choice is internal to the linked script.
+
+### Chunk locals and captured bindings (1C.105–109)
+
+The backend allocates bindings after emitting the Lua AST. It counts actual
+chunk declarations, including class tables, default argument providers and
+runtime helpers. A forward declaration and its definition occupy one slot.
+Both dialects allow 200 chunk locals. When the declarations exceed that
+budget, the first 199 stay local and one private table holds the rest.
+The table is local to the script and does not participate in module exports.
+
+This is a best-effort allocation policy. A function can still exceed the
+VM's limits on local variables or captured bindings. The compiler leaves
+the function intact and does not reject the program based on its size.
 
 Default arguments, general typed iteration, general `when` matching, general
 string operations and general library calls are outside this subset. The executable example
@@ -1450,9 +1461,13 @@ requirements such as the module loading mechanism.
     static functions and optional parameters on both dialects.
 73. **1C.104 – Linked bindings.** Exercise external declarations and
     native table access across a KMP producer and its consumers.
-74. **1C.110 – Output granularity.** Reuse Kotlin/JS artifact grouping and
+74. **1C.105–107 – Chunk storage.** Execute scripts with 1,000 functions
+    and class-heavy programs with defaults and file initialization.
+75. **1C.109 – Large linked programs.** Call 500 helpers through a producer
+    KLIB and verify callable references from both KMP consumers.
+76. **1C.110 – Output granularity.** Reuse Kotlin/JS artifact grouping and
     execute whole-program, per-module and per-file output on both dialects.
-75. **Library and publication coverage.** Round-trip a local Maven publication
+77. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
