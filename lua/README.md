@@ -696,6 +696,15 @@ extension accessors. Allocate private backing slots by field symbol in
 one script-local table. A missing slot represents Kotlin null or the
 uninitialized state checked by lateinit lowering.
 
+### File initialization (1C.88)
+
+Under KL-039, gather non-const backing field initializers in file order.
+Insert a guard at each top-level function and accessor entry before
+inlining. A direct lateinit probe from a class also enters the guard.
+Remove the pending initializer before executing it so recursive access
+sees the state established so far. On failure, retain and rethrow the
+original error without retrying. File state is private to the linked script.
+
 ### Late initialization (1C.83)
 
 Use common lateinit lowering before inlining and capture analysis. Member

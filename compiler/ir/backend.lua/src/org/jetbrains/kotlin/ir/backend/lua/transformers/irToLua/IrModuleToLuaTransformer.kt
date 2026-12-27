@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
+import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_FILE_INITIALIZER
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
@@ -88,6 +89,7 @@ private class IrModuleToLuaTransformer(
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
+    private val fileInitializers = LuaFileInitializers()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
     private val localProperties = LuaName("localProperties")
@@ -105,10 +107,11 @@ private class IrModuleToLuaTransformer(
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>()
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
-        val functions = declarations.filterIsInstance<IrSimpleFunction>().toMutableList()
+        val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().partition { it.origin == LUA_FILE_INITIALIZER }
+        initializers.forEach(fileInitializers::register)
+        val functions = ordinary.toMutableList()
         for (property in declarations.filterIsInstance<IrProperty>()) {
             property.backingField?.let { field ->
-                if (field.initializer != null) unsupported("top-level initializer for ${property.name}")
                 topLevelFields[field.symbol] = LuaIndex(topLevelStorage, LuaIntegerLiteral(topLevelFields.size + 1L))
             }
             property.getter?.let(functions::add)
@@ -138,10 +141,19 @@ private class IrModuleToLuaTransformer(
             FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
         }
         statements += classes.generate(::translateFunction)
+        for (initializer in initializers) {
+            val body = translateFunction(initializer).second
+            statements += LuaFunctionAssignment(fileInitializers.target(initializer.symbol), emptyList(), body)
+        }
+        for ([symbol, slot] in topLevelFields) {
+            val value = symbol.owner.initializer?.expression ?: continue
+            statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
+        }
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())
             addAll(runtime.declarations)
+            addAll(fileInitializers.declarations())
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (localTokens.isNotEmpty()) {
                 val tokens = localTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.owner.name.asString().encodeToByteArray()))) }
@@ -594,6 +606,7 @@ private class IrModuleToLuaTransformer(
                     val value = construct(statement)
                     if (value is LuaCall) add(LuaCallStatement(value))
                 }
+                is IrGetField -> fieldAccess(statement) // Unit getter: retain receiver evaluation and file initialization.
                 is IrSetField -> add(LuaIndexAssignment(fieldAccess(statement), expression(statement.value)))
                 is IrSetValue -> add(LuaAssignment(valueName(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
@@ -641,6 +654,10 @@ private class IrModuleToLuaTransformer(
                     }
                 }
                 is IrCall -> {
+                    fileInitializers.call(statement.symbol)?.let {
+                        add(LuaCallStatement(it))
+                        return
+                    }
                     if (statement.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) {
                         enumOperation(statement)
                         return
@@ -1609,8 +1626,15 @@ private class IrModuleToLuaTransformer(
             return result
         }
 
-        private fun MutableList<LuaStatement>.fieldAccess(access: IrFieldAccessExpression): LuaIndex =
-            topLevelFields[access.symbol] ?: LuaIndex(receiver(access.receiver), classes.field(access.symbol))
+        private fun MutableList<LuaStatement>.fieldAccess(access: IrFieldAccessExpression): LuaIndex {
+            val slot = topLevelFields[access.symbol] ?: return LuaIndex(receiver(access.receiver), classes.field(access.symbol))
+            // A member can probe a top-level lateinit field directly, bypassing the getter.
+            val file = access.symbol.owner.parent
+            if (file != function.parent) {
+                fileInitializers.guard(file)?.let { add(LuaCallStatement(it)) }
+            }
+            return slot
+        }
 
         private fun MutableList<LuaStatement>.receiver(value: IrExpression?): LuaName {
             val result = expression(value ?: unsupported("missing receiver"))

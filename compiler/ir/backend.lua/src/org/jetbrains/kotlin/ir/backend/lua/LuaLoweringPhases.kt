@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaUnsignedBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
@@ -40,6 +41,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         InlineCallCycleCheckerLowering(this),
         UpgradeCallableReferences(this, upgradeSamConversions = false),
         LuaLateinitLowering(this),
+        LuaPropertyLazyInitLowering(this),
         LuaArrayConstructorLowering(this),
         LuaFunctionInlining(this),
         LuaReturnableBlockLowering(this),
