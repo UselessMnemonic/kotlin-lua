@@ -981,6 +981,7 @@ class LuaCompilerInvocationTest {
             assert(api.initialized() == 2 and not pcall(P))
             assert(rawequal(high, api.high()) and rawequal(rawget(P, "LOW"), api.low()))
             assert(P.LOW:score() == 1 and high:score() == 10 and high.level == 2)
+            assert(P.LOW < high and high >= P.LOW and not (high < P.LOW))
             assert(tostring(P.LOW) == "LOW" and not rawequal(P.LOW, high))
             assert(rawequal(P.highest(), high) and rawequal(P.Companion:highest(), high))
         """)
@@ -998,6 +999,26 @@ class LuaCompilerInvocationTest {
         """, """
             assert(rawequal(api.first(), rawget(api, "READY")) and api.READY ~= nil)
             assert(rawequal(api.Companion:first(), api.READY) and getmetatable(api) == nil)
+        """)
+    }
+
+    @Test
+    fun exportFailedEnum(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var callback: dynamic = null
+            private var starts = 0
+            @LuaExport fun initialized() = starts
+            @LuaExport enum class Broken {
+                FIRST, SECOND;
+                init {
+                    if (++starts == 2) callback()
+                }
+            }
+        """, """
+            local B = api.Broken
+            assert(not pcall(function() return B.FIRST end))
+            assert(not pcall(function() return B.SECOND end))
+            assert(api.initialized() == 2 and rawget(B, "FIRST") == nil and rawget(B, "SECOND") == nil)
         """)
     }
 
