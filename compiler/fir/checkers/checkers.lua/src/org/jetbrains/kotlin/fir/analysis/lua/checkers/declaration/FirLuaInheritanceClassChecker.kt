@@ -18,12 +18,17 @@ import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.lookupSuperTypes
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.functionTypeKind
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.StandardClassIds
 
 internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.Platform) {
+    private val luaFunction = ClassId.topLevel(FqName("kotlin.lua.LuaFunction"))
+
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirClass) {
         val session = context.session
+        if (declaration.symbol.classId == luaFunction) return
         if (declaration.superConeTypes.any { it.fullyExpandedType().classId == StandardClassIds.Function }) {
             reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting the Function marker directly is prohibited in Kotlin/Lua.")
             return
@@ -33,6 +38,8 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
         val supertypes = lookupSuperTypes(declaration, lookupInterfaces = true, deep = true, session, substituteTypes = true)
         val signatures = supertypes.filter { it.functionTypeKind(session) == FunctionTypeKind.Function }.toSet()
         when {
+            supertypes.any { it.classId == luaFunction } ->
+                reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting LuaFunction is prohibited in Kotlin/Lua.")
             signatures.size > 1 ->
                 reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Implementing multiple function signatures is prohibited in Kotlin/Lua.")
             supertypes.any { it.functionTypeKind(session) == FunctionTypeKind.SuspendFunction } ->

@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.allOverridden
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isElseBranch
@@ -50,6 +51,8 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.util.OperatorNameConventions
@@ -83,6 +86,7 @@ private class IrModuleToLuaTransformer(
     private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
+    private val luaFunction = ClassId.topLevel(FqName("kotlin.lua.LuaFunction"))
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime)
@@ -107,7 +111,7 @@ private class IrModuleToLuaTransformer(
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>())
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.classId == luaFunction })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>()
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
@@ -232,7 +236,8 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isCallableType(): Boolean =
-        isFunctionOrKFunction() || isFunctionMarker() || classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
+        isFunctionOrKFunction() || isFunctionMarker() || classOrNull?.owner?.classId == luaFunction ||
+                classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
 
     private fun IrType.isSupported(): Boolean {
         if (classifierOrNull is IrTypeParameterSymbol || isCallableType()) return true
@@ -1188,6 +1193,7 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
                 target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
+                target.owner.classId == luaFunction -> nativeType("function")
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
@@ -1215,10 +1221,21 @@ private class IrModuleToLuaTransformer(
 
         private fun IrCall.isFunctionInvoke(): Boolean =
             symbol in symbols.propertyReads ||
-                    symbol.owner.name == OperatorNameConventions.INVOKE && symbol.owner.dispatchReceiverParameter?.type?.isFunctionOrKFunction() == true
+                    symbol.owner.name == OperatorNameConventions.INVOKE &&
+                    (symbol.owner.dispatchReceiverParameter?.type?.isFunctionOrKFunction() == true || isLuaFunctionInvoke())
+
+        private fun IrCall.isLuaFunctionInvoke(): Boolean = (symbol.owner.parent as? IrClass)?.classId == luaFunction
 
         private fun MutableList<LuaStatement>.invokeFunction(call: IrCall): LuaCall {
             val callee = receiver(call.dispatchReceiver)
+            if (call.isLuaFunctionInvoke()) {
+                val args = when (val argument = call.arguments.last()) {
+                    null -> emptyList()
+                    is IrVararg -> argument.elements
+                    else -> unsupported("LuaFunction vararg")
+                }
+                return nativeCall(callee, args)
+            }
             return LuaCall(callee, arguments(call.arguments.drop(1)))
         }
 
@@ -1841,33 +1858,39 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.dynamicCall(call: IrDynamicOperatorExpression): LuaCall {
             // Resolve the callable before evaluating arguments. A dynamic lookup never binds self.
             val callee = temporary(expression(call.receiver))
-            val firstSpread = call.arguments.indexOfFirst { it.isSpread() }
-            if (firstSpread < 0) return LuaCall(callee, arguments(call.arguments))
+            return nativeCall(callee, call.arguments)
+        }
 
-            // The final position naturally forwards an open result list in both dialects.
-            if (firstSpread == call.arguments.lastIndex) {
-                val producer = call.arguments.last().spreadOperand()
+        private fun MutableList<LuaStatement>.nativeCall(callee: LuaName, args: List<IrVarargElement>): LuaCall {
+            val firstSpread = args.indexOfFirst { it.spreadOperand() != null }
+            if (firstSpread < 0) return LuaCall(callee, arguments(args.map { it as IrExpression }))
+
+            // Only a final open result list can pass through without a counted buffer.
+            if (firstSpread == args.lastIndex) {
+                val producer = requireNotNull(args.last().spreadOperand())
                 if (producer.type is IrDynamicType && producer !is IrWhen && producer !is IrBlock) {
-                    val prefix = call.arguments.dropLast(1).map { temporary(ordinaryArgument(it)) }
+                    val prefix = args.dropLast(1).map { temporary(ordinaryArgument(it as IrExpression)) }
                     return LuaCall(callee, prefix + expression(producer))
                 }
             }
             val buffer = LuaArgumentBuffer(::freshName)
             buffer.declare(this)
-            for (argument in call.arguments) {
-                if (argument.isSpread()) {
-                    appendSpread(buffer, argument.spreadOperand())
-                } else {
-                    addAll(buffer.append(ordinaryArgument(argument)))
-                }
+            for (argument in args) {
+                val spread = argument.spreadOperand()
+                if (spread != null) appendSpread(buffer, spread)
+                else addAll(buffer.append(ordinaryArgument(argument as IrExpression)))
             }
             return LuaCall(callee, listOf(buffer.unpack()))
         }
 
-        private fun IrExpression.isSpread(): Boolean = this is IrComposite && origin == LuaStatementOrigin.DYNAMIC_SPREAD
+        private fun IrVarargElement.spreadOperand(): IrExpression? = when {
+            this is IrComposite && origin == LuaStatementOrigin.DYNAMIC_SPREAD -> statements.single() as IrExpression
+            this is IrSpreadElement -> expression.spreadValue()
+            else -> null
+        }
 
-        private fun IrExpression.spreadOperand(): IrExpression =
-            (this as IrComposite).statements.single() as IrExpression
+        private fun IrExpression.spreadValue(): IrExpression =
+            if (this is IrTypeOperatorCall && operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) argument else this
 
         private fun MutableList<LuaStatement>.appendSpread(
             buffer: LuaArgumentBuffer,
@@ -1876,9 +1899,7 @@ private class IrModuleToLuaTransformer(
         ) {
             // FIR may adapt a dynamic spread to the vararg array type. Only an explicit
             // spread restores the open result list of the original dynamic expression.
-            val value = if (operand is IrTypeOperatorCall && operand.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) {
-                operand.argument
-            } else operand
+            val value = operand.spreadValue()
             when {
                 value.type is IrDynamicType -> consumeResults(value) {
                     val packed = arrays.packResults(it)
