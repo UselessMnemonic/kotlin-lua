@@ -29,6 +29,8 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
                 "@LuaExport requires a public, non-external top-level declaration."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->
                 "Exporting inline or suspend functions is not supported yet."
+            declaration is FirProperty && (declaration.getter?.isInline == true || declaration.setter?.isInline == true) ->
+                "Exporting inline property accessors is not supported yet."
             else -> return
         }
         reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, reason)
