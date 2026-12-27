@@ -409,6 +409,9 @@ internal class LuaClassGenerator(
             // IR accessor once as a bridge, retaining direct access for concrete receivers.
             val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
             exports.bind(function, mt, body)
+            scope.arithmeticHook(function)?.let { hook ->
+                inherited += arithmeticBridge(klass, mt.member(hook), body, hook == "__unm")
+            }
             if (function.implementsFunctionInvoke()) {
                 // Lua calls the real metatable. getmetatable exposes the protected class
                 // table instead, so publish the same function there for KL-014 checks.
@@ -471,6 +474,19 @@ internal class LuaClassGenerator(
                 else -> unsupported("member of ${klass.name}")
             }
         }
+    }
+
+    // KL-045. Lua can select the right operand's hook without swapping operands.
+    private fun arithmeticBridge(klass: IrClass, slot: LuaIndex, body: LuaIndex, unary: Boolean): LuaStatement {
+        val self = LuaName("self")
+        val args = if (unary) listOf(self) else listOf(self, LuaName("other"))
+        val method = LuaName("method")
+        val invalid = LuaUnaryOperation(LuaUnaryOperator.NOT, instanceCheck(runtime.isInstance, self, klass.symbol))
+        val error = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Invalid operator receiver".encodeToByteArray()))))
+        return LuaFunctionAssignment(slot, args, LuaBlock(listOf(
+            LuaIf(invalid, LuaBlock(listOf(error))),
+            LuaLocalVariable(method, body),
+        ), LuaReturn(LuaCall(method, args))))
     }
 
     // Runtime helpers are local functions, so install their references after
