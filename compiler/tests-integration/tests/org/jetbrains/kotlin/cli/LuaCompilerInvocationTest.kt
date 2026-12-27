@@ -125,6 +125,19 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun lazyFileInitialization(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("files.$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
+                "-Xverify-ir=error", "-output", script.path, "compiler/tests-integration/testData/lua/fileInitialization",
+            )
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
     private fun compileStandardLibrary(directory: File, source: String): File {
