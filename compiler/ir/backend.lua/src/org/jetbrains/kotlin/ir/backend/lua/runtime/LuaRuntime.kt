@@ -157,9 +157,9 @@ internal class LuaRuntime {
         name
     }
 
-    // Property references remain native functions. Attach metadata without keeping dead getters alive.
-    val propertyMetadata: LuaName by lazy {
-        val name = LuaName("propertyMetadata")
+    // Callable references remain native functions with metadata keyed by the function itself.
+    val callableMetadata: LuaName by lazy {
+        val name = LuaName("callableMetadata")
         functions += LuaLocalVariable(name, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, weakKeys)))
         name
     }

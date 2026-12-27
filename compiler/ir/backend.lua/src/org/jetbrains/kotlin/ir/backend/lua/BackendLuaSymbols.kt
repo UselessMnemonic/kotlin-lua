@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
+import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -237,8 +238,12 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val propertyClasses by lazy {
         mutablePropertyClasses + with(builtIns) { setOf(kProperty0Class, kProperty1Class, kProperty2Class) }
     }
-    internal val propertyNames by lazy {
-        (propertyClasses + builtIns.kPropertyClass).mapNotNullTo(mutableSetOf()) { it.getPropertyGetter("name") }
+    internal fun isCallableName(symbol: IrSimpleFunctionSymbol): Boolean {
+        val function = symbol.owner
+        if (function.correspondingPropertySymbol?.owner?.name != StandardNames.NAME) return false
+        val type = function.dispatchReceiverParameter?.type ?: return false
+        return type.classOrNull == builtIns.kCallableClass || type.isKFunction() ||
+                type.classOrNull == builtIns.kPropertyClass || type.classOrNull in propertyClasses
     }
     internal val propertyReads by lazy {
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }

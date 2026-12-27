@@ -969,8 +969,13 @@ Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
 are supplied at invocation. The adapter retains virtual calls and evaluates
 omitted defaults on invocation. This covers calls through references to
-functions, methods, extensions and constructors. Reference metadata,
+functions, methods, extensions and constructors. General reflection,
 structural reference equality and suspension remain open.
+
+Callable names (1C.94) come from the IR reflection target, including
+the original name retained during local declaration lifting. Follow
+Kotlin/JS for constructors (`<init>`). Functions and properties share a
+private metadata table for `KCallable.name`. Plain lambdas have no target.
 
 ### Callable property references (1C.91)
 
