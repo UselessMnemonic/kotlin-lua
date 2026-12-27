@@ -161,6 +161,10 @@ class LuaFrontendTest {
                     fun next(): Int
                 }
 
+                open class Readiness : (Tickets) -> Boolean {
+                    override fun invoke(tickets: Tickets) = false
+                }
+                fun acceptsCallback(value: Any) = value is Function2<*, *, *>
                 fun readiness(tickets: Tickets) = tickets::ready
                 fun callableName(value: kotlin.reflect.KCallable<*>) = value.name
                 fun isReference(value: Any?) = value is kotlin.reflect.KFunction<*>
@@ -344,10 +348,15 @@ class LuaFrontendTest {
                         check(reservations.stockReference()() == 6)
                         check(reservations.InventoryLog.starts == 1)
                     }
+                    class IsReady : reservations.Readiness() {
+                        override fun invoke(tickets: reservations.Tickets) = tickets.ready()
+                    }
                     fun checkCallableMetadata() {
                         val tickets = reservations.Tickets(2)
                         val ready = reservations.readiness(tickets)
-                        check(ready.name == "ready" && !ready())
+                        val callback: (reservations.Tickets) -> Boolean = IsReady()
+                        check(reservations.acceptsCallback(callback) && !reservations.isReference(callback))
+                        check(ready.name == "ready" && !ready() && !callback(tickets))
                         check(reservations.isReference(ready))
                         check(reservations.callableName(reservations.Tickets::ready) == "ready")
                         val property: Any = reservations.prefixReference(tickets)
@@ -355,7 +364,7 @@ class LuaFrontendTest {
                         check(!reservations.isReference(property))
                         check(reservations.callableName(property) == "prefix")
                         tickets.prefix = "assigned"
-                        check(ready())
+                        check(ready() && callback(tickets))
                     }
                     fun checkPropertyReferences() {
                         val tickets = reservations.Tickets(1)
