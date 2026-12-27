@@ -7,7 +7,9 @@ package org.jetbrains.kotlin.lua.ast
 
 import org.jetbrains.kotlin.lua.config.LuaTarget
 
-class LuaPrinter(private val target: LuaTarget) {
+class LuaPrinter @JvmOverloads constructor(private val target: LuaTarget, private val bindings: LuaBindings? = null) {
+    private fun reference(name: LuaName): String = bindings?.get(name) ?: name.identifier
+
     fun print(expression: LuaExpression): String = buildString { appendExpression(expression) }
 
     fun print(block: LuaBlock): String = buildString { appendBlock(block, "") }
@@ -28,8 +30,8 @@ class LuaPrinter(private val target: LuaTarget) {
             append(indent)
             when (statement) {
                 is LuaLocalFunction -> {
-                    if (!statement.forwardDeclared) append("local ")
-                    append("function ").append(statement.name.identifier)
+                    if (!statement.forwardDeclared && bindings?.get(statement.name) == null) append("local ")
+                    append("function ").append(reference(statement.name))
                     appendFunctionBody(statement.parameters, statement.isVararg, statement.body, indent)
                 }
                 is LuaFunctionAssignment -> {
@@ -38,7 +40,8 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendFunctionBody(statement.parameters, statement.isVararg, statement.body, indent)
                 }
                 is LuaLocalVariable -> {
-                    append("local ").append(statement.name.identifier).append(" = ")
+                    if (bindings?.get(statement.name) == null) append("local ")
+                    append(reference(statement.name)).append(" = ")
                     appendExpression(statement.initializer)
                 }
                 is LuaCallStatement -> appendExpression(statement.call)
@@ -82,7 +85,7 @@ class LuaPrinter(private val target: LuaTarget) {
                 }
                 LuaBreak -> append("break")
                 is LuaAssignment -> {
-                    append(statement.name.identifier).append(" = ")
+                    append(reference(statement.name)).append(" = ")
                     appendExpression(statement.value)
                 }
                 is LuaIndexAssignment -> {
@@ -91,7 +94,7 @@ class LuaPrinter(private val target: LuaTarget) {
                     appendExpression(statement.value)
                 }
                 is LuaMultipleAssignment -> {
-                    statement.names.joinTo(this, postfix = " = ") { it.identifier }
+                    statement.names.joinTo(this, postfix = " = ", transform = ::reference)
                     appendExpression(statement.value)
                 }
                 is LuaIf -> {
@@ -134,7 +137,7 @@ class LuaPrinter(private val target: LuaTarget) {
 
     private fun StringBuilder.appendExpression(expression: LuaExpression, minimum: Int = 0) {
         when (expression) {
-            is LuaName -> append(expression.identifier)
+            is LuaName -> append(reference(expression))
             is LuaStringLiteral -> appendString(expression.bytes)
             is LuaBooleanLiteral -> append(expression.value)
             LuaNilLiteral -> append("nil")
@@ -149,13 +152,13 @@ class LuaPrinter(private val target: LuaTarget) {
             }
             LuaVararg -> append("...")
             is LuaIndex -> {
-                append(expression.receiver.identifier).append('[')
+                append(reference(expression.receiver)).append('[')
                 appendExpression(expression.key)
                 append(']')
             }
             is LuaCall -> {
-                expression.qualifier?.let { append(it.identifier).append('.') }
-                append(expression.callee.identifier)
+                expression.qualifier?.let { append(reference(it)).append('.') }
+                append(if (expression.qualifier == null) reference(expression.callee) else expression.callee.identifier)
                 expression.method?.let { append(':').append(it.identifier) }
                 append('(')
                 expression.arguments.forEachIndexed { index, argument ->
