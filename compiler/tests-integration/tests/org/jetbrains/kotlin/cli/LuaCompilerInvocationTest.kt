@@ -586,6 +586,34 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsNominalExternalTypes(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                external interface Entry
+                external class Foo
+                fun matches(x: Any) = x is Entry
+                fun token() = Entry::class
+                inline fun <reified T> has(x: Any) = x is T
+                fun test(x: Any) = has<Entry>(x)
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val output = ByteArrayOutputStream()
+            val result = PrintStream(output).use {
+                K2LuaCompiler().exec(
+                    it, "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path, source.path
+                )
+            }
+            assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
+            val errors = output.toString()
+            assertTrue("external classes are not supported" in errors, errors)
+            assertTrue("cannot check for external interface" in errors, errors)
+            assertTrue("cannot refer to external interface from class literal" in errors, errors)
+            assertTrue("cannot pass external interface 'Entry' for reified type parameter" in errors, errors)
+        }
+    }
+
+    @Test
     fun rejectsLuaFunctionImplementations(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("interface Callback : kotlin.lua.LuaFunction")

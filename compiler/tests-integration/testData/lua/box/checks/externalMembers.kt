@@ -32,7 +32,7 @@ fun box(): String {
     if (bound(2, 3) != "bc" || calls != 1) return "bound"
     if (source().sub(1, 2) != "ab" || calls != 2) return "receiver"
     if (string.sub("abcd", 3, 4) != "cd") return "companion"
-    val thread: Any = coroutine.create { 1 }
+    val thread: Any = coroutine.create({ 1 })
     if (thread !is LuaThread) return "thread"
     val token: Any = Token()
     val slots = token as Slots
