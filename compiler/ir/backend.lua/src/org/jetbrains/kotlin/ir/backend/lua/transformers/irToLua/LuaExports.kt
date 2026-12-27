@@ -29,6 +29,7 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
+internal val luaStatic = ClassId.topLevel(FqName("kotlin.lua.LuaStatic"))
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
 internal val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
 private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))

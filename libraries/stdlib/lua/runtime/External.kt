@@ -5,7 +5,7 @@
 
 package kotlin.lua
 
-/** Bind an external member without passing its enclosing table as the first argument. */
+/** Bind an external function without a receiver or expose an exported companion function on its class. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaStatic

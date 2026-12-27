@@ -255,6 +255,9 @@ internal class LuaClassGenerator(
         }
         available.forEach(::visit)
         if (companions.isNotEmpty()) declareCompanionLookup(companions)
+        for (companion in companions) {
+            inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
+        }
         if (hasOverrides(equalsMethod)) declareObjectMethod()
     }
 
