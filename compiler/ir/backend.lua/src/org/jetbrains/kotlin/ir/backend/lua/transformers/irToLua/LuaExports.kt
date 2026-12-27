@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
+internal val luaOverloads = ClassId.topLevel(FqName("kotlin.lua.LuaOverloads"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
 
 private fun IrDeclarationWithName.explicitLuaName(): String? {
@@ -114,7 +115,7 @@ internal fun generateLuaExports(
     return LuaBlock(bindings, LuaReturn(table))
 }
 
-/** KL-036. Only trailing defaults are omissible. A supplied nil occupies one position. */
+/** KL-036. Only @LuaOverloads permits omitting non-trailing defaults. A supplied nil occupies one position. */
 private fun exportFunction(
     slot: LuaIndex,
     function: IrSimpleFunction,
@@ -122,23 +123,36 @@ private fun exportFunction(
     defaultProvider: (IrValueParameter) -> LuaName,
 ): LuaStatement {
     val parameters = function.parameters
-    val required = parameters.indexOfLast { it.defaultValue == null } + 1
-    if (required == parameters.size) return LuaIndexAssignment(slot, implementation)
+    val trailing = parameters.indexOfLast { it.defaultValue == null } + 1
+    val first = if (function.hasAnnotation(luaOverloads)) parameters.takeWhile { it.defaultValue == null }.size else trailing
+    if (first == parameters.size) return LuaIndexAssignment(slot, implementation)
 
     val arguments = parameters.indices.map { LuaName("arg$it") }
     val count = LuaName("count")
     val body = buildList {
         add(LuaLocalVariable(count, LuaCall(LuaBuiltIns.select, listOf(LuaStringLiteral("#".encodeToByteArray()), LuaVararg))))
-        val optional = arguments.drop(required)
+        val optional = arguments.drop(first)
         for (argument in optional) add(LuaLocalVariable(argument, LuaNilLiteral))
         add(LuaMultipleAssignment(optional, LuaVararg))
-        for (index in required until parameters.size) {
-            val missing = LuaBinaryOperation(LuaBinaryOperator.LE, count, LuaIntegerLiteral((index - required).toLong()))
+        // Each shorter signature removes the rightmost remaining default.
+        // Rebind required slots before evaluating any provider that may read them.
+        val supplied = optional.toMutableList()
+        for (index in parameters.lastIndex downTo first) {
+            if (parameters[index].defaultValue == null) continue
+            supplied.removeAt(index - first)
+            if (index >= trailing) continue
+            val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, count, LuaIntegerLiteral(supplied.size.toLong()))
+            add(LuaIf(matches, LuaBlock(listOf(LuaMultipleAssignment(supplied.toList(), LuaVararg)))))
+        }
+        var minimum = supplied.size.toLong()
+        for (index in first until parameters.size) {
+            if (parameters[index].defaultValue == null) continue
+            val missing = LuaBinaryOperation(LuaBinaryOperator.LE, count, LuaIntegerLiteral(minimum++))
             val default = LuaCall(defaultProvider(parameters[index]), arguments.take(index))
             add(LuaIf(missing, LuaBlock(listOf(LuaAssignment(arguments[index], default)))))
         }
     }
     // Tail position preserves both dynamic multiple results and a Unit function's zero results.
     val block = LuaBlock(body, LuaReturn(LuaCall(implementation, arguments)))
-    return LuaFunctionAssignment(slot, arguments.take(required), block, isVararg = true)
+    return LuaFunctionAssignment(slot, arguments.take(first), block, isVararg = true)
 }

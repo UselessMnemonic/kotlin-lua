@@ -92,7 +92,7 @@ private class IrModuleToLuaTransformer(
     private val luaTable = ClassId.topLevel(FqName("kotlin.lua.LuaTable"))
     private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
     private val luaStatic = ClassId.topLevel(FqName("kotlin.lua.LuaStatic"))
-    private val compilerAnnotations = setOf(luaStatic, luaExport, luaName)
+    private val compilerAnnotations = setOf(luaStatic, luaExport, luaName, luaOverloads)
     private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
