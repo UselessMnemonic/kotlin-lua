@@ -174,10 +174,16 @@ class LuaFrontendTest {
                     }
 
                     val label by Label()
+                    lateinit var prefix: String
+                    fun ready() = ::prefix.isInitialized
+                    fun reader(): () -> String {
+                        val suffix by Label()
+                        return { prefix + suffix }
+                    }
                 }
 
                 class Label {
-                    operator fun getValue(owner: Tickets, property: kotlin.reflect.KProperty<*>) = property.name
+                    operator fun getValue(owner: Any?, property: kotlin.reflect.KProperty<*>) = property.name
                 }
                 open class Reservation(val count: Int) {
                     companion object { val defaultCount = 5 }
@@ -314,6 +320,16 @@ class LuaFrontendTest {
                         check(counter.next() == 7 && counter.next() == 8)
                         check(tickets.counter().next() == 7)
                         check(tickets.label == "label")
+                        val read = tickets.reader()
+                        check(!tickets.ready())
+                        try {
+                            read()
+                            check(false)
+                        } catch (e: RuntimeException) {
+                            check(e.message == "lateinit property prefix has not been initialized")
+                        }
+                        tickets.prefix = "new-"
+                        check(tickets.ready() && read() == "new-suffix")
                     }
                     fun checkBookings() {
                         check(reservations.pending() === Booking.Pending)
