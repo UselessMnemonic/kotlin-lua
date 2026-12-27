@@ -183,11 +183,8 @@ private class IrModuleToLuaTransformer(
             val bindings = buildList {
                 add(LuaLocalVariable(table, LuaEmptyTable))
                 for ([key, function] in exports) {
-                    if (function.parameters.any { it.defaultValue != null }) {
-                        throw LuaCodegenException("Lua exports with default arguments are not supported yet.")
-                    }
                     val slot = LuaIndex(table, LuaStringLiteral(key.encodeToByteArray()))
-                    add(LuaIndexAssignment(slot, names.getValue(function.symbol)))
+                    add(exportFunction(slot, function, names.getValue(function.symbol), ::defaultProvider))
                 }
             }
             LuaBlock(bindings, LuaReturn(table))

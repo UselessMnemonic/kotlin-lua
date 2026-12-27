@@ -415,6 +415,46 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun exportCalls(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var calls = 0
+            @LuaExport fun score(base: Int, bonus: Int? = ++calls, n: Int = base + (bonus ?: 0)) = n
+            @LuaExport fun Int.plusOffset(offset: Int) = this + offset
+            @LuaExport fun relay(callback: dynamic, value: Int = 7): dynamic = callback(value)
+            @LuaExport fun consume(value: Int = 0) { calls = value }
+        """, """
+            assert(api.score(10) == 11)
+            assert(api.score(10, nil) == 10)
+            assert(api.score(10, 4, 20) == 20)
+            assert(api.score(10) == 12)
+            assert(api.plusOffset(4, 6) == 10)
+            local function results(value) return value, nil, false, nil end
+            assert(select("#", api.relay(results)) == 4)
+            local a, b, c = api.relay(results)
+            assert(a == 7 and b == nil and c == false)
+            assert(select("#", api.consume()) == 0)
+            assert(api.score(0) == 1)
+        """)
+    }
+
+    private fun checkLuaLibrary(directory: File, declarations: String, consumer: String) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Api.kt").apply { writeText("import kotlin.lua.*\n" + declarations.trimIndent()) }
+        for (target in LuaTarget.entries) {
+            val library = directory.resolve("api.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, source.path,
+            )
+            val runner = directory.resolve("consumer.lua")
+            val module = if (target == LuaTarget.LUAU) "./api" else library.invariantSeparatorsPath
+            val load = if (target == LuaTarget.LUAU) "require" else "dofile"
+            runner.writeText("local api = $load(\"$module\")\n" + consumer.trimIndent() + "\nprint('OK')")
+            checkScript(target, runner, listOf("OK"))
+        }
+    }
+
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
     private fun compileStandardLibrary(directory: File, source: String): File {
