@@ -937,6 +937,28 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportOrdering(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport open class Rank(val n: Int) {
+                @LuaName("compare") open operator fun compareTo(other: Rank) = n - other.n
+            }
+            @LuaExport class Last : Rank(0) {
+                override fun compareTo(other: Rank) = 1
+            }
+            @LuaExport class Mixed {
+                operator fun compareTo(other: Int) = other
+            }
+        """, """
+            local a, b, c = api.Rank(2), api.Rank(3), api.Last()
+            assert(a < b and b > a and a <= a and b >= a and not (b < a))
+            assert(c:compare(a) == 1 and not (c < a) and not (c <= a))
+            assert(a:compare(c) == 2 and not (a < c) and not (a <= c))
+            local mixed = api.Mixed()
+            assert(mixed:compareTo(1) == 1 and not pcall(function() return mixed < mixed end))
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
