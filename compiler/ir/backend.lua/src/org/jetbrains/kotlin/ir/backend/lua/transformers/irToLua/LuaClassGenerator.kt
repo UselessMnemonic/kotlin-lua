@@ -395,6 +395,8 @@ internal class LuaClassGenerator(
 
         if (klass.isEnumClass) declareEnum(klass)
         if (klass.isEnumClass || klass.isEnumEntry) {
+            val owner = if (klass.isEnumClass) klass else klass.superTypes.first().classOrNull?.owner
+            if (owner != null && owner in exportedEnums) bindOrdering(owner, enumCompare, mt)
             declarations += LuaIndexAssignment(LuaIndex(mt, enumCompare.key), enumOrder)
             declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), enumText)
             declarations += LuaIndexAssignment(mt.member("__tostring"), enumText)
@@ -447,7 +449,9 @@ internal class LuaClassGenerator(
             scope.arithmeticHook(function)?.let { hook ->
                 inherited += arithmeticBridge(klass, mt.member(hook), body, hook == "__unm")
             }
-            scope.orderingContract(function)?.let { bindOrdering(it, mt) }
+            scope.orderingContract(function)?.let { contract ->
+                bindOrdering(contract.parent as IrClass, dispatchSlots.getValue(contract.symbol).first(), mt)
+            }
             if (function.implementsFunctionInvoke()) {
                 // Lua calls the real metatable. getmetatable exposes the protected class
                 // table instead, so publish the same function there for KL-014 checks.
@@ -514,16 +518,15 @@ internal class LuaClassGenerator(
 
     // Lua 5.1 compares handler identities. Share each pair across the override chain,
     // looking up the Kotlin dispatch slot on the actual left receiver.
-    private val orderingTables = mutableMapOf<IrSimpleFunction, LuaName>()
+    private val orderingTables = mutableMapOf<Pair<IrClass, Method>, LuaName>()
 
-    private fun bindOrdering(contract: IrSimpleFunction, mt: LuaName) {
-        val shared = orderingTables.getOrPut(contract) { mt }
-        val owner = contract.parent as IrClass
+    private fun bindOrdering(owner: IrClass, slot: Method, mt: LuaName) {
+        val shared = orderingTables.getOrPut(owner to slot) { mt }
         val self = LuaName("self")
         val other = LuaName("other")
         val method = LuaName("method")
         val args = listOf(self, other)
-        val key = dispatchSlots.getValue(contract.symbol).first().key
+        val key = slot.key
         for ([name, operation] in listOf("__lt" to LuaBinaryOperator.LT, "__le" to LuaBinaryOperator.LE)) {
             if (shared != mt) {
                 inherited += LuaIndexAssignment(mt.member(name), shared.member(name))
