@@ -1300,7 +1300,9 @@ requirements such as the module loading mechanism.
 64. **1C.78–82 – Captures and member delegates.** Instantiate inner classes,
     consume anonymous implementations with mutable captures and read
     delegated properties from one producer KLIB on both dialects.
-65. **Library and publication coverage.** Round-trip a local Maven publication
+65. **1C.83–86 – Property access.** Verify checked lateinit reads, local
+    delegates and string addition in a closure returned by a KLIB producer.
+66. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
