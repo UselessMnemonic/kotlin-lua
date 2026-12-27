@@ -13,6 +13,34 @@ import kotlin.test.assertFailsWith
 
 class LuaPrinterTest {
     @Test
+    fun qualifiesOnlyReferencesToTheStoredBinding() {
+        val f = LuaName("f")
+        val arg = LuaName("arg")
+        val other = LuaName("other")
+        val bindings = LuaBindings(LuaName("chunk"), listOf(f))
+        val block = LuaBlock(listOf(
+            LuaLocalVariable(f, LuaNilLiteral),
+            LuaLocalFunction(f, listOf(arg), LuaBlock(emptyList(), LuaReturn(LuaCall(f, listOf(arg)))), forwardDeclared = true),
+            LuaAssignment(f, LuaCall(other, listOf(f), method = LuaName("f"))),
+            LuaLocalFunction(other, listOf(LuaName("f")), LuaBlock(emptyList(), LuaReturn(LuaName("f")))),
+        ), LuaReturn(LuaIndex(f, LuaIntegerLiteral(1))))
+        val expected = """
+            chunk.f = nil
+            function chunk.f(arg)
+                return chunk.f(arg)
+            end
+            chunk.f = other:f(chunk.f)
+            local function other(f)
+                return f
+            end
+            return chunk.f[1]
+        """.trimIndent() + "\n"
+        for (target in LuaTarget.entries) {
+            assertEquals(expected, LuaPrinter(target, bindings).print(block))
+        }
+    }
+
+    @Test
     fun printsFiniteNumbersWithRoundTripPrecision() {
         for (target in LuaTarget.entries) {
             val printer = LuaPrinter(target)
