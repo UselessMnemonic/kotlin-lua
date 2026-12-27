@@ -657,6 +657,40 @@ class LuaCompilerInvocationTest {
         """, "cannot rename")
     }
 
+    @Test
+    fun exportInstanceProperties(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport interface Item {
+                @get:LuaName("read") @set:LuaName("write") var amount: Int?
+            }
+            @LuaExport open class Stock(@LuaName("quantity") var amount: Int?)
+            @LuaExport class Batch : Stock(1), Item
+            @LuaExport class Counter : Item {
+                override var amount: Int? = 2
+                val doubled get() = (amount ?: 0) * 2
+                var limited = 0
+                    set(value) { field = value + 1 }
+                @LuaExport.Ignore val hidden = 0
+            }
+            @LuaExport class Other(val quantity: Int)
+            @LuaExport fun readStock(stock: Stock) = stock.amount
+        """, """
+            local b = api.Batch()
+            assert(b.quantity == 1 and b:read() == 1)
+            b:write(nil)
+            assert(rawget(b, "quantity") == nil and b.quantity == nil)
+            b.quantity = 5
+            assert(api.readStock(b) == 5 and b:read() == 5)
+            local c = api.Counter()
+            assert(c.amount == nil and c:read() == 2 and c.hidden == nil)
+            c:write(3)
+            assert(c:getDoubled() == 6 and c.getAmount == nil)
+            c:setLimited(9)
+            assert(c:getLimited() == 10 and c.limited == nil)
+            assert(api.Other(7).quantity == 7)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
