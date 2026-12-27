@@ -586,6 +586,30 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun rejectsInvalidExternalArguments(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                import kotlin.lua.*
+                external fun invalid(n: Int = 1)
+                @LuaStatic fun ordinary() {}
+                fun marker(): Int = definedExternally
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        for (target in LuaTarget.entries) {
+            val output = ByteArrayOutputStream()
+            val result = PrintStream(output).use {
+                K2LuaCompiler().exec(it, "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator), source.path)
+            }
+            assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
+            val errors = output.toString()
+            assertTrue("wrong default value for parameter of external function" in errors, errors)
+            assertTrue("@LuaStatic requires an external member function" in errors, errors)
+            assertTrue("only be used from external declarations" in errors, errors)
+        }
+    }
+
+    @Test
     fun rejectsNominalExternalTypes(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
