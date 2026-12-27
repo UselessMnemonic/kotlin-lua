@@ -6,7 +6,10 @@
 package kotlin.lua
 
 /** A native table, including Kotlin values stored as tables. A cast preserves the metatable. */
-public interface LuaTable
+public interface LuaTable {
+    public operator fun get(key: dynamic): dynamic
+    public operator fun set(key: dynamic, value: dynamic)
+}
 
 /** A native Lua coroutine handle. */
 public interface LuaThread

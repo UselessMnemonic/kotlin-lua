@@ -694,6 +694,13 @@ private class IrModuleToLuaTransformer(
                         enumOperation(statement)
                         return
                     }
+                    if (statement.isNativeIndexer()) {
+                        val slot = nativeIndex(statement)
+                        if (statement.symbol.owner.name == OperatorNameConventions.SET) {
+                            add(LuaIndexAssignment(slot, ordinaryArgument(requireNotNull(statement.arguments.last()))))
+                        } else temporary(slot)
+                        return
+                    }
                     if (statement.symbol in symbols.propertyWrites) {
                         val property = receiver(statement.dispatchReceiver)
                         val setter = temporary(LuaIndex(property, LuaIntegerLiteral(2)))
@@ -1224,6 +1231,18 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        private fun IrCall.isNativeIndexer(): Boolean {
+            val function = symbol.owner
+            return function.isOperator && (function.name == OperatorNameConventions.GET || function.name == OperatorNameConventions.SET) &&
+                    (function.parent as? IrClass)?.classId == luaTable
+        }
+
+        private fun MutableList<LuaStatement>.nativeIndex(call: IrCall): LuaIndex {
+            val table = receiver(call.dispatchReceiver)
+            val key = requireNotNull(call.arguments[1])
+            return LuaIndex(table, if (key is IrConst) expression(key) else temporary(ordinaryArgument(key)))
+        }
+
         private fun IrCall.isFunctionInvoke(): Boolean =
             symbol in symbols.propertyReads ||
                     symbol.owner.name == OperatorNameConventions.INVOKE &&
@@ -1468,6 +1487,7 @@ private class IrModuleToLuaTransformer(
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }
             if (call.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) return enumOperation(call)
+            if (call.isNativeIndexer()) return nativeIndex(call)
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
             if (call.type.classOrNull in symbols.wordProgressions) {
