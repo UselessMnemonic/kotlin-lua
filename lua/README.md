@@ -696,6 +696,13 @@ getters and local reads call the linked runtime thrower on uninitialized
 access. A member `::property.isInitialized` probe reads storage directly,
 even if the probe occurs before the declaration.
 
+### String addition (1C.85)
+
+Resolve the Kotlin String member and nullable receiver extension by symbol.
+Use the same ordered conversion as string templates, including single-result
+adjustment and Kotlin null handling. User-defined operators keep ordinary
+dispatch.
+
 ### Object declarations and companions (1C.31)
 
 Under KL-039 each linked object declaration owns its initialization state
