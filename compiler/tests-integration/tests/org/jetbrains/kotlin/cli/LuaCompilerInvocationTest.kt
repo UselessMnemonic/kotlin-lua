@@ -715,6 +715,7 @@ class LuaCompilerInvocationTest {
             @LuaExport fun factory() = Ticket.Factory
         """, """
             local ticket = api.Ticket
+            assert(rawget(ticket, "Factory") == nil)
             assert(ticket.missing == nil and api.initialized() == 0)
             local log = api.Log
             assert(rawequal(log, api.log()) and log:next() == 2)
@@ -722,9 +723,11 @@ class LuaCompilerInvocationTest {
             local instance = ticket()
             assert(api.initialized() == 2 and instance.Factory == nil)
             local factory = ticket.Factory
+            assert(rawequal(rawget(ticket, "Factory"), factory) and getmetatable(ticket).__index == nil)
             assert(rawequal(factory, api.factory()) and factory.started == 2)
             assert(rawequal(getmetatable(factory:create()), ticket))
             assert(api.Hidden.Companion.started == 3 and not pcall(api.Hidden))
+            assert(rawget(api.Hidden, "Companion").started == 3 and getmetatable(api.Hidden) == nil)
             assert(api.initialized() == 3)
         """)
     }
@@ -768,6 +771,7 @@ class LuaCompilerInvocationTest {
             local invoke = F.invoke
             assert(api.initialized() == 0)
             assert(invoke(4) == 5 and api.initialized() == 1)
+            assert(rawequal(rawget(F, "Creator"), F.Creator))
             assert(F.Creator(4) == 5 and F.Creator:invoke(4) == 5)
             assert(F(4).id == 4 and F(4):label() == 4 and F.label() == 0)
             assert(not api.callable(F(4)) and api.callable(F.Creator))
@@ -821,6 +825,7 @@ class LuaCompilerInvocationTest {
             local set = G.setDifficulty
             assert(api.initialized() == 0)
             set(5)
+            assert(rawequal(rawget(G, "Companion"), G.Companion))
             assert(api.initialized() == 1 and G.Companion.difficulty == 5 and G.difficulty == nil)
             assert(G.isHard() and G.Companion:isHard() and G.setHard == nil)
             G.Companion.difficulty = nil
@@ -849,6 +854,31 @@ class LuaCompilerInvocationTest {
         reject("class C { @LuaStatic val x = 0 }", "@LuaStatic requires")
         reject("@LuaExport class C { companion object { @LuaStatic val x = 1; @LuaStatic fun getX() = 2 } }",
                "duplicate Lua class member 'getX'")
+    }
+
+    @Test
+    fun exportFailedCompanion(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var starts = 0
+            private var callback: dynamic = null
+            @LuaExport fun initialized() = starts
+            @LuaExport class Broken {
+                companion object {
+                    init {
+                        ++starts
+                        callback()
+                    }
+                    @LuaStatic fun read() = starts
+                }
+            }
+        """, """
+            local B = api.Broken
+            local ok, err = pcall(B.read)
+            assert(not ok and rawget(B, "Companion") == nil)
+            local again, second = pcall(function() return B.Companion end)
+            assert(not again and rawequal(err, second))
+            assert(not pcall(B) and api.initialized() == 1 and rawget(B, "Companion") == nil)
+        """)
     }
 
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
