@@ -358,6 +358,24 @@ class LuaCompilerInvocationTest {
         checkScript(LuaTarget.LUA_5_1, script, listOf("43"))
     }
 
+    @Test
+    fun exportKeyConflict(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val left = directory.resolve("Left.kt").apply {
+            writeText("package left\nimport kotlin.lua.*\n@LuaExport @LuaName(\"area\") fun measure() = 1")
+        }
+        val right = directory.resolve("Right.kt").apply {
+            writeText("package right\nimport kotlin.lua.*\n@LuaExport fun area() = 2")
+        }
+        val script = directory.resolve("geometry.lua")
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "Duplicate Lua export 'area' for 'left.measure' and 'right.area'",
+            "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+            "-output", script.path, left.path, right.path,
+        )
+        assertTrue(!script.exists())
+    }
+
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
     private fun compileStandardLibrary(directory: File, source: String): File {
