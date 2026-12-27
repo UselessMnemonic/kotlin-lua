@@ -92,9 +92,7 @@ private class IrModuleToLuaTransformer(
     private val luaTable = ClassId.topLevel(FqName("kotlin.lua.LuaTable"))
     private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
     private val luaStatic = ClassId.topLevel(FqName("kotlin.lua.LuaStatic"))
-    private val compilerAnnotations = setOf(
-        luaStatic, ClassId.topLevel(FqName("kotlin.lua.LuaExport")), ClassId.topLevel(FqName("kotlin.lua.LuaName")),
-    )
+    private val compilerAnnotations = setOf(luaStatic, luaExport, luaName)
     private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
@@ -127,6 +125,7 @@ private class IrModuleToLuaTransformer(
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
         classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in compilerAnnotations || it.classId in nativeTypes })
+        collectLuaExports(source)
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
