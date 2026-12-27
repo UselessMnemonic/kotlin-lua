@@ -5,8 +5,8 @@
 
 package kotlin.lua
 
-/** Bind an external function without a receiver or expose an exported companion function on its class. */
-@Target(AnnotationTarget.FUNCTION)
+/** Bind an external function without a receiver or expose an exported companion operation on its class. */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaStatic
 
