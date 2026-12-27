@@ -685,6 +685,13 @@ on the class table, supporting identity and `KProperty.name`. This does not
 implement general reflection, callable property references or local and
 top-level delegated properties.
 
+### Late initialization (1C.83)
+
+Use common lateinit lowering before inlining and capture analysis. Member
+getters and local reads call the linked runtime thrower on uninitialized
+access. A member `::property.isInitialized` probe reads storage directly,
+even if the probe occurs before the declaration.
+
 ### Object declarations and companions (1C.31)
 
 Under KL-039 each linked object declaration owns its initialization state

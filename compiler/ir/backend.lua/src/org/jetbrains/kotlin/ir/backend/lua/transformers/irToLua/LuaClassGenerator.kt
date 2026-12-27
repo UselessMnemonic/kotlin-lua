@@ -365,7 +365,6 @@ internal class LuaClassGenerator(
                 is IrSimpleFunction -> method(member, member.name.asString())
                 is IrAnonymousInitializer -> Unit // Emitted at the instance initializer call.
                 is IrProperty -> {
-                    if (member.isLateinit) unsupported("property ${member.name}")
                     val property = member.name.asString()
                     if (member.isDelegated && !member.isFakeOverride) {
                         // One token per declaration, shared by provideDelegate and both accessors.
@@ -374,7 +373,7 @@ internal class LuaClassGenerator(
                         declarations += LuaIndexAssignment(token, LuaTableLiteral(listOf(LuaStringLiteral(property.encodeToByteArray()))))
                     }
                     val field = member.backingField
-                    if (!member.isDelegated && member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
+                    if (!member.isLateinit && !member.isDelegated && member.isSimpleProperty && field != null && member.overriddenSymbols.isEmpty()) {
                         val key = LuaStringLiteral(freshKey(property).encodeToByteArray())
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }

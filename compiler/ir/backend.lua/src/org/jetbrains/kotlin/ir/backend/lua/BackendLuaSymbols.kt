@@ -43,8 +43,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     override val syntheticConstructorMarker: IrClassSymbol by lazy {
         ClassId(StandardNames.KOTLIN_INTERNAL_FQ_NAME, Name.identifier("SyntheticConstructorMarker")).classSymbol()
     }
-    override val throwUninitializedPropertyAccessException: IrSimpleFunctionSymbol by
-            internalFunction(PreSerializationKlibSymbols.THROW_UNINITIALIZED_PROPERTY_ACCESS_NAME)
+    val lateinitThrower: IrSimpleFunctionSymbol? by lazy {
+        val name = Name.identifier(PreSerializationKlibSymbols.THROW_UNINITIALIZED_PROPERTY_ACCESS_NAME)
+        finder.findFunctions(CallableId(StandardNames.KOTLIN_INTERNAL_FQ_NAME, name)).singleOrNull()
+    }
+    override val throwUninitializedPropertyAccessException: IrSimpleFunctionSymbol get() = requireNotNull(lateinitThrower)
     override val throwUnsupportedOperationException: IrSimpleFunctionSymbol by
             internalFunction(PreSerializationKlibSymbols.THROW_UNSUPPORTED_OPERATION_NAME)
     override val coroutineContextGetter: IrSimpleFunctionSymbol by CallableId(

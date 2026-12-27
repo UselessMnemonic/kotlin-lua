@@ -28,3 +28,5 @@ public open class IndexOutOfBoundsException(message: String? = null) : RuntimeEx
 public open class NumberFormatException(message: String? = null) : IllegalArgumentException(message)
 
 public open class NoWhenBranchMatchedException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
+
+public open class UninitializedPropertyAccessException(message: String? = null) : RuntimeException(message)
