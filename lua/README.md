@@ -689,6 +689,13 @@ Local delegates use the common declaration passes to lift accessors while
 keeping delegate construction in the original scope. A script-local table
 shares metadata by declaration across accessor calls and escaped closures.
 
+### Top-level properties (1C.87)
+
+Compile file-level getters and setters as ordinary functions, including
+extension accessors. Allocate private backing slots by field symbol in
+one script-local table. A missing slot represents Kotlin null or the
+uninitialized state checked by lateinit lowering.
+
 ### Late initialization (1C.83)
 
 Use common lateinit lowering before inlining and capture analysis. Member
