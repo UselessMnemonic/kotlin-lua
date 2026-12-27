@@ -676,8 +676,7 @@ private class IrModuleToLuaTransformer(
                     }
                     if (statement.symbol in symbols.propertyWrites) {
                         val property = receiver(statement.dispatchReceiver)
-                        val metadata = temporary(LuaIndex(runtime.callableMetadata, property))
-                        val setter = temporary(LuaIndex(metadata, LuaIntegerLiteral(2)))
+                        val setter = temporary(LuaIndex(property, LuaIntegerLiteral(2)))
                         add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
                         return
                     }
@@ -929,19 +928,13 @@ private class IrModuleToLuaTransformer(
                 val captures = value.boundValues.map { temporary(expression(it)) }
                 val getter = adapter(value.getterFunction, captures)
                 val setter = value.setterFunction?.let { adapter(it, captures) }
-                val name = LuaStringLiteral(property.owner.name.asString().encodeToByteArray())
-                add(LuaIndexAssignment(LuaIndex(runtime.callableMetadata, getter), LuaTableLiteral(listOfNotNull(name, setter))))
-                return getter
+                return runtime.callableReference(property.owner.name.asString(), getter, setter)
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 val function = adapter(value.invokeFunction, value.boundValues.map { temporary(expression(it)) })
-                val target = value.reflectionTargetSymbol?.owner
-                if (target != null && value.type.isKFunction()) {
-                    val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
-                    val metadata = LuaTableLiteral(listOf(LuaStringLiteral(name.asString().encodeToByteArray())))
-                    add(LuaIndexAssignment(LuaIndex(runtime.callableMetadata, function), metadata))
-                }
-                return function
+                val target = value.reflectionTargetSymbol?.owner ?: return function
+                val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
+                return runtime.callableReference(name.asString(), function)
             }
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
@@ -1156,7 +1149,7 @@ private class IrModuleToLuaTransformer(
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
-                type.isFunctionMarker() || type.isFunction() -> nativeType("function")
+                type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
             val matches = if (call.typeOperand.isNullable()) {
@@ -1408,9 +1401,7 @@ private class IrModuleToLuaTransformer(
             }
             if (symbols.isCallableName(call.symbol)) {
                 val callable = receiver(call.dispatchReceiver)
-                // A delegate token already carries its own metadata.
-                val metadata = temporary(LuaBinaryOperation(LuaBinaryOperator.OR, LuaIndex(runtime.callableMetadata, callable), callable))
-                return LuaIndex(metadata, LuaIntegerLiteral(1))
+                return LuaIndex(callable, LuaIntegerLiteral(1))
             }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
