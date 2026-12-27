@@ -78,7 +78,6 @@ internal class LuaClassGenerator(
     private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
     private val functions = mutableMapOf<IrFunction, LuaIndex>()
     val declarations = mutableListOf<LuaStatement>()
-    val localCount: Int get() = declarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
 
     val symbols: Set<IrClassSymbol> get() = classes.keys
     fun instanceCheck(helper: LuaName, value: LuaName, target: IrClassSymbol): LuaCall {
