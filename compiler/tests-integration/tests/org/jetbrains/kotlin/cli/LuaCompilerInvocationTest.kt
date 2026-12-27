@@ -584,6 +584,35 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun exportClassTables(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport @LuaName("Ticket") class Pass(val id: Int, val copies: Int = id + 1)
+            @LuaExport fun copies(value: Pass) = value.copies
+            @LuaExport class Hidden private constructor()
+            @LuaExport class Factory @LuaExport.Ignore constructor()
+            @LuaExport fun create() = Factory()
+        """, """
+            local p = api.Ticket(5)
+            assert(rawequal(getmetatable(p), api.Ticket))
+            assert(api.copies(p) == 6 and api.copies(api.Ticket(2, 9)) == 9)
+            assert(not pcall(setmetatable, p, {}))
+            assert(api.Pass == nil and not pcall(api.Hidden))
+            assert(not pcall(api.Factory) and getmetatable(api.create()) == api.Factory)
+        """)
+    }
+
+    @Test
+    fun exportDirectClass(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport.Default class Ticket
+        """, """
+            local a, b = api(), api()
+            assert(rawequal(getmetatable(a), api))
+            assert(a ~= b and a:equals(a))
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }

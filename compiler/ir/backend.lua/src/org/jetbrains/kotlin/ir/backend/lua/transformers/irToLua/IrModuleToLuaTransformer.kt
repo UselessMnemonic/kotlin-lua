@@ -158,7 +158,7 @@ private class IrModuleToLuaTransformer(
         statements += classes.generateEnums { klass, entries ->
             FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
         }
-        statements += classes.generate(::translateFunction)
+        statements += classes.generate(::translateFunction, ::defaultProvider)
         for (initializer in initializers) {
             val body = translateFunction(initializer).second
             statements += LuaFunctionAssignment(fileInitializers.target(initializer.symbol), emptyList(), body).also { record(initializer, it) }
@@ -179,7 +179,7 @@ private class IrModuleToLuaTransformer(
         val entry = if (exports == null) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
         } else {
-            generateLuaExports(exports, { names.getValue(it.symbol) }, ::defaultProvider)
+            generateLuaExports(exports, classes, { names.getValue(it.symbol) }, ::defaultProvider)
         }
         val runtimeDeclarations = buildList {
             addAll(arrays.declarations())

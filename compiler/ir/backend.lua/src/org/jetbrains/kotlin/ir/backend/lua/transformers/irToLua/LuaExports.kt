@@ -5,12 +5,14 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
@@ -27,7 +29,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
-private val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
+internal val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
 private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
 internal val luaOverloads = ClassId.topLevel(FqName("kotlin.lua.LuaOverloads"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
@@ -43,11 +45,11 @@ private val IrProperty.publicSetter: IrSimpleFunction?
     get() = setter?.takeIf { it.visibility == DescriptorVisibilities.PUBLIC }
 
 internal sealed interface LuaExports {
-    class Direct(val function: IrSimpleFunction) : LuaExports
+    class Direct(val declaration: IrDeclarationWithName) : LuaExports
     class Named(val bindings: Map<String, IrDeclarationWithName>) : LuaExports
 }
 
-private fun IrDeclarationWithName.isExported(): Boolean {
+internal fun IrDeclarationWithName.isExported(): Boolean {
     if (hasAnnotation(luaIgnore)) return false
     if (hasAnnotation(luaExport) || hasAnnotation(luaDefault)) return true
     if (origin != IrDeclarationOrigin.DEFINED || !file.hasAnnotation(luaExport)) return false
@@ -62,8 +64,8 @@ private fun IrDeclarationWithName.isExported(): Boolean {
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
 internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
     val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.isExported() }
-    if (selected.any { it is IrClass }) throw LuaCodegenException("Lua class exports are not supported yet.")
-    val direct = selected.filterIsInstance<IrSimpleFunction>().firstOrNull { it.hasAnnotation(luaDefault) }
+    if (selected.any { it is IrClass && it.kind == ClassKind.OBJECT }) throw LuaCodegenException("Lua object exports are not supported yet.")
+    val direct = selected.firstOrNull { it.hasAnnotation(luaDefault) }
     if (direct != null) {
         val other = selected.firstOrNull { it !== direct }
         if (other != null) {
@@ -79,7 +81,7 @@ internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
     }
     for (declaration in selected) {
         when (declaration) {
-            is IrSimpleFunction -> bind(declaration.explicitLuaName() ?: declaration.name.asString(), declaration)
+            is IrClass, is IrSimpleFunction -> bind(declaration.explicitLuaName() ?: declaration.name.asString(), declaration)
             is IrProperty -> {
                 val name = declaration.name.asString()
                 val getter = requireNotNull(declaration.getter)
@@ -109,12 +111,16 @@ internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
 
 internal fun generateLuaExports(
     exports: LuaExports,
+    classes: LuaClassGenerator,
     implementation: (IrSimpleFunction) -> LuaName,
     defaultProvider: (IrValueParameter) -> LuaName,
 ): LuaBlock {
     if (exports is LuaExports.Direct) {
-        val function = implementation(exports.function)
-        val adapter = exportAdapter(exports.function, function, defaultProvider)
+        val direct = exports.declaration
+        if (direct is IrClass) return LuaBlock(emptyList(), LuaReturn(classes.classValue(direct)))
+        require(direct is IrSimpleFunction)
+        val function = implementation(direct)
+        val adapter = exportAdapter(direct, function, defaultProvider)
             ?: return LuaBlock(emptyList(), LuaReturn(function))
         val name = LuaName("entry")
         val wrapper = LuaLocalFunction(name, adapter.parameters, adapter.body, isVararg = true)
@@ -130,6 +136,7 @@ internal fun generateLuaExports(
     for ([name, declaration] in exports.bindings) {
         val literal = LuaStringLiteral(name.encodeToByteArray())
         when (declaration) {
+            is IrClass -> bindings += LuaIndexAssignment(LuaIndex(table, literal), classes.classValue(declaration))
             is IrSimpleFunction -> {
                 val slot = LuaIndex(table, literal)
                 val function = implementation(declaration)
@@ -162,13 +169,14 @@ internal fun generateLuaExports(
     return LuaBlock(bindings, LuaReturn(table))
 }
 
-private class ExportAdapter(val parameters: List<LuaName>, val body: LuaBlock)
+internal class ExportAdapter(val parameters: List<LuaName>, val body: LuaBlock)
 
 /** KL-036. Only @LuaOverloads permits omitting non-trailing defaults. A supplied nil occupies one position. */
-private fun exportAdapter(
-    function: IrSimpleFunction,
+internal fun exportAdapter(
+    function: IrFunction,
     implementation: LuaName,
     defaultProvider: (IrValueParameter) -> LuaName,
+    prefix: List<LuaName> = emptyList(),
 ): ExportAdapter? {
     val parameters = function.parameters
     val trailing = parameters.indexOfLast { it.defaultValue == null } + 1
@@ -201,6 +209,6 @@ private fun exportAdapter(
         }
     }
     // Tail position preserves both dynamic multiple results and a Unit function's zero results.
-    val block = LuaBlock(body, LuaReturn(LuaCall(implementation, arguments)))
-    return ExportAdapter(arguments.take(first), block)
+    val block = LuaBlock(body, LuaReturn(LuaCall(implementation, prefix + arguments)))
+    return ExportAdapter(prefix + arguments.take(first), block)
 }
