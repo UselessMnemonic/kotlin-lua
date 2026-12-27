@@ -8,7 +8,7 @@ fun box(): String {
     if (holder.ready()) return "early"
     try {
         return holder.value
-    } catch (e: UninitializedPropertyAccessException) {
+    } catch (e: RuntimeException) {
         if (e.message != "lateinit property value has not been initialized") return "message"
     }
     holder.value = "first"

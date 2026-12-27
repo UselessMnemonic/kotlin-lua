@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFactory
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.name.ClassId
@@ -26,6 +27,7 @@ class LuaBackendContext(
     override val symbols: BackendLuaSymbols,
     override val diagnosticReporter: IrDiagnosticReporter,
     dependencies: List<IrModuleFragment>,
+    lateinitThrower: IrSimpleFunctionSymbol?,
 ) : LoweringContext {
     override val irBuiltIns: IrBuiltIns get() = symbols.builtIns
     override val irFactory: IrFactory get() = irBuiltIns.irFactory
@@ -36,13 +38,18 @@ class LuaBackendContext(
 
     // At final lowering, newly created calls must use the linked constructor and accessors.
     @OptIn(UnsafeDuringIrConstructionAPI::class)
-    override val sharedVariablesManager: KlibSharedVariablesManager = KlibSharedVariablesManager(object : PreSerializationKlibSymbols by symbols {
+    internal val linkedSymbols = object : PreSerializationKlibSymbols by symbols {
+        override val throwUninitializedPropertyAccessException: IrSimpleFunctionSymbol
+            get() = lateinitThrower ?: compilationException("Lateinit reads require the Lua runtime KLIB with -libraries", null)
+
         override val genericSharedVariableBox by lazy {
             val box = dependencies.asSequence().flatMap { it.files }.flatMap { it.declarations }
                 .filterIsInstance<IrClass>().singleOrNull { it.classId == sharedVariableBoxId }
                 ?: compilationException("Mutable captures in lifted declarations require the Lua runtime KLIB with -libraries", null)
             PreSerializationKlibSymbols.SharedVariableBoxClassInfo(box.symbol)
         }
-    })
+    }
+
+    override val sharedVariablesManager: KlibSharedVariablesManager = KlibSharedVariablesManager(linkedSymbols)
     override var inVerbosePhase: Boolean = false
 }
