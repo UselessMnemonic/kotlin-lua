@@ -24,8 +24,10 @@ internal fun printLuaChunk(target: LuaTarget, chunk: LuaBlock): String {
 
     // One slot holds the table itself. Keep the earliest declarations local,
     // including frequently referenced runtime helpers.
-    if (locals.size <= MAX_LOCALS) return LuaPrinter(target).print(chunk)
-    val spilled = locals.drop(MAX_LOCALS - 1)
+    val spilled = linkedSetOf<LuaName>()
+    if (locals.size > MAX_LOCALS) spilled.addAll(locals.drop(MAX_LOCALS - 1))
+    LuaUpvalues(target, spilled).visit(chunk)
+    if (spilled.isEmpty()) return LuaPrinter(target).print(chunk)
 
     val table = LuaName("chunk")
     val bindings = LuaBindings(table, spilled)

@@ -544,9 +544,13 @@ Both dialects allow 200 chunk locals. When the declarations exceed that
 budget, the first 199 stay local and one private table holds the rest.
 The table is local to the script and does not participate in module exports.
 
-This is a best-effort allocation policy. A function can still exceed the
-VM's limits on local variables or captured bindings. The compiler leaves
-the function intact and does not reject the program based on its size.
+A closure can capture up to 60 upvalues in Lua 5.1 and 200 in Luau. A nested
+reference counts in each intervening closure. When a closure exceeds the
+limit, the backend moves enough of its chunk bindings into the same table
+to share one upvalue. All uses of a binding, including recursive calls and
+callable references, refer to the same stored value. These budgets are
+allocation hints. The compiler emits intact functions even if a particular
+VM will reject their lexical captures or local count.
 
 Default arguments, general typed iteration, general `when` matching, general
 string operations and general library calls are outside this subset. The executable example
@@ -1461,8 +1465,8 @@ requirements such as the module loading mechanism.
     static functions and optional parameters on both dialects.
 73. **1C.104 – Linked bindings.** Exercise external declarations and
     native table access across a KMP producer and its consumers.
-74. **1C.105–107 – Chunk storage.** Execute scripts with 1,000 functions
-    and class-heavy programs with defaults and file initialization.
+74. **1C.105–108 – Chunk storage.** Execute scripts with 1,000 functions,
+    class-heavy programs and nested closures capturing many bindings.
 75. **1C.109 – Large linked programs.** Call 500 helpers through a producer
     KLIB and verify callable references from both KMP consumers.
 76. **1C.110 – Output granularity.** Reuse Kotlin/JS artifact grouping and
