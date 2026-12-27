@@ -92,8 +92,8 @@ private class IrModuleToLuaTransformer(
     private val fileInitializers = LuaFileInitializers()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
-    private val localProperties = LuaName("localProperties")
-    private val localTokens = linkedMapOf<IrLocalDelegatedPropertySymbol, LuaIndex>()
+    private val scriptProperties = LuaName("scriptProperties")
+    private val scriptTokens = linkedMapOf<IrDeclarationWithName, LuaIndex>()
     private val statements = mutableListOf<LuaStatement>()
 
     fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
@@ -155,9 +155,9 @@ private class IrModuleToLuaTransformer(
             addAll(runtime.declarations)
             addAll(fileInitializers.declarations())
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
-            if (localTokens.isNotEmpty()) {
-                val tokens = localTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.owner.name.asString().encodeToByteArray()))) }
-                add(LuaLocalVariable(localProperties, LuaTableLiteral(tokens)))
+            if (scriptTokens.isNotEmpty()) {
+                val tokens = scriptTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.name.asString().encodeToByteArray()))) }
+                add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
             }
         }
         val locals = emitted.size + defaultProviders.size + classes.localCount +
@@ -884,12 +884,16 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichPropertyReference && value.origin == IrStatementOrigin.PROPERTY_REFERENCE_FOR_DELEGATE) {
-                return when (val property = value.reflectionTargetSymbol) {
-                    is IrPropertySymbol -> classes.delegateToken(property)
-                    is IrLocalDelegatedPropertySymbol -> localTokens.getOrPut(property) {
-                        LuaIndex(localProperties, LuaIntegerLiteral(localTokens.size + 1L))
+                val declaration = when (val property = value.reflectionTargetSymbol) {
+                    is IrPropertySymbol -> {
+                        if (property.owner.parent is IrClass) return classes.delegateToken(property)
+                        property.owner
                     }
+                    is IrLocalDelegatedPropertySymbol -> property.owner
                     else -> unsupported("delegate metadata")
+                }
+                return scriptTokens.getOrPut(declaration) {
+                    LuaIndex(scriptProperties, LuaIntegerLiteral(scriptTokens.size + 1L))
                 }
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
