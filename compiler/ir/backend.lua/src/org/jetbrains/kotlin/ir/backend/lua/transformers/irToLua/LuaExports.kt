@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -51,6 +52,7 @@ private fun IrDeclarationWithName.isExported(): Boolean {
     if (hasAnnotation(luaExport) || hasAnnotation(luaDefault)) return true
     if (origin != IrDeclarationOrigin.DEFINED || !file.hasAnnotation(luaExport)) return false
     return when (this) {
+        is IrClass -> visibility == DescriptorVisibilities.PUBLIC && !isExternal
         is IrSimpleFunction -> visibility == DescriptorVisibilities.PUBLIC && !isExternal
         is IrProperty -> visibility == DescriptorVisibilities.PUBLIC && !isExternal
         else -> false
@@ -60,6 +62,7 @@ private fun IrDeclarationWithName.isExported(): Boolean {
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
 internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
     val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.isExported() }
+    if (selected.any { it is IrClass }) throw LuaCodegenException("Lua class exports are not supported yet.")
     val direct = selected.filterIsInstance<IrSimpleFunction>().firstOrNull { it.hasAnnotation(luaDefault) }
     if (direct != null) {
         val other = selected.firstOrNull { it !== direct }

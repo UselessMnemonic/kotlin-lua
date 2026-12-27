@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration
 
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -26,7 +27,7 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirDeclaration) {
-        if (declaration !is FirNamedFunction && declaration !is FirProperty) return
+        if (declaration !is FirNamedFunction && declaration !is FirProperty && declaration !is FirRegularClass) return
         val direct = declaration.hasAnnotation(luaDefault, context.session)
         val named = declaration.hasAnnotation(luaExport, context.session)
         val ignored = declaration.hasAnnotation(luaIgnore, context.session)
@@ -37,6 +38,10 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
             named && direct -> "Choose either '@LuaExport' or '@LuaExport.Default'."
             !eligible ->
                 "@LuaExport requires a public, non-external top-level declaration."
+            declaration is FirRegularClass && (declaration.classKind == ClassKind.ENUM_CLASS || declaration.classKind == ClassKind.ANNOTATION_CLASS) ->
+                "Exporting enum or annotation classes is not supported yet."
+            declaration is FirRegularClass && declaration.isInlineOrValue ->
+                "Exporting value classes is not supported yet."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->
                 "Exporting inline or suspend functions is not supported yet."
             declaration is FirProperty && (declaration.getter?.isInline == true || declaration.setter?.isInline == true) ->
