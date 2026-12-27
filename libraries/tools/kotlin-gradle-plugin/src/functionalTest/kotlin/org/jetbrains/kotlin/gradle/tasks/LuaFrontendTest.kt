@@ -207,8 +207,10 @@ class LuaFrontendTest {
                 class Label {
                     operator fun getValue(owner: Any?, property: kotlin.reflect.KProperty<*>) = property.name
                 }
-                open class Reservation(val count: Int) {
+                @kotlin.lua.LuaExport
+                open class Reservation(@kotlin.lua.LuaName("reserved") val count: Int) {
                     companion object { val defaultCount = 5 }
+                    @kotlin.lua.LuaName("free")
                     open fun remaining(capacity: Int = count + 10) = capacity - count
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
@@ -340,10 +342,21 @@ class LuaFrontendTest {
 
                     @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                    class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
+                        override fun remaining(capacity: Int) = super.remaining(capacity) - 2
+                        companion object { fun create() = Group() }
+                    }
+                    object BookingDesk { fun group() = Group.Companion.create() }
                 """,
                 """
                     assert(api.available() == 7 and api.available(9) == 4)
                     assert(api.reserved == nil and api.seatsLeft == nil and api.reservationCount == nil)
+                    assert(api.Reservation == nil)
+                    local g = api.Group()
+                    assert(rawequal(getmetatable(g), api.Group))
+                    assert(g.reserved == 5 and g:free() == 8 and g:free(20) == 13)
+                    assert(api.Group.Companion:create():free() == 8)
+                    assert(api.BookingDesk:group().reserved == 5)
                 """,
             )
             checkLibrary(

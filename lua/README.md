@@ -599,7 +599,8 @@ geometry.scale = 4
 assert(geometry.getDoubled() == 8)
 ```
 
-Only public, non-external top-level functions and properties can opt in.
+Public, non-external top-level functions, properties, ordinary classes,
+interfaces and objects can opt in.
 Use `@file:kotlin.lua.LuaExport` before the package declaration to select
 these declarations throughout the file. Exclude individual declarations
 with `@LuaExport.Ignore` before resolving keys. An ignored declaration
@@ -618,7 +619,7 @@ defaulted parameter, even before required parameters. For example,
 `score(3)` with `points = 3` and both defaults. Only the argument count
 selects a mapping. The annotation alone does not request export.
 
-Stored properties with default access use field syntax. A module metatable
+Stored top-level properties use field syntax. A module metatable
 forwards reads and writes to guarded Kotlin accessors, so these virtual
 fields are absent from `rawget` and `pairs`. Computed, delegated and custom
 properties expose getter and public setter functions. Rename all exported
@@ -631,8 +632,47 @@ argument conventions and return values match a named export. The linker
 rejects multiple direct exports and mixtures of named and direct exports
 across the root module, before choosing an output granularity.
 
-Class, object, inline and suspend exports, loader resolution
-and publication remain open.
+### Class and singleton exports (1C.121–126)
+
+```kotlin
+@LuaExport
+class Ticket(val id: Int, var age: Int? = null) {
+    fun hasAge() = age != null
+    companion object { fun issue(id: Int) = Ticket(id) }
+}
+```
+
+```lua
+local ticket = api.Ticket.Companion:issue(42)
+assert(rawequal(getmetatable(ticket), api.Ticket))
+assert(not ticket:hasAge())
+ticket.age = 7
+assert(ticket:hasAge() and api.Ticket(1).id == 1)
+```
+
+The public class table is the protected identity of an instance. Its
+public primary constructor accepts Kotlin defaults. A private or ignored
+constructor leaves the table non-callable. The shared instance metatable
+holds methods and hooks. Use colon syntax to pass the receiver. Eligible
+public operations participate automatically. Exclude a declaration with
+`@LuaExport.Ignore` or resolve competing names with `@LuaName`. Override
+chains keep inherited aliases, including across linked KLIBs. Only the
+root module contributes top-level keys.
+
+A final stored instance property with default access uses its field key
+directly. Assigning nil removes the key. Accessor contracts survive final
+overrides. An inherited field satisfying a new interface obligation keeps
+its storage and gains bridges to it. The linker checks field, accessor and
+method names together and reserves Lua protocol keys.
+
+Named objects initialize on access. A direct object export returns the
+singleton at load time. A direct class export returns the class table.
+Reading the named companion or constructing the class enters the same
+initialization guard. Unrelated class lookups leave it pending.
+
+Secondary constructor exports, static companion forwarders, additional
+operator hooks, enum and value class exports, inline and suspend exports,
+loader resolution and publication remain open.
 
 ### Classes and instance members (1C.11)
 
@@ -739,8 +779,7 @@ inherits from a base class. In that case the backend uses the original
 field's default getter or setter as a bridge for each required operation.
 Concrete accesses still use the same field directly. No value is copied.
 
-These bindings are script-local. Public exports and overloaded methods
-remain outside the executable subset. External interfaces describe native
+These dispatch bindings are internal. Explicit native exports are described above. External interfaces describe native
 values separately from Kotlin's nominal interface hierarchy.
 
 Sealed classes and interfaces (1C.74) use the same nominal checks as open
@@ -822,8 +861,8 @@ payload on subsequent access without retrying.
 
 Constructing the enclosing class enters the same guard as reading its
 companion. Regular nested objects initialize independently. The shared
-accessor is emitted only for programs with objects. Native exports, file
-initialization and yielding across initialization remain separate work.
+accessor is emitted only for programs with objects. Yielding across
+initialization remains separate work.
 
 ### Enum classes (1C.75–76)
 
@@ -1521,7 +1560,9 @@ requirements such as the module loading mechanism.
     packaging and consume linked CLI and KMP libraries from both Lua VMs.
 76. **1C.117–120 – Export selection and arity.** Verify file-wide selection,
     exclusions, direct functions and shortened calls through CLI and KMP.
-77. **Library and publication coverage.** Round-trip a local Maven publication
+77. **1C.121–126 – Class and singleton exports.** Exercise named and direct
+    identities, constructors, method aliases and property contracts through KMP and CLI.
+78. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
