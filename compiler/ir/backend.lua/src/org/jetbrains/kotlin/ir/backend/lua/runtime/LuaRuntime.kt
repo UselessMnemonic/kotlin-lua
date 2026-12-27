@@ -157,6 +157,13 @@ internal class LuaRuntime {
         name
     }
 
+    // Both dialects expose the script environment. _G can differ from it in Luau.
+    val globals: LuaName by lazy {
+        val name = LuaName("globals")
+        functions += LuaLocalVariable(name, LuaCall(LuaName("getfenv"), listOf(LuaIntegerLiteral(1))))
+        name
+    }
+
     // KL-014 observes the exposed metatable. Neither lookup nor testing may run user code.
     val isFunction: LuaName by lazy {
         val name = LuaName("isFunction")

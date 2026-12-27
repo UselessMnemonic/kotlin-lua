@@ -115,13 +115,14 @@ private class IrModuleToLuaTransformer(
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
         classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.classId in nativeTypes })
-        val sourceFunctions = source.filterIsInstance<IrSimpleFunction>()
+        val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
-        val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().partition { it.origin == LUA_FILE_INITIALIZER }
+        val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_FILE_INITIALIZER }
         initializers.forEach(fileInitializers::register)
         val functions = ordinary.toMutableList()
         for (property in declarations.filterIsInstance<IrProperty>()) {
+            if (property.isExternal) continue
             property.backingField?.let { field ->
                 topLevelFields[field.symbol] = LuaIndex(topLevelStorage, LuaIntegerLiteral(topLevelFields.size + 1L))
             }
@@ -694,6 +695,15 @@ private class IrModuleToLuaTransformer(
                         enumOperation(statement)
                         return
                     }
+                    if (statement.isExternalBinding()) {
+                        val property = statement.symbol.owner.correspondingPropertySymbol?.owner
+                        if (property?.setter?.symbol == statement.symbol) {
+                            val slot = externalSlot(statement)
+                            add(LuaIndexAssignment(slot, ordinaryArgument(requireNotNull(statement.arguments.last()))))
+                        } else if (property != null) temporary(externalSlot(statement))
+                        else add(LuaCallStatement(externalCall(statement)))
+                        return
+                    }
                     if (statement.isNativeIndexer()) {
                         val slot = nativeIndex(statement)
                         if (statement.symbol.owner.name == OperatorNameConventions.SET) {
@@ -1231,6 +1241,25 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        private fun IrCall.isExternalBinding(): Boolean {
+            val function = symbol.owner
+            return function.parent is IrPackageFragment &&
+                    (function.isExternal || function.correspondingPropertySymbol?.owner?.isExternal == true)
+        }
+
+        private fun MutableList<LuaStatement>.externalSlot(call: IrCall): LuaIndex {
+            val function = call.symbol.owner
+            val name = function.correspondingPropertySymbol?.owner?.name ?: function.name
+            return LuaIndex(runtime.globals, LuaStringLiteral(name.asString().encodeToByteArray()))
+        }
+
+        private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaCall {
+            val callee = temporary(externalSlot(call))
+            if (call.symbol.owner.isSuspend) unsupported("external suspend call")
+            if (call.symbol.owner.parameters.any { it.varargElementType != null }) unsupported("external vararg")
+            return LuaCall(callee, arguments(call.arguments))
+        }
+
         private fun IrCall.isNativeIndexer(): Boolean {
             val function = symbol.owner
             return function.isOperator && (function.name == OperatorNameConventions.GET || function.name == OperatorNameConventions.SET) &&
@@ -1487,6 +1516,11 @@ private class IrModuleToLuaTransformer(
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }
             if (call.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) return enumOperation(call)
+            if (call.isExternalBinding()) {
+                if (call.symbol.owner.correspondingPropertySymbol != null) return externalSlot(call)
+                val result = externalCall(call)
+                return if (call.type is IrDynamicType) result else LuaSingleResult(result)
+            }
             if (call.isNativeIndexer()) return nativeIndex(call)
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
