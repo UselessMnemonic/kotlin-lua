@@ -966,7 +966,17 @@ inheritance and conflicting signatures. Suspend implementations remain
 unsupported. Only the override of `FunctionN.invoke` supplies the instance
 `__call` hook. Share its body with the exposed class table for membership
 checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
-The native-only `LuaFunction` intrinsic remains to be implemented.
+
+Use `kotlin.lua.LuaFunction` from the runtime KLIB for native-only callbacks
+(1C.98). This intrinsic subtype of `Function<dynamic>` accepts only a native
+Lua function. User declarations cannot implement it. A cast tests the
+existing representation without adapting a callable table. Pass a forwarding
+lambda explicitly when needed and retain it if callback identity matters.
+
+`LuaFunction.invoke(vararg args: dynamic)` uses the dynamic call emitter.
+Ordinary arguments occupy one position. Explicit spreads preserve open
+results and counted array lengths. Results follow KL-016, including zero
+results, trailing nils and adjustment to one result when stored.
 
 Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
@@ -1363,7 +1373,9 @@ requirements such as the module loading mechanism.
     Verify a consumer override of a producer's function implementation.
 69. **1C.97 – Callable equality.** Compare and hash callable references
     across Kotlin/Lua libraries, including bound properties and methods.
-70. **Library and publication coverage.** Round-trip a local Maven publication
+70. **1C.98 – Native functions.** Check strict casts and native invocation,
+    including argument spreads and result counts on both dialects.
+71. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

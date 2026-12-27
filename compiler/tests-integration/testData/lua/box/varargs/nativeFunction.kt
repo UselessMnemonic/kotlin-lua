@@ -33,7 +33,7 @@ fun box(): String {
     if (count(*byte(s, 2, 1)) != 0 || count(*find(s, "z")) != 1) return "arity"
     if (sub(s, *find(s, "bc")) != "bc") return "tail"
     if (format("%d:%d:%d", *find(s, "bc"), 7) != "2:3:7") return "mixed"
-    val bounds = arrayOf<dynamic>(2, 3)
+    val bounds = arrayOf(2, 3)
     if (sub(s, *bounds) != "bc") return "array"
     return "OK"
 }
