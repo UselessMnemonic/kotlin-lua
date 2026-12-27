@@ -796,6 +796,61 @@ class LuaCompilerInvocationTest {
         )
     }
 
+    @Test
+    fun exportStaticProperties(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport interface Settings {
+                @get:LuaName("read") @set:LuaName("write") var option: Int
+            }
+            private var starts = 0
+            @LuaExport fun initialized() = starts
+            @LuaExport class Game {
+                companion object : Settings {
+                    @LuaStatic var difficulty: Int? = ++starts
+                    @LuaStatic val isHard get() = (difficulty ?: 0) >= 3
+                    @LuaStatic override var option = 0
+                    @LuaStatic var version = 1
+                        private set
+                    @LuaStatic var isReady = false
+                    @LuaStatic var score = 1
+                        set(value) { field = value * 2 }
+                }
+            }
+        """, """
+            local G = api.Game
+            local set = G.setDifficulty
+            assert(api.initialized() == 0)
+            set(5)
+            assert(api.initialized() == 1 and G.Companion.difficulty == 5 and G.difficulty == nil)
+            assert(G.isHard() and G.Companion:isHard() and G.setHard == nil)
+            G.Companion.difficulty = nil
+            assert(G.getDifficulty() == nil and not G.isHard())
+            G.write(7)
+            assert(G.Companion:read() == 7 and G.read() == 7 and G.getOption == nil)
+            assert(G.getVersion() == 1 and G.setVersion == nil)
+            G.setReady(true)
+            assert(G.isReady() and G.Companion.isReady)
+            G.setScore(4)
+            assert(G.getScore() == 8 and G.Companion:getScore() == 8)
+        """)
+    }
+
+    @Test
+    fun exportStaticPropertyDiagnostics(@TempDir directory: File) {
+        val source = directory.resolve("Api.kt")
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        fun reject(code: String, diagnostic: String) {
+            source.writeText("import kotlin.lua.*\n$code")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, diagnostic, "-lua-target", "5.1", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", directory.resolve("api.lua").path, source.path,
+            )
+        }
+        reject("class C { @LuaStatic val x = 0 }", "@LuaStatic requires")
+        reject("@LuaExport class C { companion object { @LuaStatic val x = 1; @LuaStatic fun getX() = 2 } }",
+               "duplicate Lua class member 'getX'")
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
