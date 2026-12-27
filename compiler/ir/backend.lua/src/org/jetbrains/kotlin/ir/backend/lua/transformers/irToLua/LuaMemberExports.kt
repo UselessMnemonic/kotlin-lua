@@ -91,6 +91,33 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
         }
     }
 
+    // KL-037. Reuse the companion's exported operations and their call adapters.
+    // Only construction owns the class metatable's __call, even for a forwarded invoke.
+    fun staticForwarders(companion: IrClass, owner: LuaName, instance: LuaCall): List<LuaStatement> = buildList {
+        val used = mutableSetOf(companion.explicitLuaName() ?: companion.name.asString())
+        val self = LuaName("self")
+        fun destination(name: String): LuaIndex {
+            if (!used.add(name)) throw LuaCodegenException("Duplicate Lua class member '$name'.")
+            return LuaIndex(owner, LuaStringLiteral(name.encodeToByteArray()))
+        }
+
+        fun forward(function: IrSimpleFunction) {
+            for (name in contracts[function.symbol].orEmpty().keys) {
+                val slot = destination(name)
+                val method = LuaName("method")
+                val body = LuaBlock(
+                    listOf(LuaLocalVariable(self, instance), LuaLocalVariable(method, LuaIndex(self, slot.key))),
+                    LuaReturn(LuaCall(method, listOf(self, LuaVararg))),
+                )
+                add(LuaFunctionAssignment(slot, emptyList(), body, isVararg = true))
+            }
+        }
+
+        for (member in companion.declarations) {
+            if (member is IrSimpleFunction && member.hasAnnotation(luaStatic)) forward(member)
+        }
+    }
+
     fun generate(defaultProvider: (IrValueParameter) -> LuaName): List<LuaStatement> = bindings.map {
         val method = LuaName("method")
         val adapter = exportAdapter(it.contract, method, defaultProvider)

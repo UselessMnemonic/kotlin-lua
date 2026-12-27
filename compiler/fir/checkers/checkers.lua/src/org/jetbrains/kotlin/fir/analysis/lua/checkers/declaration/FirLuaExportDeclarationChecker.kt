@@ -16,11 +16,13 @@ import org.jetbrains.kotlin.fir.analysis.checkers.isTopLevel
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.*
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppCheckerKind.Platform) {
+    private val luaStatic = ClassId.topLevel(FqName("kotlin.lua.LuaStatic"))
     private val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
     private val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
     private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
@@ -28,6 +30,13 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirDeclaration) {
         if (declaration !is FirNamedFunction && declaration !is FirProperty && declaration !is FirRegularClass) return
+        if (declaration is FirNamedFunction && declaration.hasAnnotation(luaStatic, context.session)) {
+            val owner = context.containingDeclarations.lastOrNull() as? FirRegularClassSymbol
+            val external = declaration.symbol.isEffectivelyExternal(context.session)
+            if (declaration.dispatchReceiverType == null || !external && owner?.isCompanion != true) {
+                reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "@LuaStatic requires an external member function or a companion member.")
+            }
+        }
         val direct = declaration.hasAnnotation(luaDefault, context.session)
         val named = declaration.hasAnnotation(luaExport, context.session)
         val ignored = declaration.hasAnnotation(luaIgnore, context.session)
