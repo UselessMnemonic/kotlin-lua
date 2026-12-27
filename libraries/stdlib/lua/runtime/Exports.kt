@@ -5,10 +5,15 @@
 
 package kotlin.lua
 
-/** Include this declaration in the linked Lua library's public table. */
-@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
+/** Include this declaration or the eligible top-level declarations in this file in the linked Lua library's public table. */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY, AnnotationTarget.FILE)
 @Retention(AnnotationRetention.BINARY)
 public annotation class LuaExport {
+    /** Exclude a declaration from file-wide export selection. */
+    @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
+    @Retention(AnnotationRetention.BINARY)
+    public annotation class Ignore
+
     /** Return the annotated function itself as the library value. */
     @Target(AnnotationTarget.FUNCTION)
     @Retention(AnnotationRetention.BINARY)

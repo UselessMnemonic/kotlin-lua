@@ -21,17 +21,21 @@ import org.jetbrains.kotlin.name.Name
 
 internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppCheckerKind.Platform) {
     private val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
+    private val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
     private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirDeclaration) {
-        if (declaration !is FirCallableDeclaration) return
+        if (declaration !is FirNamedFunction && declaration !is FirProperty) return
         val direct = declaration.hasAnnotation(luaDefault, context.session)
         val named = declaration.hasAnnotation(luaExport, context.session)
-        if (!named && !direct) return
+        val ignored = declaration.hasAnnotation(luaIgnore, context.session)
+        val eligible = context.isTopLevel && declaration.visibility == Visibilities.Public && !declaration.isExternal
+        if (!named && !direct && (ignored || !eligible || !context.containingFileSymbol.hasAnnotation(luaExport, context.session))) return
         val reason = when {
+            ignored -> "Cannot combine '@LuaExport.Ignore' with an explicit export."
             named && direct -> "Choose either '@LuaExport' or '@LuaExport.Default'."
-            !context.isTopLevel || declaration.visibility != Visibilities.Public || declaration.isExternal ->
+            !eligible ->
                 "@LuaExport requires a public, non-external top-level declaration."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->
                 "Exporting inline or suspend functions is not supported yet."
