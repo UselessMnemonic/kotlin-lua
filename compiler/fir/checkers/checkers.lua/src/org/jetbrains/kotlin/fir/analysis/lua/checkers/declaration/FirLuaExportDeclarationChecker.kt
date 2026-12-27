@@ -17,14 +17,20 @@ import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.*
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.name.Name
 
 internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppCheckerKind.Platform) {
     private val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
+    private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirDeclaration) {
-        if (declaration !is FirCallableDeclaration || !declaration.hasAnnotation(luaExport, context.session)) return
+        if (declaration !is FirCallableDeclaration) return
+        val direct = declaration.hasAnnotation(luaDefault, context.session)
+        val named = declaration.hasAnnotation(luaExport, context.session)
+        if (!named && !direct) return
         val reason = when {
+            named && direct -> "Choose either '@LuaExport' or '@LuaExport.Default'."
             !context.isTopLevel || declaration.visibility != Visibilities.Public || declaration.isExternal ->
                 "@LuaExport requires a public, non-external top-level declaration."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->

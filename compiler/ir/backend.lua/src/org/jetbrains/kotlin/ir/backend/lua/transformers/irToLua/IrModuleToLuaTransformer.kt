@@ -127,8 +127,8 @@ private class IrModuleToLuaTransformer(
         classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in compilerAnnotations || it.classId in nativeTypes })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
-        val exports = if (mains.isEmpty()) collectLuaExports(source) else emptyMap()
-        if (mains.size != 1 && exports.isEmpty()) {
+        val exports = if (mains.isEmpty()) collectLuaExports(source) else null
+        if (mains.size != 1 && exports == null) {
             throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
         }
         val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_FILE_INITIALIZER }
@@ -176,7 +176,7 @@ private class IrModuleToLuaTransformer(
             statements += references.methods(classes, equals, hash)
         }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
-        val entry = if (exports.isEmpty()) {
+        val entry = if (exports == null) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
         } else {
             generateLuaExports(exports, { names.getValue(it.symbol) }, ::defaultProvider)
