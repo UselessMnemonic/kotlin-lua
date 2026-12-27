@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.ir.symbols.*
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.isEnumEntry
 import org.jetbrains.kotlin.ir.util.isEnumClass
@@ -59,6 +60,7 @@ internal class LuaClassGenerator(
 
     private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
+    private val staticMT = LuaName("staticMT")
     private val inherited = mutableListOf<LuaStatement>()
     val hashMethod = Method("hashCode")
     private val exports = LuaMemberExports(protocolKeys)
@@ -238,6 +240,9 @@ internal class LuaClassGenerator(
         declarations.forEach(::collect)
         // Protect stable keys before assigning any internal names, including those of dependencies.
         for (klass in available) exports.collect(klass, reserved)
+        val companions = available.filter { it.isCompanion && it.isExported() }
+        for (companion in companions) reserved += companion.explicitLuaName() ?: companion.name.asString()
+        if (companions.isNotEmpty()) this.declarations += LuaLocalVariable(staticMT, LuaEmptyTable)
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
@@ -250,7 +255,23 @@ internal class LuaClassGenerator(
             declare(klass)
         }
         available.forEach(::visit)
+        if (companions.isNotEmpty()) declareCompanionLookup(companions)
         if (hasOverrides(equalsMethod)) declareObjectMethod()
+    }
+
+    // KL-039. An unrelated lookup must not enter the companion initialization guard.
+    private fun declareCompanionLookup(companions: List<IrClass>) {
+        val klass = LuaName("class")
+        val key = LuaName("key")
+        val reads = companions.map { companion ->
+            val name = companion.explicitLuaName() ?: companion.name.asString()
+            val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, key, LuaStringLiteral(name.encodeToByteArray()))
+            val owner = LuaBinaryOperation(LuaBinaryOperator.EQ, klass, classValue(companion.parent as IrClass))
+            val body = LuaBlock(emptyList(), LuaReturn(objectValue(companion.symbol)))
+            LuaIf(LuaBinaryOperation(LuaBinaryOperator.AND, matches, owner), body)
+        }
+        declarations += LuaFunctionAssignment(classMT.member("__index"), listOf(klass, key), LuaBlock(reads))
+        declarations += LuaIndexAssignment(staticMT.member("__index"), classMT.member("__index"))
     }
 
     // Read the dispatch slot from the protected Kotlin class. Never invoke a
@@ -292,7 +313,11 @@ internal class LuaClassGenerator(
         val mt = LuaName("${name.identifier}MT")
         classes[klass.symbol] = name
         val callable = concrete && klass.kind == ClassKind.CLASS && klass.primaryConstructor?.isCallablePrimary() == true
-        val classValue = if (callable) LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT)) else LuaEmptyTable
+        val classValue = when {
+            callable -> LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT))
+            klass.companionObject()?.isExported() == true -> LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, staticMT))
+            else -> LuaEmptyTable
+        }
         declarations += LuaLocalVariable(name, classValue)
         declarations += LuaLocalVariable(mt, LuaEmptyTable)
         if (concrete) {

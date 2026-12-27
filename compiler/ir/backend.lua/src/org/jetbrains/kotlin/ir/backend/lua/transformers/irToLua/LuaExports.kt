@@ -77,8 +77,9 @@ internal sealed interface LuaExports {
 }
 
 internal fun IrDeclarationWithName.isExported(): Boolean {
-    if (parent !is IrFile) return false
     if (hasAnnotation(luaIgnore)) return false
+    if (this is IrClass && isCompanion) return visibility == DescriptorVisibilities.PUBLIC && (parent as IrClass).isExported()
+    if (parent !is IrFile) return false
     if (hasAnnotation(luaExport) || hasAnnotation(luaDefault)) return true
     if (origin != IrDeclarationOrigin.DEFINED || !file.hasAnnotation(luaExport)) return false
     return when (this) {
@@ -92,7 +93,6 @@ internal fun IrDeclarationWithName.isExported(): Boolean {
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
 internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
     val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.isExported() }
-    if (selected.any { it is IrClass && it.kind == ClassKind.OBJECT }) throw LuaCodegenException("Lua object exports are not supported yet.")
     val direct = selected.firstOrNull { it.hasAnnotation(luaDefault) }
     if (direct != null) {
         val other = selected.firstOrNull { it !== direct }
@@ -124,7 +124,10 @@ internal fun generateLuaExports(
 ): LuaBlock {
     if (exports is LuaExports.Direct) {
         val direct = exports.declaration
-        if (direct is IrClass) return LuaBlock(emptyList(), LuaReturn(classes.classValue(direct)))
+        if (direct is IrClass) {
+            val value = if (direct.kind == ClassKind.OBJECT) classes.objectValue(direct.symbol) else classes.classValue(direct)
+            return LuaBlock(emptyList(), LuaReturn(value))
+        }
         require(direct is IrSimpleFunction)
         val function = implementation(direct)
         val adapter = exportAdapter(direct, function, defaultProvider)
@@ -143,7 +146,16 @@ internal fun generateLuaExports(
     for ([name, declaration] in exports.bindings) {
         val literal = LuaStringLiteral(name.encodeToByteArray())
         when (declaration) {
-            is IrClass -> bindings += LuaIndexAssignment(LuaIndex(table, literal), classes.classValue(declaration))
+            is IrClass -> {
+                if (declaration.kind == ClassKind.OBJECT) {
+                    val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, key, literal)
+                    reads += LuaIf(matches, LuaBlock(emptyList(), LuaReturn(classes.objectValue(declaration.symbol))))
+                    val error = LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Read-only object '$name'".encodeToByteArray())))
+                    writes += LuaIf(matches, LuaBlock(emptyList(), LuaReturn(error)))
+                } else {
+                    bindings += LuaIndexAssignment(LuaIndex(table, literal), classes.classValue(declaration))
+                }
+            }
             is IrSimpleFunction -> {
                 val slot = LuaIndex(table, literal)
                 val function = implementation(declaration)
