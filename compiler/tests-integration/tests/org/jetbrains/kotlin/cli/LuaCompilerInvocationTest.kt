@@ -586,15 +586,17 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun rejectsFunctionInterfaceImplementations(@TempDir directory: File) {
+    fun rejectsUnsupportedFunctionSupertypes(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                abstract class Callback : (Int) -> Int
-                abstract class Derived : Callback()
-                object Action : Function0<Int> { override fun invoke() = 1 }
+                abstract class Bare : Function<Int>
+                typealias Marker = Function<Int>
+                interface Aliased : Marker
+                abstract class Both : Function0<Int>, Function1<Int, Int>
+                interface First : () -> Int
+                interface Second : (Int) -> Int
+                abstract class Inherited : First, Second
                 interface Async : suspend () -> Unit
-                typealias Handler = () -> Unit
-                abstract class Aliased : Handler
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
@@ -605,8 +607,10 @@ class LuaCompilerInvocationTest {
                 )
             }
             assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
-            val errors = output.toString().lines().filter { "implementing a function interface is prohibited in Kotlin/Lua." in it }
-            assertEquals(5, errors.size, output.toString())
+            val errors = output.toString().lines()
+            assertEquals(2, errors.count { "inheriting the Function marker directly" in it }, output.toString())
+            assertEquals(2, errors.count { "implementing multiple function signatures" in it }, output.toString())
+            assertEquals(1, errors.count { "implementing a suspend function type" in it }, output.toString())
         }
     }
 
