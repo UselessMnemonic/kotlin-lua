@@ -1348,7 +1348,9 @@ requirements such as the module loading mechanism.
     top-level delegation and first-write behavior on both dialects.
 67. **1C.91–93 – Callable property references.** Consume bound, unbound and
     top-level references across KLIBs with the same accessor behavior on both dialects.
-68. **Library and publication coverage.** Round-trip a local Maven publication
+68. **1C.94–96 – Callable metadata.** Preserve Kotlin names and distinguish
+    erased callable kinds across a KLIB producer and both target consumers.
+69. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

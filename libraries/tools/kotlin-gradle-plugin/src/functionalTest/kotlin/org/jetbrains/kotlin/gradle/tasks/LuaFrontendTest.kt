@@ -161,6 +161,9 @@ class LuaFrontendTest {
                     fun next(): Int
                 }
 
+                fun readiness(tickets: Tickets) = tickets::ready
+                fun callableName(value: kotlin.reflect.KCallable<*>) = value.name
+                fun isReference(value: Any?) = value is kotlin.reflect.KFunction<*>
                 fun prefixReference(tickets: Tickets) = tickets::prefix
                 fun unboundPrefix() = Tickets::prefix
                 class Tickets(val first: Int) {
@@ -341,6 +344,19 @@ class LuaFrontendTest {
                         check(reservations.stockReference()() == 6)
                         check(reservations.InventoryLog.starts == 1)
                     }
+                    fun checkCallableMetadata() {
+                        val tickets = reservations.Tickets(2)
+                        val ready = reservations.readiness(tickets)
+                        check(ready.name == "ready" && !ready())
+                        check(reservations.isReference(ready))
+                        check(reservations.callableName(reservations.Tickets::ready) == "ready")
+                        val property: Any = reservations.prefixReference(tickets)
+                        check(property is kotlin.reflect.KMutableProperty0<*>)
+                        check(!reservations.isReference(property))
+                        check(reservations.callableName(property) == "prefix")
+                        tickets.prefix = "assigned"
+                        check(ready())
+                    }
                     fun checkPropertyReferences() {
                         val tickets = reservations.Tickets(1)
                         val bound = reservations.prefixReference(tickets)
@@ -442,6 +458,7 @@ class LuaFrontendTest {
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
                         checkInventory()
+                        checkCallableMetadata()
                         checkPropertyReferences()
                         checkCaptures()
                         checkBookings()
