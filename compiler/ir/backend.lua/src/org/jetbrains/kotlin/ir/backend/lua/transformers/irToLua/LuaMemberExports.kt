@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
+
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.ir.declarations.*
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
+import org.jetbrains.kotlin.lua.ast.*
+
+/** Native aliases are resolved after Kotlin overrides. Internal dispatch never depends on Lua arity. */
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal class LuaMemberExports(private val protocolKeys: Set<String>) {
+    private val contracts = mutableMapOf<IrSimpleFunctionSymbol, Map<String, IrSimpleFunction>>()
+    private val bindings = mutableListOf<Binding>()
+
+    private class Binding(val slot: LuaIndex, val body: LuaIndex, val contract: IrSimpleFunction)
+
+    inner class Scope(val klass: IrClass) {
+        val exported = klass.isExported()
+        private val used = mutableSetOf<String>()
+
+        fun reserve(key: String) {
+            if (key in protocolKeys || key in setOf("equals", "hashCode", "toString")) {
+                throw LuaCodegenException("Reserved Lua member '$key' in '${klass.name}'.")
+            }
+            if (!used.add(key)) throw LuaCodegenException("Duplicate Lua member '$key' in '${klass.name}'.")
+        }
+
+        fun method(function: IrSimpleFunction) {
+            val inherited = function.overriddenSymbols.flatMap { contracts[it].orEmpty().entries }
+            val target = function.resolveFakeOverrideMaybeAbstract() ?: function
+            val names = when {
+                inherited.isNotEmpty() -> {
+                    if (!function.isFakeOverride && function.explicitLuaName() != null) {
+                        throw LuaCodegenException("Cannot rename an inherited Lua operation '${function.name}'.")
+                    }
+                    inherited.associate { it.key to it.value }
+                }
+                !exported || function.visibility != DescriptorVisibilities.PUBLIC || target.hasAnnotation(luaIgnore) -> return
+                else -> mapOf((target.explicitLuaName() ?: function.name.asString()) to target)
+            }
+            names.keys.forEach(::reserve)
+            contracts[function.symbol] = names
+        }
+    }
+
+    fun bind(function: IrSimpleFunction, mt: LuaName, body: LuaIndex) {
+        for ([name, contract] in contracts[function.symbol].orEmpty()) {
+            val slot = LuaIndex(mt, LuaStringLiteral(name.encodeToByteArray()))
+            bindings += Binding(slot, body, contract)
+        }
+    }
+
+    fun generate(defaultProvider: (IrValueParameter) -> LuaName): List<LuaStatement> = bindings.map {
+        val method = LuaName("method")
+        val adapter = exportAdapter(it.contract, method, defaultProvider)
+        if (adapter == null) LuaIndexAssignment(it.slot, it.body)
+        else LuaDo(LuaBlock(listOf(
+            LuaLocalVariable(method, it.body),
+            LuaFunctionAssignment(it.slot, adapter.parameters, adapter.body, isVararg = true),
+        )))
+    }
+}

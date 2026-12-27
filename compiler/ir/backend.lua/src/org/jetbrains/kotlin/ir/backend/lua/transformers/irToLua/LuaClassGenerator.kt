@@ -62,6 +62,7 @@ internal class LuaClassGenerator(
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
     val hashMethod = Method("hashCode")
+    private val exports = LuaMemberExports(protocolKeys)
     private val reserved = protocolKeys.toMutableSet().apply { addAll(listOf("equals", "hashCode", "toString")) }
     private val stringMethod = Method("toString")
     private val metatableKey = LuaName("mtKey")
@@ -236,6 +237,13 @@ internal class LuaClassGenerator(
             klass.declarations.filterIsInstance<IrEnumEntry>().forEach { it.correspondingClass?.let(::collect) }
         }
         declarations.forEach(::collect)
+        // Protect stable keys before assigning any internal names, including those of dependencies.
+        for (klass in available) {
+            if (!klass.isExported()) continue
+            for (member in klass.declarations.filterIsInstance<IrSimpleFunction>()) {
+                reserved += member.explicitLuaName() ?: member.name.asString()
+            }
+        }
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor()
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
@@ -313,6 +321,7 @@ internal class LuaClassGenerator(
             declarations += LuaIndexAssignment(mt.member("__tostring"), enumText)
         }
 
+        val scope = exports.Scope(klass)
         fun method(function: IrSimpleFunction, hint: String) {
             // Keep all inherited dispatch operations, including those joined by a fake override.
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
@@ -338,6 +347,7 @@ internal class LuaClassGenerator(
                 else -> null
             }
             if (anyMethod != null) overriddenMethods += anyMethod
+            else if (function.correspondingPropertySymbol == null) scope.method(function)
 
             val field = directAccessors[target.symbol]
             if (field != null) {
@@ -346,7 +356,7 @@ internal class LuaClassGenerator(
             }
 
             val slots = overridden.ifEmpty {
-                listOf(anyMethod ?: Method(freshKey(hint), function.visibility == DescriptorVisibilities.PRIVATE))
+                listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), function.visibility == DescriptorVisibilities.PRIVATE))
             }
             dispatchSlots[function.symbol] = slots
             if (target.modality == Modality.ABSTRACT) return
@@ -354,6 +364,7 @@ internal class LuaClassGenerator(
             // A final field can acquire an interface obligation in a subclass. Emit its original
             // IR accessor once as a bridge, retaining direct access for concrete receivers.
             val body = functions.getOrPut(target) { LuaIndex(mt, slots.first().key) }
+            exports.bind(function, mt, body)
             if (function.implementsFunctionInvoke()) {
                 // Lua calls the real metatable. getmetatable exposes the protected class
                 // table instead, so publish the same function there for KL-014 checks.
@@ -444,7 +455,7 @@ internal class LuaClassGenerator(
                 )))
             }
             definition.also { record(function, it) }
-        } + inherited + typeMarkers()
+        } + inherited + exports.generate(defaultProvider) + typeMarkers()
 
     // All bodies have now been translated. Retain only membership queried by this link.
     private fun typeMarkers(): List<LuaStatement> = buildList {

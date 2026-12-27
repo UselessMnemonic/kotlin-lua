@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
@@ -34,7 +35,7 @@ private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"
 internal val luaOverloads = ClassId.topLevel(FqName("kotlin.lua.LuaOverloads"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
 
-private fun IrDeclarationWithName.explicitLuaName(): String? {
+internal fun IrDeclarationWithName.explicitLuaName(): String? {
     val annotation = getAnnotation(luaName.asSingleFqName()) ?: return null
     val argument = annotation.argumentMapping[Name.identifier("name")]
     return (argument as? IrConst)?.value as? String
@@ -50,6 +51,7 @@ internal sealed interface LuaExports {
 }
 
 internal fun IrDeclarationWithName.isExported(): Boolean {
+    if (parent !is IrFile) return false
     if (hasAnnotation(luaIgnore)) return false
     if (hasAnnotation(luaExport) || hasAnnotation(luaDefault)) return true
     if (origin != IrDeclarationOrigin.DEFINED || !file.hasAnnotation(luaExport)) return false
