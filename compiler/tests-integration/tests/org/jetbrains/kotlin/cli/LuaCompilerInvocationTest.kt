@@ -495,6 +495,21 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun manyChunkCaptures(@TempDir directory: File) {
+        val source = directory.resolve("Captures.kt").apply {
+            writeText(buildString {
+                for (i in 1..65) appendLine("fun helper$i() = println($i)")
+                appendLine("fun make(n: Int): () -> Unit = {")
+                for (i in 1..65) appendLine("    helper$i()")
+                appendLine("    println(n)")
+                appendLine("}")
+                appendLine("fun main() { make(66)() }")
+            })
+        }
+        checkLargeProgram(source, (1..66).map { it.toString() })
+    }
+
+    @Test
     fun emitsOversizedClosureIntact(@TempDir directory: File) {
         // Code generation remains independent of whether a particular VM can load this closure.
         val source = directory.resolve("Wide.kt").apply {
