@@ -342,7 +342,11 @@ class LuaFrontendTest {
 
                     @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                    enum class Size(val seats: Int) { SMALL(2), LARGE(8) }
                     class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
+                        @LuaName("ofSize") constructor(size: Size) : this(size.seats)
+                        operator fun plus(other: Group) = Group(count + other.count)
+                        operator fun compareTo(other: Group) = count - other.count
                         override fun remaining(capacity: Int) = super.remaining(capacity) - 2
                         companion object {
                             @LuaStatic var capacity = 12
@@ -361,6 +365,9 @@ class LuaFrontendTest {
                     api.Group.Companion.capacity = 20
                     assert(api.Group.getCapacity() == 20 and api.Group.create():free() == 8)
                     local g = api.Group()
+                    local small = api.Group.ofSize(api.Size.SMALL)
+                    assert(small < g and (small + g).reserved == 7)
+                    assert(api.Size.SMALL < api.Size.LARGE and api.Size.LARGE.seats == 8)
                     assert(rawequal(getmetatable(g), api.Group))
                     assert(g.reserved == 5 and g:free() == 8 and g:free(20) == 13)
                     assert(api.Group.Companion:create():free() == 8)
