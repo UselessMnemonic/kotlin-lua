@@ -8,11 +8,13 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -24,6 +26,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 internal val luaExport = ClassId.topLevel(FqName("kotlin.lua.LuaExport"))
+private val luaIgnore = luaExport.createNestedClassId(Name.identifier("Ignore"))
 private val luaDefault = luaExport.createNestedClassId(Name.identifier("Default"))
 internal val luaOverloads = ClassId.topLevel(FqName("kotlin.lua.LuaOverloads"))
 internal val luaName = ClassId.topLevel(FqName("kotlin.lua.LuaName"))
@@ -43,9 +46,20 @@ internal sealed interface LuaExports {
     class Named(val bindings: Map<String, IrDeclarationWithName>) : LuaExports
 }
 
+private fun IrDeclarationWithName.isExported(): Boolean {
+    if (hasAnnotation(luaIgnore)) return false
+    if (hasAnnotation(luaExport) || hasAnnotation(luaDefault)) return true
+    if (origin != IrDeclarationOrigin.DEFINED || !file.hasAnnotation(luaExport)) return false
+    return when (this) {
+        is IrSimpleFunction -> visibility == DescriptorVisibilities.PUBLIC && !isExternal
+        is IrProperty -> visibility == DescriptorVisibilities.PUBLIC && !isExternal
+        else -> false
+    }
+}
+
 /** KL-027. Only the root module contributes public keys, regardless of output granularity. */
 internal fun collectLuaExports(source: List<IrDeclaration>): LuaExports? {
-    val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.hasAnnotation(luaExport) || it.hasAnnotation(luaDefault) }
+    val selected = source.filterIsInstance<IrDeclarationWithName>().filter { it.isExported() }
     val direct = selected.filterIsInstance<IrSimpleFunction>().firstOrNull { it.hasAnnotation(luaDefault) }
     if (direct != null) {
         val other = selected.firstOrNull { it !== direct }

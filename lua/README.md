@@ -569,11 +569,12 @@ Standalone and Gradle builds still write a single script. Selecting a
 multi-file output directory, tracking it as a Gradle output and resolving
 native modules remain separate packaging work.
 
-### Lua libraries (1C.111–118)
+### Lua libraries (1C.111–119)
 
 For script output the CLI and KMP compiler task use the same entry point
 selection. A single parameterless `Unit` main runs the program. Without
-a main, named root exports produce one flat module table (KL-027). A link with neither still fails. A `.klib` output always
+a main, named root exports produce one flat module table (KL-027).
+A script needs a main or an export. A `.klib` output always
 serializes Kotlin declarations and IR, including binary export annotations.
 Linking a dependency does not automatically re-export its API.
 
@@ -599,6 +600,12 @@ assert(geometry.getDoubled() == 8)
 ```
 
 Only public, non-external top-level functions and properties can opt in.
+Use `@file:kotlin.lua.LuaExport` before the package declaration to select
+these declarations throughout the file. Exclude individual declarations
+with `@LuaExport.Ignore` before resolving keys. An ignored declaration
+cannot also request an explicit export. Use exclusions for inline and
+suspend functions until they have native entry points.
+
 `@LuaName` supplies a literal key without requesting export. Keys must be
 unique across packages and overloads. Call functions with dot syntax and
 pass extension receivers explicitly. Omitted trailing defaults use Kotlin
@@ -624,7 +631,7 @@ argument conventions and return values match a named export. The linker
 rejects multiple direct exports and mixtures of named and direct exports
 across the root module, before choosing an output granularity.
 
-Class, object, file-wide, inline and suspend exports, loader resolution
+Class, object, inline and suspend exports, loader resolution
 and publication remain open.
 
 ### Classes and instance members (1C.11)

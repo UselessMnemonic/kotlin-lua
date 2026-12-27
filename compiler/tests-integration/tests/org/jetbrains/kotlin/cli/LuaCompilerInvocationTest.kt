@@ -518,9 +518,44 @@ class LuaCompilerInvocationTest {
         }
     }
 
-    private fun checkLuaLibrary(directory: File, declarations: String, consumer: String) {
+    @Test
+    fun exportFile(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private fun start() = 3
+            internal fun internalValue() = 1
+            var count = start()
+            @LuaName("next") fun advance() = ++count
+            @LuaExport.Ignore @LuaName("next") fun hidden() = 0
+            @LuaExport.Ignore val secret = 99
+            @LuaExport.Ignore inline fun <reified T> type() = T::class
+            external fun nativeOnly(): Int
+        """, """
+            assert(api.count == 3 and api.next() == 4 and api.count == 4)
+            assert(api.advance == nil and api.hidden == nil and api.secret == nil)
+            assert(api.start == nil and api.internalValue == nil and api.nativeOnly == nil)
+            for key in pairs(api) do assert(key == "next") end
+        """, fileAnnotations = "@file:kotlin.lua.LuaExport")
+    }
+
+    @Test
+    fun exportFileDiagnostics(@TempDir directory: File) {
+        val source = directory.resolve("Api.kt")
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
-        val source = directory.resolve("Api.kt").apply { writeText("import kotlin.lua.*\n" + declarations.trimIndent()) }
+        fun reject(code: String, error: String) {
+            source.writeText("@file:kotlin.lua.LuaExport\nimport kotlin.lua.*\n$code")
+            checkInvocation(
+                ExitCode.COMPILATION_ERROR, error, "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", directory.resolve("api.klib").path, source.path,
+            )
+        }
+        reject("inline fun <reified T> type() = T::class", "inline or suspend")
+        reject("@LuaExport.Ignore @LuaExport fun foo() = 1", "cannot combine")
+        reject("@LuaExport.Ignore @LuaExport.Default fun foo() = 1", "cannot combine")
+    }
+
+    private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
         for (target in LuaTarget.entries) {
             val library = directory.resolve("api.lua")
             checkInvocation(
