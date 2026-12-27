@@ -358,6 +358,22 @@ class LuaCompilerInvocationTest {
             "-output", script.path, source.path,
         )
         checkScript(LuaTarget.LUA_5_1, script, listOf("43"))
+
+        source.writeText("@kotlin.lua.LuaExport fun total() = value() + count")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
+            "-output", script.path, source.path,
+        )
+        val runner = directory.resolve("consumer.lua")
+        runner.writeText("""
+            local function load()
+            ${script.readText()}
+            end
+            local api = load()
+            assert(api.answer == nil and api.count == nil)
+            print(api.total())
+        """.trimIndent())
+        checkScript(LuaTarget.LUA_5_1, runner, listOf("43"))
     }
 
     @Test

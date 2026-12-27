@@ -310,7 +310,7 @@ arity.
 
 ## Executable subset (1C.2)
 
-A script has one parameterless `Unit` main. Top-level functions accept
+An executable has one parameterless `Unit` main. Top-level functions accept
 ordinary parameters and can return `Int`, `Boolean`, ASCII strings, `dynamic`
 or `Unit`.
 Both block and expression bodies work. The subset includes direct calls,
@@ -551,7 +551,7 @@ of dialect, source size and VM limits. No mode splits a Kotlin function.
 
 | Granularity | Linked output |
 |---|---|
-| `WHOLE_PROGRAM` | One executable script, as used by the CLI and KMP tasks. |
+| `WHOLE_PROGRAM` | One script, as used by the CLI and KMP tasks. |
 | `PER_MODULE` | One artifact per linked module, with the main module last. |
 | `PER_FILE` | One artifact per module, package and source basename. Matching files within a module share an artifact. |
 
@@ -560,14 +560,61 @@ without an output path. Call `generate(granularity)` to obtain ordered
 outputs from the same link. In the two split modes each output returns
 a function. Invoke these functions in order with one fresh private table
 per program. The first sets up shared runtime state and class identities.
-The last installs inherited aliases and starts the program. File property
-initialization remains lazy (KL-039).
+The last installs inherited aliases and calls main or returns the public
+library table. File initialization remains lazy (KL-039).
 
 These artifacts are parts of one link. Their logical names do not specify
 loader paths or native exports. A deployment chooses how to load them.
 Standalone and Gradle builds still write a single script. Selecting a
 multi-file output directory, tracking it as a Gradle output and resolving
 native modules remain separate packaging work.
+
+### Named Lua libraries (1C.111–116)
+
+For script output the CLI and KMP compiler task use the same entry point
+selection. A single parameterless `Unit` main runs the program. Without
+a main, explicitly exported root declarations produce one flat module
+table (KL-027). A link with neither still fails. A `.klib` output always
+serializes Kotlin declarations and IR, including binary export annotations.
+Linking a dependency does not automatically re-export its API.
+
+With the Lua runtime KLIB on the library path, compile this file to
+`geometry.lua` and place the consumer alongside it.
+
+```kotlin
+package geometry
+
+import kotlin.lua.LuaExport
+import kotlin.lua.LuaName
+
+@LuaExport fun area(width: Int, height: Int = width) = width * height
+@LuaExport @LuaName("scale") var factor = 1
+@LuaExport val doubled get() = factor * 2
+```
+
+```lua
+local geometry = require("./geometry")
+assert(geometry.area(3) == 9)
+geometry.scale = 4
+assert(geometry.getDoubled() == 8)
+```
+
+Only public, non-external top-level functions and properties can opt in.
+`@LuaName` supplies a literal key without requesting export. Keys must be
+unique across packages and overloads. Call functions with dot syntax and
+pass extension receivers explicitly. Omitted trailing defaults use Kotlin
+providers in order. An explicit nil occupies a position. A vararg takes
+one Kotlin array. Dynamic returns retain their full result list.
+
+Stored properties with default access use field syntax. A module metatable
+forwards reads and writes to guarded Kotlin accessors, so these virtual
+fields are absent from `rawget` and `pairs`. Computed, delegated and custom
+properties expose getter and public setter functions. Rename all exported
+operations together using `@get:LuaName` and `@set:LuaName`. Retrieving a
+function handle leaves its file initialization pending (KL-039).
+
+Class, object, file-wide, inline and suspend exports, direct module values,
+`@LuaOverloads`, loader resolution and publication remain open.
 
 ### Classes and instance members (1C.11)
 
@@ -1015,7 +1062,7 @@ spread does not force omitted parameters into the argument list.
 The KMP fixture links a producer KLIB into both dialects and executes the
 bindings above alongside structural method calls and native indexing.
 These bindings assume the environment already provides the requested
-names. Module loading, public exports and external classes are out of scope.
+names. Automatic module loading and external classes remain out of scope.
 
 ### Function values and invocation (1C.20)
 
@@ -1452,7 +1499,9 @@ requirements such as the module loading mechanism.
     native table access across a KMP producer and its consumers.
 74. **1C.110 – Output granularity.** Reuse Kotlin/JS artifact grouping and
     execute whole-program, per-module and per-file output on both dialects.
-75. **Library and publication coverage.** Round-trip a local Maven publication
+75. **1C.111–116 – Named library exports.** Resolve the root API before
+    packaging and consume linked CLI and KMP libraries from both Lua VMs.
+76. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 

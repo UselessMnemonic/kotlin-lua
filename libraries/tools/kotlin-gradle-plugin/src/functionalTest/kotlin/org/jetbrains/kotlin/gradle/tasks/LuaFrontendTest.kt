@@ -218,7 +218,7 @@ class LuaFrontendTest {
                 inline fun <T, R> T.mapSeat(action: (T) -> R): R = action(this)
                 fun adder(n: Int): (Int) -> Int = { it + n }
                 fun adjust(n: Int, f: (Int) -> Int): Int = f(n)
-                fun reserved(): Int = Reservation.defaultCount
+                @kotlin.lua.LuaExport fun reserved(): Int = Reservation.defaultCount
                 fun divide(a: Int, b: Int) = a / b
                 fun identifiers(base: Long): LongArray = LongArray(3) { base + it }
                 fun identifier(text: String): Long = text.toLongOrNull() ?: Long.MIN_VALUE
@@ -318,6 +318,29 @@ class LuaFrontendTest {
             val error = failure.message!!.lineSequence().mapNotNull { errorPattern.matchEntire(it)?.groupValues?.get(1) }.single()
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
+
+            source(
+                leaf.name,
+                """
+                    actual fun reservationCount(): Int = reservations.reserved()
+                    @kotlin.lua.LuaExport @kotlin.lua.LuaName("available")
+                    fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                """.trimIndent(),
+            )
+            task.compile()
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            System.getProperty("lua.test.$tool")?.let { interpreter ->
+                val runner = script.resolveSibling("consumer.lua")
+                runner.writeText("""
+                    local api = require("./main")
+                    assert(api.available() == 7 and api.available(9) == 4)
+                    assert(api.reserved == nil and api.seatsLeft == nil)
+                """.trimIndent())
+                exec.exec {
+                    it.workingDir(script.parentFile)
+                    it.commandLine(interpreter, runner.absolutePath)
+                }
+            }
 
             source(
                 leaf.name,
@@ -547,7 +570,6 @@ class LuaFrontendTest {
             )
             task.compile()
             assertTrue(script.isFile)
-            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
                 // Linked runtime helpers can have the same arity as recordSeats.
