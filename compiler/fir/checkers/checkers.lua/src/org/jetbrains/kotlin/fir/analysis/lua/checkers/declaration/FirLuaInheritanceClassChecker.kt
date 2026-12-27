@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration
 
 import org.jetbrains.kotlin.builtins.functions.FunctionTypeKind
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
@@ -13,6 +14,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.utils.isExternal
 import org.jetbrains.kotlin.fir.declarations.utils.superConeTypes
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.lookupSuperTypes
@@ -30,6 +32,10 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirClass) {
         val session = context.session
+        if (declaration.isExternal && declaration.classKind != ClassKind.INTERFACE && declaration.classKind != ClassKind.OBJECT) {
+            reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "External classes are not supported in Kotlin/Lua.")
+            return
+        }
         if (declaration.symbol.classId in nativeTypes) return
         if (declaration.superConeTypes.any { it.fullyExpandedType().classId == StandardClassIds.Function }) {
             reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting the Function marker directly is prohibited in Kotlin/Lua.")

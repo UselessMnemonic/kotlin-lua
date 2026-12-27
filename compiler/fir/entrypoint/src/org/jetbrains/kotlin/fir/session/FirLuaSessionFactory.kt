@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.SessionConfiguration
 import org.jetbrains.kotlin.fir.analysis.lua.checkers.LuaDeclarationCheckers
+import org.jetbrains.kotlin.fir.analysis.lua.checkers.LuaExpressionCheckers
 import org.jetbrains.kotlin.fir.deserialization.FirTypeDeserializer
 import org.jetbrains.kotlin.fir.lua.FirLuaTarget
 import org.jetbrains.kotlin.fir.scopes.FirDefaultImportsProviderHolder
@@ -55,6 +56,7 @@ sealed class FirLuaSessionFactory : AbstractFirKlibSessionFactory<FirLuaTarget?>
 
     override fun FirSessionConfigurator.registerPlatformCheckers() {
         useCheckers(LuaDeclarationCheckers)
+        useCheckers(LuaExpressionCheckers)
     }
 
     override fun FirSessionConfigurator.registerExtraPlatformCheckers() {}

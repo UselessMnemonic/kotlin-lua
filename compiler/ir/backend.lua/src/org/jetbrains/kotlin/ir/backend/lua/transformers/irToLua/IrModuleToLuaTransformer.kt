@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.backend.common.ir.isPure
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
@@ -114,7 +115,7 @@ private class IrModuleToLuaTransformer(
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.classId in nativeTypes })
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in nativeTypes })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val main = sourceFunctions.singleOrNull { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
             ?: throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
@@ -243,7 +244,11 @@ private class IrModuleToLuaTransformer(
         isFunctionOrKFunction() || isFunctionMarker() || classOrNull?.owner?.classId == luaFunction ||
                 classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
 
+    private fun IrClass.isNativeBinding(): Boolean =
+        isExternal || isCompanion && (parent as? IrClass)?.isExternal == true
+
     private fun IrType.isSupported(): Boolean {
+        if (classOrNull?.owner?.isNativeBinding() == true) return true
         if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || classOrNull?.owner?.classId in nativeTypes) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
@@ -308,9 +313,13 @@ private class IrModuleToLuaTransformer(
             return LuaBlock(localRuntime?.declarations.orEmpty() + output, LuaReturn(result))
         }
 
-        private fun MutableList<LuaStatement>.objectValue(value: IrGetObjectValue): LuaCall {
+        private fun MutableList<LuaStatement>.objectValue(value: IrGetObjectValue): LuaExpression {
             val klass = value.symbol.owner
             val parent = klass.parent
+            if (klass.isNativeBinding()) {
+                val binding = if (klass.isCompanion && parent is IrClass) parent else klass
+                return LuaIndex(runtime.globals, LuaStringLiteral(binding.name.asString().encodeToByteArray()))
+            }
             if (klass.isCompanion && parent is IrClass && parent.isEnumClass) {
                 add(LuaCallStatement(classes.enumValues(parent)))
             }
@@ -672,7 +681,10 @@ private class IrModuleToLuaTransformer(
                     addAll(nested.statements)
                 }
                 is IrGetEnumValue -> add(LuaCallStatement(classes.enumValues(statement.symbol.owner.parent as IrClass)))
-                is IrGetObjectValue -> if (!statement.type.isUnit()) add(LuaCallStatement(objectValue(statement)))
+                is IrGetObjectValue -> if (!statement.type.isUnit()) {
+                    val value = objectValue(statement)
+                    if (value is LuaCall) add(LuaCallStatement(value)) else temporary(value)
+                }
                 is IrDynamicOperatorExpression -> when (statement.operator) {
                     IrDynamicOperator.INVOKE -> add(LuaCallStatement(dynamicCall(statement)))
                     IrDynamicOperator.EQ -> {
@@ -1195,6 +1207,7 @@ private class IrModuleToLuaTransformer(
             // remain erased, and KL-014 function predicates ignore arity.
             val type = call.typeOperand.makeNotNull()
             val check = when {
+                target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
                 target in symbols.unsignedKinds -> {
                     val kind = symbols.unsignedKinds.getValue(target)
@@ -1243,6 +1256,7 @@ private class IrModuleToLuaTransformer(
 
         private fun IrCall.isExternalBinding(): Boolean {
             val function = symbol.owner
+            if ((function.parent as? IrClass)?.isNativeBinding() == true) return !isNativeIndexer()
             return function.parent is IrPackageFragment &&
                     (function.isExternal || function.correspondingPropertySymbol?.owner?.isExternal == true)
         }
@@ -1250,23 +1264,35 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.externalSlot(call: IrCall): LuaIndex {
             val function = call.symbol.owner
             val name = function.correspondingPropertySymbol?.owner?.name ?: function.name
-            return LuaIndex(runtime.globals, LuaStringLiteral(name.asString().encodeToByteArray()))
+            val owner = call.dispatchReceiver?.let { receiver(it) } ?: runtime.globals
+            return LuaIndex(owner, LuaStringLiteral(name.asString().encodeToByteArray()))
         }
 
         private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaCall {
-            val callee = temporary(externalSlot(call))
+            // Lookup precedes argument evaluation. Preserve the same receiver for self.
+            val self = call.dispatchReceiver?.let { receiver(it) }
+            val function = call.symbol.owner
+            val direct = function.isOperator && function.name == OperatorNameConventions.INVOKE
+            if (function.isOperator && !direct) unsupported("external operator ${function.name}")
+            val callee = if (direct) requireNotNull(self) else temporary(
+                LuaIndex(self ?: runtime.globals, LuaStringLiteral(function.name.asString().encodeToByteArray()))
+            )
             if (call.symbol.owner.isSuspend) unsupported("external suspend call")
             if (call.symbol.owner.parameters.any { it.varargElementType != null }) unsupported("external vararg")
-            return LuaCall(callee, arguments(call.arguments))
+            val args = arguments(call.arguments.drop(if (self == null) 0 else 1))
+            return LuaCall(callee, if (self != null && !direct) listOf(self) + args else args)
         }
 
         private fun IrCall.isNativeIndexer(): Boolean {
             val function = symbol.owner
             return function.isOperator && (function.name == OperatorNameConventions.GET || function.name == OperatorNameConventions.SET) &&
-                    (function.parent as? IrClass)?.classId == luaTable
+                    (function.parent as? IrClass)?.let { it.classId == luaTable || it.isNativeBinding() } == true
         }
 
         private fun MutableList<LuaStatement>.nativeIndex(call: IrCall): LuaIndex {
+            if (call.symbol.owner.parameters.size != (if (call.symbol.owner.name == OperatorNameConventions.GET) 2 else 3)) {
+                unsupported("external indexer with multiple keys")
+            }
             val table = receiver(call.dispatchReceiver)
             val key = requireNotNull(call.arguments[1])
             return LuaIndex(table, if (key is IrConst) expression(key) else temporary(ordinaryArgument(key)))
