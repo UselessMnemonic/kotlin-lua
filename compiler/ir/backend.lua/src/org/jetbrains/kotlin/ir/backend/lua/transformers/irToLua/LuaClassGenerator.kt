@@ -412,6 +412,7 @@ internal class LuaClassGenerator(
             scope.arithmeticHook(function)?.let { hook ->
                 inherited += arithmeticBridge(klass, mt.member(hook), body, hook == "__unm")
             }
+            scope.orderingContract(function)?.let { bindOrdering(it, mt) }
             if (function.implementsFunctionInvoke()) {
                 // Lua calls the real metatable. getmetatable exposes the protected class
                 // table instead, so publish the same function there for KL-014 checks.
@@ -473,6 +474,36 @@ internal class LuaClassGenerator(
                 }
                 else -> unsupported("member of ${klass.name}")
             }
+        }
+    }
+
+    // Lua 5.1 compares handler identities. Share each pair across the override chain,
+    // looking up the Kotlin dispatch slot on the actual left receiver.
+    private val orderingTables = mutableMapOf<IrSimpleFunction, LuaName>()
+
+    private fun bindOrdering(contract: IrSimpleFunction, mt: LuaName) {
+        val shared = orderingTables.getOrPut(contract) { mt }
+        val owner = contract.parent as IrClass
+        val self = LuaName("self")
+        val other = LuaName("other")
+        val method = LuaName("method")
+        val args = listOf(self, other)
+        val key = dispatchSlots.getValue(contract.symbol).first().key
+        for ([name, operation] in listOf("__lt" to LuaBinaryOperator.LT, "__le" to LuaBinaryOperator.LE)) {
+            if (shared != mt) {
+                inherited += LuaIndexAssignment(mt.member(name), shared.member(name))
+                continue
+            }
+            val valid = LuaBinaryOperation(LuaBinaryOperator.AND,
+                instanceCheck(runtime.isInstance, self, owner.symbol),
+                instanceCheck(runtime.isInstance, other, owner.symbol),
+            )
+            val error = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Invalid comparison operands".encodeToByteArray()))))
+            val result = LuaBinaryOperation(operation, LuaCall(method, args), LuaIntegerLiteral(0))
+            inherited += LuaFunctionAssignment(mt.member(name), args, LuaBlock(listOf(
+                LuaIf(LuaUnaryOperation(LuaUnaryOperator.NOT, valid), LuaBlock(listOf(error))),
+                LuaLocalVariable(method, LuaIndex(self, key)),
+            ), LuaReturn(result)))
         }
     }
 
