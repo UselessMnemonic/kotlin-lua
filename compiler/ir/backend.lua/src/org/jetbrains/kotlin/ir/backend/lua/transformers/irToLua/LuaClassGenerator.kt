@@ -47,7 +47,6 @@ internal class LuaClassGenerator(
         val name = if (LuaName.isValid(spelling)) LuaName(spelling) else null
     }
 
-    private val equalsDispatcher = LuaName("equalsDispatcher")
     val equalsMethod = Method("equals")
     private val objectMethod = LuaName("objectMethod")
     private val overriddenMethods = mutableSetOf<Method>()
@@ -134,13 +133,10 @@ internal class LuaClassGenerator(
             it.owner.dispatchReceiverParameter?.type?.isFunction() == true || it.owner.implementsFunctionInvoke()
         }
 
-    private fun declareSharedDispatch() {
-        // Lua 5.1 compares __eq by function identity. Dispatch through the receiver's equals slot.
-        val self = LuaName("self")
-        val other = LuaName("other")
-        val dispatch = LuaCall(self, listOf(other), equalsMethod.name)
-        declarations += LuaLocalFunction(equalsDispatcher, listOf(self, other), LuaBlock(emptyList(), LuaReturn(dispatch)))
+    fun registerCallableMetatable(mt: LuaName): LuaStatement = LuaIndexAssignment(LuaIndex(mt, metatableKey), mt)
 
+    private fun declareSharedDispatch() {
+        val self = LuaName("self")
         declarations += LuaLocalVariable(metatableKey, LuaEmptyTable)
         declarations += LuaLocalVariable(constructorKey, LuaEmptyTable)
         declarations += LuaLocalVariable(classMT, LuaEmptyTable)
@@ -303,7 +299,7 @@ internal class LuaClassGenerator(
         declarations += LuaIndexAssignment(LuaIndex(mt, hashMethod.key), runtime.identityHashCode)
         declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.objectToString)
-        declarations += LuaIndexAssignment(mt.member("__eq"), equalsDispatcher)
+        declarations += LuaIndexAssignment(mt.member("__eq"), runtime.equalsDispatcher)
 
         if (klass.isEnumClass) declareEnum(klass)
         if (klass.isEnumClass || klass.isEnumEntry) {

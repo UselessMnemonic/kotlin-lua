@@ -972,10 +972,14 @@ Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
 are supplied at invocation. The adapter retains virtual calls and evaluates
 omitted defaults on invocation. This covers calls through references to
-functions, methods, extensions and constructors. R05 specifies structural
-equality and hashing over declaration identity, adaptation flags, arity
-and ordered bound values. That implementation, general reflection and
+functions, methods, extensions and constructors. General reflection and
 suspend references remain outstanding.
+
+Reference equality (1C.97) interns the linked declaration, adaptation flags,
+arity and bound count as one identity per link. Compare bound values in
+order using Kotlin equality, retaining nulls. Hash the same identity and
+values with the Lua runtime KLIB. Reference tables share the class
+`__eq` dispatcher. Lambdas and `===` retain identity semantics.
 
 Callable names (1C.94) come from the IR reflection target, including
 the original name retained during local declaration lifting. Follow
@@ -1357,7 +1361,9 @@ requirements such as the module loading mechanism.
 68. **1C.94–96 – Callable metadata.** Preserve Kotlin names and distinguish
     erased callable kinds across a KLIB producer and both target consumers.
     Verify a consumer override of a producer's function implementation.
-69. **Library and publication coverage.** Round-trip a local Maven publication
+69. **1C.97 – Callable equality.** Compare and hash callable references
+    across Kotlin/Lua libraries, including bound properties and methods.
+70. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
