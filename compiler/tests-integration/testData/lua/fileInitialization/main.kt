@@ -11,6 +11,7 @@ fun main() {
     version()
     writable = "changed"
     if (trace != "ABC" || writable != "changed") return println("write")
+    if (invokeNow { trace } != "ABCD") return println("inline")
     var failure: RuntimeException? = null
     try {
         fail()
@@ -20,7 +21,7 @@ fun main() {
     try {
         fail()
     } catch (e: RuntimeException) {
-        if (failure === e && trace == "ABCF") return println("OK")
+        if (failure === e && trace == "ABCDF") return println("OK")
     }
     println("failure")
 }

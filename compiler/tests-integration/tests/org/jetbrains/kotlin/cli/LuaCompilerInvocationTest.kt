@@ -52,6 +52,7 @@ class LuaCompilerInvocationTest {
             "asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt",
             "innerClassInEnumEntryClass.kt", "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
         ).map { File("compiler/testData/codegen/box/enum", it) }
+        val lateinitCase = File("compiler/testData/codegen/box/lateinit/lateinitIsInitializedTopLevelFromClass.kt")
         val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
         val anonymousCases = listOf(
             "ir/anonymousObjectInGenericFun.kt",
@@ -79,12 +80,13 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "enum", "sealed", "dataClasses")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
+                lateinitCase -> "lateinit/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
             }
