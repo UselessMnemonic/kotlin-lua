@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrLocalDelegatedPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
@@ -86,6 +87,8 @@ private class IrModuleToLuaTransformer(
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
+    private val localProperties = LuaName("localProperties")
+    private val localTokens = linkedMapOf<IrLocalDelegatedPropertySymbol, LuaIndex>()
     private val statements = mutableListOf<LuaStatement>()
 
     fun translate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaBlock {
@@ -125,7 +128,14 @@ private class IrModuleToLuaTransformer(
         }
         statements += classes.generate(::translateFunction)
         statements += LuaCallStatement(LuaCall(names.getValue(main.symbol), emptyList()))
-        val runtimeDeclarations = arrays.declarations() + runtime.declarations
+        val runtimeDeclarations = buildList {
+            addAll(arrays.declarations())
+            addAll(runtime.declarations)
+            if (localTokens.isNotEmpty()) {
+                val tokens = localTokens.keys.map { LuaTableLiteral(listOf(LuaStringLiteral(it.owner.name.asString().encodeToByteArray()))) }
+                add(LuaLocalVariable(localProperties, LuaTableLiteral(tokens)))
+            }
+        }
         val locals = emitted.size + defaultProviders.size + classes.localCount +
                 runtimeDeclarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
         if (locals > MAX_LOCALS) unsupported("chunk with more than $MAX_LOCALS locals")
@@ -664,10 +674,7 @@ private class IrModuleToLuaTransformer(
                         }
                         return
                     }
-                    val method = classes.method(statement)
-                    val invocation = if (method != null) {
-                        methodCall(statement, method)
-                    } else if (statement.symbol in names) {
+                    val invocation = classCall(statement) ?: if (statement.symbol in names) {
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
@@ -851,8 +858,13 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
             if (value is IrRichPropertyReference && value.origin == IrStatementOrigin.PROPERTY_REFERENCE_FOR_DELEGATE) {
-                val property = value.reflectionTargetSymbol as? IrPropertySymbol ?: unsupported("local delegated property")
-                return classes.delegateToken(property)
+                return when (val property = value.reflectionTargetSymbol) {
+                    is IrPropertySymbol -> classes.delegateToken(property)
+                    is IrLocalDelegatedPropertySymbol -> localTokens.getOrPut(property) {
+                        LuaIndex(localProperties, LuaIntegerLiteral(localTokens.size + 1L))
+                    }
+                    else -> unsupported("delegate metadata")
+                }
             }
             if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
                 // UpgradeCallableReferences gives lambdas and bound callbacks the same shape.
@@ -1504,7 +1516,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
-            classes.method(call)?.let { return methodCall(call, it) }
+            classCall(call)?.let { return it }
             val name = names[call.symbol]
             if (name != null) return functionCall(call, name)
             return intrinsics.translate(call, arguments(call.arguments)) ?: unsupported("call to ${call.symbol.owner.name}")
@@ -1588,7 +1600,11 @@ private class IrModuleToLuaTransformer(
             return if (result is LuaName && value.isPure(anyVariable = false)) result else temporary(result)
         }
 
-        private fun MutableList<LuaStatement>.methodCall(call: IrCall, method: LuaClassGenerator.Method): LuaCall {
+        private fun MutableList<LuaStatement>.classCall(call: IrCall): LuaCall? {
+            classes.staticFunction(call.symbol)?.let { target ->
+                return LuaCall(temporary(target), arguments(call.arguments, call.symbol.owner.parameters))
+            }
+            val method = classes.method(call) ?: return null
             val self = receiver(call.dispatchReceiver)
             val args = arguments(call.arguments.drop(1), call.symbol.owner.parameters.drop(1), self)
             // A qualified super call selects a body statically but retains the actual receiver.
