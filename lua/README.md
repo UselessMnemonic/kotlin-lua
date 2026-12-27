@@ -676,14 +676,18 @@ lifting. A runtime KLIB supplies the generic internal SharedVariableBox.
 Local classes, named local functions and lambdas in the same body share
 one cell per captured variable. Lambda-only bodies retain Lua upvalues.
 
-### Delegated member properties (1C.81)
+### Delegated properties (1C.81, 1C.84)
 
 Keep the initializer and accessor calls resolved by FIR, including
 `provideDelegate`. Store the delegate in private instance storage. The
 compiler-generated property reference uses one private token per declaration
 on the class table, supporting identity and `KProperty.name`. This does not
-implement general reflection, callable property references or local and
+implement general reflection, callable property references or
 top-level delegated properties.
+
+Local delegates use the common declaration passes to lift accessors while
+keeping delegate construction in the original scope. A script-local table
+shares metadata by declaration across accessor calls and escaped closures.
 
 ### Late initialization (1C.83)
 

@@ -35,6 +35,7 @@ class LuaCompilerInvocationTest {
         check(cases.isNotEmpty()) { "No Lua box tests in $root" }
         val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
         val packagedRunner = directory.resolve("PackagedMain.kt").apply { writeText("package test\nfun main() = println(box())") }
+        val fooRunner = directory.resolve("FooMain.kt").apply { writeText("package foo\nfun main() = println(box())") }
         val upstream = File("compiler/testData/codegen/box/lazyCodegen/optimizations")
         val negationCases = listOf(
             "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
@@ -60,7 +61,10 @@ class LuaCompilerInvocationTest {
         val delegateCases = listOf("delegateAsInnerClass.kt", "delegateByOtherProperty.kt").map {
             File("compiler/testData/codegen/box/delegatedProperty", it)
         }
-        val upstreamCases = delegateCases + anonymousCases + negationCases + closureCases + listOf(
+        val localDelegateCases = listOf("localVal.kt", "localVar.kt", "localValNoExplicitType.kt", "localVarNoExplicitType.kt").map {
+            File("compiler/testData/codegen/box/delegatedProperty/local", it)
+        }
+        val upstreamCases = localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
@@ -102,7 +106,11 @@ class LuaCompilerInvocationTest {
                             else -> listOf(metadata)
                         }
                         script.parentFile.mkdirs()
-                        val entry = if (name == "enum/emptyConstructor.kt") packagedRunner else runner
+                        val entry = when {
+                            source in localDelegateCases -> fooRunner
+                            name == "enum/emptyConstructor.kt" -> packagedRunner
+                            else -> runner
+                        }
                         checkInvocation(
                             ExitCode.OK, "",
                             "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
