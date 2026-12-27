@@ -47,8 +47,8 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
             named && direct -> "Choose either '@LuaExport' or '@LuaExport.Default'."
             !eligible ->
                 "@LuaExport requires a public, non-external top-level declaration."
-            declaration is FirRegularClass && (declaration.classKind == ClassKind.ENUM_CLASS || declaration.classKind == ClassKind.ANNOTATION_CLASS) ->
-                "Exporting enum or annotation classes is not supported yet."
+            declaration is FirRegularClass && declaration.classKind == ClassKind.ANNOTATION_CLASS ->
+                "Exporting annotation classes is not supported yet."
             declaration is FirRegularClass && declaration.isInlineOrValue ->
                 "Exporting value classes is not supported yet."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->

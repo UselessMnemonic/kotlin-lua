@@ -163,6 +163,7 @@ internal class LuaClassGenerator(
     private val enumText = LuaName("enumToString")
     private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
+    private val exportedEnums = mutableMapOf<IrClass, List<IrEnumEntry>>()
     private val entryIndices = mutableMapOf<IrEnumEntry, LuaIntegerLiteral>()
     val enumName by lazy { LuaStringLiteral(freshKey("name").encodeToByteArray()) }
     val enumOrdinal by lazy { LuaStringLiteral(freshKey("ordinal").encodeToByteArray()) }
@@ -174,7 +175,16 @@ internal class LuaClassGenerator(
     fun generateEnums(translate: (IrClass, LuaName) -> LuaBlock): List<LuaStatement> =
         enumHolders.map { [klass, holder] ->
             val entries = LuaName("entries")
-            LuaFunctionAssignment(LuaIndex(holder, constructorKey), listOf(entries), translate(klass, entries)).also { record(klass, it) }
+            val body = translate(klass, entries)
+            val published = exportedEnums[klass]?.let { members ->
+                val owner = classValue(klass)
+                val publish = members.map { entry ->
+                    LuaIndexAssignment(owner.member(entry.name.asString()), LuaIndex(entries, entryIndex(entry)))
+                }
+                val ready = LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(owner, LuaNilLiteral)))
+                body.copy(statements = body.statements + publish + ready)
+            } ?: body
+            LuaFunctionAssignment(LuaIndex(holder, constructorKey), listOf(entries), published).also { record(klass, it) }
         }
 
     private fun declareEnum(klass: IrClass) {
@@ -207,7 +217,14 @@ internal class LuaClassGenerator(
         val error = LuaName("err")
         val failed = LuaBooleanLiteral(false)
         fun rethrow() = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(failure, LuaIntegerLiteral(0))))
-        val body = listOf(
+        // Native static calls may reach the companion before Kotlin has requested the entries.
+        val enumGuards = companions.mapNotNull { companion ->
+            val owner = companion.parent as IrClass
+            if (!owner.isEnumClass) return@mapNotNull null
+            LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, klass, classValue(companion)),
+                LuaBlock(listOf(LuaCallStatement(enumValues(owner)))))
+        }
+        val body = enumGuards + listOf(
             LuaLocalVariable(self, state),
             LuaIf(self, LuaBlock(emptyList(), LuaReturn(self))),
             LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, self, failed), LuaBlock(listOf(rethrow()))),
@@ -252,6 +269,15 @@ internal class LuaClassGenerator(
         declarations.forEach(::collect)
         // Protect stable keys before assigning any internal names, including those of dependencies.
         for (klass in available) exports.collect(klass, reserved)
+        for (klass in available) {
+            if (!klass.isEnumClass || !klass.isExported()) continue
+            val entries = klass.declarations.filterIsInstance<IrEnumEntry>()
+            for (entry in entries) {
+                exports.reserveClassKey(klass, entry.name.asString())
+                reserved += entry.name.asString()
+            }
+            exportedEnums[klass] = entries
+        }
         val companions = available.filter { it.isCompanion && it.isExported() }
         for (companion in companions) {
             exports.reserveClassKey(companion.parent as IrClass, companion.companionKey())
@@ -269,7 +295,7 @@ internal class LuaClassGenerator(
         }
         available.forEach(::visit)
         if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor(companions)
-        if (companions.isNotEmpty()) declareCompanionLookup(companions)
+        if (companions.isNotEmpty() || exportedEnums.isNotEmpty()) declareClassLookup(companions)
         for (companion in companions) {
             inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
         }
@@ -277,7 +303,7 @@ internal class LuaClassGenerator(
     }
 
     // KL-039. An unrelated lookup must not enter the companion initialization guard.
-    private fun declareCompanionLookup(companions: List<IrClass>) {
+    private fun declareClassLookup(companions: List<IrClass>) {
         val klass = LuaName("class")
         val key = LuaName("key")
         val reads = companions.map { companion ->
@@ -286,10 +312,19 @@ internal class LuaClassGenerator(
             val owner = LuaBinaryOperation(LuaBinaryOperator.EQ, klass, classValue(companion.parent as IrClass))
             val body = LuaBlock(emptyList(), LuaReturn(objectValue(companion.symbol)))
             LuaIf(LuaBinaryOperation(LuaBinaryOperator.AND, matches, owner), body)
+        } + exportedEnums.flatMap { [owner, entries] ->
+            val matches = LuaBinaryOperation(LuaBinaryOperator.EQ, klass, classValue(owner))
+            entries.map { entry ->
+                val name = LuaStringLiteral(entry.name.asString().encodeToByteArray())
+                val requested = LuaBinaryOperation(LuaBinaryOperator.EQ, key, name)
+                val values = LuaName("entries")
+                val body = LuaBlock(listOf(LuaLocalVariable(values, enumValues(owner))), LuaReturn(LuaIndex(values, entryIndex(entry))))
+                LuaIf(LuaBinaryOperation(LuaBinaryOperator.AND, matches, requested), body)
+            }
         }
         val lookup = LuaName("lookup")
         val setup = mutableListOf<LuaStatement>(LuaLocalFunction(lookup, listOf(klass, key), LuaBlock(reads)))
-        val owners = companions.map { it.parent as IrClass }
+        val owners = companions.mapTo(mutableSetOf()) { it.parent as IrClass } + exportedEnums.keys
         for ([callable, group] in owners.groupBy { it.hasCallableConstructor() }) {
             val mt = LuaName(if (callable) "lazyClassMT" else "lazyStaticMT")
             setup += LuaLocalVariable(mt, LuaEmptyTable)
