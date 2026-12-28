@@ -1504,6 +1504,22 @@ The compiler, core KGP and KLIB manifests do not identify execution ecosystems.
 Future module emission and runtime integration should express concrete
 requirements such as the module loading mechanism.
 
+## Native byte strings and Kotlin text (1D.1–3)
+
+`kotlin.lua.LuaString` denotes a native byte string. Its type check tests
+`type(value) == "string"`. Casts preserve every byte, including embedded
+zeros and malformed UTF-8. A table with a `__tostring` method fails the test.
+
+The shared stdlib contains internal helpers for **trusted canonical WTF-8**
+storage. They count and read zero-based UTF-16 code units. A supplementary
+character occupies two indices. An isolated surrogate occupies one. These
+helpers return integer code units and do not validate arbitrary native input.
+
+The compiler still uses native strings for bootstrap Kotlin `String` values.
+The separate final class, literal construction, native conversion policy and
+storage optimizations are pending. The internal codec establishes no public
+storage ABI.
+
 ## Joint compiler and KMP roadmap
 
 1. **1B.2–1B.3 – frontend and initial lowering.** The CLI and a
