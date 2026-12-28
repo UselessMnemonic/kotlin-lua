@@ -1421,6 +1421,9 @@ class LuaCompilerInvocationTest {
             @LuaExport fun narrow(value: Char?) = (value as Char).code
             @Suppress("USELESS_CAST")
             @LuaExport fun safeNarrow(value: Char?) = read(value as? Char)
+            @LuaExport fun toDynamic(value: Char): dynamic = value
+            @LuaExport fun nullableDynamic(value: Char?): dynamic = value
+            @LuaExport fun forward(callback: dynamic, value: Char) = callback(value)
             @LuaExport fun trusted(value: dynamic) = read(value)
             @LuaExport fun checked(value: dynamic) = read(value as Char?)
             @LuaExport fun safeDynamic(value: dynamic) = read(value as? Char)
@@ -1440,6 +1443,8 @@ class LuaCompilerInvocationTest {
             for _, code in ipairs({0, 65, 0xD800, 0xFFFF}) do
                 local ch = api.box(code)
                 assert(api.widen(code) == code and api.narrow(code) == code and api.safeNarrow(code) == code)
+                assert(api.toDynamic(code) == code and api.nullableDynamic(code) == code)
+                assert(api.forward(type, code) == "number")
                 assert(api.trusted(code) == code and api.safeDynamic(code) == nil and not pcall(api.checked, code))
                 assert(api.checked(ch) == code and api.safeDynamic(ch) == code)
                 assert(api.isUnit(ch) and not api.isNumber(ch) and not api.isUnit(code))
@@ -1452,6 +1457,7 @@ class LuaCompilerInvocationTest {
                 assert(not api.nullableEquals(ch, nil) and not api.nullableEquals(nil, ch))
             end
             assert(not pcall(api.narrow, nil) and api.safeNarrow(nil) == nil)
+            assert(api.nullableDynamic(nil) == nil)
             assert(api.trusted(nil) == nil and api.checked(nil) == nil and api.safeDynamic(nil) == nil)
             assert(not api.same(api.box(65), api.box(66)))
             assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
