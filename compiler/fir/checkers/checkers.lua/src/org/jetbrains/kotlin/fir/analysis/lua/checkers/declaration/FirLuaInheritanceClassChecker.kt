@@ -20,14 +20,10 @@ import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.lookupSuperTypes
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.functionTypeKind
-import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.name.StandardClassIds
 
 internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.Platform) {
-    private val nativeTypes = listOf("LuaFunction", "LuaTable", "LuaThread").map {
-        ClassId.topLevel(FqName("kotlin.lua.$it"))
-    }.toSet()
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirClass) {
@@ -36,7 +32,7 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
             reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "External classes are not supported in Kotlin/Lua.")
             return
         }
-        if (declaration.symbol.classId in nativeTypes) return
+        if (LuaNativeType.fromClassId(declaration.symbol.classId) != null) return
         if (declaration.superConeTypes.any { it.fullyExpandedType().classId == StandardClassIds.Function }) {
             reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting the Function marker directly is prohibited in Kotlin/Lua.")
             return
@@ -44,7 +40,7 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
 
         // A diamond may inherit the same signature through different generic interfaces.
         val supertypes = lookupSuperTypes(declaration, lookupInterfaces = true, deep = true, session, substituteTypes = true)
-        val native = supertypes.firstOrNull { it.classId in nativeTypes }
+        val native = supertypes.firstOrNull { LuaNativeType.fromClassId(it.classId) != null }
         val signatures = supertypes.filter { it.functionTypeKind(session) == FunctionTypeKind.Function }.toSet()
         when {
             native != null ->

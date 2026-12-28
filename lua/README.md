@@ -721,7 +721,13 @@ successful initialization. Entry-specific overrides and ordinal ordering
 work across the same enum. Kotlin `values()` and `valueOf()` use the same
 instances. This does not export the generated enumeration functions.
 
-Value class exports, inline and suspend exports, and publication remain open.
+Single-field value classes use the class representation at erased, nullable
+and explicit class export boundaries. A boxed value with a null payload is
+distinct from a missing box. The backend can remove a simple construction
+followed only by underlying property reads, including through an immutable
+local. Initializers, companions and generic wrappers stay on the class path.
+Multi-field value classes, inline function and suspend exports, and publication
+remain open.
 
 ### Classes and instance members (1C.11)
 
@@ -1136,6 +1142,15 @@ objects and arrays. Indexing this view passes the key through unchanged.
 For example, `array[0]` and `(array as Any as LuaTable)[1]` read the same
 element. A native table alone does not satisfy a Kotlin array type check.
 `LuaNumber` is a type alias for `Double`.
+
+The optional `libraries/stdlib/lua/luau` KLIB supplies `kotlin.lua.LuauVector`
+and `kotlin.lua.LuauBuffer`. Supply it alongside the runtime with `-libraries`
+or in the Luau compilation's dependencies. The compiler matches resolved
+class IDs, so absent declarations need no stubs. Like `LuaFunction` (function),
+`LuaTable` (table) and `LuaThread` (thread), these classifiers test the native
+`type` tag (vector or buffer). A cast preserves the original value, including
+buffer aliasing. No class table or module export is generated for these types.
+The libraries own operations on the values and their availability.
 
 Top-level external functions, properties and objects use their declared
 name in the script environment obtained with `getfenv(1)`. An external
