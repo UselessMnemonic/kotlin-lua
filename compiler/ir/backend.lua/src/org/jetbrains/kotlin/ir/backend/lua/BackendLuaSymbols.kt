@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.backend.common.ir.PreSerializationSymbols
 import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
-import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaLongIntrinsic
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -93,8 +93,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }
     }
 
-    val longFunctions: Map<LuaLongIntrinsic, IrSimpleFunctionSymbol> by lazy {
-        LuaLongIntrinsic.entries.mapNotNull { intrinsic ->
+    val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol> by lazy {
+        LuaRuntimeIntrinsic.entries.mapNotNull { intrinsic ->
             finder.findFunctions(luaInternal(intrinsic.functionName)).singleOrNull()?.let { intrinsic to it }
         }.toMap()
     }

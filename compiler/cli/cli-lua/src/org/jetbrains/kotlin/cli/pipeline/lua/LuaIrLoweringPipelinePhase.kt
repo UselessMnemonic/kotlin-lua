@@ -25,16 +25,16 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
         val (result, configuration) = input
         var lateinitThrower = input.symbols.lateinitThrower
         var appendResults = input.symbols.appendResults
-        var longFunctions = input.symbols.longFunctions
+        var runtimeFunctions = input.symbols.runtimeFunctions
         val dependencies = if (input.libraries.any { it.ir != null }) {
             val linker = LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
             val modules = linker.link(
                 result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId } + LuaBackendContext.sharedVariableBoxId,
-                listOfNotNull(appendResults, lateinitThrower) + longFunctions.values,
+                listOfNotNull(appendResults, lateinitThrower) + runtimeFunctions.values,
             )
             lateinitThrower = lateinitThrower?.let(linker::linkedFunction)
             appendResults = appendResults?.let(linker::linkedFunction)
-            longFunctions = longFunctions.mapNotNull { [key, stub] -> linker.linkedFunction(stub)?.let { key to it } }.toMap()
+            runtimeFunctions = runtimeFunctions.mapNotNull { [key, stub] -> linker.linkedFunction(stub)?.let { key to it } }.toMap()
             modules
         } else emptyList()
         val context = LuaBackendContext(
@@ -46,6 +46,6 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             configuration.reportCompilationException(e)
             return null
         }
-        return input.copy(dependencies = dependencies, appendResults = appendResults, longFunctions = longFunctions)
+        return input.copy(dependencies = dependencies, appendResults = appendResults, runtimeFunctions = runtimeFunctions)
     }
 }

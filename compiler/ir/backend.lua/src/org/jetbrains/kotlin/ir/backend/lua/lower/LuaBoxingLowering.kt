@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 // Like K/JS AutoboxingTransformer, use the declaration's parameter and
 // result types to distinguish erased storage from typed operations.
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols) :
+internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols) :
     AbstractValueUsageTransformer(symbols.builtIns), FileLoweringPass {
     override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
 
@@ -39,7 +39,7 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
 
     override fun IrExpression.useAs(type: IrType): IrExpression = when {
         type is IrDynamicType -> useAsDynamic()
-        this.type.classOrNull in symbols.unsignedKinds && type.erased() -> wrap(LuaStatementOrigin.BOX_UNSIGNED)
+        this.type.classOrNull in symbols.unsignedKinds && type.erased() -> wrap(LuaStatementOrigin.BOX_SCALAR)
         else -> this
     }
 
@@ -69,7 +69,7 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
         return if (expression.type.classOrNull in symbols.unsignedKinds && expression.symbol.owner.returnType.erased())
-            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
+            result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 
     override fun visitTypeOperator(expression: IrTypeOperatorCall): IrExpression {
@@ -77,7 +77,7 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
         val checkedDynamic = expression.argument.type is IrDynamicType &&
                 (expression.operator == IrTypeOperator.CAST || expression.operator == IrTypeOperator.SAFE_CAST)
         return if (expression.type.classOrNull in symbols.unsignedKinds && (expression.argument.type.erased() || checkedDynamic))
-            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
+            result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 
     override fun visitStringConcatenation(expression: IrStringConcatenation): IrExpression {

@@ -43,7 +43,7 @@ internal class LuaCodegenPipelinePhase(
         try {
             val program = generateLuaProgram(
                 result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
-                longFunctions = input.longFunctions,
+                runtimeFunctions = input.runtimeFunctions,
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
                 integerDivisionCheck = configuration.integerDivisionCheck,
             )
