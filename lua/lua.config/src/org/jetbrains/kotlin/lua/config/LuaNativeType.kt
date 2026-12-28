@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.name.FqName
 /** Native classifiers provided by libraries. Recognition does not require resolving absent declarations. */
 enum class LuaNativeType(className: String, val tag: String) {
     FUNCTION("LuaFunction", "function"),
+    STRING("LuaString", "string"),
     TABLE("LuaTable", "table"),
     THREAD("LuaThread", "thread"),
     VECTOR("LuauVector", "vector"),
