@@ -724,7 +724,10 @@ private class IrModuleToLuaTransformer(
                             val slot = externalSlot(statement)
                             add(LuaIndexAssignment(slot, ordinaryArgument(requireNotNull(statement.arguments.last()))))
                         } else if (property != null) temporary(externalSlot(statement))
-                        else add(LuaCallStatement(externalCall(statement)))
+                        else {
+                            val result = externalCall(statement)
+                            if (result is LuaCall) add(LuaCallStatement(result)) else temporary(result)
+                        }
                         return
                     }
                     if (statement.isNativeIndexer()) {
@@ -1279,16 +1282,21 @@ private class IrModuleToLuaTransformer(
             return LuaIndex(owner, LuaStringLiteral(name.asString().encodeToByteArray()))
         }
 
-        private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaCall {
+        private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaExpression {
             // Lookup precedes argument evaluation. Preserve the same receiver for self.
             val self = call.dispatchReceiver?.let { receiver(it) }
             val function = call.symbol.owner
+            if (function.isSuspend) unsupported("external suspend call")
             val direct = function.isOperator && function.name == OperatorNameConventions.INVOKE
-            if (function.isOperator && !direct) unsupported("external operator ${function.name}")
-            val callee = if (direct) requireNotNull(self) else temporary(
+            if (function.isOperator && !direct) {
+                if (self == null || function.parameters.any { it.kind == IrParameterKind.Context || it.kind == IrParameterKind.ExtensionReceiver }) {
+                    unsupported("external operator receiver")
+                }
+                return externalOperator(call, self)
+            }
+            val callee = if (direct) self ?: unsupported("external invoke receiver") else temporary(
                 LuaIndex(self ?: runtime.globals, LuaStringLiteral(function.name.asString().encodeToByteArray()))
             )
-            if (function.isSuspend) unsupported("external suspend call")
             val passSelf = self != null && !direct && !function.hasAnnotation(luaStatic)
             val args = call.arguments.drop(if (self == null) 0 else 1)
             val vararg = function.parameters.indexOfFirst { it.varargElementType != null }
@@ -1326,6 +1334,21 @@ private class IrModuleToLuaTransformer(
             add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, buffer.size, gaps),
                 LuaBlock(listOf(LuaAssignment(buffer.size, LuaIntegerLiteral(0))))))
             return LuaCall(callee, prefix + buffer.unpack())
+        }
+
+        // KL-045. Both operator syntax and explicit calls use the resolved external declaration.
+        private fun MutableList<LuaStatement>.externalOperator(call: IrCall, self: LuaName): LuaExpression {
+            val operator = when (val name = call.symbol.owner.name) {
+                OperatorNameConventions.UNARY_MINUS -> return LuaUnaryOperation(LuaUnaryOperator.NEGATE, self)
+                OperatorNameConventions.PLUS -> LuaBinaryOperator.ADD
+                OperatorNameConventions.MINUS -> LuaBinaryOperator.SUB
+                OperatorNameConventions.TIMES -> LuaBinaryOperator.MUL
+                OperatorNameConventions.DIV -> LuaBinaryOperator.DIV
+                OperatorNameConventions.REM -> LuaBinaryOperator.MOD
+                else -> unsupported("external operator $name")
+            }
+            val right = call.arguments[1] ?: unsupported("missing external operand")
+            return LuaBinaryOperation(operator, self, ordinaryArgument(right))
         }
 
         private fun IrCall.isNativeIndexer(): Boolean {
@@ -1590,7 +1613,7 @@ private class IrModuleToLuaTransformer(
             if (call.isExternalBinding()) {
                 if (call.symbol.owner.correspondingPropertySymbol != null) return externalSlot(call)
                 val result = externalCall(call)
-                return if (call.type is IrDynamicType) result else LuaSingleResult(result)
+                return if (result is LuaCall && call.type !is IrDynamicType) LuaSingleResult(result) else result
             }
             if (call.isNativeIndexer()) return nativeIndex(call)
             if (call.isFunctionInvoke()) return invokeFunction(call)
