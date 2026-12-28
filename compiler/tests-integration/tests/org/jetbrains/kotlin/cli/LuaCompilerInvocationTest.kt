@@ -1177,7 +1177,63 @@ class LuaCompilerInvocationTest {
         }
     }
 
-    private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
+    @Test
+    fun exportFileModule(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaName("area") external fun rectangle(x: Int, y: Int): Int
+            external var unit: Int
+            @LuaExport fun measure(): Int {
+                unit = 3
+                return rectangle(4, 5) + unit
+            }
+        """, """
+            assert(api.measure() == 23 and api.measure() == 23)
+        """, """
+            @file:kotlin.lua.LuaModule("geometry")
+            @file:kotlin.lua.LuaQualifier("shapes.rectangle")
+            package bindings.geometry
+        """, """
+            local loaded = false
+            local function require(name)
+                assert(name == "geometry" and not loaded)
+                loaded = true
+                return {shapes = {rectangle = {area = function(x, y) return x * y end}}}
+            end
+        """)
+    }
+
+    @Test
+    fun exportDirectModules(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaModule("./a.b/square") external fun square(n: Int): Int
+            @LuaModule("tools") @LuaQualifier("math") external object Numbers {
+                @LuaStatic fun abs(n: Int): Int
+                fun offset(n: Int): Int
+            }
+            @LuaModule("a\"b\\c") external val answer: Int
+            @LuaQualifier("math") @LuaName("abs") external fun magnitude(x: Int): Int
+            @LuaExport fun run() = square(3) + Numbers.abs(-2) + Numbers.offset(1) + answer + magnitude(-3)
+        """, """
+            assert(api.run() == 62)
+        """, loader = """
+            local function require(name)
+                if name == "./a.b/square" then return function(n) return n * n end end
+                if name == "tools" then
+                    return {math = {base = 5, abs = math.abs, offset = function(self, n) return self.base + n end}}
+                end
+                assert(name == 'a"b\\c')
+                return 42
+            end
+        """)
+    }
+
+    private fun checkLuaLibrary(
+        directory: File,
+        declarations: String,
+        consumer: String,
+        fileAnnotations: String = "",
+        loader: String = "",
+    ) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
         for (target in LuaTarget.entries) {
@@ -1186,6 +1242,7 @@ class LuaCompilerInvocationTest {
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
                 "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, source.path,
             )
+            if (loader.isNotEmpty()) library.writeText(loader.trimIndent() + "\n" + library.readText())
             val runner = directory.resolve("consumer.lua")
             val module = if (target == LuaTarget.LUAU) "./api" else library.invariantSeparatorsPath
             val load = if (target == LuaTarget.LUAU) "require" else "dofile"
