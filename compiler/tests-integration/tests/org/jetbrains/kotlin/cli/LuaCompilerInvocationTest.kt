@@ -1227,6 +1227,80 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportModuleCompanion(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaModule("vector") @LuaQualifier("api.Vector")
+            external interface Vector {
+                val x: Int
+                companion object {
+                    @LuaStatic fun new(x: Int, y: Int): Vector
+                    fun fromPair(x: Int, y: Int): Vector
+                    operator fun invoke(x: Int, y: Int): Vector
+                }
+            }
+            @LuaExport fun reference() = Vector
+            @LuaExport fun companion() = Vector.Companion
+            @LuaExport fun run(next: () -> Int): Int {
+                val detached = Vector::fromPair
+                val a = Vector.new(next(), next())
+                val b = detached(next(), next())
+                val c = Vector(next(), next())
+                val d = Vector.invoke(next(), next())
+                return a.x + b.x + c.x + d.x
+            }
+        """, """
+            assert(rawequal(api.reference(), api.companion()))
+            local i = 0
+            assert(api.run(function() i = i + 1; return i end) == 16 and i == 8)
+        """, loader = """
+            local function require(name)
+                assert(name == "vector")
+                local V = {}
+                function V.new(...)
+                    local x, y = ...
+                    assert(select("#", ...) == 2 and y == x + 1)
+                    return {x = x}
+                end
+                function V.fromPair(self, ...)
+                    assert(rawequal(self, V))
+                    return V.new(...)
+                end
+                setmetatable(V, {__call = V.fromPair, __index = function() error("unexpected lookup") end})
+                return {api = {Vector = V}}
+            end
+        """)
+    }
+
+    @Test
+    fun exportTypeOnlyModule(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaModule("absent") external interface Item {
+                val id: Int
+                companion object { fun make(): Item }
+            }
+            @LuaExport fun read(item: Item) = item.id
+        """, """
+            assert(api.read({id = 42}) == 42)
+        """, loader = """
+            local function require(name) error("type-only import: " .. name) end
+        """)
+    }
+
+    @Test
+    fun exportNonCallableModule(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaModule("factory") external interface Factory {
+                companion object { operator fun invoke(): Int }
+            }
+            @LuaExport fun run() = Factory()
+        """, """
+            assert(not pcall(api.run))
+        """, loader = """
+            local function require(name) return {new = function() return 42 end} end
+        """)
+    }
+
     private fun checkLuaLibrary(
         directory: File,
         declarations: String,
