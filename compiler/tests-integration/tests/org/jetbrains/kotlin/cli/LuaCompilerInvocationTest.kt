@@ -248,6 +248,7 @@ class LuaCompilerInvocationTest {
         val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val surrogatePair = File("compiler/testData/codegen/box/strings/surrogatePair.kt")
         val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
@@ -261,13 +262,14 @@ class LuaCompilerInvocationTest {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + lateinitCase).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + surrogatePair + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
+                surrogatePair -> "strings/${source.name}"
                 boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
@@ -1479,6 +1481,7 @@ class LuaCompilerInvocationTest {
                     Units(first + startIndex, endIndex - startIndex)
             }
 
+            @LuaExport fun joinText(left: String, right: String) = "${'$'}left${'$'}right"
             @LuaExport fun literal() = "\u0000λ€😀\uD800!\uDC00"
             @LuaExport fun sequence(custom: Boolean): Any = if (custom) Units(0xD7FF, 3) else "Lua"
             @LuaExport fun isSequence(value: Any?) = value is CharSequence
@@ -1489,6 +1492,10 @@ class LuaCompilerInvocationTest {
             @LuaExport fun stringUnit(value: String, index: Int) = value[index].code
             @LuaExport fun stringSlice(value: String, start: Int, end: Int) = value.subSequence(start, end)
         """, """
+            local high, low = string.char(237, 160, 189), string.char(237, 184, 128)
+            local pair = string.char(240, 159, 152, 128)
+            assert(api.joinText("a" .. high, low .. "b") == "a" .. pair .. "b")
+            assert(api.joinText(low, high) == low .. high and api.joinText(high, "") == high)
             local literal = api.literal()
             assert(api.size(literal) == 8 and api.unit(literal, 0) == 0)
             assert(api.unit(literal, 1) == 955 and api.unit(literal, 2) == 8364)

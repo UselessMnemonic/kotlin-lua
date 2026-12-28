@@ -45,6 +45,8 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     UNSIGNED_TO_NUMBER("ulongToNumber"),
     UNSIGNED_COMPARE("ulongCompare"),
     UNSIGNED_STRING("ulongToString"),
+    WTF8_CONCAT("wtf8Concat"),
+    RAW_CONCAT("rawConcat"),
     STRING_LENGTH("stringLength"),
     STRING_GET("stringGet"),
     STRING_SUB_SEQUENCE("stringSubSequence"),

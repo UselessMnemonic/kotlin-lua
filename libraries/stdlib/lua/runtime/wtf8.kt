@@ -69,3 +69,36 @@ internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int, startByte: Int = 0): C
     }
     throw IndexOutOfBoundsException()
 }
+
+internal external fun rawConcat(left: LuaString, right: LuaString): LuaString
+
+@LuaQualifier("string")
+private external fun sub(bytes: LuaString, start: Int, end: Int): LuaString
+
+@LuaQualifier("string")
+private external fun char(first: Int, second: Int, third: Int, fourth: Int): LuaString
+
+// Canonical WTF-8 can only change at the join, when a high and low surrogate meet.
+@PublishedApi
+internal fun wtf8Concat(left: LuaString, right: LuaString): LuaString {
+    val leftSize = byteLength(left)
+    if (leftSize == 0) return right
+    val rightSize = byteLength(right)
+    if (rightSize == 0) return left
+    if (leftSize < 3 || rightSize < 3 || byte(left, leftSize - 2) != 0xED || byte(right, 1) != 0xED) {
+        return rawConcat(left, right)
+    }
+
+    val high = wtf8CodeUnitAt(left, 0, leftSize - 3).code
+    val low = wtf8CodeUnitAt(right, 0).code
+    if (high < 0xD800 || high > 0xDBFF || low < 0xDC00 || low > 0xDFFF) return rawConcat(left, right)
+
+    val codePoint = 0x10000 + (high - 0xD800) * 1024 + (low - 0xDC00)
+    val pair = char(
+        0xF0 + (codePoint ushr 18),
+        0x80 + (codePoint ushr 12) % 64,
+        0x80 + (codePoint ushr 6) % 64,
+        0x80 + codePoint % 64,
+    )
+    return rawConcat(rawConcat(sub(left, 1, leftSize - 3), pair), sub(right, 4, rightSize))
+}

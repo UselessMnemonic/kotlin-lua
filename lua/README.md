@@ -1518,6 +1518,12 @@ Literal emission uses the same `WobblyTF8` encoder as KLIB serialization.
 A supplementary character uses one four-byte sequence. An unpaired
 surrogate uses three bytes and survives a KLIB round trip.
 
+When linked with the Lua runtime, string addition and templates use
+`wtf8Concat`. Only the join needs inspection. If a high surrogate meets
+a low surrogate, the helper replaces their two three-byte encodings with
+one four-byte sequence. All other bytes pass through unchanged.
+Metadata-only bootstrap scripts still concatenate raw bytes.
+
 A statically typed `Char` uses an unsigned 16-bit code unit. `Char(code)`
 checks its argument, while `code.toChar()` keeps the low 16 bits. At erased
 boundaries such as `Any` and generic array storage, the internal `KChar`

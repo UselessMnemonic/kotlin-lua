@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -125,8 +126,18 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsChar = false
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitCall(expression: IrCall) {
-                if (expression.symbol.isBound) textOperation(expression)?.let(operations::add)
+                if (expression.symbol.isBound) {
+                    textOperation(expression)?.let(operations::add)
+                    if (expression.symbol == memberStringPlus || expression.symbol == extensionStringPlus) {
+                        operations += LuaRuntimeIntrinsic.WTF8_CONCAT
+                    }
+                }
                 super.visitCall(expression)
+            }
+
+            override fun visitStringConcatenation(expression: IrStringConcatenation) {
+                operations += LuaRuntimeIntrinsic.WTF8_CONCAT
+                super.visitStringConcatenation(expression)
             }
 
             override fun visitType(container: IrElement, type: IrType) {
@@ -137,7 +148,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
-                LuaRuntimeIntrinsic.STRING_LENGTH, LuaRuntimeIntrinsic.STRING_GET, LuaRuntimeIntrinsic.STRING_SUB_SEQUENCE -> intrinsic in operations
+                LuaRuntimeIntrinsic.WTF8_CONCAT, LuaRuntimeIntrinsic.STRING_LENGTH,
+                LuaRuntimeIntrinsic.STRING_GET, LuaRuntimeIntrinsic.STRING_SUB_SEQUENCE -> intrinsic in operations
                 else -> true
             }
         }.values

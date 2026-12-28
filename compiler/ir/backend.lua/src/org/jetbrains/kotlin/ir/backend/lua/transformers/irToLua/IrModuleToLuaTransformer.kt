@@ -1428,7 +1428,14 @@ private class IrModuleToLuaTransformer(
                 val part = stringValue(ordinaryArgument(argument), argument.type)
                 if (arguments.size == 1 || part is LuaStringLiteral) part else temporary(part)
             }
-            return parts.reduceRight { left, right -> LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right) }
+            return parts.reduceRight { left, right ->
+                if (LuaRuntimeIntrinsic.WTF8_CONCAT in runtimeFunctions) {
+                    runtimeCall(LuaRuntimeIntrinsic.WTF8_CONCAT, listOf(left, right))
+                } else {
+                    // Standalone bootstrap scripts can link against common metadata alone.
+                    LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)
+                }
+            }
         }
 
         private fun MutableList<LuaStatement>.stringValue(value: LuaExpression, type: IrType): LuaExpression {
@@ -1622,6 +1629,10 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RAW_CONCAT]) {
+                val (left, right) = arguments(call.arguments)
+                return LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)
+            }
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
                 return concatenate(call.arguments.map { requireNotNull(it) })
             }
