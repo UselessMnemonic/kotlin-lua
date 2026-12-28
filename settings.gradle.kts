@@ -753,6 +753,7 @@ include(
     ":kotlin-stdlib:samples",
     ":kotlin-stdlib-jvm-minimal-for-test",
     ":kotlin-stdlib-jklib-for-test",
+    ":kotlin-stdlib-lua",
     ":tools:binary-compatibility-validator",
     ":tools:jdk-api-validator",
     ":tools:kotlin-stdlib-gen",
@@ -780,6 +781,7 @@ project(":kotlin-stdlib-jdk8").projectDir = File("$rootDir/libraries/stdlib/jdk8
 project(":kotlin-stdlib:samples").projectDir = File("$rootDir/libraries/stdlib/samples")
 project(":kotlin-stdlib-jvm-minimal-for-test").projectDir = File("$rootDir/libraries/stdlib/jvm-minimal-for-test")
 project(":kotlin-stdlib-jklib-for-test").projectDir = File("$rootDir/libraries/stdlib/jklib-for-test")
+project(":kotlin-stdlib-lua").projectDir = File("$rootDir/libraries/stdlib/lua")
 
 project(":tools").projectDir = File("$rootDir/libraries/tools")
 project(":tools:binary-compatibility-validator").projectDir = File("$rootDir/libraries/tools/binary-compatibility-validator")
