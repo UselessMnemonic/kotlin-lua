@@ -122,7 +122,6 @@ class LuaFrontendTest {
                     values.forEach { sum += it }
                     return sum
                 }
-                fun labelCode(text: CharSequence, index: Int) = text.subSequence(index, index + 1)[0].code
                 expect fun reservationCount(): Int
             """.trimIndent(),
         )
@@ -160,6 +159,13 @@ class LuaFrontendTest {
         producer.repositories.mavenCentralCacheRedirector()
         val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, producer.files(metadata, runtimeTask.outputFile))
         producer.evaluate()
+        producer.file("src/commonMain/kotlin/Labels.kt").apply {
+            parentFile.mkdirs()
+            writeText("""
+                package reservations
+                fun labelCode(text: CharSequence, index: Int) = text.subSequence(index, index + 1)[0].code
+            """.trimIndent())
+        }
         producer.file("src/libraryMain/kotlin/Reservations.kt").apply {
             parentFile.mkdirs()
             writeText("""
@@ -373,7 +379,7 @@ class LuaFrontendTest {
                     import kotlin.lua.LuaExport
                     actual fun reservationCount(): Int = 0
                     @LuaExport fun labelLength() = reservations.seatLabel().length
-                    @LuaExport fun code(index: Int) = labelCode(reservations.seatLabel(), index)
+                    @LuaExport fun code(index: Int) = reservations.labelCode(reservations.seatLabel(), index)
                     @LuaExport fun erased(value: Int): Any = value.toChar()
                     @LuaExport fun read(value: Any) = (value as Char).code
                 """,
