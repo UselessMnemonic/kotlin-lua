@@ -161,6 +161,12 @@ class LuaFrontendTest {
                     @kotlin.lua.LuaStatic fun abs(value: Int): Int
                 }
                 external fun tonumber(text: String, base: Int = kotlin.lua.definedExternally): Int?
+                @kotlin.lua.LuaModule("./pricing")
+                @kotlin.lua.LuaQualifier("Voucher")
+                external interface Voucher {
+                    val amount: Int
+                    companion object { operator fun invoke(amount: Int): Voucher }
+                }
                 external interface NativeGroup {
                     operator fun plus(other: NativeGroup): NativeGroup
                 }
@@ -266,6 +272,13 @@ class LuaFrontendTest {
                 }
             """.trimIndent())
         }
+        producer.file("src/libraryMain/kotlin/Pricing.kt").writeText("""
+            @file:kotlin.lua.LuaModule("./pricing")
+            @file:kotlin.lua.LuaQualifier("rates")
+            package reservations
+
+            @kotlin.lua.LuaName("per-seat") external fun price(seats: Int): Int
+        """.trimIndent())
         producer.file("src/libraryMain/kotlin/Inventory.kt").writeText("""
             package reservations
 
@@ -329,6 +342,12 @@ class LuaFrontendTest {
                 source(leaf.name, declarations.trimIndent())
                 task.compile()
                 System.getProperty("lua.test.$tool")?.let { interpreter ->
+                    script.resolveSibling("pricing.lua").writeText("""
+                        local Voucher = setmetatable({}, {
+                            __call = function(self, amount) return {amount = amount} end
+                        })
+                        return {Voucher = Voucher, rates = {["per-seat"] = function(n) return n * 3 end}}
+                    """.trimIndent())
                     val runner = script.resolveSibling("consumer.lua")
                     runner.writeText("local api = require(\"./main\")\n" + consumer.trimIndent())
                     exec.exec {
@@ -345,6 +364,7 @@ class LuaFrontendTest {
 
                     @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                    fun voucherTotal(n: Int) = reservations.Voucher(reservations.price(n)).amount
                     fun combine(left: reservations.NativeGroup, right: reservations.NativeGroup) = left + right
                     enum class Size(val seats: Int) { SMALL(2), LARGE(8) }
                     class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
@@ -360,6 +380,7 @@ class LuaFrontendTest {
                     object BookingDesk { fun group() = Group.Companion.create() }
                 """,
                 """
+                    assert(api.voucherTotal(4) == 12)
                     assert(api.available() == 7 and api.available(9) == 4)
                     assert(api.reserved == nil and api.seatsLeft == nil and api.reservationCount == nil)
                     assert(api.Reservation == nil)
