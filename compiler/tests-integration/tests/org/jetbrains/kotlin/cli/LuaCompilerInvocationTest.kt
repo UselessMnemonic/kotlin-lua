@@ -248,25 +248,27 @@ class LuaCompilerInvocationTest {
         val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
             "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
             "copy/withGenericParameter.kt",
             "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
-            "hashCode/boolean.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
+            "hashCode/boolean.kt", "hashCode/char.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
             "toString/genericParam.kt", "toString/mixedParams.kt",
             "equals/intarray.kt", "equals/null.kt", "toString/arrayParams.kt",
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + lateinitCase).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
+                boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
             }
