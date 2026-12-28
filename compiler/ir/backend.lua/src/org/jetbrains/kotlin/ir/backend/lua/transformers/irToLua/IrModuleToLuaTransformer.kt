@@ -57,6 +57,7 @@ import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 class LuaCodegenException(message: String) : Exception(message)
@@ -1254,6 +1255,10 @@ private class IrModuleToLuaTransformer(
                 type.isAny() -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() -> nativeType("string")
+                target.owner.classId == StandardClassIds.CharSequence -> LuaBinaryOperation(
+                    LuaBinaryOperator.OR, nativeType("string"),
+                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
+                )
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
                 target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
@@ -1936,6 +1941,22 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.classCall(call: IrCall): LuaCall? {
             classes.staticFunction(call.symbol)?.let { target ->
                 return LuaCall(temporary(target), arguments(call.arguments, call.symbol.owner.parameters))
+            }
+            // During bootstrap String uses native storage. User implementations still
+            // dispatch through the actual CharSequence interface's ordinary slots.
+            symbols.textOperation(call)?.let { intrinsic ->
+                val self = receiver(call.dispatchReceiver)
+                val args = listOf(self) + arguments(call.arguments.drop(1))
+                val fallback = runtimeCall(intrinsic, args)
+                if (call.symbol.owner.parent == symbols.builtIns.stringClass.owner) return fallback
+                val method = classes.method(call) ?: unsupported("unlinked CharSequence member")
+                val string = LuaBinaryOperation(
+                    LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(self)), LuaStringLiteral("string".encodeToByteArray()),
+                )
+                val callee = LuaBinaryOperation(
+                    LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.AND, string, fallback.callee), LuaIndex(self, method.key),
+                )
+                return LuaCall(temporary(callee), args)
             }
             val method = classes.method(call) ?: return null
             val self = receiver(call.dispatchReceiver)

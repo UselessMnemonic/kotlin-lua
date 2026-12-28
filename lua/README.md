@@ -1504,7 +1504,7 @@ The compiler, core KGP and KLIB manifests do not identify execution ecosystems.
 Future module emission and runtime integration should express concrete
 requirements such as the module loading mechanism.
 
-## Native byte strings and Kotlin text (1D.1–3)
+## Native byte strings and Kotlin text (1D.1–6)
 
 `kotlin.lua.LuaString` denotes a native byte string. Its type check tests
 `type(value) == "string"`. Casts preserve every byte, including embedded
@@ -1512,8 +1512,21 @@ zeros and malformed UTF-8. A table with a `__tostring` method fails the test.
 
 The shared stdlib contains internal helpers for **trusted canonical WTF-8**
 storage. They count and read zero-based UTF-16 code units. A supplementary
-character occupies two indices. An isolated surrogate occupies one. These
-helpers return integer code units and do not validate arbitrary native input.
+character occupies two indices. An isolated surrogate occupies one. Indexing
+returns a Kotlin `Char`. These helpers do not validate arbitrary native input.
+
+A statically typed `Char` uses an unsigned 16-bit code unit. `Char(code)`
+checks its argument, while `code.toChar()` keeps the low 16 bits. At erased
+boundaries such as `Any` and generic array storage, the internal `KChar`
+box preserves the distinction between a character and an equal-valued Int.
+Nullable values use nil for null. A character converted to text can contain
+an isolated surrogate.
+
+The shared KLIB compiles the common `CharSequence` declaration with the Lua
+actual interface. Kotlin implementations dispatch through ordinary interface
+slots. Bootstrap strings use stdlib helpers for `length`, `get` and
+`subSequence`. A slice can split a supplementary character and preserve
+either surrogate. Length and indexing currently scan the underlying bytes.
 
 The compiler still uses native strings for bootstrap Kotlin `String` values.
 The separate final class, literal construction, native conversion policy and
