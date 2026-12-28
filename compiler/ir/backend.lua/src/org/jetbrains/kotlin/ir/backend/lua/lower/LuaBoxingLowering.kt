@@ -17,16 +17,19 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 
 // Like K/JS AutoboxingTransformer, use the declaration's parameter and
 // result types to distinguish erased storage from typed operations.
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols) :
+internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols) :
     AbstractValueUsageTransformer(symbols.builtIns), FileLoweringPass {
     override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
 
     private fun IrType.erased(): Boolean = classOrNull == irBuiltIns.anyClass || classifierOrNull is IrTypeParameterSymbol
+
+    private fun IrType.requiresBox(): Boolean = classOrNull == irBuiltIns.charClass || classOrNull in symbols.unsignedKinds
 
     private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
         IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
@@ -39,7 +42,7 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
 
     override fun IrExpression.useAs(type: IrType): IrExpression = when {
         type is IrDynamicType -> useAsDynamic()
-        this.type.classOrNull in symbols.unsignedKinds && type.erased() -> wrap(LuaStatementOrigin.BOX_UNSIGNED)
+        this.type.requiresBox() && type.erased() -> wrap(LuaStatementOrigin.BOX_SCALAR)
         else -> this
     }
 
@@ -62,22 +65,27 @@ internal class LuaUnsignedBoxingLowering(private val symbols: BackendLuaSymbols)
 
     override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
         if (expression.symbol in symbols.printlnSymbols) return this
-        if (expression.symbol == irBuiltIns.eqeqSymbol && expression.arguments.all { it?.type?.classOrNull in symbols.unsignedKinds }) return this
+        if (expression.symbol == irBuiltIns.eqeqSymbol) {
+            // Boxing a nullable payload for its own null check would recurse into the box factory.
+            if (expression.arguments.any { it?.isNullConst() == true }) return this
+            if (expression.arguments.all { it?.type?.classOrNull in symbols.unsignedKinds }) return this
+            if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.charClass }) return this
+        }
         return useAsValue(parameter)
     }
 
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
-        return if (expression.type.classOrNull in symbols.unsignedKinds && expression.symbol.owner.returnType.erased())
-            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
+        return if (expression.type.requiresBox() && expression.symbol.owner.returnType.erased())
+            result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 
     override fun visitTypeOperator(expression: IrTypeOperatorCall): IrExpression {
         val result = super.visitTypeOperator(expression)
         val checkedDynamic = expression.argument.type is IrDynamicType &&
                 (expression.operator == IrTypeOperator.CAST || expression.operator == IrTypeOperator.SAFE_CAST)
-        return if (expression.type.classOrNull in symbols.unsignedKinds && (expression.argument.type.erased() || checkedDynamic))
-            result.wrap(LuaStatementOrigin.UNBOX_UNSIGNED) else result
+        return if (expression.type.requiresBox() && (expression.argument.type.erased() || checkedDynamic))
+            result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 
     override fun visitStringConcatenation(expression: IrStringConcatenation): IrExpression {

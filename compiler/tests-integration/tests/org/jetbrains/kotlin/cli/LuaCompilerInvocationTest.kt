@@ -248,25 +248,27 @@ class LuaCompilerInvocationTest {
         val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
             "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
             "copy/withGenericParameter.kt",
             "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
-            "hashCode/boolean.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
+            "hashCode/boolean.kt", "hashCode/char.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
             "toString/genericParam.kt", "toString/mixedParams.kt",
             "equals/intarray.kt", "equals/null.kt", "toString/arrayParams.kt",
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + lateinitCase).flatMap { source ->
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
+                boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
             }
@@ -1401,6 +1403,67 @@ class LuaCompilerInvocationTest {
             assert(api.shift(65535, 2) == 1 and api.back(0, 1) == 65535)
             assert(api.less(0xD7FF) and not api.less(0xD800))
             assert(api.compare(0xD7FF) < 0 and api.compare(0xD800) == 0 and api.compare(0xD801) > 0)
+        """)
+    }
+
+    @Test
+    fun exportErasedChar(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            fun <T> identity(value: T) = value
+            @LuaExport fun box(code: Int): Any = identity(code.toChar())
+            @LuaExport fun generic(code: Int) = identity(code.toChar()).code
+            @LuaExport fun isUnit(value: Any?) = value is Char
+            @LuaExport fun isNumber(value: Any?) = value is Int
+            @LuaExport fun nullable(value: Any?) = value is Char?
+            @LuaExport fun code(value: Any?) = (value as Char).code
+            fun read(value: Char?) = value?.code
+            @LuaExport fun widen(value: Char) = read(value as Char?)
+            @LuaExport fun narrow(value: Char?) = (value as Char).code
+            @Suppress("USELESS_CAST")
+            @LuaExport fun safeNarrow(value: Char?) = read(value as? Char)
+            @LuaExport fun toDynamic(value: Char): dynamic = value
+            @LuaExport fun nullableDynamic(value: Char?): dynamic = value
+            @LuaExport fun forward(callback: dynamic, value: Char) = callback(value)
+            @LuaExport fun trusted(value: dynamic) = read(value)
+            @LuaExport fun checked(value: dynamic) = read(value as Char?)
+            @LuaExport fun safeDynamic(value: dynamic) = read(value as? Char)
+            @LuaExport fun safeCode(value: Any?) = (value as? Char)?.code
+            @LuaExport fun same(left: Any?, right: Any?) = left == right
+            @LuaExport fun equalTo(code: Int, value: Any?) = code.toChar().equals(value)
+            @LuaExport fun nullableEquals(left: Any?, right: Any?) = (left as Char?) == (right as Char?)
+            @LuaExport fun hash(value: Any) = value.hashCode()
+            @LuaExport fun text(value: Any) = value.toString()
+            @LuaExport fun typedText(code: Int) = code.toChar().toString()
+            @LuaExport fun sum(code: Int): Int {
+                var sum = 0
+                for (c in arrayOf(code.toChar(), 'A')) sum += c.code
+                return sum
+            }
+        """, """
+            for _, code in ipairs({0, 65, 0xD800, 0xFFFF}) do
+                local ch = api.box(code)
+                assert(api.widen(code) == code and api.narrow(code) == code and api.safeNarrow(code) == code)
+                assert(api.toDynamic(code) == code and api.nullableDynamic(code) == code)
+                assert(api.forward(type, code) == "number")
+                assert(api.trusted(code) == code and api.safeDynamic(code) == nil and not pcall(api.checked, code))
+                assert(api.checked(ch) == code and api.safeDynamic(ch) == code)
+                assert(api.isUnit(ch) and not api.isNumber(ch) and not api.isUnit(code))
+                assert(api.generic(code) == code and api.code(ch) == code and api.safeCode(ch) == code)
+                assert(api.safeCode(code) == nil and not pcall(api.code, code))
+                assert(api.hash(ch) == code and api.same(ch, api.box(code)))
+                assert(not api.same(ch, code) and not api.same(code, ch))
+                assert(api.equalTo(code, ch) and not api.equalTo(code, code))
+                assert(api.nullable(ch) and api.nullableEquals(ch, api.box(code)))
+                assert(not api.nullableEquals(ch, nil) and not api.nullableEquals(nil, ch))
+            end
+            assert(not pcall(api.narrow, nil) and api.safeNarrow(nil) == nil)
+            assert(api.nullableDynamic(nil) == nil)
+            assert(api.trusted(nil) == nil and api.checked(nil) == nil and api.safeDynamic(nil) == nil)
+            assert(not api.same(api.box(65), api.box(66)))
+            assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
+            assert(api.nullableEquals(nil, nil) and not api.equalTo(0, nil))
+            assert(api.text(api.box(65)) == "A" and api.typedText(65) == "A")
+            assert(api.typedText(0xD800) == string.char(237, 160, 128) and api.sum(3) == 68)
         """)
     }
 

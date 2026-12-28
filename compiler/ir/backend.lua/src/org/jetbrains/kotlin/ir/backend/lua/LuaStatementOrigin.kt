@@ -11,6 +11,6 @@ object LuaStatementOrigin {
     val ARRAY_INITIALIZATION: IrStatementOriginImpl by IrStatementOriginImpl
     val DYNAMIC_SPREAD: IrStatementOriginImpl by IrStatementOriginImpl
     val UNSIGNED_TO_DYNAMIC: IrStatementOriginImpl by IrStatementOriginImpl
-    val BOX_UNSIGNED: IrStatementOriginImpl by IrStatementOriginImpl
-    val UNBOX_UNSIGNED: IrStatementOriginImpl by IrStatementOriginImpl
+    val BOX_SCALAR: IrStatementOriginImpl by IrStatementOriginImpl
+    val UNBOX_SCALAR: IrStatementOriginImpl by IrStatementOriginImpl
 }

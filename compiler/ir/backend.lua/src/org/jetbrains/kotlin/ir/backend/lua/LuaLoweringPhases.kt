@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.config.disableIrCheckers
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
-import org.jetbrains.kotlin.ir.backend.lua.lower.LuaUnsignedBoxingLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
@@ -49,7 +49,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaSharedVariablesLowering(this),
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
-        LuaUnsignedBoxingLowering(symbols),
+        LuaBoxingLowering(symbols),
         LuaValueClassLowering(),
     )
     for (phase in phases) {

@@ -6,7 +6,7 @@
 package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 /** Runtime KLIB entry points used only after linking. */
-enum class LuaLongIntrinsic(val functionName: String) {
+enum class LuaRuntimeIntrinsic(val functionName: String) {
     FROM_BITS("longFromBits"),
     EQUALS("longEquals"),
     COMPARE("longCompare"),
@@ -45,6 +45,9 @@ enum class LuaLongIntrinsic(val functionName: String) {
     UNSIGNED_TO_NUMBER("ulongToNumber"),
     UNSIGNED_COMPARE("ulongCompare"),
     UNSIGNED_STRING("ulongToString"),
+    BOX_CHAR("boxChar"),
+    UNBOX_CHAR("unboxChar"),
+    CHAR_TO_STRING("charToString"),
     BOX_UBYTE("boxUByte"),
     UNBOX_UBYTE("unboxUByte"),
     BOX_USHORT("boxUShort"),
@@ -58,12 +61,12 @@ enum class LuaLongIntrinsic(val functionName: String) {
 
 internal enum class LuaUnsignedKind(
     val width: Int,
-    val box: LuaLongIntrinsic,
-    val unbox: LuaLongIntrinsic,
+    val box: LuaRuntimeIntrinsic,
+    val unbox: LuaRuntimeIntrinsic,
     val array: LuaArrayKind,
 ) {
-    UByte(8, LuaLongIntrinsic.BOX_UBYTE, LuaLongIntrinsic.UNBOX_UBYTE, LuaArrayKind.UBYTE),
-    UShort(16, LuaLongIntrinsic.BOX_USHORT, LuaLongIntrinsic.UNBOX_USHORT, LuaArrayKind.USHORT),
-    UInt(32, LuaLongIntrinsic.BOX_UINT, LuaLongIntrinsic.UNBOX_UINT, LuaArrayKind.UINT),
-    ULong(64, LuaLongIntrinsic.BOX_ULONG, LuaLongIntrinsic.UNBOX_ULONG, LuaArrayKind.ULONG),
+    UByte(8, LuaRuntimeIntrinsic.BOX_UBYTE, LuaRuntimeIntrinsic.UNBOX_UBYTE, LuaArrayKind.UBYTE),
+    UShort(16, LuaRuntimeIntrinsic.BOX_USHORT, LuaRuntimeIntrinsic.UNBOX_USHORT, LuaArrayKind.USHORT),
+    UInt(32, LuaRuntimeIntrinsic.BOX_UINT, LuaRuntimeIntrinsic.UNBOX_UINT, LuaArrayKind.UINT),
+    ULong(64, LuaRuntimeIntrinsic.BOX_ULONG, LuaRuntimeIntrinsic.UNBOX_ULONG, LuaArrayKind.ULONG),
 }
