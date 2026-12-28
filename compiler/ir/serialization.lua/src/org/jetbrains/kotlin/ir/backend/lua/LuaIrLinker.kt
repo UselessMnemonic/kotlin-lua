@@ -120,7 +120,7 @@ class LuaIrLinker(
         module: IrModuleFragment,
         libraries: List<KotlinLibrary>,
         runtimeClasses: List<ClassId>,
-        runtimeFunctions: List<IrSimpleFunctionSymbol>,
+        runtimeFunctions: (List<IrModuleFragment>) -> List<IrSimpleFunctionSymbol>,
     ): List<IrModuleFragment> {
         val dependencies = libraries.filter { it.ir != null }.map { library ->
             val descriptor = ModuleDescriptorImpl(
@@ -130,10 +130,6 @@ class LuaIrLinker(
         }
         for (classId in runtimeClasses) {
             getSymbolAndPutIntoQueue(classId.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL)
-        }
-        for (stub in runtimeFunctions) {
-            val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
-            if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
         }
         // Common metadata provides FIR declarations but no serialized built-in bodies.
         deserializeIrModuleHeader(DefaultBuiltIns.Instance.builtInsModule, libraries.first { it.ir == null })
@@ -184,6 +180,13 @@ class LuaIrLinker(
                 expression.acceptChildrenVoid(this)
             }
         })
+        deserializeAllReachableTopLevels()
+        // Inspect reachable dependency bodies as well as the entry module before
+        // queuing helpers that have no explicit IR references before lowering.
+        for (stub in runtimeFunctions(dependencies + module)) {
+            val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
+            if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
+        }
         deserializeAllReachableTopLevels()
         postProcess(builtIns, inOrAfterLinkageStep = true)
         // Nested declarations share the enclosing class's top-level KLIB record.

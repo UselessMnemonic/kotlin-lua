@@ -14,10 +14,12 @@ import org.jetbrains.kotlin.ir.*
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
+import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
@@ -29,6 +31,8 @@ import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.ir.util.isKFunction
+import org.jetbrains.kotlin.ir.visitors.IrTypeVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -97,6 +101,24 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         LuaRuntimeIntrinsic.entries.mapNotNull { intrinsic ->
             finder.findFunctions(luaInternal(intrinsic.functionName)).singleOrNull()?.let { intrinsic to it }
         }.toMap()
+    }
+
+    // Loading the box factory also links its class, metatable and methods.
+    // Keep those locals out of chunks with no character operations.
+    fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
+        var needsChar = false
+        val visitor = object : IrTypeVisitorVoid() {
+            override fun visitType(container: IrElement, type: IrType) {
+                if (type.classOrNull == builtIns.charClass) needsChar = true
+            }
+        }
+        for (module in modules) {
+            module.acceptChildrenVoid(visitor)
+            if (needsChar) return runtimeFunctions.values
+        }
+        return runtimeFunctions.filterKeys {
+            it != LuaRuntimeIntrinsic.BOX_CHAR && it != LuaRuntimeIntrinsic.UNBOX_CHAR && it != LuaRuntimeIntrinsic.CHAR_TO_STRING
+        }.values
     }
 
     internal val wordProgressions by lazy {

@@ -30,8 +30,9 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             val linker = LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
             val modules = linker.link(
                 result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId } + LuaBackendContext.sharedVariableBoxId,
-                listOfNotNull(appendResults, lateinitThrower) + runtimeFunctions.values,
-            )
+            ) { reachable ->
+                listOfNotNull(appendResults, lateinitThrower) + input.symbols.requiredRuntimeFunctions(reachable)
+            }
             lateinitThrower = lateinitThrower?.let(linker::linkedFunction)
             appendResults = appendResults?.let(linker::linkedFunction)
             runtimeFunctions = runtimeFunctions.mapNotNull { [key, stub] -> linker.linkedFunction(stub)?.let { key to it } }.toMap()
