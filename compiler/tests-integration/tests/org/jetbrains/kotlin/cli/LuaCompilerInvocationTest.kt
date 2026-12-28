@@ -1449,6 +1449,36 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportCharSequence(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            class Units(val first: Int, override val length: Int) : CharSequence {
+                override fun get(index: Int): Char {
+                    if (index < 0 || index >= length) throw IndexOutOfBoundsException()
+                    return (first + index).toChar()
+                }
+                override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                    Units(first + startIndex, endIndex - startIndex)
+            }
+
+            @LuaExport fun sequence(custom: Boolean): Any = if (custom) Units(0xD7FF, 3) else "Lua"
+            @LuaExport fun isSequence(value: Any?) = value is CharSequence
+            @LuaExport fun size(value: Any) = (value as CharSequence).length
+            @LuaExport fun unit(value: CharSequence, index: Int) = value[index].code
+            @LuaExport fun slice(value: CharSequence, start: Int, end: Int) = value.subSequence(start, end)
+        """, """
+            local units, text = api.sequence(true), api.sequence(false)
+            assert(api.isSequence(units) and api.isSequence(text))
+            assert(not api.isSequence(nil) and not api.isSequence(123) and not api.isSequence({length=3}))
+            assert(api.size(units) == 3 and api.size(text) == 3)
+            assert(api.unit(units, 1) == 0xD800 and api.unit(text, 1) == 117)
+            local tail, prefix = api.slice(units, 1, 3), api.slice(text, 0, 2)
+            assert(api.size(tail) == 2 and api.unit(tail, 0) == 0xD800 and api.unit(tail, 1) == 0xD801)
+            assert(api.size(prefix) == 2 and api.unit(prefix, 0) == 76 and api.unit(prefix, 1) == 117)
+            assert(api.size(api.slice(text, 3, 3)) == 0 and api.size(api.slice(units, 1, 1)) == 0)
+        """)
+    }
+
+    @Test
     fun exportWtf8CodeUnits(@TempDir directory: File) {
         // Compile the probes in the runtime module so the storage operations can stay internal.
         val probe = directory.resolve("Probe.kt")
