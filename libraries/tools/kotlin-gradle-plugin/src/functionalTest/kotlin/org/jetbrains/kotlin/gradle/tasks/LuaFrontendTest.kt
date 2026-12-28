@@ -521,7 +521,7 @@ class LuaFrontendTest {
             source(
                 leaf.name,
                 """
-                    import kotlin.lua.toWtf8
+                    import kotlin.lua.toUtf8
                     import reservations.Booking
                     import reservations.Booking.Decision
                     import reservations.convert
@@ -566,8 +566,8 @@ class LuaFrontendTest {
                     }
                     fun checkExternalBindings() {
                         check(reservations.math.abs(-2) == 2 && reservations.absolute()(-7) == 7)
-                        check(reservations.tonumber("42".toWtf8()) == 42 && reservations.tonumber("11".toWtf8(), 2) == 3)
-                        check(reservations.text("abcd".toWtf8()).sub(2, 3) == "bc".toWtf8())
+                        check(reservations.tonumber("42".toUtf8()) == 42 && reservations.tonumber("11".toUtf8(), 2) == 3)
+                        check(reservations.text("abcd".toUtf8()).sub(2, 3) == "bc".toUtf8())
                         val table = reservations.asTable(reservations.Tickets(1))
                         table[-1] = 17
                         check(table[-1] == 17)
@@ -632,8 +632,8 @@ class LuaFrontendTest {
                     }
                     fun report(n: dynamic) = println(n)
                     fun main() {
-                        val s: dynamic = "abcd".toWtf8()
-                        for ((a, b) in s.gmatch(s, "(%a)(%a)".toWtf8())) {
+                        val s: dynamic = "abcd".toUtf8()
+                        for ((a, b) in s.gmatch(s, "(%a)(%a)".toUtf8())) {
                             report(a)
                             report(b)
                         }
@@ -699,8 +699,8 @@ class LuaFrontendTest {
                         check(generated.size == 3 && generated[0] == 7 && generated[2] == 9)
                         check(reservations.seats(*seats, null) == 3)
                         check(reservations.seats() == 0)
-                        report(s.sub(s, *s.find(s, "bc".toWtf8())))
-                        report(s.format("%d:%d:%d".toWtf8(), *s.find(s, "bc".toWtf8()), 9))
+                        report(s.sub(s, *s.find(s, "bc".toUtf8())))
+                        report(s.format("%d:%d:%d".toUtf8(), *s.find(s, "bc".toUtf8()), 9))
                     }
                 """.trimIndent(),
             )

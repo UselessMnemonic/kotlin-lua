@@ -191,24 +191,23 @@ private fun decimalString(value: KLong, negative: Boolean): String {
         b += (a % 10) shl 16
         c += (b % 10) shl 16
         d += (c % 10) shl 16
-        val digit = wtf8Char(('0'.code + d % 10).toChar())
+        val digit = char('0'.code + d % 10)
         result = if (result == null) digit else rawConcat(digit, result)
         a /= 10
         b /= 10
         c /= 10
         d /= 10
     } while ((a or b or c or d) != 0)
-    // The entire representation is ASCII, hence already canonical WTF-8.
-    if (negative) result = rawConcat(wtf8Char('-'), result)
-    return stringFromWtf8(result)
+    if (negative) result = rawConcat(char('-'.code), result)
+    return String(result, false)
 }
 
 // Adapt kotlin.text.String.toLongOrNull for decimal input. Accumulate
 // negatively because the positive magnitude of MIN_VALUE cannot fit.
-// Decimal syntax is ASCII, so scan bytes once rather than indexing UTF-16 repeatedly.
+// Decimal syntax is ASCII, so reject wide input before reading the digits.
 @PublishedApi
 internal fun longParse(text: String, throwing: Boolean): Long? {
-    val value = parseDecimal(stringBytes(text))
+    val value = if (text.wide) null else parseDecimal(text.bytes)
     if (throwing && value == null) throw NumberFormatException("Invalid number format: '$text'")
     return value
 }

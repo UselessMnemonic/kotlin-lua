@@ -15,8 +15,6 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -108,19 +106,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     // Loading the box factory also links its class, metatable and methods.
     // Keep those locals out of chunks with no character operations.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
-        var needsConcat = false
         var needsChar = false
         val visitor = object : IrTypeVisitorVoid() {
-            override fun visitCall(expression: IrCall) {
-                if (expression.symbol == memberStringPlus || expression.symbol == extensionStringPlus) needsConcat = true
-                super.visitCall(expression)
-            }
-
-            override fun visitStringConcatenation(expression: IrStringConcatenation) {
-                needsConcat = true
-                super.visitStringConcatenation(expression)
-            }
-
             override fun visitType(container: IrElement, type: IrType) {
                 if (type.classOrNull == builtIns.charClass) needsChar = true
             }
@@ -129,7 +116,6 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
-                LuaRuntimeIntrinsic.WTF8_CONCAT -> needsConcat
                 else -> true
             }
         }.values

@@ -14,20 +14,11 @@ public interface LuaTable {
 /** An immutable native Lua byte string. Its bytes may contain zeros and need not be valid UTF-8. */
 public interface LuaString
 
-/**
- * Returns the canonical WTF-8 encoding of this string, including isolated surrogates.
- * For well-formed Unicode text this is also its UTF-8 encoding.
- */
-public fun String.toWtf8(): LuaString = kotlin.lua.internal.stringBytes(this)
+/** Encodes this string as UTF-8, replacing each isolated surrogate with U+FFFD. */
+public fun String.toUtf8(): LuaString = utf8()
 
-/**
- * Decodes canonical WTF-8 bytes, preserving isolated UTF-16 surrogates.
- *
- * @throws IllegalArgumentException if the bytes are malformed or encode a surrogate pair
- * as two separate three-byte sequences instead of a single four-byte sequence.
- */
-public fun LuaString.decodeWtf8(): String =
-    kotlin.lua.internal.stringFromWtf8(kotlin.lua.internal.checkedWtf8(this))
+/** Decodes UTF-8, throwing [IllegalArgumentException] for malformed input. */
+public fun LuaString.decodeUtf8(): String = kotlin.lua.internal.stringFromUtf8(this)
 
 /** A native Lua coroutine handle. */
 public interface LuaThread

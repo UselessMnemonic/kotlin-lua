@@ -8,77 +8,72 @@ package kotlin
 import kotlin.lua.LuaString
 import kotlin.lua.internal.*
 
-/**
- * A sequence of UTF-16 code units backed by immutable canonical WTF-8 bytes.
- * Native byte strings must be validated before calling this constructor.
- */
-public actual class String internal constructor(internal val bytes: LuaString) : Comparable<String>, CharSequence {
+/** Immutable ASCII bytes or little-endian UTF-16 code units without a BOM. */
+public actual class String internal constructor(
+    internal val bytes: LuaString,
+    internal val wide: Boolean,
+) : Comparable<String>, CharSequence {
     public actual companion object {}
 
     private var nativeBytes: LuaString? = null
 
     internal fun utf8(): LuaString {
+        if (!wide) return bytes
         val cached = nativeBytes
         if (cached != null) return cached
-        val encoded = wtf8ToUtf8(bytes)
+        val encoded = encodeUtf8(this)
         nativeBytes = encoded
         return encoded
     }
 
     @kotlin.internal.IntrinsicConstEvaluation
-    public actual operator fun plus(other: Any?): String {
-        val right = other?.toString() ?: "null"
-        return String(wtf8Concat(bytes, right.bytes))
+    public actual operator fun plus(other: Any?): String = stringConcat(this, other?.toString() ?: "null")
+
+    @kotlin.internal.IntrinsicConstEvaluation
+    public actual override val length: Int get() = if (wide) byteLength(bytes) ushr 1 else byteLength(bytes)
+
+    @kotlin.internal.IntrinsicConstEvaluation
+    public actual override fun get(index: Int): Char {
+        if (index < 0 || index >= length) throw IndexOutOfBoundsException()
+        return codeUnit(index).toChar()
     }
 
-    @kotlin.internal.IntrinsicConstEvaluation
-    public actual override val length: Int get() = wtf8Length(bytes)
+    internal fun codeUnit(index: Int): Int {
+        if (!wide) return byte(bytes, index + 1)
+        val offset = index * 2
+        return byte(bytes, offset + 1) + byte(bytes, offset + 2) * 256
+    }
 
-    @kotlin.internal.IntrinsicConstEvaluation
-    public actual override fun get(index: Int): Char = wtf8CodeUnitAt(bytes, index)
-
-    public actual override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
-        String(wtf8SubSequence(bytes, startIndex, endIndex))
+    public actual override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
+        if (startIndex < 0 || endIndex < startIndex || endIndex > length) throw IndexOutOfBoundsException()
+        if (!wide) return String(sub(bytes, startIndex + 1, endIndex), false)
+        return compactString(sub(bytes, startIndex * 2 + 1, endIndex * 2))
+    }
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun compareTo(other: String): Int {
-        val leftSize = byteLength(bytes)
-        val rightSize = byteLength(other.bytes)
-        var left = 0
-        var right = 0
-        var leftUnit = 0
-        var rightUnit = 0
-        // A supplementary character and an isolated high surrogate can
-        // have the same first code unit. Advance each byte cursor separately.
-        while (left < leftSize && right < rightSize) {
-            val order = wtf8CodeUnitAt(bytes, leftUnit, left).code - wtf8CodeUnitAt(other.bytes, rightUnit, right).code
+        val size = length
+        val otherSize = other.length
+        var index = 0
+        while (index < size && index < otherSize) {
+            val order = codeUnit(index) - other.codeUnit(index)
             if (order != 0) return order
-            val leftWidth = wtf8SequenceSize(bytes, left)
-            val rightWidth = wtf8SequenceSize(other.bytes, right)
-            leftUnit = if (leftWidth == 4 && leftUnit == 0) 1 else 0
-            rightUnit = if (rightWidth == 4 && rightUnit == 0) 1 else 0
-            if (leftUnit == 0) left += leftWidth
-            if (rightUnit == 0) right += rightWidth
+            index++
         }
-        return when {
-            left < leftSize -> 1
-            right < rightSize -> -1
-            else -> 0
-        }
+        return size - otherSize
     }
 
     @kotlin.internal.IntrinsicConstEvaluation
-    public actual override fun equals(other: Any?): Boolean = other is String && bytes === other.bytes
+    public actual override fun equals(other: Any?): Boolean =
+        other is String && wide == other.wide && bytes === other.bytes
 
     public override fun hashCode(): Int {
-        val size = byteLength(bytes)
+        val size = length
         var result = 0
-        var position = 0
-        while (position < size) {
-            val width = wtf8SequenceSize(bytes, position)
-            result = result * 31 + wtf8CodeUnitAt(bytes, 0, position).code
-            if (width == 4) result = result * 31 + wtf8CodeUnitAt(bytes, 1, position).code
-            position += width
+        var index = 0
+        while (index < size) {
+            result = result * 31 + codeUnit(index)
+            index++
         }
         return result
     }

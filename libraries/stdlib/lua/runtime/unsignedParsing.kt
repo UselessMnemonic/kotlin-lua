@@ -13,7 +13,8 @@ private fun invalidUnsigned(text: String, throwing: Boolean): KLong? {
 @PublishedApi
 internal fun parseUnsigned(text: String, radix: Int, width: Int, throwing: Boolean): KLong? {
     if (radix < 2 || radix > 36) throw IllegalArgumentException("radix $radix was not in valid range 2..36")
-    val bytes = stringBytes(text)
+    if (text.wide) return invalidUnsigned(text, throwing)
+    val bytes = text.bytes
     val size = byteLength(bytes)
     if (size == 0) return invalidUnsigned(text, throwing)
     var index = if (byte(bytes, 1) == '+'.code) 2 else 1

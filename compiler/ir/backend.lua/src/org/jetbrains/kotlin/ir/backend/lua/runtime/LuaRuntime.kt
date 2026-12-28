@@ -270,24 +270,26 @@ internal class LuaRuntime {
     val nullableToString: LuaName by lazy {
         val name = LuaName("nullableToString")
         val value = LuaName("value")
-        val absent = LuaBlock(emptyList(), LuaReturn(LuaStringLiteral("null".encodeToByteArray())))
-        // Kotlin formatting must bypass native __tostring, which replaces
-        // isolated surrogates. Foreign values still use the VM's tostring.
+        // Keep Kotlin overrides in Kotlin text. Only foreign or default
+        // renderings need decoding, and native printing can use their bytes.
         val lookup = LuaName("lookup")
-        val bytes = LuaName("bytes")
+        val decode = LuaName("decode")
         val method = LuaName("method")
+        val raw = LuaName("raw")
         val slot = LuaCall(lookup, listOf(value, LuaStringLiteral("toString".encodeToByteArray())))
-        val override = LuaBinaryOperation(AND, method, LuaBinaryOperation(NEQ, method, objectToString))
-        val text = LuaCall(bytes, listOf(LuaCall(method, listOf(value))))
+        val overridden = LuaBinaryOperation(AND, method, LuaBinaryOperation(NEQ, method, objectToString))
+        val absent = LuaBinaryOperation(EQ, value, LuaNilLiteral)
+        val text = LuaBinaryOperation(AND, absent, LuaStringLiteral("null".encodeToByteArray()))
         val body = LuaBlock(
             listOf(
-                LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), absent),
                 LuaLocalVariable(method, LuaBinaryOperation(AND, lookup, slot)),
-                LuaIf(override, LuaBlock(emptyList(), LuaReturn(text))),
+                LuaIf(overridden, LuaBlock(emptyList(), LuaReturn(LuaCall(method, listOf(value))))),
+                LuaLocalVariable(raw, LuaBinaryOperation(OR, text, LuaCall(LuaName("tostring"), listOf(value)))),
+                LuaIf(decode, LuaBlock(emptyList(), LuaReturn(LuaCall(decode, listOf(raw))))),
             ),
-            LuaReturn(LuaCall(LuaName("tostring"), listOf(value))),
+            LuaReturn(raw),
         )
-        functions += LuaLocalFunction(name, listOf(value, lookup, bytes), body)
+        functions += LuaLocalFunction(name, listOf(value, lookup, decode), body)
         name
     }
 

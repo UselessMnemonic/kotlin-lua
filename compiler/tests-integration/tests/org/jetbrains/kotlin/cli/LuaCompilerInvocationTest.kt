@@ -1060,7 +1060,7 @@ class LuaCompilerInvocationTest {
             @LuaExport fun sum(a: Vector, b: Vector) = a + b
             @LuaExport fun explicit(a: Vector, b: Vector) = a.plus(b)
             @LuaExport fun scale(a: Vector) = a.plus(4.0)
-            @LuaExport fun label(a: Vector) = a.plus("name".toWtf8())
+            @LuaExport fun label(a: Vector) = a.plus("name".toUtf8())
             @LuaExport fun discard(left: () -> Vector, right: () -> Vector) {
                 left() + right()
             }
@@ -1103,7 +1103,7 @@ class LuaCompilerInvocationTest {
             @LuaExport fun call(v: Vector) = (v::invoke)(4.0)
             @LuaExport fun factory(): Double {
                 val parse = tonumber.Companion::invoke
-                return tonumber("1".toWtf8()) + tonumber.invoke("2".toWtf8()) + parse("3".toWtf8())
+                return tonumber("1".toUtf8()) + tonumber.invoke("2".toUtf8()) + parse("3".toUtf8())
             }
         """, """
             local calls = 0
@@ -1133,7 +1133,7 @@ class LuaCompilerInvocationTest {
                 @LuaName("end") fun finish(): Double
             }
             @LuaExport fun run(r: Record): Double {
-                r.amount = Numbers.absolute(parse("-3".toWtf8())) + Parser("2".toWtf8())
+                r.amount = Numbers.absolute(parse("-3".toUtf8())) + Parser("2".toUtf8())
                 return (r::finish)() + r.amount
             }
         """, """
@@ -1367,21 +1367,22 @@ class LuaCompilerInvocationTest {
             @LuaExport fun bytesOrNull(x: Any?) = identity(x) as? LuaString
             @LuaExport fun bytes(x: Any?) = x as LuaString
             @LuaExport fun pass(x: LuaString): Any = identity(x)
-            @LuaExport fun decode(bytes: LuaString) = bytes.decodeWtf8()
-            @LuaExport fun encode(text: String) = text.toWtf8()
+            @LuaExport fun decode(bytes: LuaString) = bytes.decodeUtf8()
+            @LuaExport fun encode(text: String) = text.toUtf8()
             private class Label(val text: String) {
                 override fun toString() = text
             }
             @LuaExport fun label(text: String): Any = Label(text)
-            @LuaExport fun render(value: Any): LuaString = value.toString().toWtf8()
-            @LuaExport fun interpolate(value: Any?): LuaString = "[${'$'}value]".toWtf8()
+            @LuaExport fun isolated(prefix: String) = prefix + "\uDC00\uD800"
+            @LuaExport fun render(value: Any): Int = value.toString()[4].code
+            @LuaExport fun interpolate(value: Any?): Int = "[${'$'}value]"[6].code
             @LuaExport fun renderedLength(value: Any): Int = try {
                 value.toString().length
             } catch (e: IllegalArgumentException) {
                 -1
             }
             @LuaExport fun decodedLength(bytes: LuaString): Int = try {
-                bytes.decodeWtf8().length
+                bytes.decodeUtf8().length
             } catch (e: IllegalArgumentException) {
                 -1
             }
@@ -1397,23 +1398,22 @@ class LuaCompilerInvocationTest {
             local pair = string.char(0xF0, 0x90, 0x80, 0x80)
             local replacement = string.char(0xEF, 0xBF, 0xBD)
             local before = string.char(0xED, 0x9F, 0xBF) .. pair .. string.char(0)
-            local raw = before .. low .. high
-            local text = api.decode(raw)
+            local text = api.isolated(api.decode(before))
             local label = api.label(text)
             for i = 1, 2 do
                 assert(tostring(text) == before .. replacement .. replacement)
                 assert(tostring(label) == tostring(text))
-                assert(api.render(label) == raw and api.encode(text) == raw)
-                assert(api.interpolate(label) == "[" .. raw .. "]")
+                assert(api.render(label) == 0xDC00 and api.interpolate(label) == 0xD800)
+                assert(api.encode(text) == tostring(text))
             end
             local mixed = string.char(0, 0xC2, 0x80, 0xE0, 0xA0, 0x80, 0xF4, 0x8F, 0xBF, 0xBF)
-            for _, bytes in ipairs({"", "hello", high, low, low .. high, high .. "x" .. low, pair, mixed}) do
+            for _, bytes in ipairs({"", "hello", before, pair, mixed}) do
                 local text = api.decode(bytes)
                 assert(not api.isBytes(text) and api.encode(text) == bytes)
             end
             assert(api.decodedLength(mixed) == 5 and api.decodedLength(pair) == 2)
             for _, bytes in ipairs({
-                binary, high .. low, string.char(0x80), string.char(0xC0, 0x80),
+                binary, high, low, high .. low, string.char(0x80), string.char(0xC0, 0x80),
                 string.char(0xE0, 0x9F, 0xBF), string.char(0xF0, 0x8F, 0xBF, 0xBF),
                 string.char(0xC2), string.char(0xE2, 0x82), string.char(0xF0, 0x90, 0x80),
                 string.char(0xE2, 0x41, 0xAC), string.char(0xF4, 0x90, 0x80, 0x80),
@@ -1587,34 +1587,48 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
-    fun exportWtf8CodeUnits(@TempDir directory: File) {
-        // Compile the probes in the runtime module so the storage operations can stay internal.
+    fun exportCompactStringStorage(@TempDir directory: File) {
+        // Inspect storage in the runtime module without making its layout public.
         val probe = directory.resolve("Probe.kt")
         probe.writeText("""
-            import kotlin.lua.LuaString
-            import kotlin.lua.internal.*
-            fun lengthOf(bytes: LuaString) = wtf8Length(bytes)
-            fun codeUnitAt(bytes: LuaString, index: Int) = wtf8CodeUnitAt(bytes, index).code
+            fun payload(text: String) = text.bytes
+            fun isWide(text: String) = text.wide
         """.trimIndent())
         val runtime = compileStandardLibrary(directory, "runtime", probe.path)
         checkLuaLibrary(directory, """
-            @LuaExport fun length(bytes: LuaString) = lengthOf(bytes)
-            @LuaExport fun unit(bytes: LuaString, index: Int): Int =
-                try { codeUnitAt(bytes, index) } catch (_: IndexOutOfBoundsException) { -1 }
+            @LuaExport fun bytes(text: String) = payload(text)
+            @LuaExport fun wide(text: String) = isWide(text)
+            @LuaExport fun decoded(bytes: LuaString) = bytes.decodeUtf8()
+            @LuaExport fun unit(text: String, index: Int) = text[index].code
+            @LuaExport fun ascii() = "A\u0000\u007F"
+            @LuaExport fun units() = "\u0080\u0100😀\uD800"
+            @LuaExport fun join(a: String, b: String) = a + b
+            @LuaExport fun slice(s: String, a: Int, b: Int) = s.subSequence(a, b) as String
+            @LuaExport fun same(a: String, b: String) = a == b && a.hashCode() == b.hashCode()
+            @LuaExport fun zero() = "\u0000"
+            @LuaExport fun zeros() = "\u0000\u0001"
         """, """
-            local function check(bytes, units)
-                assert(api.length(bytes) == #units)
-                for i, expected in ipairs(units) do
-                    assert(api.unit(bytes, i - 1) == expected)
-                end
-                assert(api.unit(bytes, -1) == -1 and api.unit(bytes, #units) == -1)
-            end
-            check("", {})
-            check(string.char(0, 127, 194, 128, 223, 191, 224, 160, 128, 239, 191, 191, 0),
-                  {0, 0x7F, 0x80, 0x7FF, 0x800, 0xFFFF, 0})
-            check(string.char(237, 160, 128, 65, 237, 191, 191), {0xD800, 65, 0xDFFF})
-            check(string.char(240, 144, 128, 128, 240, 159, 152, 128, 244, 143, 191, 191, 66),
-                  {0xD800, 0xDC00, 0xD83D, 0xDE00, 0xDBFF, 0xDFFF, 66})
+            local a, w = api.ascii(), api.units()
+            local narrow = string.char(65, 0, 127)
+            local expanded = string.char(65, 0, 0, 0, 127, 0)
+            local units = string.char(128, 0, 0, 1, 61, 216, 0, 222, 0, 216)
+            assert(not api.wide(a) and api.bytes(a) == narrow)
+            assert(api.wide(w) and api.bytes(w) == units)
+            assert(api.same(a, api.decoded(narrow)) and not api.wide(api.decoded(narrow)))
+            assert(api.wide(api.decoded(string.char(194, 128))))
+            assert(api.unit(w, 0) == 128 and api.unit(w, 4) == 0xD800)
+            assert(not pcall(api.unit, w, -1) and not pcall(api.unit, w, 5))
+            assert(api.bytes(api.join(a, a)) == narrow .. narrow)
+            assert(api.bytes(api.join(w, a)) == units .. expanded)
+            assert(api.bytes(api.join(w, w)) == units .. units)
+            local both = api.join(a, w)
+            assert(api.bytes(both) == expanded .. units)
+            local prefix = api.slice(both, 0, 3)
+            assert(not api.wide(prefix) and api.same(a, prefix))
+            assert(not api.wide(api.slice(w, 1, 1)))
+            local single = api.slice(w, 1, 2)
+            assert(api.bytes(single) == api.bytes(api.zeros()) and not api.same(single, api.zeros()))
+            assert(api.same(api.slice(prefix, 1, 2), api.zero()))
         """, runtime = runtime)
     }
 
@@ -2019,19 +2033,19 @@ class LuaCompilerInvocationTest {
         }
         val file = directory.resolve("Spread.kt").apply {
             writeText("""
-                import kotlin.lua.toWtf8
+                import kotlin.lua.toUtf8
 
                 fun mark(i: Int): Int {
                     println(i)
                     return i
                 }
                 fun range(s: dynamic, flag: Boolean): dynamic =
-                    if (flag) s.find(s, "bc".toWtf8()) else s.find(s, "a".toWtf8())
+                    if (flag) s.find(s, "bc".toUtf8()) else s.find(s, "a".toUtf8())
                 fun main() {
-                    val s: dynamic = "abcd".toWtf8()
-                    val bc = "bc".toWtf8()
-                    val a = "a".toWtf8()
-                    val (first, _, capture, missing) = s.find(s, "(bc)".toWtf8())
+                    val s: dynamic = "abcd".toUtf8()
+                    val bc = "bc".toUtf8()
+                    val a = "a".toUtf8()
+                    val (first, _, capture, missing) = s.find(s, "(bc)".toUtf8())
                     println(first)
                     println(capture)
                     println(missing)
@@ -2040,10 +2054,10 @@ class LuaCompilerInvocationTest {
                     println(one)
                     println(two)
                     println(s.sub(s, *range(s, true)))
-                    println(s.format("%d:%d:%d:%d:%d".toWtf8(), *s.find(s, bc), 9, *s.find(s, a)))
-                    println(s.format("%d".toWtf8(), *s.byte(s, 2, 1), 7))
-                    println(s.format("%d:%d:%s".toWtf8(), *s.find(s, bc), s.format("%d:%d:%d".toWtf8(), *s.find(s, a), 9)))
-                    println(s.sub(s, mark(1), *s.find(s, "missing".toWtf8()), mark(2)))
+                    println(s.format("%d:%d:%d:%d:%d".toUtf8(), *s.find(s, bc), 9, *s.find(s, a)))
+                    println(s.format("%d".toUtf8(), *s.byte(s, 2, 1), 7))
+                    println(s.format("%d:%d:%s".toUtf8(), *s.find(s, bc), s.format("%d:%d:%d".toUtf8(), *s.find(s, a), 9)))
+                    println(s.sub(s, mark(1), *s.find(s, "missing".toUtf8()), mark(2)))
                     println(s.sub(s, *(if (false) s.find(s, bc) else s.find(s, a))))
                 }
             """.trimIndent())
@@ -2656,6 +2670,10 @@ class LuaCompilerInvocationTest {
             compile("if (index in a.indices) a[index] = index", checked = true)
             compile("for ((i, n) in a.withIndex()) a[i] = n", checked = true)
             val libraries = metadata.path + File.pathSeparator + runtime.path
+            // The linked UTF-8 codec also writes to arrays. Measure only the checks added by copy.
+            fun checkCount() = script.readLines().count { " >= 0" in it && " < " in it }
+            compile("", checked = true, libraries = libraries)
+            val runtimeChecks = checkCount()
             for (body in listOf(
                 "for (i in a.indices) b[i] = a[i]",
                 "for (i in a.indices) a[i + 1] = i",
@@ -2663,7 +2681,7 @@ class LuaCompilerInvocationTest {
                 "for (i in 0..a.size) a[i] = i",
             )) {
                 compile(body, checked = true, libraries = libraries)
-                assertEquals(1, script.readLines().count { " >= 0" in it && " < " in it }, body)
+                assertEquals(1, checkCount() - runtimeChecks, body)
             }
         }
     }
@@ -3043,25 +3061,25 @@ class LuaCompilerInvocationTest {
     fun dynamicCalls(@TempDir directory: File) {
         val file = directory.resolve("Dynamic.kt").apply {
             writeText("""
-                import kotlin.lua.toWtf8
+                import kotlin.lua.toUtf8
 
-                fun find(s: dynamic): dynamic = s.find(s, "bc".toWtf8())
+                fun find(s: dynamic): dynamic = s.find(s, "bc".toUtf8())
                 fun show(n: dynamic): dynamic {
                     println(n)
                     return n
                 }
                 fun main() {
-                    val s: dynamic = "abcd".toWtf8()
+                    val s: dynamic = "abcd".toUtf8()
                     val sub = s.sub
                     println(sub(s, 2, 3))
                     println(s.sub(text = s, first = 2, last = 3))
                     println(s.end)
-                    println(s["sub".toWtf8()](s, 3))
-                    println(s[show("sub".toWtf8())](s, find(s)))
+                    println(s["sub".toUtf8()](s, 3))
+                    println(s[show("sub".toUtf8())](s, find(s)))
                     s.sub(s, show(4))
                     println(s.sub(s, show(1), show(2)))
                     println(find(s))
-                    show(s.find(s, "cd".toWtf8()))
+                    show(s.find(s, "cd".toUtf8()))
                     val stored = find(s)
                     println(stored)
                 }
@@ -3210,12 +3228,12 @@ class LuaCompilerInvocationTest {
             writeText("""
                 package seats
 
-                import kotlin.lua.toWtf8
+                import kotlin.lua.toUtf8
 
                 typealias Seats = Int
                 fun records(s: dynamic): dynamic {
                     println("records")
-                    return s.gmatch(s, "(%a)()(%d)".toWtf8())
+                    return s.gmatch(s, "(%a)()(%d)".toUtf8())
                 }
                 fun report(s: dynamic) {
                     for ((letter, _, digit) in records(s)) {
@@ -3240,8 +3258,8 @@ class LuaCompilerInvocationTest {
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
                 fun seatsLeft(n: Seats): Seats = n - reserved()
-                fun range(s: dynamic): dynamic = s.sub(s, *s.find(s, "bc".toWtf8()))
-                fun mixed(s: dynamic): dynamic = s.format("%d:%d:%d".toWtf8(), *s.find(s, "bc".toWtf8()), 9)
+                fun range(s: dynamic): dynamic = s.sub(s, *s.find(s, "bc".toUtf8()))
+                fun mixed(s: dynamic): dynamic = s.format("%d:%d:%d".toUtf8(), *s.find(s, "bc".toUtf8()), 9)
             """.trimIndent())
         }
         val library = directory.resolve("seats.klib")
@@ -3252,14 +3270,14 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import seats.*
-                import kotlin.lua.toWtf8
+                import kotlin.lua.toUtf8
 
                 fun main() {
                     val count: Seats = seatsLeft(12)
                     println(count)
-                    println(range("abcd".toWtf8()))
-                    println(mixed("abcd".toWtf8()))
-                    report("a1b2".toWtf8())
+                    println(range("abcd".toUtf8()))
+                    println(mixed("abcd".toUtf8()))
+                    report("a1b2".toUtf8())
                     printRanges()
                     println(sum(1, null, 3))
                 }

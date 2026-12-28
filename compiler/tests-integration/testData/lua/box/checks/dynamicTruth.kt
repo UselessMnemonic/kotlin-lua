@@ -1,4 +1,4 @@
-import kotlin.lua.toWtf8
+import kotlin.lua.toUtf8
 
 class Probe {
     var calls = 0
@@ -13,17 +13,17 @@ fun fallback(value: dynamic): dynamic = value ?: "default"
 
 fun box(): String {
     val zero: dynamic = 0
-    val empty: dynamic = "".toWtf8()
+    val empty: dynamic = "".toUtf8()
     val no: dynamic = false
     val absent: dynamic = null
     if (!zero || !empty || no || absent) return "condition"
     if (!truth(empty) || truth(absent) || truth(no)) return "boolean"
     if (fallback(no) != false || fallback(absent) != "default") return "elvis"
     val p = Probe()
-    val s: dynamic = "abc".toWtf8()
+    val s: dynamic = "abc".toUtf8()
     val lazy: dynamic = zero || s.missing()
     if (lazy != 0) return "eager lookup"
-    val first: dynamic = absent || s.find(s, "bc".toWtf8())
+    val first: dynamic = absent || s.find(s, "bc".toUtf8())
     if (first != 2) return "right call"
     if (no && p.tick()) return "and"
     if (!(zero || p.tick()) || p.calls != 0) return "or"

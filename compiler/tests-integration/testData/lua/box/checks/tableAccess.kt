@@ -1,5 +1,5 @@
 import kotlin.lua.LuaTable
-import kotlin.lua.toWtf8
+import kotlin.lua.toUtf8
 
 private class Token
 private var order = 0
@@ -19,8 +19,8 @@ fun box(): String {
     val t = table(token)
     t[0] = false
     t[-1] = 7
-    t["n".toWtf8()] = 42
-    if (t[0] != false || t.get(-1) != 7 || t[2] != 3 || t["n".toWtf8()] != 42) return "keys"
+    t["n".toUtf8()] = 42
+    if (t[0] != false || t.get(-1) != 7 || t[2] != 3 || t["n".toUtf8()] != 42) return "keys"
     t.set(-1, null)
     if (t[-1] != null) return "delete"
     val a = arrayOf(3, 4)

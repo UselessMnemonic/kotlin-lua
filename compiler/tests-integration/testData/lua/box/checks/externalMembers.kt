@@ -23,15 +23,15 @@ private class Token
 private var calls = 0
 private fun source(): string {
     calls++
-    val text: Any = "abcd".toWtf8()
+    val text: Any = "abcd".toUtf8()
     return text as string
 }
 
 fun box(): String {
     val bound = source()::sub
-    if (bound(2, 3) != "bc".toWtf8() || calls != 1) return "bound"
-    if (source().sub(1, 2) != "ab".toWtf8() || calls != 2) return "receiver"
-    if (string.sub("abcd".toWtf8(), 3, 4) != "cd".toWtf8()) return "companion"
+    if (bound(2, 3) != "bc".toUtf8() || calls != 1) return "bound"
+    if (source().sub(1, 2) != "ab".toUtf8() || calls != 2) return "receiver"
+    if (string.sub("abcd".toUtf8(), 3, 4) != "cd".toUtf8()) return "companion"
     val thread: Any = coroutine.create({ 1 })
     if (thread !is LuaThread) return "thread"
     val token: Any = Token()
