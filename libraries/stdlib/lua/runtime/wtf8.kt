@@ -5,16 +5,18 @@
 
 package kotlin.lua.internal
 
+import kotlin.lua.LuaName
 import kotlin.lua.LuaQualifier
 import kotlin.lua.LuaString
 
 @LuaQualifier("string")
-private external fun len(bytes: LuaString): Int
+@LuaName("len")
+internal external fun byteLength(bytes: LuaString): Int
 
 @LuaQualifier("string")
 private external fun byte(bytes: LuaString, position: Int): Int
 
-// Both operations require canonical WTF-8 storage. Arbitrary native bytes need validation before use.
+// These operations require canonical WTF-8 storage. Arbitrary native bytes need validation before use.
 // Positions passed to string.byte are one-based. Kotlin indices count UTF-16 code units from zero.
 private fun sequenceSize(first: Int): Int = when {
     first < 0x80 -> 1
@@ -23,25 +25,28 @@ private fun sequenceSize(first: Int): Int = when {
     else -> 4
 }
 
+internal fun wtf8SequenceSize(bytes: LuaString, byteIndex: Int): Int = sequenceSize(byte(bytes, byteIndex + 1))
+
 internal fun wtf8Length(bytes: LuaString): Int {
-    val size = len(bytes)
-    var position = 1
+    val size = byteLength(bytes)
+    var position = 0
     var length = 0
-    while (position <= size) {
-        val width = sequenceSize(byte(bytes, position))
+    while (position < size) {
+        val width = wtf8SequenceSize(bytes, position)
         length += if (width == 4) 2 else 1
         position += width
     }
     return length
 }
 
-internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Char {
+// startByte must be a sequence boundary. The index is relative to that boundary.
+internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int, startByte: Int = 0): Char {
     if (index < 0) throw IndexOutOfBoundsException()
-    val size = len(bytes)
-    var position = 1
+    val size = byteLength(bytes)
+    var position = startByte
     var remaining = index
-    while (position <= size) {
-        val first = byte(bytes, position)
+    while (position < size) {
+        val first = byte(bytes, position + 1)
         val width = sequenceSize(first)
         val units = if (width == 4) 2 else 1
         if (remaining < units) {
@@ -50,7 +55,7 @@ internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Char {
             var codePoint = first - prefix
             var offset = 1
             while (offset < width) {
-                codePoint = codePoint * 64 + (byte(bytes, position + offset) - 0x80)
+                codePoint = codePoint * 64 + (byte(bytes, position + offset + 1) - 0x80)
                 offset++
             }
             // Three-byte surrogate sequences already represent a single code unit.
