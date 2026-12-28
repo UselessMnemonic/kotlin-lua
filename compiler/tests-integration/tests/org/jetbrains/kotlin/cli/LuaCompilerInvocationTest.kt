@@ -1416,6 +1416,14 @@ class LuaCompilerInvocationTest {
             @LuaExport fun isNumber(value: Any?) = value is Int
             @LuaExport fun nullable(value: Any?) = value is Char?
             @LuaExport fun code(value: Any?) = (value as Char).code
+            fun read(value: Char?) = value?.code
+            @LuaExport fun widen(value: Char) = read(value as Char?)
+            @LuaExport fun narrow(value: Char?) = (value as Char).code
+            @Suppress("USELESS_CAST")
+            @LuaExport fun safeNarrow(value: Char?) = read(value as? Char)
+            @LuaExport fun trusted(value: dynamic) = read(value)
+            @LuaExport fun checked(value: dynamic) = read(value as Char?)
+            @LuaExport fun safeDynamic(value: dynamic) = read(value as? Char)
             @LuaExport fun safeCode(value: Any?) = (value as? Char)?.code
             @LuaExport fun same(left: Any?, right: Any?) = left == right
             @LuaExport fun equalTo(code: Int, value: Any?) = code.toChar().equals(value)
@@ -1431,6 +1439,9 @@ class LuaCompilerInvocationTest {
         """, """
             for _, code in ipairs({0, 65, 0xD800, 0xFFFF}) do
                 local ch = api.box(code)
+                assert(api.widen(code) == code and api.narrow(code) == code and api.safeNarrow(code) == code)
+                assert(api.trusted(code) == code and api.safeDynamic(code) == nil and not pcall(api.checked, code))
+                assert(api.checked(ch) == code and api.safeDynamic(ch) == code)
                 assert(api.isUnit(ch) and not api.isNumber(ch) and not api.isUnit(code))
                 assert(api.generic(code) == code and api.code(ch) == code and api.safeCode(ch) == code)
                 assert(api.safeCode(code) == nil and not pcall(api.code, code))
@@ -1440,6 +1451,8 @@ class LuaCompilerInvocationTest {
                 assert(api.nullable(ch) and api.nullableEquals(ch, api.box(code)))
                 assert(not api.nullableEquals(ch, nil) and not api.nullableEquals(nil, ch))
             end
+            assert(not pcall(api.narrow, nil) and api.safeNarrow(nil) == nil)
+            assert(api.trusted(nil) == nil and api.checked(nil) == nil and api.safeDynamic(nil) == nil)
             assert(not api.same(api.box(65), api.box(66)))
             assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
             assert(api.nullableEquals(nil, nil) and not api.equalTo(0, nil))
