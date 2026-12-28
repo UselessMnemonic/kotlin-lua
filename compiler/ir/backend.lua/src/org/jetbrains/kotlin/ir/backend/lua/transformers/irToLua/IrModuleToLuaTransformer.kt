@@ -160,10 +160,10 @@ private class IrModuleToLuaTransformer(
             }
         }
         // Kotlin String.toString returns the same object. Both VMs require native bytes from __tostring.
-        runtimeFunctions[LuaRuntimeIntrinsic.STRING_BYTES]?.let { bytes ->
-            emit(bytes.owner)
-            val klass = requireNotNull(bytes.owner.parameters.single().type.classOrNull)
-            classes.bindNativeString(klass, names.getValue(bytes))
+        runtimeFunctions[LuaRuntimeIntrinsic.NATIVE_STRING]?.let { native ->
+            emit(native.owner)
+            val klass = requireNotNull(native.owner.parameters.single().type.classOrNull)
+            classes.bindNativeString(klass, names.getValue(native))
         }
         statements += classes.generateEnums { klass, entries ->
             FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
@@ -1449,18 +1449,27 @@ private class IrModuleToLuaTransformer(
             return stringFromBytes(bytes)
         }
 
+        private fun kotlinText(value: LuaExpression): LuaCall {
+            val bytes = runtimeFunctions[LuaRuntimeIntrinsic.STRING_BYTES]
+                ?: return LuaCall(runtime.nullableToString, listOf(value))
+            emit(bytes.owner)
+            return LuaCall(runtime.nullableToString, listOf(value, classes.objectMethod, names.getValue(bytes)))
+        }
+
         private fun MutableList<LuaStatement>.nativeText(value: LuaExpression, type: IrType, forPrint: Boolean = false): LuaExpression {
+            fun textBytes(text: LuaExpression): LuaExpression =
+                if (forPrint && stringClass != null) runtimeCall(LuaRuntimeIntrinsic.NATIVE_STRING, listOf(text)) else stringBytes(text)
+
             val kind = symbols.unsignedKinds[type.classOrNull]
             return when {
-                type.classOrNull == symbols.builtIns.charClass -> stringBytes(runtimeCall(LuaRuntimeIntrinsic.CHAR_TO_STRING, listOf(value)))
+                type.classOrNull == symbols.builtIns.charClass -> textBytes(runtimeCall(LuaRuntimeIntrinsic.CHAR_TO_STRING, listOf(value)))
                 kind != null -> unsignedString(value, kind, type.isNullable())
                 type.classOrNull == symbols.builtIns.longClass -> stringBytes(runtimeCall(LuaRuntimeIntrinsic.TO_STRING, listOf(value)))
-                type.isString() -> stringBytes(value)
+                type.isString() -> textBytes(value)
                 else -> {
+                    if (!forPrint && !type.isPrimitiveType()) return checkedWtf8(kotlinText(value))
                     val nullable = type.isNullable() || type.classifierOrNull is IrTypeParameterSymbol
-                    val text = LuaCall(if (nullable) runtime.nullableToString else LuaName("tostring"), listOf(value))
-                    // A native __tostring can return arbitrary bytes. Only Kotlin text requires validation.
-                    if (forPrint || type.isPrimitiveType()) text else checkedWtf8(text)
+                    LuaCall(if (nullable) runtime.nullableToString else LuaName("tostring"), listOf(value))
                 }
             }
         }
@@ -1947,7 +1956,7 @@ private class IrModuleToLuaTransformer(
                 traverse(LuaLocalVariable(value, element), LuaAssignment(result, intrinsics.normalizeInt(next)))
             } else {
                 val parts = statements.temporary(LuaTableLiteral(emptyList()))
-                traverse(LuaIndexAssignment(LuaIndex(parts, slot), LuaCall(runtime.nullableToString, listOf(element))))
+                traverse(LuaIndexAssignment(LuaIndex(parts, slot), kotlinText(element)))
                 val args = listOf(parts, LuaStringLiteral(", ".encodeToByteArray()))
                 val text = LuaCall(LuaName("concat"), args, qualifier = LuaName("table"))
                 val pieces = listOf(LuaStringLiteral("[".encodeToByteArray()), text, LuaStringLiteral("]".encodeToByteArray()))

@@ -1369,6 +1369,12 @@ class LuaCompilerInvocationTest {
             @LuaExport fun pass(x: LuaString): Any = identity(x)
             @LuaExport fun decode(bytes: LuaString) = bytes.decodeWtf8()
             @LuaExport fun encode(text: String) = text.toWtf8()
+            private class Label(val text: String) {
+                override fun toString() = text
+            }
+            @LuaExport fun label(text: String): Any = Label(text)
+            @LuaExport fun render(value: Any): LuaString = value.toString().toWtf8()
+            @LuaExport fun interpolate(value: Any?): LuaString = "[${'$'}value]".toWtf8()
             @LuaExport fun renderedLength(value: Any): Int = try {
                 value.toString().length
             } catch (e: IllegalArgumentException) {
@@ -1389,6 +1395,17 @@ class LuaCompilerInvocationTest {
             local high = string.char(0xED, 0xA0, 0x80)
             local low = string.char(0xED, 0xB0, 0x80)
             local pair = string.char(0xF0, 0x90, 0x80, 0x80)
+            local replacement = string.char(0xEF, 0xBF, 0xBD)
+            local before = string.char(0xED, 0x9F, 0xBF) .. pair .. string.char(0)
+            local raw = before .. low .. high
+            local text = api.decode(raw)
+            local label = api.label(text)
+            for i = 1, 2 do
+                assert(tostring(text) == before .. replacement .. replacement)
+                assert(tostring(label) == tostring(text))
+                assert(api.render(label) == raw and api.encode(text) == raw)
+                assert(api.interpolate(label) == "[" .. raw .. "]")
+            end
             local mixed = string.char(0, 0xC2, 0x80, 0xE0, 0xA0, 0x80, 0xF4, 0x8F, 0xBF, 0xBF)
             for _, bytes in ipairs({"", "hello", high, low, low .. high, high .. "x" .. low, pair, mixed}) do
                 local text = api.decode(bytes)
@@ -1498,7 +1515,7 @@ class LuaCompilerInvocationTest {
             local erased, typed = api.text(api.box(65)), api.typedText(65)
             assert(type(erased) == "table" and type(typed) == "table")
             assert(tostring(erased) == "A" and tostring(typed) == "A")
-            assert(tostring(api.typedText(0xD800)) == string.char(237, 160, 128) and api.sum(3) == 68)
+            assert(tostring(api.typedText(0xD800)) == string.char(239, 191, 189) and api.sum(3) == 68)
         """)
     }
 

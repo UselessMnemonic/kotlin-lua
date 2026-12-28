@@ -48,7 +48,7 @@ internal class LuaClassGenerator(
     }
 
     val equalsMethod = Method("equals")
-    private val objectMethod = LuaName("objectMethod")
+    val objectMethod = LuaName("objectMethod")
     private val overriddenMethods = mutableSetOf<Method>()
 
     fun hasOverrides(method: Method): Boolean = method in overriddenMethods
@@ -299,7 +299,7 @@ internal class LuaClassGenerator(
         for (companion in companions) {
             inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
         }
-        if (hasOverrides(equalsMethod)) declareObjectMethod()
+        if (hasOverrides(equalsMethod) || hasOverrides(stringMethod)) declareObjectMethod()
     }
 
     // KL-039. An unrelated lookup must not enter the companion initialization guard.

@@ -51,3 +51,8 @@ internal fun wtf8SubSequence(bytes: LuaString, startIndex: Int, endIndex: Int): 
     val middle = sub(bytes, startByte + 1, position)
     return if (prefix == null) middle else rawConcat(prefix, middle)
 }
+
+// The final String.toString() is the identity. Native rendering alone replaces
+// isolated surrogates. Kotlin operations continue to use the original bytes.
+@PublishedApi
+internal fun nativeString(value: String): LuaString = value.utf8()

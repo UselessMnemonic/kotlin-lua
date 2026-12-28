@@ -784,7 +784,7 @@ weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
 ### Object strings (1C.70)
 
 A shared native `__tostring` bridge invokes the virtual Kotlin `toString()`
-and returns the resulting string’s bytes. Kotlin interpolation
+and returns the resulting string’s standard UTF-8 encoding. Kotlin interpolation
 converts each operand before evaluating the next. Nullable Kotlin values
 spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
@@ -1540,8 +1540,11 @@ literals enter through `stringFromWtf8`. This internal constructor path
 accepts trusted canonical storage only. A native string arriving through
 `Any?` satisfies `is LuaString` and fails `is String` and `is CharSequence`.
 
-Kotlin `String.toString()` returns the same object. Lua `__tostring` returns
-the underlying bytes. Length, comparison and hashing scan the encoding
+Kotlin `String.toString()` returns the same object. Lua `__tostring` uses
+standard UTF-8, replacing each isolated surrogate with U+FFFD. The first
+render reuses valid UTF-8 bytes and caches the result, including when
+replacement is necessary. Kotlin interpolation and `toWtf8()` retain the
+original code units. Length, comparison and hashing scan the encoding
 in UTF-16 order. Indexing scans from the start. A slice can split a
 supplementary character and preserve either surrogate.
 

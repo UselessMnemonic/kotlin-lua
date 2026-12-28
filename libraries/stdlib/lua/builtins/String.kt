@@ -15,6 +15,16 @@ import kotlin.lua.internal.*
 public actual class String internal constructor(internal val bytes: LuaString) : Comparable<String>, CharSequence {
     public actual companion object {}
 
+    private var nativeBytes: LuaString? = null
+
+    internal fun utf8(): LuaString {
+        val cached = nativeBytes
+        if (cached != null) return cached
+        val encoded = wtf8ToUtf8(bytes)
+        nativeBytes = encoded
+        return encoded
+    }
+
     @kotlin.internal.IntrinsicConstEvaluation
     public actual operator fun plus(other: Any?): String {
         val right = other?.toString() ?: "null"

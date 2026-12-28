@@ -116,6 +116,27 @@ private external fun sub(bytes: LuaString, start: Int, end: Int): LuaString
 @LuaQualifier("string")
 private external fun char(first: Int, second: Int, third: Int, fourth: Int): LuaString
 
+@LuaQualifier("string")
+private external fun find(bytes: LuaString, pattern: LuaString): Int?
+
+@LuaQualifier("string")
+private external fun gsub(bytes: LuaString, pattern: LuaString, replacement: LuaString): LuaString
+
+@LuaQualifier("string")
+private external fun char(byte: Int): LuaString
+
+@LuaQualifier("string")
+private external fun char(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int): LuaString
+
+internal fun wtf8ToUtf8(bytes: LuaString): LuaString {
+    // A literal search avoids the pattern engine for ordinary text.
+    if (find(bytes, char(0xED)) == null) return bytes
+    // In canonical storage only ED A0..BF 80..BF encodes an isolated surrogate.
+    // The third byte is always a continuation byte, so a single wildcard suffices.
+    val surrogate = char(0xED, '['.code, 0xA0, '-'.code, 0xBF, ']'.code, '.'.code)
+    return gsub(bytes, surrogate, wtf8Char('\uFFFD'))
+}
+
 // Canonical WTF-8 can only change at the join, when a high and low surrogate meet.
 @PublishedApi
 internal fun wtf8Concat(left: LuaString, right: LuaString): LuaString {

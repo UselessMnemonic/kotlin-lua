@@ -47,6 +47,7 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     UNSIGNED_STRING("ulongToString"),
     STRING_FROM_WTF8("stringFromWtf8"),
     CHECKED_WTF8("checkedWtf8"),
+    NATIVE_STRING("nativeString"),
     STRING_BYTES("stringBytes"),
     WTF8_CONCAT("wtf8Concat"),
     RAW_CONCAT("rawConcat"),

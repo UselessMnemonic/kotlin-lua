@@ -271,11 +271,23 @@ internal class LuaRuntime {
         val name = LuaName("nullableToString")
         val value = LuaName("value")
         val absent = LuaBlock(emptyList(), LuaReturn(LuaStringLiteral("null".encodeToByteArray())))
+        // Kotlin formatting must bypass native __tostring, which replaces
+        // isolated surrogates. Foreign values still use the VM's tostring.
+        val lookup = LuaName("lookup")
+        val bytes = LuaName("bytes")
+        val method = LuaName("method")
+        val slot = LuaCall(lookup, listOf(value, LuaStringLiteral("toString".encodeToByteArray())))
+        val override = LuaBinaryOperation(AND, method, LuaBinaryOperation(NEQ, method, objectToString))
+        val text = LuaCall(bytes, listOf(LuaCall(method, listOf(value))))
         val body = LuaBlock(
-            listOf(LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), absent)),
+            listOf(
+                LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), absent),
+                LuaLocalVariable(method, LuaBinaryOperation(AND, lookup, slot)),
+                LuaIf(override, LuaBlock(emptyList(), LuaReturn(text))),
+            ),
             LuaReturn(LuaCall(LuaName("tostring"), listOf(value))),
         )
-        functions += LuaLocalFunction(name, listOf(value), body)
+        functions += LuaLocalFunction(name, listOf(value, lookup, bytes), body)
         name
     }
 
