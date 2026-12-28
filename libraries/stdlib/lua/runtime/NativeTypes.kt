@@ -11,6 +11,9 @@ public interface LuaTable {
     public operator fun set(key: dynamic, value: dynamic)
 }
 
+/** An immutable native Lua byte string. Its bytes may contain zeros and need not be valid UTF-8. */
+public interface LuaString
+
 /** A native Lua coroutine handle. */
 public interface LuaThread
 
