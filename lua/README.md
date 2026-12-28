@@ -1395,22 +1395,21 @@ They use the common `Aggregates` templates for object arrays. FIR reads
 common metadata and the Lua linker supplies executable inline bodies.
 The compiler has no special cases for these functions.
 
-Compile the checked-in sources separately from the runtime. From the
-repository root, with the compiler distribution and common metadata built:
+Build the shared KLIB from the runtime and generated sources using the
+in-tree compiler. From the repository root on Linux or macOS:
 
 ```sh
+./gradlew :kotlin-stdlib-lua:assemble dist
 compiler=dist/kotlinc/bin/kotlinc-lua
 metadata=libraries/stdlib/build/classes/kotlin/metadata/commonMain
-"$compiler" -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
-    -output /tmp/stdlib.klib libraries/stdlib/lua/generated
-"$compiler" -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
-    -output /tmp/runtime.klib libraries/stdlib/lua/runtime
-"$compiler" -lua-target 5.1 -libraries "$metadata:/tmp/runtime.klib:/tmp/stdlib.klib" \
-    -output /tmp/main.lua Main.kt
+stdlib=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
+"$compiler" -lua-target 5.1 -libraries "$metadata:$stdlib" -output /tmp/main.lua Main.kt
 ```
 
-The KMP functional test builds the same two libraries for a common
-source set and both dialects. Consumers must supply them explicitly.
+Both dialects consume this artifact. Supply the Luau-only declarations
+separately when needed. The KMP functional fixture also exercises linking
+the runtime and generated sources as separate KLIBs. Supply either the
+combined artifact or the separate KLIBs to avoid duplicate declarations.
 Automatic distribution, publication and the full standard library remain open.
 
 Regenerate the subset after changing the template selection or upstream bodies:
