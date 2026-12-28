@@ -1045,6 +1045,40 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportNativeOperatorResolution(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            external interface Vector {
+                operator fun plus(other: Vector): Vector
+                operator fun plus(scale: Double): Vector
+                fun plus(label: String): String
+            }
+            @LuaExport fun sum(a: Vector, b: Vector) = a + b
+            @LuaExport fun explicit(a: Vector, b: Vector) = a.plus(b)
+            @LuaExport fun scale(a: Vector) = a.plus(4.0)
+            @LuaExport fun label(a: Vector) = a.plus("name")
+            @LuaExport fun discard(left: () -> Vector, right: () -> Vector) {
+                left() + right()
+            }
+        """, """
+            local log = ""
+            local mt = {
+                __metatable = false,
+                __add = function(a, b)
+                    log = log .. "+"
+                    return a.n + (type(b) == "table" and b.n or b)
+                end
+            }
+            local a = setmetatable({n = 2, plus = function(self, name) return name .. self.n end}, mt)
+            local b = setmetatable({n = 3}, mt)
+            assert(api.sum(a, b) == 5 and api.explicit(a, b) == 5 and api.scale(a) == 6)
+            assert(api.label(a) == "name2" and log == "+++")
+            log = ""
+            api.discard(function() log = log .. "L"; return a end, function() log = log .. "R"; return b end)
+            assert(log == "LR+")
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
