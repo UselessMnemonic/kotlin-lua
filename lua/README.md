@@ -293,8 +293,8 @@ division truncates toward zero via `math.modf`, wraps the quotient to 32
 bits and uses `math.fmod` for dividend-signed remainder. Names must already be
 valid portable ASCII identifiers. The backend will allocate names and
 handle collisions. String literals take bytes and use fixed-width decimal
-escapes for non-printable and non-ASCII bytes. Kotlin string encoding
-remains a separate decision.
+escapes for non-printable and non-ASCII bytes. The backend uses the KLIB
+WTF-8 encoder for Kotlin literals, preserving isolated UTF-16 surrogates.
 
 Run `./gradlew :lua:lua.ast:test` for the printer tests. To include syntax
 and execution checks, supply an absolute directory containing `lua5.1`,
@@ -311,7 +311,7 @@ arity.
 ## Executable subset (1C.2)
 
 An executable has one parameterless `Unit` main. Top-level functions accept
-ordinary parameters and can return `Int`, `Boolean`, ASCII strings, `dynamic`
+ordinary parameters and can return `Int`, `Boolean`, strings, `dynamic`
 or `Unit`.
 Both block and expression bodies work. The subset includes direct calls,
 `println`, local `val` and `var` declarations, assignment and integer
@@ -1514,6 +1514,9 @@ The shared stdlib contains internal helpers for **trusted canonical WTF-8**
 storage. They count and read zero-based UTF-16 code units. A supplementary
 character occupies two indices. An isolated surrogate occupies one. Indexing
 returns a Kotlin `Char`. These helpers do not validate arbitrary native input.
+Literal emission uses the same `WobblyTF8` encoder as KLIB serialization.
+A supplementary character uses one four-byte sequence. An unpaired
+surrogate uses three bytes and survives a KLIB round trip.
 
 A statically typed `Char` uses an unsigned 16-bit code unit. `Char(code)`
 checks its argument, while `code.toChar()` keeps the low 16 bits. At erased

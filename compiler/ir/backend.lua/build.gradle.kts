@@ -10,6 +10,7 @@ dependencies {
     api(project(":js:js.config"))
     implementation(project(":compiler:ir.inline"))
     implementation(project(":core:descriptors"))
+    implementation(project(":kotlin-util-klib"))
     implementation(project(":lua:lua.ast"))
 }
 

@@ -52,6 +52,7 @@ import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
+import org.jetbrains.kotlin.library.encodings.WobblyTF8
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -2202,10 +2203,7 @@ private class IrModuleToLuaTransformer(
         null -> LuaNilLiteral
         is Boolean -> LuaBooleanLiteral(literal)
         is Char -> integerConstant(literal.code)
-        is String -> {
-            if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
-            LuaStringLiteral(literal.encodeToByteArray())
-        }
+        is String -> LuaStringLiteral(WobblyTF8.encode(literal))
         // Match K/JS IrElementToJsExpressionTransformer.toDoubleConst for scalar Float literals.
         is Float -> intrinsics.floatingConstant(if (literal.isFinite()) literal.toString().toDouble() else literal.toDouble())
         is Double -> intrinsics.floatingConstant(literal)

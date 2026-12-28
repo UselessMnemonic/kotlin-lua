@@ -1479,6 +1479,7 @@ class LuaCompilerInvocationTest {
                     Units(first + startIndex, endIndex - startIndex)
             }
 
+            @LuaExport fun literal() = "\u0000λ€😀\uD800!\uDC00"
             @LuaExport fun sequence(custom: Boolean): Any = if (custom) Units(0xD7FF, 3) else "Lua"
             @LuaExport fun isSequence(value: Any?) = value is CharSequence
             @LuaExport fun size(value: Any) = (value as CharSequence).length
@@ -1488,6 +1489,11 @@ class LuaCompilerInvocationTest {
             @LuaExport fun stringUnit(value: String, index: Int) = value[index].code
             @LuaExport fun stringSlice(value: String, start: Int, end: Int) = value.subSequence(start, end)
         """, """
+            local literal = api.literal()
+            assert(api.size(literal) == 8 and api.unit(literal, 0) == 0)
+            assert(api.unit(literal, 1) == 955 and api.unit(literal, 2) == 8364)
+            assert(api.unit(literal, 3) == 0xD83D and api.unit(literal, 4) == 0xDE00)
+            assert(api.unit(literal, 5) == 0xD800 and api.unit(literal, 7) == 0xDC00)
             local units, text = api.sequence(true), api.sequence(false)
             assert(api.isSequence(units) and api.isSequence(text))
             assert(not api.isSequence(nil) and not api.isSequence(123) and not api.isSequence({length=3}))
@@ -3024,6 +3030,7 @@ class LuaCompilerInvocationTest {
             )
             file.writeText("""
                 fun main() {
+                    println("λ😀")
                     println(seatsLeft(12, 5))
                     println(seatsLeft(-2147483648, 1))
                     println(add(2147483647, 1))
@@ -3034,13 +3041,11 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.OK, "", *args)
             val original = script.readText()
             assertTrue(original.isNotBlank())
-            checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
+            checkScript(target, script, listOf("λ😀", "7", "2147483647", "-2147483648"))
             file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(1L) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
-            file.writeText("fun main() { println(\"λ\") }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
             file.writeText("fun noEntry(): Int = 1")
             checkInvocation(ExitCode.COMPILATION_ERROR, "parameterless fun main()", *args)
