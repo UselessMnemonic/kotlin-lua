@@ -18,7 +18,9 @@ import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.config.moduleName
 import org.jetbrains.kotlin.fir.pipeline.Fir2KlibMetadataSerializer
 import org.jetbrains.kotlin.ir.KtDiagnosticReporterWithImplicitIrBasedContext
+import org.jetbrains.kotlin.ir.backend.lua.KLIB_PROPERTY_LUA_NATIVE_TYPES
 import org.jetbrains.kotlin.ir.backend.lua.LuaIrModuleSerializer
+import org.jetbrains.kotlin.ir.backend.lua.requiredLuaNativeTypes
 import org.jetbrains.kotlin.library.KlibFormat
 import org.jetbrains.kotlin.library.KotlinLibraryVersioning
 import org.jetbrains.kotlin.library.impl.BuiltInsPlatform
@@ -71,6 +73,10 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
                 versions(versions)
                 platformAndTargets(BuiltInsPlatform.LUA)
                 metadataFlags(configuration.languageVersionSettings)
+                val nativeTypes = result.irModuleFragment.requiredLuaNativeTypes()
+                if (nativeTypes.isNotEmpty()) {
+                    customProperties { setProperty(KLIB_PROPERTY_LUA_NATIVE_TYPES, nativeTypes.sorted().joinToString(" ")) }
+                }
             }
             includeMetadata(serialized.serializedMetadata)
             includeIr(requireNotNull(serialized.serializedIr))
