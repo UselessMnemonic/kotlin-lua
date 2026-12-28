@@ -1382,6 +1382,35 @@ class LuaCompilerInvocationTest {
         """, targets = listOf(LuaTarget.LUAU), dependencies = listOf(compileStandardLibrary(directory, "luau")))
     }
 
+    @Test
+    fun exportNativeLibraryCompatibility(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val luau = compileStandardLibrary(directory, "luau")
+        fun compile(name: String, target: String, text: String, dependency: File?, error: String = ""): File {
+            val source = directory.resolve("$name.kt").apply { writeText(text) }
+            val output = directory.resolve("$name.klib")
+            checkInvocation(
+                if (error.isEmpty()) ExitCode.OK else ExitCode.COMPILATION_ERROR, error,
+                "-lua-target", target, "-Xrender-internal-diagnostic-names",
+                "-libraries", listOfNotNull(metadata, dependency).joinToString(File.pathSeparator),
+                "-output", output.path, source.path,
+            )
+            assertEquals(error.isEmpty(), output.exists())
+            return output
+        }
+
+        val portable = compile("plain", "luau", "fun plain() = 1", luau)
+        compile("reuse", "5.1", "fun reuse() = plain()", portable)
+        val signature = "fun vector(x: kotlin.lua.LuauVector) = x"
+        compile("absent", "5.1", signature, null, "UNRESOLVED_REFERENCE")
+        compile("fake", "luau", "class Fake : kotlin.lua.LuauBuffer", luau, "Inheriting LuauBuffer")
+        val api = compile("api", "luau", signature, luau)
+        val body = compile("body", "luau", "private fun bytes(x: Any?) = x is kotlin.lua.LuauBuffer", luau)
+        for (library in listOf(luau, api, body)) {
+            compile("reject", "5.1", "fun plain() = 1", library, "unsupported native Lua types")
+        }
+    }
+
     private fun checkLuaLibrary(
         directory: File,
         declarations: String,
