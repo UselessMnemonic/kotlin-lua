@@ -1531,16 +1531,24 @@ box preserves the distinction between a character and an equal-valued Int.
 Nullable values use nil for null. A character converted to text can contain
 an isolated surrogate.
 
-The shared KLIB compiles the common `CharSequence` declaration with the Lua
-actual interface. Kotlin implementations dispatch through ordinary interface
-slots. Bootstrap strings use stdlib helpers for `length`, `get` and
-`subSequence`. A slice can split a supplementary character and preserve
-either surrogate. Length and indexing currently scan the underlying bytes.
+### String storage and construction (1D.7, in progress)
 
-The compiler still uses native strings for bootstrap Kotlin `String` values.
-The separate final class, literal construction, native conversion policy and
-storage optimizations are pending. The internal codec establishes no public
-storage ABI.
+The shared KLIB actualizes the common `String`, `CharSequence`, `Comparable`
+and `Enum` declarations. See `libraries/stdlib/lua/builtins/String.kt`.
+The final class stores immutable `LuaString` bytes. With this KLIB linked,
+literals enter through `stringFromWtf8`. This internal constructor path
+accepts trusted canonical storage only. A native string arriving through
+`Any?` satisfies `is LuaString` and fails `is String` and `is CharSequence`.
+
+Kotlin `String.toString()` returns the same object. Lua `__tostring` returns
+the underlying bytes. Length, comparison and hashing scan the encoding
+in UTF-16 order. Indexing scans from the start. A slice can split a
+supplementary character and preserve either surrogate.
+
+Metadata-only bootstrap scripts still use native strings. The transition
+of numeric parsing, other runtime text producers, and external calls is
+incomplete. No policy for decoding arbitrary native input, public storage
+ABI, or interning strategy is established here.
 
 ## Joint compiler and KMP roadmap
 

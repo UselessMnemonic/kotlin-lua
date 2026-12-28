@@ -1482,6 +1482,12 @@ class LuaCompilerInvocationTest {
             }
 
             @LuaExport fun joinText(left: String, right: String) = "${'$'}left${'$'}right"
+            @LuaExport fun isText(value: Any?) = value is String
+            @LuaExport fun isNative(value: Any?) = value is LuaString
+            @LuaExport fun hashText(value: Any) = value.hashCode()
+            @LuaExport fun orderText(left: String, right: String) = left.compareTo(right)
+            @LuaExport fun asText(value: Any) = value.toString()
+            @LuaExport fun mixed() = "\u0000😀😀"
             @LuaExport fun literal() = "\u0000λ€😀\uD800!\uDC00"
             @LuaExport fun sequence(custom: Boolean): Any = if (custom) Units(0xD7FF, 3) else "Lua"
             @LuaExport fun isSequence(value: Any?) = value is CharSequence
@@ -1492,10 +1498,18 @@ class LuaCompilerInvocationTest {
             @LuaExport fun stringUnit(value: String, index: Int) = value[index].code
             @LuaExport fun stringSlice(value: String, start: Int, end: Int) = value.subSequence(start, end)
         """, """
-            local high, low = string.char(237, 160, 189), string.char(237, 184, 128)
+            local mixed = api.mixed()
+            local high, low = api.stringSlice(mixed, 1, 2), api.stringSlice(mixed, 2, 3)
             local pair = string.char(240, 159, 152, 128)
-            assert(api.joinText("a" .. high, low .. "b") == "a" .. pair .. "b")
-            assert(api.joinText(low, high) == low .. high and api.joinText(high, "") == high)
+            local joined = api.joinText(high, low)
+            assert(tostring(joined) == pair and api.hashText(joined) == 1772899)
+            assert(rawequal(joined, api.asText(joined)))
+            assert(api.orderText(high, joined) < 0 and api.orderText(joined, high) > 0)
+            assert(api.orderText(joined, api.stringSlice(mixed, 3, 5)) == 0)
+            assert(tostring(api.joinText(low, high)) == tostring(low) .. tostring(high))
+            assert(tostring(api.joinText(high, api.stringSlice(mixed, 0, 0))) == tostring(high))
+            assert(type(mixed) == "table" and api.isText(mixed) and not api.isNative(mixed))
+            assert(not api.isText(pair) and not api.isSequence(pair) and api.isNative(pair))
             local literal = api.literal()
             assert(api.size(literal) == 8 and api.unit(literal, 0) == 0)
             assert(api.unit(literal, 1) == 955 and api.unit(literal, 2) == 8364)
@@ -1511,12 +1525,12 @@ class LuaCompilerInvocationTest {
             assert(api.size(prefix) == 2 and api.unit(prefix, 0) == 76 and api.unit(prefix, 1) == 117)
             assert(api.size(api.slice(text, 3, 3)) == 0 and api.size(api.slice(units, 1, 1)) == 0)
             local supplementary = string.char(240, 159, 152, 128)
-            local mixed = string.char(0) .. supplementary .. supplementary
+            assert(tostring(mixed) == string.char(0) .. supplementary .. supplementary)
             assert(api.stringLength(mixed) == 5 and api.size(mixed) == 5)
             assert(api.stringUnit(mixed, 1) == 0xD83D and api.unit(mixed, 2) == 0xDE00)
             local split = api.stringSlice(mixed, 2, 4)
             assert(api.size(split) == 2 and api.unit(split, 0) == 0xDE00 and api.unit(split, 1) == 0xD83D)
-            assert(api.slice(mixed, 2, 2) == "" and api.slice(mixed, 1, 3) == supplementary)
+            assert(tostring(api.slice(mixed, 2, 2)) == "" and tostring(api.slice(mixed, 1, 3)) == supplementary)
             assert(not pcall(api.unit, mixed, 5) and not pcall(api.slice, mixed, -1, 0))
             assert(not pcall(api.slice, mixed, 2, 1) and not pcall(api.slice, mixed, 6, 6))
         """)
@@ -1688,8 +1702,13 @@ class LuaCompilerInvocationTest {
     private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String): File {
         val library = directory.resolve("lua-$source.klib")
         val builtins = if (source == "runtime") {
-            val common = "libraries/stdlib/src/kotlin/CharSequence.kt"
-            arrayOf("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=$common", common, "libraries/stdlib/lua/builtins")
+            val common = listOf(
+                "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
+            ).map { "libraries/stdlib/src/kotlin/$it" }
+            arrayOf(
+                "-Xstdlib-compilation", "-Xmulti-platform", "-Xexpect-actual-classes",
+                "-Xcommon-sources=${common.joinToString(",")}", *common.toTypedArray(), "libraries/stdlib/lua/builtins",
+            )
         } else emptyArray()
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",

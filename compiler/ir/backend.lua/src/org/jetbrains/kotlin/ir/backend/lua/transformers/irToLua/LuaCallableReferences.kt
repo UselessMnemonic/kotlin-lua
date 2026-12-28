@@ -87,8 +87,7 @@ internal class LuaCallableReferences(private val runtime: LuaRuntime) {
         // As with Any.hashCode, hashing bound values requires the Lua runtime KLIB.
         if (erasedHash != null) {
             val hash = LuaName("hash")
-            val byteAt = LuaIndex(LuaName("string"), LuaStringLiteral("byte".encodeToByteArray()))
-            val element = LuaCall(erasedHash, listOf(LuaIndex(self, index), byteAt, runtime.tableHashCode))
+            val element = LuaCall(erasedHash, listOf(LuaIndex(self, index), runtime.tableHashCode))
             val next = LuaBinaryOperation(ADD, LuaBinaryOperation(MUL, hash, LuaIntegerLiteral(31)), element)
             val body = LuaBlock(listOf(
                 LuaLocalVariable(hash, shape(self)),

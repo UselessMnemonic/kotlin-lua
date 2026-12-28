@@ -6,6 +6,7 @@
 package kotlin.lua.internal
 
 import kotlin.lua.LuaQualifier
+import kotlin.lua.LuaString
 
 /** Only erased Kotlin values need a distinct classifier. */
 internal class KChar(val value: Char) {
@@ -21,18 +22,19 @@ internal fun boxChar(value: Char?): KChar? = if (value == null) null else KChar(
 internal fun unboxChar(value: KChar?): Char? = value?.value
 
 @LuaQualifier("string")
-private external fun char(byte: Int): String
+private external fun char(byte: Int): LuaString
 
 @LuaQualifier("string")
-private external fun char(first: Int, second: Int): String
+private external fun char(first: Int, second: Int): LuaString
 
 @LuaQualifier("string")
-private external fun char(first: Int, second: Int, third: Int): String
+private external fun char(first: Int, second: Int, third: Int): LuaString
+
+@PublishedApi
+internal fun charToString(value: Char?): String = if (value == null) "null" else String(wtf8Char(value))
 
 // One UTF-16 code unit is at most three WTF-8 bytes, even for an isolated surrogate.
-@PublishedApi
-internal fun charToString(value: Char?): String {
-    if (value == null) return "null"
+internal fun wtf8Char(value: Char): LuaString {
     val code = value.code
     if (code < 0x80) return char(code)
     val last = 0x80 + code % 64

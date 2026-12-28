@@ -250,20 +250,10 @@ internal fun erasedEquals(a: Any?, b: Any?): Boolean {
 internal fun longHashCode(value: KLong): Int = value.low xor value.high
 
 @PublishedApi
-internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, tableHash: (Any) -> Int): Int {
+internal fun erasedHashCode(value: Any?, tableHash: (Any) -> Int): Int {
     if (value == null) return 0
     if (value is Boolean) return if (value) 1231 else 1237
     if (value is Double) return value.toInt()
-    if (value is String) {
-        var result = 0
-        var i = 1
-        while (true) {
-            val code = byteAt(value, i) ?: break
-            result = result * 31 + code
-            i++
-        }
-        return result
-    }
     return tableHash(value)
 }
 

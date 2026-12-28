@@ -565,6 +565,10 @@ internal class LuaClassGenerator(
         inherited += LuaIndexAssignment(LuaIndex(mt, equalsMethod.key), implementation)
     }
 
+    fun bindNativeString(klass: IrClassSymbol, bytes: LuaName) {
+        inherited += LuaIndexAssignment(instanceMetatables.getValue(klass).member("__tostring"), bytes)
+    }
+
     fun generate(
         translate: (IrFunction) -> Pair<List<LuaName>, LuaBlock>,
         defaultProvider: (IrValueParameter) -> LuaName,

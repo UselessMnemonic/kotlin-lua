@@ -139,12 +139,15 @@ class LuaFrontendTest {
             main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
             if (source == "runtime") {
                 val commonMain = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
-                commonMain.kotlin.srcDir(luaSources.resolve("../src/kotlin")).include("CharSequence.kt")
+                commonMain.kotlin.srcDir(luaSources.resolve("../src/kotlin")).include(
+                    "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
+                )
                 main.defaultSourceSet.kotlin.srcDir(luaSources.resolve("builtins"))
             }
             library.evaluate()
             val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
             task.compilerOptions.freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")
+            if (source == "runtime") task.compilerOptions.freeCompilerArgs.add("-Xstdlib-compilation")
             task.outputFileName.set("kotlin-lua-$name.klib")
             task.compile()
             return task

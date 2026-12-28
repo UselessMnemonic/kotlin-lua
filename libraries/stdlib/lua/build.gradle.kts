@@ -30,18 +30,26 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
     mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
     val metadata = commonMetadata.incoming.files
-    val commonSource = layout.projectDirectory.file("../src/kotlin/CharSequence.kt").asFile
+    val commonSources = listOf(
+        "CharSequence.kt",
+        "Comparable.kt",
+        "Enum.kt",
+        "String.kt",
+        "internal/Annotations.kt",
+        "internal/AnnotationsBuiltin.kt",
+    ).map { layout.projectDirectory.file("../src/kotlin/$it").asFile }
     val output = outputKlib
     inputs.files(metadata).withPathSensitivity(PathSensitivity.NONE)
-    inputs.file(commonSource).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(commonSources).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(output)
 
     // Compile shared IR against the baseline dialect without the Luau-only declarations.
-    args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xverify-ir=error")
-    args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSource.path}", commonSource.path)
+    args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xverify-ir=error")
+    args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
+    args(commonSources)
     argumentProviders.add {
         listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
     }
