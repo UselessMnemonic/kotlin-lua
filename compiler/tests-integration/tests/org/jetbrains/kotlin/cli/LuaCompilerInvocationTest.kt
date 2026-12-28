@@ -1356,6 +1356,28 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportNativeLuaString(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            fun <T> identity(x: T) = x
+            @LuaExport fun isBytes(x: Any?) = x is LuaString
+            @LuaExport fun bytesOrNull(x: Any?) = identity(x) as? LuaString
+            @LuaExport fun bytes(x: Any?) = x as LuaString
+            @LuaExport fun pass(x: LuaString): Any = identity(x)
+        """, """
+            local binary = string.char(255, 0, 128, 65, 0)
+            for _, value in ipairs({"", "hello", binary}) do
+                assert(api.isBytes(value))
+                assert(api.bytesOrNull(value) == value and api.bytes(value) == value)
+                assert(rawequal(api.pass(value), value))
+            end
+            local fake = setmetatable({}, {__tostring = function() return binary end})
+            assert(not api.isBytes(fake) and not api.isBytes(nil) and not api.isBytes(123))
+            assert(api.bytesOrNull(fake) == nil and not pcall(api.bytes, fake))
+            assert(api.LuaString == nil)
+        """)
+    }
+
+    @Test
     fun exportLuauNativeTypes(@TempDir directory: File) {
         checkLuaLibrary(directory, """
             class LuauVector
