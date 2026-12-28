@@ -1230,6 +1230,9 @@ private class IrModuleToLuaTransformer(
             val check = when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
+                // A typed Char? is already a code unit or nil. Only erased values carry KChar.
+                target == symbols.builtIns.charClass && call.argument.type.classOrNull == target ->
+                    LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 target == symbols.builtIns.charClass || target in symbols.unsignedKinds -> {
                     val factory = if (target == symbols.builtIns.charClass) LuaRuntimeIntrinsic.BOX_CHAR else symbols.unsignedKinds.getValue(target).box
                     val klass = runtimeFunctions[factory]?.owner?.returnType?.classOrNull
