@@ -765,7 +765,7 @@ private class IrModuleToLuaTransformer(
                             return
                         }
                         symbols.builtIns.checkNotNullSymbol -> {
-                            checkNotNullCall(statement)
+                            checkedNotNull(statement.arguments.single())
                             return
                         }
                         symbols.throwNoWhenBranchMatchedException, symbols.builtIns.noWhenBranchMatchedExceptionSymbol -> {
@@ -1155,8 +1155,8 @@ private class IrModuleToLuaTransformer(
             return slot
         }
 
-        private fun MutableList<LuaStatement>.checkNotNullCall(call: IrCall): LuaName {
-            val value = receiver(call.arguments.single())
+        private fun MutableList<LuaStatement>.checkedNotNull(argument: IrExpression?): LuaName {
+            val value = receiver(argument)
             failIf(LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), LuaExceptionClass.NULL_POINTER)
             return value
         }
@@ -1219,6 +1219,15 @@ private class IrModuleToLuaTransformer(
             if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull ?: unsupported("type operand")
+            // Typed Char and Char? share the same code unit representation. A safe cast
+            // already has the right result for nil. Only a hard narrowing cast can fail.
+            val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
+            if (typedChar && (call.operator == IrTypeOperator.SAFE_CAST || call.operator == IrTypeOperator.CAST)) {
+                if (call.operator == IrTypeOperator.CAST && !call.typeOperand.isNullable() && call.argument.type.isNullable()) {
+                    return checkedNotNull(call.argument)
+                }
+                return expression(call.argument)
+            }
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
             fun nativeType(category: String) = LuaBinaryOperation(
@@ -1231,9 +1240,7 @@ private class IrModuleToLuaTransformer(
             val check = when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
-                // A typed Char? is already a code unit or nil. Only erased values carry KChar.
-                target == symbols.builtIns.charClass && call.argument.type.classOrNull == target ->
-                    LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
+                typedChar -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 target == symbols.builtIns.charClass || target in symbols.unsignedKinds -> {
                     val factory = if (target == symbols.builtIns.charClass) LuaRuntimeIntrinsic.BOX_CHAR else symbols.unsignedKinds.getValue(target).box
                     val klass = runtimeFunctions[factory]?.owner?.returnType?.classOrNull
@@ -1834,7 +1841,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
                 in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
                 in symbols.arrayGets -> return arrayAccess(call)
-                symbols.builtIns.checkNotNullSymbol -> return checkNotNullCall(call)
+                symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
             classCall(call)?.let { return it }
