@@ -14,6 +14,7 @@ internal object LuaBuiltIns {
     val rawget = LuaName("rawget")
     val rawset = LuaName("rawset")
     val print = LuaName("print")
+    val require = LuaName("require")
     val error = LuaName("error")
     val pcall = LuaName("pcall")
     val rawequal = LuaName("rawequal")
