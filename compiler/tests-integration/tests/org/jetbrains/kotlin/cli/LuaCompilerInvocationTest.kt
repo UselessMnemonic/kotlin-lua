@@ -1330,6 +1330,31 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportValueClass(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport value class Distance(val meters: Int) {
+                fun doubled() = Distance(meters * 2)
+            }
+            @LuaExport fun erased(x: Any) = x is Distance
+            @LuaExport fun read(next: () -> Int): Int {
+                val d = Distance(next())
+                return d.meters + d.meters + Distance(1).meters
+            }
+        """, """
+            local D = api.Distance
+            local d = D(4)
+            assert(d == D(4) and d:doubled().meters == 8)
+            assert(api.erased(d) and not api.erased(4))
+            local calls = 0
+            local mt = getmetatable(D)
+            local construct = mt.__call
+            mt.__call = function(...) error("unexpected value class allocation") end
+            assert(api.read(function() calls = calls + 1; return 4 end) == 9 and calls == 1)
+            mt.__call = construct
+        """)
+    }
+
     private fun checkLuaLibrary(
         directory: File,
         declarations: String,

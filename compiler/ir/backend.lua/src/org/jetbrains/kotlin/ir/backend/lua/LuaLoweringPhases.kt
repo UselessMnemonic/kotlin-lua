@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaUnsignedBoxingLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -49,6 +50,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
         LuaUnsignedBoxingLowering(symbols),
+        LuaValueClassLowering(),
     )
     for (phase in phases) {
         // A caller can inline a dependency body. Prepare all modules before advancing.

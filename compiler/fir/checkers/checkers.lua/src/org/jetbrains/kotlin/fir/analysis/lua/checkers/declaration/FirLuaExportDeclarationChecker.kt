@@ -49,8 +49,8 @@ internal object FirLuaExportDeclarationChecker : FirBasicDeclarationChecker(MppC
                 "@LuaExport requires a public, non-external top-level declaration."
             declaration is FirRegularClass && declaration.classKind == ClassKind.ANNOTATION_CLASS ->
                 "Exporting annotation classes is not supported yet."
-            declaration is FirRegularClass && declaration.isInlineOrValue ->
-                "Exporting value classes is not supported yet."
+            declaration is FirRegularClass && declaration.isInlineOrValue && declaration.primaryConstructorIfAny(context.session)?.valueParameterSymbols?.size != 1 ->
+                "Only single-field value classes can be exported."
             declaration is FirNamedFunction && (declaration.isInline || declaration.isSuspend) ->
                 "Exporting inline or suspend functions is not supported yet."
             declaration is FirProperty && (declaration.getter?.isInline == true || declaration.setter?.isInline == true) ->
