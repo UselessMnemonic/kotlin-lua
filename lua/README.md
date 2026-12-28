@@ -721,8 +721,7 @@ successful initialization. Entry-specific overrides and ordinal ordering
 work across the same enum. Kotlin `values()` and `valueOf()` use the same
 instances. This does not export the generated enumeration functions.
 
-Value class exports, inline and suspend exports, loader resolution and
-publication remain open.
+Value class exports, inline and suspend exports, and publication remain open.
 
 ### Classes and instance members (1C.11)
 
@@ -1192,8 +1191,48 @@ Kotlin `compareTo`.
 
 The KMP fixture links a producer KLIB into both dialects and executes the
 bindings above alongside structural method calls and native indexing.
-These bindings assume the environment already provides the requested
-names. Automatic module loading and external classes remain out of scope.
+
+### Native module imports (1C.140–144)
+
+```kotlin
+@file:kotlin.lua.LuaModule("./pricing")
+@file:kotlin.lua.LuaQualifier("rates")
+package reservations
+
+@kotlin.lua.LuaName("per-seat") external fun price(seats: Int): Int
+```
+
+Both targets emit `require("./pricing")`. The call `price(4)` selects
+`rates["per-seat"]` on the returned module and passes one argument.
+The Kotlin package adds no lookup. A qualifier traverses dot-separated
+fields. A `@LuaName` key is literal, even when it contains dots.
+
+A file-level module supplies the namespace for external declarations.
+A declaration-level module binds the returned value directly to an
+external function, object, read-only property or interface companion.
+A declaration qualifier takes precedence over a file qualifier. Without
+a module, lookup starts in the global environment.
+
+```kotlin
+@kotlin.lua.LuaModule("./pricing")
+@kotlin.lua.LuaQualifier("Voucher")
+external interface Voucher {
+    val amount: Int
+    companion object { operator fun invoke(amount: Int): Voucher }
+}
+```
+
+`Voucher` and `Voucher.Companion` select the same native value. Calling
+`Voucher(12)` invokes that value. A type reference alone emits no import.
+The linked setup loads each distinct module ID used by emitted code once.
+The loader owns initialization and caching across programs. Kotlin file
+and singleton initialization guards remain separate.
+
+Module IDs survive KLIB linkage unchanged. Both dialects pass the exact
+string to `require`, including relative paths, dots and extensions. Supply
+a loadable ID or configure remapping in a bundler or packager. The compiler
+and Gradle plugin provide no module mapping options. External classes
+remain unsupported.
 
 ### Function values and invocation (1C.20)
 
@@ -1642,7 +1681,9 @@ requirements such as the module loading mechanism.
     constructors, arithmetic, ordering and lazy entry identity through CLI and KMP.
 80. **1C.136–139 – Native arithmetic imports.** Verify overload selection,
     callable references and native operators across KLIB boundaries.
-81. **Library and publication coverage.** Round-trip a local Maven publication
+81. **1C.140–144 – Native modules.** Verify literal names, exact loader
+    arguments, qualified fields and companion bindings across KLIBs.
+82. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
@@ -1657,5 +1698,5 @@ requirements, never by local target names alone.
 ## Open decisions
 
 No ABI is frozen. Numeric and string semantics, object layout, generics,
-coroutines, module resolution, runtime interop, external naming, standard
+coroutines, loader cycles, runtime interop, external naming, standard
 library packaging and binary compatibility all require experiments.
