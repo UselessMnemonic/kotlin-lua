@@ -1643,7 +1643,7 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
             if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RAW_CONCAT]) {
-                val (left, right) = arguments(call.arguments)
+                val [left, right] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)
             }
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
