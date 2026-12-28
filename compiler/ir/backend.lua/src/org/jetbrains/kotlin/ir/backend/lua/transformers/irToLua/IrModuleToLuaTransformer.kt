@@ -523,9 +523,9 @@ private class IrModuleToLuaTransformer(
             // the unboxing that an ordinary generic Array.get() would perform.
             fun read(type: IrType): LuaExpression {
                 val value = LuaIndex(array, slot)
-                val kind = symbols.unsignedKinds[type.classOrNull]
-                return if (source.type.arrayKind() == LuaArrayKind.GENERIC && kind != null)
-                    runtimeCall(kind.unbox, listOf(value)) else value
+                if (source.type.arrayKind() != LuaArrayKind.GENERIC) return value
+                val unbox = if (type.classOrNull == symbols.builtIns.charClass) LuaRuntimeIntrinsic.UNBOX_CHAR else symbols.unsignedKinds[type.classOrNull]?.unbox
+                return if (unbox == null) value else runtimeCall(unbox, listOf(value))
             }
             val bindings = mutableListOf<LuaStatement>()
             var proof: ArrayIndex? = null
@@ -1015,8 +1015,13 @@ private class IrModuleToLuaTransformer(
                         } else magnitude(bits, kind)
                     }
                     LuaStatementOrigin.BOX_SCALAR, LuaStatementOrigin.UNBOX_SCALAR -> {
-                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
-                        val conversion = if (value.origin == LuaStatementOrigin.BOX_SCALAR) kind.box else kind.unbox
+                        val box = value.origin == LuaStatementOrigin.BOX_SCALAR
+                        val conversion = if (value.type.classOrNull == symbols.builtIns.charClass) {
+                            if (box) LuaRuntimeIntrinsic.BOX_CHAR else LuaRuntimeIntrinsic.UNBOX_CHAR
+                        } else {
+                            val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
+                            if (box) kind.box else kind.unbox
+                        }
                         runtimeCall(conversion, listOf(expression(value.statements.single() as IrExpression)))
                     }
                     else -> unsupported("composite expression")
@@ -1225,10 +1230,10 @@ private class IrModuleToLuaTransformer(
             val check = when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
-                target in symbols.unsignedKinds -> {
-                    val kind = symbols.unsignedKinds.getValue(target)
-                    val klass = runtimeFunctions[kind.box]?.owner?.returnType?.classOrNull
-                        ?: unsupported("missing K$kind. Supply the Lua runtime KLIB with -libraries")
+                target == symbols.builtIns.charClass || target in symbols.unsignedKinds -> {
+                    val factory = if (target == symbols.builtIns.charClass) LuaRuntimeIntrinsic.BOX_CHAR else symbols.unsignedKinds.getValue(target).box
+                    val klass = runtimeFunctions[factory]?.owner?.returnType?.classOrNull
+                        ?: unsupported("missing K${target.owner.name}. Supply the Lua runtime KLIB with -libraries")
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
                 }
                 type.isLong() -> {
@@ -1413,6 +1418,7 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.stringValue(value: LuaExpression, type: IrType): LuaExpression {
             val kind = symbols.unsignedKinds[type.classOrNull]
             return when {
+                type.classOrNull == symbols.builtIns.charClass -> runtimeCall(LuaRuntimeIntrinsic.CHAR_TO_STRING, listOf(value))
                 kind != null -> unsignedString(value, kind, type.isNullable())
                 type.classOrNull == symbols.builtIns.longClass -> runtimeCall(LuaRuntimeIntrinsic.TO_STRING, listOf(value))
                 type.isString() -> value
@@ -1648,6 +1654,11 @@ private class IrModuleToLuaTransformer(
                         )
                     }
                 }
+            }
+            if (symbols.charOperators[call.symbol] == OperatorNameConventions.EQUALS) {
+                val values = arguments(call.arguments)
+                val boxed = runtimeCall(LuaRuntimeIntrinsic.BOX_CHAR, listOf(values.first()))
+                return objectEquals(listOf(boxed, values.last()), erased = true)
             }
             if (call.symbol == symbols.charFromCode) {
                 val code = receiver(call.arguments.single())
