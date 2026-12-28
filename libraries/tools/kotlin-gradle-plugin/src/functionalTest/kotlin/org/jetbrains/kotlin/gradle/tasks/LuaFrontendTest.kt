@@ -130,11 +130,11 @@ class LuaFrontendTest {
         val luaSources = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { it.resolve("libraries/stdlib/lua") }.first { it.isDirectory }
 
-        fun compileLibrary(name: String, source: String): Kotlin2LuaCompile {
+        fun compileLibrary(name: String, source: String, runtime: Kotlin2LuaCompile? = null): Kotlin2LuaCompile {
             val library = buildProjectWithMPP()
             library.repositories.kotlinBuildDeps()
             library.repositories.mavenCentralCacheRedirector()
-            val target = library.registerLuaTarget(name, LuaTarget.LUAU, metadata)
+            val target = library.registerLuaTarget(name, LuaTarget.LUAU, library.files(metadata, runtime?.outputFile))
             val main = target.compilations.getByName("main")
             main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
             if (source == "runtime") {
@@ -154,8 +154,8 @@ class LuaFrontendTest {
         }
 
         val runtimeTask = compileLibrary("runtime", "runtime")
-        val stdlibTask = compileLibrary("stdlib", "generated")
-        val luauTask = compileLibrary("luau", "luau")
+        val stdlibTask = compileLibrary("stdlib", "generated", runtimeTask)
+        val luauTask = compileLibrary("luau", "luau", runtimeTask)
 
         val producer = buildProjectWithMPP()
         producer.repositories.kotlinBuildDeps()
@@ -176,7 +176,7 @@ class LuaFrontendTest {
                 external object math {
                     @kotlin.lua.LuaStatic fun abs(value: Int): Int
                 }
-                external fun tonumber(text: String, base: Int = kotlin.lua.definedExternally): Int?
+                external fun tonumber(text: kotlin.lua.LuaString, base: Int = kotlin.lua.definedExternally): Int?
                 @kotlin.lua.LuaModule("./pricing")
                 @kotlin.lua.LuaQualifier("Voucher")
                 external interface Voucher {
@@ -187,7 +187,7 @@ class LuaFrontendTest {
                     operator fun plus(other: NativeGroup): NativeGroup
                 }
                 external interface Text {
-                    fun sub(first: Int, last: Int): String
+                    fun sub(first: Int, last: Int): kotlin.lua.LuaString
                 }
                 @Suppress("UNCHECKED_CAST_TO_EXTERNAL_INTERFACE")
                 fun text(value: Any) = value as Text
@@ -468,9 +468,60 @@ class LuaFrontendTest {
                 """,
             )
 
+            // Link the numeric consumer separately to stay within the Lua 5.1 chunk local limit.
+            checkLibrary(
+                """
+                    import kotlin.lua.LuaExport
+
+                    actual fun reservationCount(): Int = reservations.reserved()
+                    @LuaExport fun verifyIdentifiers() = checkIdentifiers(IntArray(4) { it * it })
+                    fun checkIdentifiers(squares: IntArray) {
+                        val ids = reservations.identifiers(9007199254740992L)
+                        check(ids[1] == 9007199254740993L)
+                        check(reservations.identifier(ids[1].toString()) == ids[1])
+                        check(reservations.identifier("invalid") == Long.MIN_VALUE)
+                        check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
+                        check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
+                        val seat = reservations.Seat(4, "A")
+                        check(seat == reservations.Seat(4, "A"))
+                        val (row, label) = seat
+                        check(row == 4 && label == "A")
+                        check(seat.copy(row = 5) == reservations.Seat(5, "A"))
+                        check(seat.copy() !== seat)
+                        check(seat.hashCode() == 4 * 31 + 65)
+                        check(seat.toString() == "Seat(row=4, label=A)")
+                        val ticket: Any = reservations.Ticket(7)
+                        check(ticket == reservations.Ticket(7))
+                        check(ticket.hashCode() == 7)
+                        check(ticket.toString() == "ticket=7")
+                        val end = reservations.parseWord("ffffffff")
+                        check(end == UInt.MAX_VALUE)
+                        check(reservations.isMaximum(end))
+                        check(reservations.fromNative(end).toInt() == -1)
+                        check(reservations.advance(4) == 6)
+                        var wordCount = 0
+                        for (value in reservations.sequence(end)) {
+                            check(value == end - 2u * wordCount.toUInt())
+                            wordCount++
+                        }
+                        check(wordCount == 3)
+                        check(ids[1] - ids[0] == 1L)
+                        check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
+                        val checkedLong = try {
+                            reservations.ratio(ids[0], squares[0].toLong())
+                        } catch (e: ArithmeticException) {
+                            -1L
+                        }
+                        check(checkedLong == -1L)
+                    }
+                """,
+                "api.verifyIdentifiers()",
+            )
+
             source(
                 leaf.name,
                 """
+                    import kotlin.lua.toWtf8
                     import reservations.Booking
                     import reservations.Booking.Decision
                     import reservations.convert
@@ -515,8 +566,8 @@ class LuaFrontendTest {
                     }
                     fun checkExternalBindings() {
                         check(reservations.math.abs(-2) == 2 && reservations.absolute()(-7) == 7)
-                        check(reservations.tonumber("42") == 42 && reservations.tonumber("11", 2) == 3)
-                        check(reservations.text("abcd").sub(2, 3) == "bc")
+                        check(reservations.tonumber("42".toWtf8()) == 42 && reservations.tonumber("11".toWtf8(), 2) == 3)
+                        check(reservations.text("abcd".toWtf8()).sub(2, 3) == "bc".toWtf8())
                         val table = reservations.asTable(reservations.Tickets(1))
                         table[-1] = 17
                         check(table[-1] == 17)
@@ -580,49 +631,9 @@ class LuaFrontendTest {
                         check(Decision.DECLINED.ordinal == 1 && Decision.APPROVED.name == "APPROVED")
                     }
                     fun report(n: dynamic) = println(n)
-                    // Keep each consumer below the Lua 5.1 limit of 60 captured upvalues.
-                    fun checkIdentifiers(squares: IntArray) {
-                        val ids = reservations.identifiers(9007199254740992L)
-                        check(ids[1] == 9007199254740993L)
-                        check(reservations.identifier(ids[1].toString()) == ids[1])
-                        check(reservations.identifier("invalid") == Long.MIN_VALUE)
-                        check(reservations.unsignedRatio(ULong.MAX_VALUE) == 6148914691236517205uL)
-                        check(reservations.word(UInt.MAX_VALUE) == 1431655765u)
-                        val seat = reservations.Seat(4, "A")
-                        check(seat == reservations.Seat(4, "A"))
-                        val (row, label) = seat
-                        check(row == 4 && label == "A")
-                        check(seat.copy(row = 5) == reservations.Seat(5, "A"))
-                        check(seat.copy() !== seat)
-                        check(seat.hashCode() == 4 * 31 + 65)
-                        check(seat.toString() == "Seat(row=4, label=A)")
-                        val ticket: Any = reservations.Ticket(7)
-                        check(ticket == reservations.Ticket(7))
-                        check(ticket.hashCode() == 7)
-                        check(ticket.toString() == "ticket=7")
-                        val end = reservations.parseWord("ffffffff")
-                        check(end == UInt.MAX_VALUE)
-                        check(reservations.isMaximum(end))
-                        check(reservations.fromNative(end).toInt() == -1)
-                        check(reservations.advance(4) == 6)
-                        var wordCount = 0
-                        for (value in reservations.sequence(end)) {
-                            check(value == end - 2u * wordCount.toUInt())
-                            wordCount++
-                        }
-                        check(wordCount == 3)
-                        check(ids[1] - ids[0] == 1L)
-                        check(reservations.ratio(ids[2], 2L) == 4503599627370497L)
-                        val checkedLong = try {
-                            reservations.ratio(ids[0], squares[0].toLong())
-                        } catch (e: ArithmeticException) {
-                            -1L
-                        }
-                        check(checkedLong == -1L)
-                    }
                     fun main() {
-                        val s: dynamic = "abcd"
-                        for ((a, b) in s.gmatch(s, "(%a)(%a)")) {
+                        val s: dynamic = "abcd".toWtf8()
+                        for ((a, b) in s.gmatch(s, "(%a)(%a)".toWtf8())) {
                             report(a)
                             report(b)
                         }
@@ -647,7 +658,6 @@ class LuaFrontendTest {
                         checkPropertyReferences()
                         checkCaptures()
                         checkBookings()
-                        checkIdentifiers(squares)
                         check(squares[3] == 9)
                         val bytes = ByteArray(3) { (126 + it).toByte() }
                         val shorts = shortArrayOf(32767, -1)
@@ -689,8 +699,8 @@ class LuaFrontendTest {
                         check(generated.size == 3 && generated[0] == 7 && generated[2] == 9)
                         check(reservations.seats(*seats, null) == 3)
                         check(reservations.seats() == 0)
-                        report(s.sub(s, *s.find(s, "bc")))
-                        report(s.format("%d:%d:%d", *s.find(s, "bc"), 9))
+                        report(s.sub(s, *s.find(s, "bc".toWtf8())))
+                        report(s.format("%d:%d:%d".toWtf8(), *s.find(s, "bc".toWtf8()), 9))
                     }
                 """.trimIndent(),
             )
