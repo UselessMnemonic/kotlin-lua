@@ -1421,6 +1421,11 @@ class LuaCompilerInvocationTest {
             @LuaExport fun hash(value: Any) = value.hashCode()
             @LuaExport fun text(value: Any) = value.toString()
             @LuaExport fun typedText(code: Int) = code.toChar().toString()
+            @LuaExport fun sum(code: Int): Int {
+                var sum = 0
+                for (c in arrayOf(code.toChar(), 'A')) sum += c.code
+                return sum
+            }
         """, """
             for _, code in ipairs({0, 65, 0xD800, 0xFFFF}) do
                 local ch = api.box(code)
@@ -1437,6 +1442,7 @@ class LuaCompilerInvocationTest {
             assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
             assert(api.nullableEquals(nil, nil) and not api.equalTo(0, nil))
             assert(api.text(api.box(65)) == "A" and api.typedText(65) == "A")
+            assert(api.typedText(0xD800) == string.char(237, 160, 128) and api.sum(3) == 68)
         """)
     }
 
