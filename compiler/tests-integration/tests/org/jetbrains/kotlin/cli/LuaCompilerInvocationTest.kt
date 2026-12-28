@@ -1301,6 +1301,35 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportValueClassSemantics(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            private var starts = 0
+            interface Length { fun size(): Int }
+            value class Meter(val n: Int) : Length {
+                init { ++starts }
+                override fun size() = n
+                fun twice() = Meter(n * 2)
+            }
+            value class Second(val n: Int)
+            value class Maybe(val n: Int?)
+            fun <T> identity(x: T): T = x
+            @LuaExport fun test(): Boolean {
+                val m = Meter(3)
+                val x: Any = identity(m)
+                val l: Length = m
+                val a: Maybe? = Maybe(null)
+                val missing: Maybe? = null
+                return x != Second(3) && x != 3 && x is Meter && x == Meter(3) &&
+                    x.hashCode() == 3 && x.toString() == "Meter(n=3)" &&
+                    l.size() == 3 && m.twice().n == 6 && starts == 3 &&
+                    a != missing && a?.n == null
+            }
+        """, """
+            assert(api.test())
+        """)
+    }
+
     private fun checkLuaLibrary(
         directory: File,
         declarations: String,
