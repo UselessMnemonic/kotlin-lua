@@ -35,7 +35,7 @@ internal fun wtf8Length(bytes: LuaString): Int {
     return length
 }
 
-internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Int {
+internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Char {
     if (index < 0) throw IndexOutOfBoundsException()
     val size = len(bytes)
     var position = 1
@@ -45,7 +45,7 @@ internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Int {
         val width = sequenceSize(first)
         val units = if (width == 4) 2 else 1
         if (remaining < units) {
-            if (width == 1) return first
+            if (width == 1) return first.toChar()
             val prefix = if (width == 2) 0xC0 else if (width == 3) 0xE0 else 0xF0
             var codePoint = first - prefix
             var offset = 1
@@ -54,9 +54,10 @@ internal fun wtf8CodeUnitAt(bytes: LuaString, index: Int): Int {
                 offset++
             }
             // Three-byte surrogate sequences already represent a single code unit.
-            if (width != 4) return codePoint
+            if (width != 4) return codePoint.toChar()
             val payload = codePoint - 0x10000
-            return if (remaining == 0) 0xD800 + (payload ushr 10) else 0xDC00 + (payload % 1024)
+            val unit = if (remaining == 0) 0xD800 + (payload ushr 10) else 0xDC00 + (payload % 1024)
+            return unit.toChar()
         }
         remaining -= units
         position += width
