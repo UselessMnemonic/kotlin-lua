@@ -1378,6 +1378,38 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportWtf8CodeUnits(@TempDir directory: File) {
+        // Compile the probes in the runtime module so the storage operations can stay internal.
+        val probe = directory.resolve("Probe.kt")
+        probe.writeText("""
+            import kotlin.lua.LuaString
+            import kotlin.lua.internal.*
+            fun lengthOf(bytes: LuaString) = wtf8Length(bytes)
+            fun codeUnitAt(bytes: LuaString, index: Int) = wtf8CodeUnitAt(bytes, index)
+        """.trimIndent())
+        val runtime = compileStandardLibrary(directory, "runtime", probe.path)
+        checkLuaLibrary(directory, """
+            @LuaExport fun length(bytes: LuaString) = lengthOf(bytes)
+            @LuaExport fun unit(bytes: LuaString, index: Int): Int =
+                try { codeUnitAt(bytes, index) } catch (_: IndexOutOfBoundsException) { -1 }
+        """, """
+            local function check(bytes, units)
+                assert(api.length(bytes) == #units)
+                for i, expected in ipairs(units) do
+                    assert(api.unit(bytes, i - 1) == expected)
+                end
+                assert(api.unit(bytes, -1) == -1 and api.unit(bytes, #units) == -1)
+            end
+            check("", {})
+            check(string.char(0, 127, 194, 128, 223, 191, 224, 160, 128, 239, 191, 191, 0),
+                  {0, 0x7F, 0x80, 0x7FF, 0x800, 0xFFFF, 0})
+            check(string.char(237, 160, 128, 65, 237, 191, 191), {0xD800, 65, 0xDFFF})
+            check(string.char(240, 144, 128, 128, 240, 159, 152, 128, 244, 143, 191, 191, 66),
+                  {0xD800, 0xDC00, 0xD83D, 0xDE00, 0xDBFF, 0xDFFF, 66})
+        """, runtime = runtime)
+    }
+
+    @Test
     fun exportLuauNativeTypes(@TempDir directory: File) {
         checkLuaLibrary(directory, """
             class LuauVector
@@ -1441,8 +1473,9 @@ class LuaCompilerInvocationTest {
         loader: String = "",
         targets: List<LuaTarget> = LuaTarget.entries,
         dependencies: List<File> = emptyList(),
+        runtime: File = compileRuntime(directory),
     ) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)) + dependencies
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime) + dependencies
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
         for (target in targets) {
             val library = directory.resolve("api.lua")
@@ -1507,12 +1540,12 @@ class LuaCompilerInvocationTest {
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
-    private fun compileStandardLibrary(directory: File, source: String): File {
+    private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String): File {
         val library = directory.resolve("lua-$source.klib")
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-output", library.path, "libraries/stdlib/lua/$source",
+            "-output", library.path, "libraries/stdlib/lua/$source", *additionalSources,
         )
         return library
     }
