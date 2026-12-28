@@ -1405,6 +1405,42 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportErasedChar(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            fun <T> identity(value: T) = value
+            @LuaExport fun box(code: Int): Any = identity(code.toChar())
+            @LuaExport fun generic(code: Int) = identity(code.toChar()).code
+            @LuaExport fun isUnit(value: Any?) = value is Char
+            @LuaExport fun isNumber(value: Any?) = value is Int
+            @LuaExport fun nullable(value: Any?) = value is Char?
+            @LuaExport fun code(value: Any?) = (value as Char).code
+            @LuaExport fun safeCode(value: Any?) = (value as? Char)?.code
+            @LuaExport fun same(left: Any?, right: Any?) = left == right
+            @LuaExport fun equalTo(code: Int, value: Any?) = code.toChar().equals(value)
+            @LuaExport fun nullableEquals(left: Any?, right: Any?) = (left as Char?) == (right as Char?)
+            @LuaExport fun hash(value: Any) = value.hashCode()
+            @LuaExport fun text(value: Any) = value.toString()
+            @LuaExport fun typedText(code: Int) = code.toChar().toString()
+        """, """
+            for _, code in ipairs({0, 65, 0xD800, 0xFFFF}) do
+                local ch = api.box(code)
+                assert(api.isUnit(ch) and not api.isNumber(ch) and not api.isUnit(code))
+                assert(api.generic(code) == code and api.code(ch) == code and api.safeCode(ch) == code)
+                assert(api.safeCode(code) == nil and not pcall(api.code, code))
+                assert(api.hash(ch) == code and api.same(ch, api.box(code)))
+                assert(not api.same(ch, code) and not api.same(code, ch))
+                assert(api.equalTo(code, ch) and not api.equalTo(code, code))
+                assert(api.nullable(ch) and api.nullableEquals(ch, api.box(code)))
+                assert(not api.nullableEquals(ch, nil) and not api.nullableEquals(nil, ch))
+            end
+            assert(not api.same(api.box(65), api.box(66)))
+            assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
+            assert(api.nullableEquals(nil, nil) and not api.equalTo(0, nil))
+            assert(api.text(api.box(65)) == "A" and api.typedText(65) == "A")
+        """)
+    }
+
+    @Test
     fun exportWtf8CodeUnits(@TempDir directory: File) {
         // Compile the probes in the runtime module so the storage operations can stay internal.
         val probe = directory.resolve("Probe.kt")
