@@ -93,6 +93,7 @@ private class IrModuleToLuaTransformer(
     private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
     private val compilerAnnotations = setOf(luaStatic, luaExport, luaName, luaOverloads, luaModule, luaQualifier)
     private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
+    private val imports = LuaImports()
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
     private val classes = LuaClassGenerator(symbols.builtIns.anyClass, symbols.builtIns.enumClass, runtime, ::record)
@@ -181,6 +182,7 @@ private class IrModuleToLuaTransformer(
             generateLuaExports(exports, classes, { names.getValue(it.symbol) }, ::defaultProvider)
         }
         val runtimeDeclarations = buildList {
+            addAll(imports.declarations())
             addAll(arrays.declarations())
             addAll(runtime.declarations)
             addAll(fileInitializers.declarations())
@@ -721,7 +723,7 @@ private class IrModuleToLuaTransformer(
                     if (statement.isExternalBinding()) {
                         val property = statement.symbol.owner.correspondingPropertySymbol?.owner
                         if (property?.setter?.symbol == statement.symbol) {
-                            val slot = externalSlot(statement)
+                            val slot = externalSlot(statement) as? LuaIndex ?: unsupported("assignment to a native module")
                             add(LuaIndexAssignment(slot, ordinaryArgument(requireNotNull(statement.arguments.last()))))
                         } else if (property != null) temporary(externalSlot(statement))
                         else {
@@ -1275,16 +1277,15 @@ private class IrModuleToLuaTransformer(
                     (function.isExternal || function.correspondingPropertySymbol?.owner?.isExternal == true)
         }
 
-        private fun MutableList<LuaStatement>.externalSlot(call: IrCall): LuaIndex {
+        private fun MutableList<LuaStatement>.externalSlot(call: IrCall): LuaExpression {
             val function = call.symbol.owner
             val property = function.correspondingPropertySymbol?.owner ?: function
             return externalSlot(property, call.dispatchReceiver?.let { receiver(it) })
         }
 
-        private fun externalSlot(declaration: IrDeclarationWithName, self: LuaName?): LuaIndex {
-            val key = declaration.explicitLuaName() ?: declaration.name.asString()
-            return LuaIndex(self ?: runtime.globals, LuaStringLiteral(key.encodeToByteArray()))
-        }
+        private fun MutableList<LuaStatement>.externalSlot(declaration: IrDeclarationWithName, self: LuaName?): LuaExpression =
+            if (self != null) declaration.nativeSlot(self)
+            else imports.resolve(declaration, { runtime.globals }) { temporary(it) }
 
         private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaExpression {
             // Lookup precedes argument evaluation. Preserve the same receiver for self.
