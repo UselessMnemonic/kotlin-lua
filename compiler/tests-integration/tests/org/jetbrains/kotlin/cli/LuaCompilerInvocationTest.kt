@@ -1114,6 +1114,30 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportExternalNames(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaName("tonumber") external fun parse(s: String): Double
+            @LuaName("math") external object Numbers {
+                @LuaName("abs") @LuaStatic fun absolute(x: Double): Double
+            }
+            @LuaName("tonumber") external interface Parser {
+                companion object { operator fun invoke(s: String): Double }
+            }
+            external interface Record {
+                @LuaName("a.b") var amount: Double
+                @LuaName("end") fun finish(): Double
+            }
+            @LuaExport fun run(r: Record): Double {
+                r.amount = Numbers.absolute(parse("-3")) + Parser("2")
+                return (r::finish)() + r.amount
+            }
+        """, """
+            local r = {["end"] = function(self) return self["a.b"] end}
+            assert(api.run(r) == 10 and r["a.b"] == 5 and r.amount == nil)
+        """)
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }

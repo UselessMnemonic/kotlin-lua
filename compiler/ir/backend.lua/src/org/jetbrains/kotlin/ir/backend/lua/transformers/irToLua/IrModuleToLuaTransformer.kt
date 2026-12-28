@@ -329,7 +329,7 @@ private class IrModuleToLuaTransformer(
             val parent = klass.parent
             if (klass.isNativeBinding()) {
                 val binding = if (klass.isCompanion && parent is IrClass) parent else klass
-                return LuaIndex(runtime.globals, LuaStringLiteral(binding.name.asString().encodeToByteArray()))
+                return externalSlot(binding, null)
             }
             if (klass.isCompanion && parent is IrClass && parent.isEnumClass) {
                 add(LuaCallStatement(classes.enumValues(parent)))
@@ -1277,9 +1277,13 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.externalSlot(call: IrCall): LuaIndex {
             val function = call.symbol.owner
-            val name = function.correspondingPropertySymbol?.owner?.name ?: function.name
-            val owner = call.dispatchReceiver?.let { receiver(it) } ?: runtime.globals
-            return LuaIndex(owner, LuaStringLiteral(name.asString().encodeToByteArray()))
+            val property = function.correspondingPropertySymbol?.owner ?: function
+            return externalSlot(property, call.dispatchReceiver?.let { receiver(it) })
+        }
+
+        private fun externalSlot(declaration: IrDeclarationWithName, self: LuaName?): LuaIndex {
+            val key = declaration.explicitLuaName() ?: declaration.name.asString()
+            return LuaIndex(self ?: runtime.globals, LuaStringLiteral(key.encodeToByteArray()))
         }
 
         private fun MutableList<LuaStatement>.externalCall(call: IrCall): LuaExpression {
@@ -1294,9 +1298,7 @@ private class IrModuleToLuaTransformer(
                 }
                 return externalOperator(call, self)
             }
-            val callee = if (direct) self ?: unsupported("external invoke receiver") else temporary(
-                LuaIndex(self ?: runtime.globals, LuaStringLiteral(function.name.asString().encodeToByteArray()))
-            )
+            val callee = if (direct) self ?: unsupported("external invoke receiver") else temporary(externalSlot(function, self))
             val passSelf = self != null && !direct && !function.hasAnnotation(luaStatic)
             val args = call.arguments.drop(if (self == null) 0 else 1)
             val vararg = function.parameters.indexOfFirst { it.varargElementType != null }
