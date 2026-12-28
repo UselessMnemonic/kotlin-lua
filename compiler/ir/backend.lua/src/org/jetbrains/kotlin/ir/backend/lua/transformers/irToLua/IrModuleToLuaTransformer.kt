@@ -53,9 +53,8 @@ import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.lua.config.LuaTarget
-import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.util.OperatorNameConventions
@@ -88,11 +87,9 @@ private class IrModuleToLuaTransformer(
     private val integerDivisionCheck: Boolean,
 ) {
     private val throwableClass = symbols.builtIns.throwableClass
-    private val luaFunction = ClassId.topLevel(FqName("kotlin.lua.LuaFunction"))
-    private val luaTable = ClassId.topLevel(FqName("kotlin.lua.LuaTable"))
-    private val luaThread = ClassId.topLevel(FqName("kotlin.lua.LuaThread"))
+    private val luaFunction = LuaNativeType.FUNCTION.classId
+    private val luaTable = LuaNativeType.TABLE.classId
     private val compilerAnnotations = setOf(luaStatic, luaExport, luaName, luaOverloads, luaModule, luaQualifier)
-    private val nativeTypes = setOf(luaFunction, luaTable, luaThread)
     private val imports = LuaImports()
     private val runtime = LuaRuntime()
     private val references = LuaCallableReferences(runtime)
@@ -124,7 +121,9 @@ private class IrModuleToLuaTransformer(
             }
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot { it.isExternal || it.classId in compilerAnnotations || it.classId in nativeTypes })
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot {
+            it.isExternal || it.classId in compilerAnnotations || LuaNativeType.fromClassId(it.classId) != null
+        })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
         val exports = if (mains.isEmpty()) collectLuaExports(source) else null
@@ -262,7 +261,7 @@ private class IrModuleToLuaTransformer(
 
     private fun IrType.isSupported(): Boolean {
         if (classOrNull?.owner?.isNativeBinding() == true) return true
-        if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || classOrNull?.owner?.classId in nativeTypes) return true
+        if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || LuaNativeType.fromClassId(classOrNull?.owner?.classId) != null) return true
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
@@ -1222,6 +1221,7 @@ private class IrModuleToLuaTransformer(
             // The common inliner substitutes reified operands. Nested type arguments
             // remain erased, and KL-014 function predicates ignore arity.
             val type = call.typeOperand.makeNotNull()
+            val native = LuaNativeType.fromClassId(target.owner.classId)
             val check = when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
@@ -1242,9 +1242,7 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull in symbols.numberClasses -> nativeType("number")
                 target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
-                target.owner.classId == luaTable -> nativeType("table")
-                target.owner.classId == luaThread -> nativeType("thread")
-                target.owner.classId == luaFunction -> nativeType("function")
+                native != null -> nativeType(native.tag)
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }

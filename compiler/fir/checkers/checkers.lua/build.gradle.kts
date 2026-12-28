@@ -8,6 +8,7 @@ plugins {
 dependencies {
     api(project(":compiler:fir:checkers"))
     implementation(project(":compiler:fir:checkers:checkers.web.common"))
+    implementation(project(":lua:lua.config"))
     compileOnly(intellijCore())
 }
 

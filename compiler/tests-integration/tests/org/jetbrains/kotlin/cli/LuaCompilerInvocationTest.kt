@@ -1355,16 +1355,45 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportLuauNativeTypes(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            class LuauVector
+            fun <T> identity(x: T) = x
+            @LuaExport fun isVector(x: Any?) = x is kotlin.lua.LuauVector
+            @LuaExport fun isBuffer(x: Any?) = x is LuauBuffer
+            @LuaExport fun isLocal(x: Any?) = x is LuauVector
+            @LuaExport fun localValue(): Any = LuauVector()
+            @LuaExport fun vectorValue(x: Any?) = identity(x) as? kotlin.lua.LuauVector
+            @LuaExport fun bufferValue(x: Any?) = identity(x) as LuauBuffer
+            @LuaExport fun nullable(x: Any?) = x is LuauBuffer?
+            @LuaExport fun pass(v: kotlin.lua.LuauVector) = identity(v)
+        """, """
+            local v, b = vector.create(1, -2, 3), buffer.create(4)
+            assert(api.isVector(v) and not api.isVector(b) and not api.isVector({x=1,y=-2,z=3}))
+            assert(api.isBuffer(b) and not api.isBuffer(v) and not api.isBuffer({}))
+            assert(not api.isLocal(v) and api.isLocal(api.localValue()) and not api.isVector(api.localValue()))
+            assert(api.nullable(nil) and api.nullable(b) and not api.nullable(v))
+            assert(api.vectorValue(b) == nil and api.vectorValue(v) == v and api.pass(v).y == -2)
+            local same = api.bufferValue(b)
+            assert(rawequal(same, b) and not pcall(api.bufferValue, v))
+            buffer.writeu8(same, 0, 42)
+            assert(buffer.readu8(b, 0) == 42 and api.LuauBuffer == nil and api.LuauVector == nil)
+        """, targets = listOf(LuaTarget.LUAU), dependencies = listOf(compileStandardLibrary(directory, "luau")))
+    }
+
     private fun checkLuaLibrary(
         directory: File,
         declarations: String,
         consumer: String,
         fileAnnotations: String = "",
         loader: String = "",
+        targets: List<LuaTarget> = LuaTarget.entries,
+        dependencies: List<File> = emptyList(),
     ) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)) + dependencies
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
-        for (target in LuaTarget.entries) {
+        for (target in targets) {
             val library = directory.resolve("api.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
