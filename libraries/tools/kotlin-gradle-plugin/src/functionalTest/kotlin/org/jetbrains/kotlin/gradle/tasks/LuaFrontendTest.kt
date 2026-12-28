@@ -161,6 +161,9 @@ class LuaFrontendTest {
                     @kotlin.lua.LuaStatic fun abs(value: Int): Int
                 }
                 external fun tonumber(text: String, base: Int = kotlin.lua.definedExternally): Int?
+                external interface NativeGroup {
+                    operator fun plus(other: NativeGroup): NativeGroup
+                }
                 external interface Text {
                     fun sub(first: Int, last: Int): String
                 }
@@ -342,6 +345,7 @@ class LuaFrontendTest {
 
                     @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
+                    fun combine(left: reservations.NativeGroup, right: reservations.NativeGroup) = left + right
                     enum class Size(val seats: Int) { SMALL(2), LARGE(8) }
                     class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
                         @LuaName("ofSize") constructor(size: Size) : this(size.seats)
@@ -367,6 +371,10 @@ class LuaFrontendTest {
                     local g = api.Group()
                     local small = api.Group.ofSize(api.Size.SMALL)
                     assert(small < g and (small + g).reserved == 7)
+                    local combined = api.combine(small, g)
+                    assert(rawequal(getmetatable(combined), api.Group) and combined.reserved == 7)
+                    local foreign = setmetatable({}, {__add = function(a, b) return b end})
+                    assert(rawequal(api.combine(foreign, g), g))
                     assert(api.Size.SMALL < api.Size.LARGE and api.Size.LARGE.seats == 8)
                     assert(rawequal(getmetatable(g), api.Group))
                     assert(g.reserved == 5 and g:free() == 8 and g:free(20) == 13)

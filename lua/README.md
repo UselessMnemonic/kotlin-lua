@@ -1166,6 +1166,30 @@ arguments disappear, explicit null passes nil, and gaps before supplied
 arguments occupy nil slots. Only a final vararg is supported. An empty
 spread does not force omitted parameters into the argument list.
 
+### Native arithmetic imports (1C.136–139)
+
+```kotlin
+external interface Vector {
+    operator fun plus(other: Vector): Vector
+    operator fun times(scale: Double): Vector
+}
+
+fun shift(v: Vector, delta: Vector) = v.plus(delta) * 2.0
+```
+
+The resolved external member determines the Lua operation. Both `v + delta`
+and `v.plus(delta)` use native addition. Multiple signatures can describe
+the same operator. A plain `fun plus` still calls a method. Kotlin evaluates
+both operands once in source order, even when the result is discarded.
+Bound references capture the receiver once.
+
+Supported arithmetic imports are `+`, `-`, `*`, `/`, `%` and unary minus.
+The VM applies native semantics, including modulo for negative numbers.
+A Kotlin-defined operator still runs its Kotlin body. An external companion
+`operator fun invoke` calls the bound value directly, with no implied
+`new` or extra receiver. Native ordering alone cannot supply a three-way
+Kotlin `compareTo`.
+
 The KMP fixture links a producer KLIB into both dialects and executes the
 bindings above alongside structural method calls and native indexing.
 These bindings assume the environment already provides the requested
@@ -1616,7 +1640,9 @@ requirements such as the module loading mechanism.
     accessors and first-access publication through CLI and KMP.
 79. **1C.131–135 – Factories, operators and enums.** Check named secondary
     constructors, arithmetic, ordering and lazy entry identity through CLI and KMP.
-80. **Library and publication coverage.** Round-trip a local Maven publication
+80. **1C.136–139 – Native arithmetic imports.** Verify overload selection,
+    callable references and native operators across KLIB boundaries.
+81. **Library and publication coverage.** Round-trip a local Maven publication
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
