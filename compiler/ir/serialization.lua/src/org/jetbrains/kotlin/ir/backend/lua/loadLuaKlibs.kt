@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.library.components.ir
 import org.jetbrains.kotlin.library.impl.BuiltInsPlatform
 import org.jetbrains.kotlin.library.loader.KlibLoader
 import org.jetbrains.kotlin.lua.config.libraries
+import org.jetbrains.kotlin.lua.config.luaTarget
 
 /** A Lua KLIB carries IR. Common metadata supplies only frontend declarations. */
 fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
@@ -35,7 +36,16 @@ fun loadLuaKlibs(configuration: CompilerConfiguration): LoadedKlibs {
         val platform = library.manifestProperties.getProperty(KLIB_PROPERTY_BUILTINS_PLATFORM)
         val problem = when (platform) {
             null, BuiltInsPlatform.COMMON.name -> if (library.ir != null) "Common metadata cannot contain IR" else continue
-            BuiltInsPlatform.LUA.name -> if (library.ir == null) "Lua KLIB has no IR" else continue
+            BuiltInsPlatform.LUA.name -> {
+                val target = requireNotNull(configuration.luaTarget)
+                val unsupported = library.manifestProperties.getProperty(KLIB_PROPERTY_LUA_NATIVE_TYPES)
+                    ?.split(' ').orEmpty().filterNot(target::supportsNativeTag)
+                when {
+                    library.ir == null -> "Lua KLIB has no IR"
+                    unsupported.isNotEmpty() -> "unsupported native Lua types for -lua-target ${target.description}: ${unsupported.joinToString()}"
+                    else -> continue
+                }
+            }
             else -> "Expected a common metadata library or Lua KLIB, found $platform"
         }
         configuration.report(SerializationErrors.KLIB_LOADING_ERROR, "$problem: ${library.path}")

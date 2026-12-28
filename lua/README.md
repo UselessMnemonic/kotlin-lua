@@ -1152,6 +1152,13 @@ class IDs, so absent declarations need no stubs. Like `LuaFunction` (function),
 buffer aliasing. No class table or module export is generated for these types.
 The libraries own operations on the values and their availability.
 
+Lua KLIBs declare optional native type tags in `lua_required_native_types`
+when their IR defines or uses those classifiers, including private bodies.
+The loader validates each supplied KLIB against the selected dialect. Lua
+5.1 rejects vector and buffer requirements. Supplying an unused optional
+library during compilation does not mark a portable library as Luau-only.
+The marker does not replace dependency resolution or declare a runtime ABI.
+
 Top-level external functions, properties and objects use their declared
 name in the script environment obtained with `getfenv(1)`. An external
 interface describes operations on an existing value. Its companion binds
