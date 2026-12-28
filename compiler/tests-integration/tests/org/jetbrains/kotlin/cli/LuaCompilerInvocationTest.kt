@@ -1378,6 +1378,33 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportCharCodeUnits(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport fun wrapped(value: Int) = value.toChar().code
+            @LuaExport fun checked(value: Int): Int =
+                try { Char(value).code } catch (_: IllegalArgumentException) { -1 }
+            @LuaExport fun shift(value: Int, delta: Int) = (value.toChar() + delta).code
+            @LuaExport fun back(value: Int, delta: Int) = (value.toChar() - delta).code
+            @LuaExport fun distance(value: Int) = value.toChar() - '\u0000'
+            @LuaExport fun less(value: Int) = value.toChar() < '\uD800'
+            @LuaExport fun compare(value: Int) = value.toChar().compareTo('\uD800')
+            @LuaExport fun last(value: Int) = value.toChar() == '\uFFFF'
+            @LuaExport fun hash(value: Int) = value.toChar().hashCode()
+        """, """
+            for _, code in ipairs({0, 65, 0xD800, 0xDC00, 0xFFFF}) do
+                assert(api.checked(code) == code and api.wrapped(code) == code)
+                assert(api.hash(code) == code and api.distance(code) == code)
+                assert(api.last(code) == (code == 0xFFFF))
+            end
+            assert(api.checked(-1) == -1 and api.checked(65536) == -1)
+            assert(api.wrapped(-1) == 65535 and api.wrapped(65536) == 0)
+            assert(api.shift(65535, 2) == 1 and api.back(0, 1) == 65535)
+            assert(api.less(0xD7FF) and not api.less(0xD800))
+            assert(api.compare(0xD7FF) < 0 and api.compare(0xD800) == 0 and api.compare(0xD801) > 0)
+        """)
+    }
+
+    @Test
     fun exportWtf8CodeUnits(@TempDir directory: File) {
         // Compile the probes in the runtime module so the storage operations can stay internal.
         val probe = directory.resolve("Probe.kt")
@@ -1385,7 +1412,7 @@ class LuaCompilerInvocationTest {
             import kotlin.lua.LuaString
             import kotlin.lua.internal.*
             fun lengthOf(bytes: LuaString) = wtf8Length(bytes)
-            fun codeUnitAt(bytes: LuaString, index: Int) = wtf8CodeUnitAt(bytes, index)
+            fun codeUnitAt(bytes: LuaString, index: Int) = wtf8CodeUnitAt(bytes, index).code
         """.trimIndent())
         val runtime = compileStandardLibrary(directory, "runtime", probe.path)
         checkLuaLibrary(directory, """
