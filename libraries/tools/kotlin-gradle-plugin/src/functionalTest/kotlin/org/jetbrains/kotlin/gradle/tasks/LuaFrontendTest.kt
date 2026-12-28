@@ -122,6 +122,7 @@ class LuaFrontendTest {
                     values.forEach { sum += it }
                     return sum
                 }
+                fun labelCode(text: CharSequence, index: Int) = text.subSequence(index, index + 1)[0].code
                 expect fun reservationCount(): Int
             """.trimIndent(),
         )
@@ -230,6 +231,7 @@ class LuaFrontendTest {
                 }
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun seats(vararg values: Int?): Int = values.size
+                fun seatLabel(): String = "\u0000\uD83D\uDE00\uD800"
                 fun generate(n: Int, init: (Int) -> Int): Array<Int> = Array(n, init)
                 fun <T, R> T.convert(action: T.() -> R): R = action()
                 inline fun <T, R> T.mapSeat(action: (T) -> R): R = action(this)
@@ -370,13 +372,15 @@ class LuaFrontendTest {
                 """
                     import kotlin.lua.LuaExport
                     actual fun reservationCount(): Int = 0
-                    @LuaExport fun code(text: CharSequence, index: Int) = text.subSequence(index, index + 1)[0].code
+                    @LuaExport fun labelLength() = reservations.seatLabel().length
+                    @LuaExport fun code(index: Int) = labelCode(reservations.seatLabel(), index)
                     @LuaExport fun erased(value: Int): Any = value.toChar()
                     @LuaExport fun read(value: Any) = (value as Char).code
                 """,
                 """
-                    local emoji = string.char(240, 159, 152, 128)
-                    assert(api.code(emoji, 0) == 0xD83D and api.code(emoji, 1) == 0xDE00)
+                    assert(api.labelLength() == 4)
+                    assert(api.code(0) == 0 and api.code(3) == 0xD800)
+                    assert(api.code(1) == 0xD83D and api.code(2) == 0xDE00)
                     assert(api.read(api.erased(0xD800)) == 0xD800)
                 """,
             )
