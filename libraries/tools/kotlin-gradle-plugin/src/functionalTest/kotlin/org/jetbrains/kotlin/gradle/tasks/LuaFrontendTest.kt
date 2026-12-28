@@ -147,6 +147,7 @@ class LuaFrontendTest {
 
         val runtimeTask = compileLibrary("runtime", "runtime")
         val stdlibTask = compileLibrary("stdlib", "generated")
+        val luauTask = compileLibrary("luau", "luau")
 
         val producer = buildProjectWithMPP()
         producer.repositories.kotlinBuildDeps()
@@ -295,7 +296,10 @@ class LuaFrontendTest {
         libraryTask.compile()
         val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile, stdlibTask.outputFile)
         val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
-        val targets = dialects.associate { (name, dialect) -> name to project.registerLuaTarget(name, dialect, libraries) }
+        val targets = dialects.associate { (name, dialect) ->
+            val dependencies = if (dialect == LuaTarget.LUAU) project.files(libraries, luauTask.outputFile) else libraries
+            name to project.registerLuaTarget(name, dialect, dependencies)
+        }
         project.evaluate()
         val shared = sourceSets.getByName("luaMain")
         assertTrue(common in shared.dependsOn)
@@ -357,6 +361,21 @@ class LuaFrontendTest {
                 }
             }
 
+            if (target == LuaTarget.LUAU) {
+                checkLibrary(
+                    """
+                        import kotlin.lua.*
+                        actual fun reservationCount(): Int = 0
+                        @LuaExport fun vector(x: Any?) = x as? LuauVector
+                        @LuaExport fun bytes(x: Any?) = x as? LuauBuffer
+                    """,
+                    """
+                        local v, b = vector.create(1, 2, 3), buffer.create(4)
+                        assert(api.vector(v).z == 3 and rawequal(api.bytes(b), b))
+                        assert(api.vector(b) == nil and api.bytes(v) == nil)
+                    """,
+                )
+            }
             checkLibrary(
                 """
                     @file:kotlin.lua.LuaExport
