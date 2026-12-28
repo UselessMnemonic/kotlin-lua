@@ -182,6 +182,16 @@ internal class LuaRuntime {
         name
     }
 
+    // The virtual Kotlin method returns String. The VM requires native bytes.
+    val toStringDispatcher: LuaName by lazy {
+        val name = LuaName("toStringDispatcher")
+        val self = LuaName("self")
+        val result = LuaCall(self, emptyList(), LuaName("toString"))
+        val bytes = LuaCall(LuaName("tostring"), listOf(result))
+        functions += LuaLocalFunction(name, listOf(self), LuaBlock(emptyList(), LuaReturn(bytes)))
+        name
+    }
+
     // Lua 5.1 requires identical __eq functions for both operands.
     val equalsDispatcher: LuaName by lazy {
         val name = LuaName("equalsDispatcher")

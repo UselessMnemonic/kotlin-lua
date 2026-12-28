@@ -14,7 +14,6 @@ import org.jetbrains.kotlin.ir.*
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
-import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
@@ -28,7 +27,6 @@ import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.makeNullable
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
@@ -107,36 +105,19 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.toMap()
     }
 
-    internal fun textOperation(call: IrCall): LuaRuntimeIntrinsic? {
-        val function = call.symbol.owner
-        val owner = function.parent as? IrClass ?: return null
-        if (owner.symbol != builtIns.stringClass && owner.classId != StandardClassIds.CharSequence) return null
-        return when {
-            function.correspondingPropertySymbol?.owner?.name?.asString() == "length" -> LuaRuntimeIntrinsic.STRING_LENGTH
-            function.name == OperatorNameConventions.GET -> LuaRuntimeIntrinsic.STRING_GET
-            function.name.asString() == "subSequence" -> LuaRuntimeIntrinsic.STRING_SUB_SEQUENCE
-            else -> null
-        }
-    }
-
     // Loading the box factory also links its class, metatable and methods.
     // Keep those locals out of chunks with no character operations.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
-        val operations = mutableSetOf<LuaRuntimeIntrinsic>()
+        var needsConcat = false
         var needsChar = false
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitCall(expression: IrCall) {
-                if (expression.symbol.isBound) {
-                    textOperation(expression)?.let(operations::add)
-                    if (expression.symbol == memberStringPlus || expression.symbol == extensionStringPlus) {
-                        operations += LuaRuntimeIntrinsic.WTF8_CONCAT
-                    }
-                }
+                if (expression.symbol == memberStringPlus || expression.symbol == extensionStringPlus) needsConcat = true
                 super.visitCall(expression)
             }
 
             override fun visitStringConcatenation(expression: IrStringConcatenation) {
-                operations += LuaRuntimeIntrinsic.WTF8_CONCAT
+                needsConcat = true
                 super.visitStringConcatenation(expression)
             }
 
@@ -148,8 +129,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
-                LuaRuntimeIntrinsic.WTF8_CONCAT, LuaRuntimeIntrinsic.STRING_LENGTH,
-                LuaRuntimeIntrinsic.STRING_GET, LuaRuntimeIntrinsic.STRING_SUB_SEQUENCE -> intrinsic in operations
+                LuaRuntimeIntrinsic.WTF8_CONCAT -> needsConcat
                 else -> true
             }
         }.values

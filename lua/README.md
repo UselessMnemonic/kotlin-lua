@@ -783,8 +783,8 @@ weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
 
 ### Object strings (1C.70)
 
-An override of `toString()` supplies the native `__tostring` function by
-reference while Kotlin strings use native storage. Kotlin interpolation
+A shared native `__tostring` bridge invokes the virtual Kotlin `toString()`
+and returns the resulting string’s bytes. Kotlin interpolation
 converts each operand before evaluating the next. Nullable Kotlin values
 spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
@@ -1173,7 +1173,7 @@ external object math {
     @LuaStatic fun abs(value: Int): Int
 }
 
-external fun tonumber(text: String, base: Int = definedExternally): Int?
+external fun tonumber(text: LuaString, base: Int = definedExternally): Int?
 ```
 
 Ordinary external methods receive the table as their first argument.
@@ -1531,7 +1531,7 @@ box preserves the distinction between a character and an equal-valued Int.
 Nullable values use nil for null. A character converted to text can contain
 an isolated surrogate.
 
-### String storage and construction (1D.7, in progress)
+### String storage and construction (1D.7)
 
 The shared KLIB actualizes the common `String`, `CharSequence`, `Comparable`
 and `Enum` declarations. See `libraries/stdlib/lua/builtins/String.kt`.
@@ -1545,10 +1545,20 @@ the underlying bytes. Length, comparison and hashing scan the encoding
 in UTF-16 order. Indexing scans from the start. A slice can split a
 supplementary character and preserve either surrogate.
 
-Metadata-only bootstrap scripts still use native strings. The transition
-of numeric parsing, other runtime text producers, and external calls is
-incomplete. No policy for decoding arbitrary native input, public storage
-ABI, or interning strategy is established here.
+At native boundaries, import `kotlin.lua.*` and use `String.toWtf8()` and
+`LuaString.decodeWtf8()`. For example, pass `"42".toWtf8()` to the external `tonumber`
+above. Decoding rejects malformed input and noncanonical surrogate pairs
+with `IllegalArgumentException`. The same check applies when native
+`tostring` results enter Kotlin text. No implicit transcoding occurs for dynamic
+calls, table keys or external declarations. An external signature using
+`String` requires a Kotlin object on both sides of the call.
+
+Numeric parsers read the stored bytes directly. Decimal formatters, enum
+names, callable names and generated Kotlin text return Kotlin strings.
+Compile producer KLIBs against the same Lua stdlib as the consumer so
+references to `kotlin.String` resolve during linking. Metadata-only
+bootstrap scripts still use native strings. The storage layout and
+interning strategy remain internal.
 
 ## Joint compiler and KMP roadmap
 

@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLiteral(name.encodeToByteArray()))
@@ -38,7 +39,6 @@ private fun LuaName.member(name: String): LuaIndex = LuaIndex(this, LuaStringLit
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class LuaClassGenerator(
     private val anyClass: IrClassSymbol,
-    private val enumClass: IrClassSymbol,
     private val runtime: LuaRuntime,
     private val record: (IrDeclaration, LuaStatement) -> Unit,
 ) {
@@ -286,7 +286,7 @@ internal class LuaClassGenerator(
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
-                if (type.isAny() || type.isFunction() || klass.isEnumClass && type.classOrNull == enumClass) continue
+                if (type.isAny() || type.isFunction() || klass.isEnumClass && type.classOrNull?.owner?.classId == StandardClassIds.Enum) continue
                 val parent = type.classOrNull?.owner
                 if (parent == null || parent !in available) unsupported("supertype of ${klass.name}")
                 visit(parent)
@@ -399,7 +399,7 @@ internal class LuaClassGenerator(
             if (owner != null && owner in exportedEnums) bindOrdering(owner, enumCompare, mt)
             declarations += LuaIndexAssignment(LuaIndex(mt, enumCompare.key), enumOrder)
             declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), enumText)
-            declarations += LuaIndexAssignment(mt.member("__tostring"), enumText)
+            declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
         }
 
         val scope = exports.Scope(klass)
@@ -407,7 +407,7 @@ internal class LuaClassGenerator(
             // Keep all inherited dispatch operations, including those joined by a fake override.
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
-            if (target.parent == enumClass.owner) {
+            if ((target.parent as? IrClass)?.classId == StandardClassIds.Enum) {
                 when {
                     target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(enumCompare)
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
@@ -459,8 +459,7 @@ internal class LuaClassGenerator(
                 inherited += LuaIndexAssignment(name.member("__call"), body)
             }
             if (target.isToString()) {
-                // Kotlin strings currently use native strings, so the bridge can share the body.
-                inherited += LuaIndexAssignment(mt.member("__tostring"), body)
+                inherited += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
             }
             for (slot in slots) {
                 val destination = LuaIndex(mt, slot.key)

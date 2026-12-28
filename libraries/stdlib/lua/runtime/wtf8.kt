@@ -14,9 +14,8 @@ import kotlin.lua.LuaString
 internal external fun byteLength(bytes: LuaString): Int
 
 @LuaQualifier("string")
-private external fun byte(bytes: LuaString, position: Int): Int
+internal external fun byte(bytes: LuaString, position: Int): Int
 
-// These operations require canonical WTF-8 storage. Arbitrary native bytes need validation before use.
 // Positions passed to string.byte are one-based. Kotlin indices count UTF-16 code units from zero.
 private fun sequenceSize(first: Int): Int = when {
     first < 0x80 -> 1
@@ -25,6 +24,45 @@ private fun sequenceSize(first: Int): Int = when {
     else -> 4
 }
 
+@PublishedApi
+internal fun checkedWtf8(bytes: LuaString): LuaString {
+    if (!isCanonicalWtf8(bytes)) throw IllegalArgumentException("Invalid WTF-8")
+    return bytes
+}
+
+private fun isCanonicalWtf8(bytes: LuaString): Boolean {
+    val size = byteLength(bytes)
+    var position = 0
+    var previousHighSurrogate = false
+    while (position < size) {
+        val first = byte(bytes, position + 1)
+        val width = sequenceSize(first)
+        if (width == 1) {
+            previousHighSurrogate = false
+        } else {
+            if (first < 0xC2 || first > 0xF4 || size - position < width) return false
+            val second = byte(bytes, position + 2)
+            if (second < 0x80 || second > 0xBF) return false
+            // Exclude overlong encodings and code points above U+10FFFF.
+            if (first == 0xE0 && second < 0xA0) return false
+            if (first == 0xF0 && second < 0x90) return false
+            if (first == 0xF4 && second > 0x8F) return false
+            // WTF-8 allows isolated surrogates. Adjacent high and low surrogates must use one scalar.
+            if (previousHighSurrogate && first == 0xED && second >= 0xB0) return false
+            previousHighSurrogate = first == 0xED && second >= 0xA0 && second < 0xB0
+            var offset = 2
+            while (offset < width) {
+                val continuation = byte(bytes, position + offset + 1)
+                if (continuation < 0x80 || continuation > 0xBF) return false
+                offset++
+            }
+        }
+        position += width
+    }
+    return true
+}
+
+// These operations require canonical WTF-8 storage. Arbitrary native bytes need validation before use.
 internal fun wtf8SequenceSize(bytes: LuaString, byteIndex: Int): Int = sequenceSize(byte(bytes, byteIndex + 1))
 
 internal fun wtf8Length(bytes: LuaString): Int {

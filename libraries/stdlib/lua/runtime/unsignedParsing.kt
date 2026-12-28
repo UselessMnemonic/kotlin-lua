@@ -11,16 +11,13 @@ private fun invalidUnsigned(text: String, throwing: Boolean): KLong? {
 }
 
 @PublishedApi
-internal fun parseUnsigned(
-    text: String, radix: Int, width: Int, throwing: Boolean, byteAt: (String, Int) -> Int?,
-): KLong? {
+internal fun parseUnsigned(text: String, radix: Int, width: Int, throwing: Boolean): KLong? {
     if (radix < 2 || radix > 36) throw IllegalArgumentException("radix $radix was not in valid range 2..36")
-    var code = byteAt(text, 1) ?: return invalidUnsigned(text, throwing)
-    var index = 1
-    if (code == 43) {
-        index++
-        code = byteAt(text, index) ?: return invalidUnsigned(text, throwing)
-    }
+    val bytes = stringBytes(text)
+    val size = byteLength(bytes)
+    if (size == 0) return invalidUnsigned(text, throwing)
+    var index = if (byte(bytes, 1) == '+'.code) 2 else 1
+    if (index > size) return invalidUnsigned(text, throwing)
 
     val limit = when (width) {
         8 -> KLong(255, 0)
@@ -31,7 +28,8 @@ internal fun parseUnsigned(
     val base = longFromInt(radix)
     val cutoff = ulongDivMod(limit, base, false)
     var result = KLong(0, 0)
-    while (true) {
+    while (index <= size) {
+        val code = byte(bytes, index)
         val digit = when {
             code >= 48 && code <= 57 -> code - 48
             code >= 65 && code <= 90 -> code - 55
@@ -44,8 +42,8 @@ internal fun parseUnsigned(
         if (ulongCompare(product, longSubtract(limit, addend)) > 0) return invalidUnsigned(text, throwing)
         result = longAdd(product, addend)
         index++
-        code = byteAt(text, index) ?: return result
     }
+    return result
 }
 
 @PublishedApi

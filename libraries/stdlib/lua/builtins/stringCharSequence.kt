@@ -17,16 +17,6 @@ internal fun stringBytes(value: String): LuaString = value.bytes
 @LuaQualifier("string")
 private external fun sub(bytes: LuaString, first: Int, last: Int): LuaString
 
-@PublishedApi
-internal fun stringLength(value: String): Int = value.length
-
-@PublishedApi
-internal fun stringGet(value: String, index: Int): Char = value[index]
-
-@PublishedApi
-internal fun stringSubSequence(value: String, startIndex: Int, endIndex: Int): CharSequence =
-    value.subSequence(startIndex, endIndex)
-
 internal fun wtf8SubSequence(bytes: LuaString, startIndex: Int, endIndex: Int): LuaString {
     if (startIndex < 0 || endIndex < startIndex) throw IndexOutOfBoundsException()
     val size = byteLength(bytes)
