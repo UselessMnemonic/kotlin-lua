@@ -1138,6 +1138,45 @@ class LuaCompilerInvocationTest {
         """)
     }
 
+    @Test
+    fun exportNativeImportAnnotations(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Bindings.kt")
+        val library = directory.resolve("bindings.klib")
+        fun compile(code: String, error: String? = null) {
+            source.writeText(code.trimIndent())
+            checkInvocation(
+                if (error == null) ExitCode.OK else ExitCode.COMPILATION_ERROR, error.orEmpty(),
+                "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-output", library.path, source.path,
+            )
+        }
+        compile("""@kotlin.lua.LuaModule("x") fun local() = 1""", "top-level external")
+        compile("""external interface X { @kotlin.lua.LuaModule("x") fun member() }""", "top-level external")
+        compile("""@kotlin.lua.LuaModule("x") external var value: Int""", "mutable")
+        compile("""
+            @file:kotlin.lua.LuaQualifier("a..b")
+            external fun area(): Int
+        """, "empty segment")
+        compile("""
+            @file:kotlin.lua.LuaModule("geometry")
+            @kotlin.lua.LuaModule("x") external fun area(): Int
+        """, "file-level")
+        compile("""
+            @kotlin.lua.LuaModule("./a.b/path") @kotlin.lua.LuaQualifier("a.b") external fun area(): Int
+        """)
+        ZipFile(library).use { archive ->
+            val part = archive.entries().asSequence().single { it.name.endsWith(".knm") }
+            val fragment = parsePackageFragment(archive.getInputStream(part).use { it.readBytes() })
+            val names = NameResolverImpl(fragment.strings, fragment.qualifiedNames)
+            val function = fragment.`package`.functionList.single()
+            val annotations = function.annotationList.ifEmpty { function.getExtension(KlibMetadataProtoBuf.functionAnnotation) }
+                .associate { names.getQualifiedClassName(it.id) to names.getString(it.argumentList.single().value.stringValue) }
+            assertEquals("./a.b/path", annotations["kotlin/lua/LuaModule"])
+            assertEquals("a.b", annotations["kotlin/lua/LuaQualifier"])
+        }
+    }
+
     private fun checkLuaLibrary(directory: File, declarations: String, consumer: String, fileAnnotations: String = "") {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }

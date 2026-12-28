@@ -12,9 +12,10 @@ import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirNamedFunctionCh
 import org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration.FirLuaExportDeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration.FirLuaExternalFunctionChecker
 import org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration.FirLuaInheritanceClassChecker
+import org.jetbrains.kotlin.fir.analysis.lua.checkers.declaration.FirLuaImportDeclarationChecker
 
 object LuaDeclarationCheckers : DeclarationCheckers() {
-    override val basicDeclarationCheckers: Set<FirBasicDeclarationChecker> = setOf(FirLuaExportDeclarationChecker)
+    override val basicDeclarationCheckers: Set<FirBasicDeclarationChecker> = setOf(FirLuaExportDeclarationChecker, FirLuaImportDeclarationChecker)
     override val classCheckers: Set<FirClassChecker> = setOf(FirLuaInheritanceClassChecker)
     override val namedFunctionCheckers: Set<FirNamedFunctionChecker> = setOf(FirLuaExternalFunctionChecker)
 }
