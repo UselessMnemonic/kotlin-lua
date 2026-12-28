@@ -1465,6 +1465,9 @@ class LuaCompilerInvocationTest {
             @LuaExport fun size(value: Any) = (value as CharSequence).length
             @LuaExport fun unit(value: CharSequence, index: Int) = value[index].code
             @LuaExport fun slice(value: CharSequence, start: Int, end: Int) = value.subSequence(start, end)
+            @LuaExport fun stringLength(value: String) = value.length
+            @LuaExport fun stringUnit(value: String, index: Int) = value[index].code
+            @LuaExport fun stringSlice(value: String, start: Int, end: Int) = value.subSequence(start, end)
         """, """
             local units, text = api.sequence(true), api.sequence(false)
             assert(api.isSequence(units) and api.isSequence(text))
@@ -1475,6 +1478,15 @@ class LuaCompilerInvocationTest {
             assert(api.size(tail) == 2 and api.unit(tail, 0) == 0xD800 and api.unit(tail, 1) == 0xD801)
             assert(api.size(prefix) == 2 and api.unit(prefix, 0) == 76 and api.unit(prefix, 1) == 117)
             assert(api.size(api.slice(text, 3, 3)) == 0 and api.size(api.slice(units, 1, 1)) == 0)
+            local supplementary = string.char(240, 159, 152, 128)
+            local mixed = string.char(0) .. supplementary .. supplementary
+            assert(api.stringLength(mixed) == 5 and api.size(mixed) == 5)
+            assert(api.stringUnit(mixed, 1) == 0xD83D and api.unit(mixed, 2) == 0xDE00)
+            local split = api.stringSlice(mixed, 2, 4)
+            assert(api.size(split) == 2 and api.unit(split, 0) == 0xDE00 and api.unit(split, 1) == 0xD83D)
+            assert(api.slice(mixed, 2, 2) == "" and api.slice(mixed, 1, 3) == supplementary)
+            assert(not pcall(api.unit, mixed, 5) and not pcall(api.slice, mixed, -1, 0))
+            assert(not pcall(api.slice, mixed, 2, 1) and not pcall(api.slice, mixed, 6, 6))
         """)
     }
 
@@ -1643,10 +1655,14 @@ class LuaCompilerInvocationTest {
 
     private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String): File {
         val library = directory.resolve("lua-$source.klib")
+        val builtins = if (source == "runtime") {
+            val common = "libraries/stdlib/src/kotlin/CharSequence.kt"
+            arrayOf("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=$common", common, "libraries/stdlib/lua/builtins")
+        } else emptyArray()
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-output", library.path, "libraries/stdlib/lua/$source", *additionalSources,
+            "-output", library.path, "libraries/stdlib/lua/$source", *builtins, *additionalSources,
         )
         return library
     }

@@ -137,9 +137,14 @@ class LuaFrontendTest {
             val target = library.registerLuaTarget(name, LuaTarget.LUAU, metadata)
             val main = target.compilations.getByName("main")
             main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
+            if (source == "runtime") {
+                val commonMain = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
+                commonMain.kotlin.srcDir(luaSources.resolve("../src/kotlin")).include("CharSequence.kt")
+                main.defaultSourceSet.kotlin.srcDir(luaSources.resolve("builtins"))
+            }
             library.evaluate()
             val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
-            task.compilerOptions.freeCompilerArgs.add("-Xallow-kotlin-package")
+            task.compilerOptions.freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")
             task.outputFileName.set("kotlin-lua-$name.klib")
             task.compile()
             return task
@@ -361,6 +366,20 @@ class LuaFrontendTest {
                 }
             }
 
+            checkLibrary(
+                """
+                    import kotlin.lua.LuaExport
+                    actual fun reservationCount(): Int = 0
+                    @LuaExport fun code(text: CharSequence, index: Int) = text.subSequence(index, index + 1)[0].code
+                    @LuaExport fun erased(value: Int): Any = value.toChar()
+                    @LuaExport fun read(value: Any) = (value as Char).code
+                """,
+                """
+                    local emoji = string.char(240, 159, 152, 128)
+                    assert(api.code(emoji, 0) == 0xD83D and api.code(emoji, 1) == 0xDE00)
+                    assert(api.read(api.erased(0xD800)) == 0xD800)
+                """,
+            )
             if (target == LuaTarget.LUAU) {
                 checkLibrary(
                     """
