@@ -364,7 +364,7 @@ class LuaFrontendTest {
 
                     @LuaExport.Ignore actual fun reservationCount(): Int = reservations.reserved()
                     @LuaName("available") fun remaining(capacity: SeatCount = 12) = seatsLeft(capacity)
-                    fun total(n: Int) = reservations.Voucher(reservations.price(n)).amount
+                    fun voucherTotal(n: Int) = reservations.Voucher(reservations.price(n)).amount
                     fun combine(left: reservations.NativeGroup, right: reservations.NativeGroup) = left + right
                     enum class Size(val seats: Int) { SMALL(2), LARGE(8) }
                     class Group(n: SeatCount = reservationCount()) : reservations.Reservation(n) {
@@ -380,7 +380,7 @@ class LuaFrontendTest {
                     object BookingDesk { fun group() = Group.Companion.create() }
                 """,
                 """
-                    assert(api.total(4) == 12)
+                    assert(api.voucherTotal(4) == 12)
                     assert(api.available() == 7 and api.available(9) == 4)
                     assert(api.reserved == nil and api.seatsLeft == nil and api.reservationCount == nil)
                     assert(api.Reservation == nil)
