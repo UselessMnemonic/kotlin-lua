@@ -265,7 +265,7 @@ private class IrModuleToLuaTransformer(
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isString()
+        return type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -1649,6 +1649,20 @@ private class IrModuleToLuaTransformer(
                     }
                 }
             }
+            if (call.symbol == symbols.charFromCode) {
+                val code = receiver(call.arguments.single())
+                val invalid = LuaBinaryOperation(
+                    LuaBinaryOperator.OR,
+                    LuaBinaryOperation(LuaBinaryOperator.LT, code, LuaIntegerLiteral(0)),
+                    LuaBinaryOperation(LuaBinaryOperator.GT, code, LuaIntegerLiteral(Char.MAX_VALUE.code.toLong())),
+                )
+                val message = LuaBinaryOperation(LuaBinaryOperator.CONCAT, LuaStringLiteral("Invalid Char code: ".encodeToByteArray()), code)
+                failIf(invalid, LuaExceptionClass.ILLEGAL_ARGUMENT, message)
+                return code
+            }
+            if (symbols.charOperators[call.symbol] == OperatorNameConventions.COMPARE_TO) {
+                return intrinsics.compareIntegers(receiver(call.arguments[0]), receiver(call.arguments[1]))
+            }
             symbols.longConstants[call.symbol]?.let { return longConstant(it) }
             symbols.unsignedConstants[call.symbol]?.let {
                 return if (call.type.isULong()) longConstant(it.toLong()) else integerConstant(it)
@@ -2145,6 +2159,7 @@ private class IrModuleToLuaTransformer(
     private fun constant(value: IrConst): LuaExpression = when (val literal = value.value) {
         null -> LuaNilLiteral
         is Boolean -> LuaBooleanLiteral(literal)
+        is Char -> integerConstant(literal.code)
         is String -> {
             if (literal.any { it.code > 127 }) unsupported("non-ASCII string literal")
             LuaStringLiteral(literal.encodeToByteArray())

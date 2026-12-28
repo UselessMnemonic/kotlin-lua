@@ -36,7 +36,7 @@ internal class LuaIntrinsics(
 
     private val comparisons = with(symbols.builtIns) {
         buildMap {
-            for (type in symbols.numberClasses) {
+            for (type in symbols.numberClasses + charClass) {
                 if (type in symbols.floatingClasses) put(ieee754equalsFunByOperandType.getValue(type), EQ)
                 put(lessFunByOperandType.getValue(type), LT)
                 put(lessOrEqualFunByOperandType.getValue(type), LE)
@@ -85,9 +85,24 @@ internal class LuaIntrinsics(
             else -> null
         }
 
+    // Kotlin Char arithmetic wraps at 16 bits, but Char - Char returns a signed Int.
+    private fun codeUnit(value: LuaExpression): LuaExpression =
+        LuaBinaryOperation(MOD, value, LuaIntegerLiteral(1L shl Char.SIZE_BITS))
+
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
+        if (symbol == symbols.charCode) return arguments.single()
+        when (symbols.charOperators[symbol]) {
+            OperatorNameConventions.TO_INT, OperatorNameConventions.TO_CHAR, OperatorNameConventions.HASH_CODE -> return arguments.single()
+            OperatorNameConventions.INC -> return codeUnit(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
+            OperatorNameConventions.DEC -> return codeUnit(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
+            OperatorNameConventions.PLUS -> return codeUnit(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
+            OperatorNameConventions.MINUS -> {
+                val difference = LuaBinaryOperation(SUB, arguments[0], arguments[1])
+                return if (call.type.classOrNull == symbols.builtIns.charClass) codeUnit(difference) else difference
+            }
+        }
         if (symbol in symbols.toFloatingPoint) return arguments.single()
         symbols.integerConversions[symbol]?.let { [sourceWidth, width] ->
             val value = arguments.single()
@@ -95,6 +110,7 @@ internal class LuaIntrinsics(
         }
         symbols.floatingOperators[symbol]?.let { operator -> floatingOperation(operator, arguments)?.let { return it } }
         when (symbols.integerOperators[symbol]) {
+            OperatorNameConventions.TO_CHAR -> return codeUnit(arguments.single())
             OperatorNameConventions.PLUS -> return normalizeInt(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
             OperatorNameConventions.MINUS -> return normalizeInt(LuaBinaryOperation(SUB, arguments[0], arguments[1]))
             OperatorNameConventions.UNARY_PLUS -> return arguments.single()
@@ -121,7 +137,8 @@ internal class LuaIntrinsics(
                 val booleanEquality = call.arguments.all {
                     it?.type?.classOrNull == symbols.builtIns.booleanClass
                 }
-                if (!nullCheck && !integerEquality && !stringEquality && !booleanEquality) return null
+                val charEquality = call.arguments.all { it?.type?.classOrNull == symbols.builtIns.charClass }
+                if (!nullCheck && !integerEquality && !stringEquality && !booleanEquality && !charEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
             symbols.builtIns.booleanNotSymbol -> {

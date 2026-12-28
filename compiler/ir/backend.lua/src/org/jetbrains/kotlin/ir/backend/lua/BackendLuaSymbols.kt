@@ -270,6 +270,18 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
 
+    internal val charFromCode by lazy {
+        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, Name.identifier("Char"))).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.isInt() == true
+        }
+    }
+    internal val charCode by lazy {
+        finder.findProperties(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, Name.identifier("code"))).singleOrNull {
+            it.owner.getter?.parameters?.singleOrNull()?.type?.classOrNull == builtIns.charClass
+        }?.owner?.getter?.symbol
+    }
+    internal val charOperators by lazy { builtIns.charClass.functions.associateWith { it.owner.name } }
+
     internal val floatingClasses = setOf(builtIns.floatClass, builtIns.doubleClass)
     internal val numberClasses = integerWidths.keys + floatingClasses
 
