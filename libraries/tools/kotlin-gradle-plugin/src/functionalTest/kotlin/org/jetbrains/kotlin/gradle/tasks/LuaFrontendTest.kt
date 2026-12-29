@@ -12,6 +12,7 @@ import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.kotlinBuildDeps
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRedirector
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.KotlinTargetAlreadyDeclaredError
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
@@ -72,6 +73,30 @@ class LuaFrontendTest {
         assertEquals(setOf("commonTest", "luaCommonTest", "gameTest"), test.allKotlinSourceSets.map { it.name }.toSet())
         assertTrue(main in test.associatedCompilations)
         assertFalse(target.publishable)
+    }
+
+    @Test
+    fun namedBinariesShareOnlyTheirTargetCompilation() {
+        val project = buildProjectWithMPP()
+        val lua = project.registerLuaTarget("lua", KotlinLuaTargetType.LUA, project.files())
+        val luau = project.registerLuaTarget("luau", KotlinLuaTargetType.LUAU, project.files())
+        val legacy = lua.binaries.executable("legacy")
+        val modern = lua.binaries.executable("modern", LuaTarget.LUA_5_3)
+        val game = luau.binaries.executable("modern")
+        assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("game", LuaTarget.LUAU) }
+        assertFailsWith<InvalidUserCodeException> { luau.binaries.executable("legacy", LuaTarget.LUA_5_1) }
+        assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("../other") }
+        project.evaluate()
+
+        val entry = project.file("build/lua/lua/main/main.klib")
+        assertEquals(entry, legacy.get().entryModule.get().asFile)
+        assertEquals(entry, modern.get().entryModule.get().asFile)
+        assertEquals(project.file("build/lua/luau/main/main.klib"), game.get().entryModule.get().asFile)
+        assertEquals(project.file("build/bin/lua/modern/modern.lua"), modern.get().outputFile.get().asFile)
+        assertEquals(project.file("build/bin/luau/modern/modern.lua"), game.get().outputFile.get().asFile)
+        val main = lua.compilations.getByName("main")
+        assertEquals(setOf("commonMain", "luaCommonMain", "luaMain"), main.allKotlinSourceSets.map { it.name }.toSet())
+        assertTrue(main.compileTaskProvider.get() in modern.get().taskDependencies.getDependencies(modern.get()))
     }
 
     private val errorPattern = Regex("""(?:.*: )?error: (.+)""")
@@ -154,6 +179,43 @@ class LuaFrontendTest {
             task.outputFileName.set("kotlin-stdlib-${type.targetName}.klib")
             task.compile()
             task.outputFile
+        }
+
+        val app = buildProjectWithMPP()
+        app.repositories.kotlinBuildDeps()
+        app.repositories.mavenCentralCacheRedirector()
+        val appLibraries = app.files(metadata, stdlibs.getValue(KotlinLuaTargetType.LUA))
+        val lua = app.registerLuaTarget("lua", KotlinLuaTargetType.LUA, appLibraries)
+        val legacy = lua.binaries.executable("legacy")
+        val modern = lua.binaries.executable("modern", LuaTarget.LUA_5_3)
+        modern.configure { it.compilerOptions.freeCompilerArgs.add("-Xlua-integer-width=64") }
+        app.evaluate()
+        val files = listOf("commonMain" to "fun answer() = 42", "luaMain" to "fun main() = println(answer())").map { (name, body) ->
+            app.file("src/$name/kotlin/App.kt").apply {
+                parentFile.mkdirs()
+                writeText(body)
+            }
+        }
+        val compile = lua.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        compile.compile()
+        files.forEach { assertTrue(it.delete()) }
+        for ((task, version) in listOf(legacy.get() to "5.1", modern.get() to "5.3")) {
+            val args = task.createCompilerArguments()
+            assertEquals(compile.outputFile.get().asFile.absolutePath, args.includes)
+            assertEquals(version, args.luaTarget)
+            assertEquals(if (version == "5.3") listOf("-Xlua-integer-width=64") else emptyList(), args.freeArgs)
+            assertEquals(appLibraries.files, task.libraries.files)
+            task.compile()
+            val output = task.outputFile.get().asFile
+            assertEquals(version == "5.3", output.readText().startsWith("-- Kotlin/Lua integer-width=64"))
+            System.getProperty("lua.test.lua$version")?.let { interpreter ->
+                val stdout = ByteArrayOutputStream()
+                exec.exec {
+                    it.commandLine(interpreter, output.absolutePath)
+                    it.standardOutput = stdout
+                }
+                assertEquals("42", stdout.toString().trim())
+            }
         }
 
         val producer = buildProjectWithMPP()

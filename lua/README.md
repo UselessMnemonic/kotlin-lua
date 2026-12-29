@@ -239,9 +239,13 @@ Custom target names change the leaf names only. Test compilations associate
 with main. The existing internal script task uses the target's default
 compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
 
-**Planned (KL-051).** Compile each target to a KLIB once. Each named binary
-will link that KLIB with the same dependencies and its own output name,
-runtime version and compatible backend options. The CLI supports this separation with `-Xinclude`.
+**Named binaries (KL-051).** Registering an executable on the internal
+`KotlinLuaTarget.binaries` container switches the main compilation to
+`main.klib`. Each `KotlinLuaLink` task consumes that KLIB via `-Xinclude`
+and shares the compilation's libraries. It writes to
+`build/bin/<target>/<name>/<name>.lua` with its own backend options.
+A PUC target can link both 5.1 and 5.3 binaries. Luau requires its own
+compilation. Without named binaries the compile task still emits a script.
 
 `KotlinLuaCompilationFactory` delegates to `KotlinCompilationImplFactory`.
 Its standard K2 configurator supplies fragments and refinement edges to
