@@ -70,8 +70,11 @@ only when a compatible runtime and linker exist.
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
-Choose `-lua-target luau`, `-lua-target 5.1` or `-lua-target 5.3` explicitly. Pass the common
-standard library metadata and any Lua KLIBs with `-libraries`. Separate multiple paths with
+Choose `-lua-target luau`, `-lua-target 5.1` or `-lua-target 5.3` explicitly.
+By default the CLI loads `kotlin-stdlib-common.klib` and one platform library
+from the Kotlin home’s `lib` directory. PUC 5.1 and 5.3 share `kotlin-stdlib-lua.klib`.
+Luau uses `kotlin-stdlib-luau.klib`. An explicit `-libraries` replaces this
+list, including when bootstrapping a standard library. Separate paths with
 the system path separator. The frontend currently requires the default
 light tree parser. Save this example as `Seating.kt` in a scratch directory.
 
@@ -84,11 +87,10 @@ From the repository root on Linux or macOS, substitute the source path
 in the following command.
 
 ```bash
-./gradlew :kotlin-stdlib:compileCommonMainKotlinMetadata dist
-stdlib=libraries/stdlib/build/classes/kotlin/metadata/commonMain
-dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -libraries "$stdlib" -output /tmp/seating.lua /path/to/Seating.kt
+./gradlew dist
+dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -output /tmp/seating.lua /path/to/Seating.kt
 lua5.1 /tmp/seating.lua
-dist/kotlinc/bin/kotlinc-lua -lua-target luau -libraries "$stdlib" -output /tmp/seating.luau /path/to/Seating.kt
+dist/kotlinc/bin/kotlinc-lua -lua-target luau -output /tmp/seating.luau /path/to/Seating.kt
 luau /tmp/seating.luau
 ```
 
@@ -151,10 +153,11 @@ lowerings remove type aliases. The manifest records `builtins_platform=LUA`.
 The producer still selects a dialect for analysis.
 
 For example, put a top-level function in `Seats.kt` and call it from
-`main` in `Main.kt`. On Unix, using the metadata path above, run
+`main` in `Main.kt`. On Unix, run
 
 ```sh
-dist/kotlinc/bin/kotlinc-lua -lua-target luau -libraries "$stdlib" -output /tmp/seats.klib Seats.kt
+stdlib=dist/kotlinc/lib/kotlin-stdlib-common.klib:dist/kotlinc/lib/kotlin-stdlib-lua.klib
+dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -output /tmp/seats.klib Seats.kt
 dist/kotlinc/bin/kotlinc-lua -lua-target 5.1 -libraries "$stdlib:/tmp/seats.klib" -output /tmp/main.lua Main.kt
 lua5.1 /tmp/main.lua
 ```
@@ -304,11 +307,10 @@ example, calls from Lua sources to common declarations and negative
 diagnostics for both dialects. `LuaCompilerInvocationTest` exercises the
 same frontend through the CLI, including common and platform source roots.
 
-Common metadata supplies declarations for analysis only. The frontend
-rejects libraries with platform IR or a non-common platform marker.
-These tests establish neither runtime arithmetic behavior nor Lua KLIB
-compatibility. A platform standard library and automatic dependency
-resolution remain future work.
+Common metadata supplies declarations for analysis. Lua platform KLIBs
+supply IR for linking. The CLI selects the distributed platform library
+by target when no explicit library list is supplied. KGP currently supplies
+its library inputs separately.
 
 ## FIR-to-IR conversion (1B.2e)
 
