@@ -5,6 +5,8 @@
 
 package kotlin.lua.internal
 
+import kotlin.lua.LuaString
+
 // As in Kotlin/JS boxedLong.kt, both words are signed Ints. Only the high
 // word carries the sign of the complete value.
 @PublishedApi
@@ -184,45 +186,48 @@ private fun decimalString(value: KLong, negative: Boolean): String {
     var b = magnitude.high and 65535
     var c = magnitude.low ushr 16
     var d = magnitude.low and 65535
-    var result = ""
+    var result: LuaString? = null
     do {
         b += (a % 10) shl 16
         c += (b % 10) shl 16
         d += (c % 10) shl 16
-        result = "${d % 10}$result"
+        val digit = char('0'.code + d % 10)
+        result = if (result == null) digit else rawConcat(digit, result)
         a /= 10
         b /= 10
         c /= 10
         d /= 10
     } while ((a or b or c or d) != 0)
-    return if (negative) "-$result" else result
+    if (negative) result = rawConcat(char('-'.code), result)
+    return String(result, false)
 }
 
 // Adapt kotlin.text.String.toLongOrNull for decimal input. Accumulate
 // negatively because the positive magnitude of MIN_VALUE cannot fit.
-// string.byte returns no results at end of input, adjusted to null here.
+// Decimal syntax is ASCII, so reject wide input before reading the digits.
 @PublishedApi
-internal fun longParse(text: String, byteAt: (String, Int) -> Int?, throwing: Boolean): Long? {
-    val value = parseDecimal(text, byteAt)
+internal fun longParse(text: String, throwing: Boolean): Long? {
+    val value = if (text.wide) null else parseDecimal(text.bytes)
     if (throwing && value == null) throw NumberFormatException("Invalid number format: '$text'")
     return value
 }
 
-private fun parseDecimal(text: String, byteAt: (String, Int) -> Int?): Long? {
-    val first = byteAt(text, 1) ?: return null
-    val negative = first == 45
-    var index = if (negative || first == 43) 2 else 1
+private fun parseDecimal(bytes: LuaString): Long? {
+    val size = byteLength(bytes)
+    if (size == 0) return null
+    val first = byte(bytes, 1)
+    val negative = first == '-'.code
+    var index = if (negative || first == '+'.code) 2 else 1
+    if (index > size) return null
     val limit = if (negative) Long.MIN_VALUE else -Long.MAX_VALUE
     var result = 0L
-    var code = if (index == 1) first else byteAt(text, index) ?: return null
-    while (true) {
-        val digit = code - 48
+    while (index <= size) {
+        val digit = byte(bytes, index) - '0'.code
         if (digit < 0 || digit > 9 || result < -922337203685477580L) return null
         result *= 10
         if (result < limit + digit) return null
         result -= digit
         index++
-        code = byteAt(text, index) ?: break
     }
     return if (negative) result else -result
 }
@@ -250,20 +255,10 @@ internal fun erasedEquals(a: Any?, b: Any?): Boolean {
 internal fun longHashCode(value: KLong): Int = value.low xor value.high
 
 @PublishedApi
-internal fun erasedHashCode(value: Any?, byteAt: (String, Int) -> Int?, tableHash: (Any) -> Int): Int {
+internal fun erasedHashCode(value: Any?, tableHash: (Any) -> Int): Int {
     if (value == null) return 0
     if (value is Boolean) return if (value) 1231 else 1237
     if (value is Double) return value.toInt()
-    if (value is String) {
-        var result = 0
-        var i = 1
-        while (true) {
-            val code = byteAt(value, i) ?: break
-            result = result * 31 + code
-            i++
-        }
-        return result
-    }
     return tableHash(value)
 }
 

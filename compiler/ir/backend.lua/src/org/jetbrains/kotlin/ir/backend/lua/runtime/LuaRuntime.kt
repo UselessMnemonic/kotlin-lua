@@ -182,6 +182,16 @@ internal class LuaRuntime {
         name
     }
 
+    // The virtual Kotlin method returns String. The VM requires native bytes.
+    val toStringDispatcher: LuaName by lazy {
+        val name = LuaName("toStringDispatcher")
+        val self = LuaName("self")
+        val result = LuaCall(self, emptyList(), LuaName("toString"))
+        val bytes = LuaCall(LuaName("tostring"), listOf(result))
+        functions += LuaLocalFunction(name, listOf(self), LuaBlock(emptyList(), LuaReturn(bytes)))
+        name
+    }
+
     // Lua 5.1 requires identical __eq functions for both operands.
     val equalsDispatcher: LuaName by lazy {
         val name = LuaName("equalsDispatcher")
@@ -260,12 +270,26 @@ internal class LuaRuntime {
     val nullableToString: LuaName by lazy {
         val name = LuaName("nullableToString")
         val value = LuaName("value")
-        val absent = LuaBlock(emptyList(), LuaReturn(LuaStringLiteral("null".encodeToByteArray())))
+        // Keep Kotlin overrides in Kotlin text. Only foreign or default
+        // renderings need decoding, and native printing can use their bytes.
+        val lookup = LuaName("lookup")
+        val decode = LuaName("decode")
+        val method = LuaName("method")
+        val raw = LuaName("raw")
+        val slot = LuaCall(lookup, listOf(value, LuaStringLiteral("toString".encodeToByteArray())))
+        val overridden = LuaBinaryOperation(AND, method, LuaBinaryOperation(NEQ, method, objectToString))
+        val absent = LuaBinaryOperation(EQ, value, LuaNilLiteral)
+        val text = LuaBinaryOperation(AND, absent, LuaStringLiteral("null".encodeToByteArray()))
         val body = LuaBlock(
-            listOf(LuaIf(LuaBinaryOperation(EQ, value, LuaNilLiteral), absent)),
-            LuaReturn(LuaCall(LuaName("tostring"), listOf(value))),
+            listOf(
+                LuaLocalVariable(method, LuaBinaryOperation(AND, lookup, slot)),
+                LuaIf(overridden, LuaBlock(emptyList(), LuaReturn(LuaCall(method, listOf(value))))),
+                LuaLocalVariable(raw, LuaBinaryOperation(OR, text, LuaCall(LuaName("tostring"), listOf(value)))),
+                LuaIf(decode, LuaBlock(emptyList(), LuaReturn(LuaCall(decode, listOf(raw))))),
+            ),
+            LuaReturn(raw),
         )
-        functions += LuaLocalFunction(name, listOf(value), body)
+        functions += LuaLocalFunction(name, listOf(value, lookup, decode), body)
         name
     }
 

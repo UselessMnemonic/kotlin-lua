@@ -293,8 +293,8 @@ division truncates toward zero via `math.modf`, wraps the quotient to 32
 bits and uses `math.fmod` for dividend-signed remainder. Names must already be
 valid portable ASCII identifiers. The backend will allocate names and
 handle collisions. String literals take bytes and use fixed-width decimal
-escapes for non-printable and non-ASCII bytes. Kotlin string encoding
-remains a separate decision.
+escapes for non-printable and non-ASCII bytes. The backend copies literal code units
+directly into compact string storage, preserving isolated surrogates.
 
 Run `./gradlew :lua:lua.ast:test` for the printer tests. To include syntax
 and execution checks, supply an absolute directory containing `lua5.1`,
@@ -311,7 +311,7 @@ arity.
 ## Executable subset (1C.2)
 
 An executable has one parameterless `Unit` main. Top-level functions accept
-ordinary parameters and can return `Int`, `Boolean`, ASCII strings, `dynamic`
+ordinary parameters and can return `Int`, `Boolean`, strings, `dynamic`
 or `Unit`.
 Both block and expression bodies work. The subset includes direct calls,
 `println`, local `val` and `var` declarations, assignment and integer
@@ -783,8 +783,8 @@ weak-key identity hash. A null receiver of `Any?.hashCode()` hashes to zero.
 
 ### Object strings (1C.70)
 
-An override of `toString()` supplies the native `__tostring` function by
-reference while Kotlin strings use native storage. Kotlin interpolation
+A shared native `__tostring` bridge invokes the virtual Kotlin `toString()`
+and returns the resulting string’s standard UTF-8 encoding. Kotlin interpolation
 converts each operand before evaluating the next. Nullable Kotlin values
 spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
@@ -1173,7 +1173,7 @@ external object math {
     @LuaStatic fun abs(value: Int): Int
 }
 
-external fun tonumber(text: String, base: Int = definedExternally): Int?
+external fun tonumber(text: LuaString, base: Int = definedExternally): Int?
 ```
 
 Ordinary external methods receive the table as their first argument.
@@ -1510,11 +1510,6 @@ requirements such as the module loading mechanism.
 `type(value) == "string"`. Casts preserve every byte, including embedded
 zeros and malformed UTF-8. A table with a `__tostring` method fails the test.
 
-The shared stdlib contains internal helpers for **trusted canonical WTF-8**
-storage. They count and read zero-based UTF-16 code units. A supplementary
-character occupies two indices. An isolated surrogate occupies one. Indexing
-returns a Kotlin `Char`. These helpers do not validate arbitrary native input.
-
 A statically typed `Char` uses an unsigned 16-bit code unit. `Char(code)`
 checks its argument, while `code.toChar()` keeps the low 16 bits. At erased
 boundaries such as `Any` and generic array storage, the internal `KChar`
@@ -1522,16 +1517,40 @@ box preserves the distinction between a character and an equal-valued Int.
 Nullable values use nil for null. A character converted to text can contain
 an isolated surrogate.
 
-The shared KLIB compiles the common `CharSequence` declaration with the Lua
-actual interface. Kotlin implementations dispatch through ordinary interface
-slots. Bootstrap strings use stdlib helpers for `length`, `get` and
-`subSequence`. A slice can split a supplementary character and preserve
-either surrogate. Length and indexing currently scan the underlying bytes.
+### String storage and construction (1D.7)
 
-The compiler still uses native strings for bootstrap Kotlin `String` values.
-The separate final class, literal construction, native conversion policy and
-storage optimizations are pending. The internal codec establishes no public
-storage ABI.
+The shared KLIB actualizes the common `String`, `CharSequence`, `Comparable`
+and `Enum` declarations. See `libraries/stdlib/lua/builtins/String.kt`.
+The final Kotlin object owns an immutable Lua byte string and a width
+flag. ASCII text uses its bytes unchanged, including embedded zeros. Any
+other text stores every UTF-16 code unit as two little-endian bytes without
+a BOM. The compiler writes literal code units directly. No character set
+encoder handles Kotlin literals in linked programs.
+
+Length and zero-based indexing take constant time. A supplementary
+character occupies two indices. A slice may preserve just one surrogate.
+An ASCII-only slice returns to narrow storage. Equality checks both width
+and bytes, since the same bytes can represent different strings. Ordering
+and hashing use UTF-16 code units. Concatenation widens an ASCII operand
+only when necessary. Adjacent surrogates require no special join logic.
+
+Kotlin `String.toString()` returns the same object. Interpolation and
+erased calls retain the original code units. Lua `__tostring` and
+`String.toUtf8()` share the same conversion. ASCII reuses the payload
+directly. Wide strings are encoded as UTF-8 on demand, replacing each
+isolated surrogate with U+FFFD. `LuaString.decodeUtf8()` rejects malformed
+input with `IllegalArgumentException`. Both extensions live in `kotlin.lua`.
+
+Native byte strings arriving through `Any?` satisfy `is LuaString` and
+fail `is String` and `is CharSequence`. Use `"42".toUtf8()` with the external
+`tonumber` above. Dynamic calls, table keys and external declarations
+perform no implicit transcoding. An external signature using `String`
+requires a Kotlin object on both sides of the call.
+
+Compile producer KLIBs against the same Lua stdlib as the consumer so
+references to `kotlin.String` resolve during linking. Metadata-only
+bootstrap scripts still use native strings. The storage layout and
+interning strategy remain internal.
 
 ## Joint compiler and KMP roadmap
 

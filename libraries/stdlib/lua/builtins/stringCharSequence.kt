@@ -8,51 +8,42 @@ package kotlin.lua.internal
 import kotlin.lua.LuaQualifier
 import kotlin.lua.LuaString
 
-// During bootstrap the compiler stores Kotlin strings directly as native WTF-8 bytes.
-private fun storage(value: String): LuaString {
-    val bytes: dynamic = value
-    return bytes
-}
+@PublishedApi
+internal fun stringLiteral(bytes: LuaString, wide: Boolean): String = String(bytes, wide)
+
+@PublishedApi
+internal fun nativeString(value: String): LuaString = value.utf8()
 
 @LuaQualifier("string")
-private external fun sub(bytes: LuaString, first: Int, last: Int): String
+internal external fun sub(bytes: LuaString, first: Int, last: Int): LuaString
+
+@LuaQualifier("string")
+private external fun gsub(bytes: LuaString, pattern: LuaString, replacement: LuaString): LuaString
+
+internal external fun rawConcat(left: LuaString, right: LuaString): LuaString
+
+// Expand each ASCII byte to a little-endian code unit, including embedded zeros.
+@PublishedApi
+internal fun wideBytes(value: String): LuaString =
+    if (value.wide) value.bytes else gsub(value.bytes, char('.'.code), char('%'.code, '0'.code, 0))
 
 @PublishedApi
-internal fun stringLength(value: String): Int = wtf8Length(storage(value))
+internal fun stringConcat(left: String, right: String): String {
+    if (!left.wide && !right.wide) return String(rawConcat(left.bytes, right.bytes), false)
+    return String(rawConcat(wideBytes(left), wideBytes(right)), true)
+}
 
+// A slice of a wide string can be entirely ASCII. Keep the representation
+// canonical so equality can compare payloads without transcoding.
 @PublishedApi
-internal fun stringGet(value: String, index: Int): Char = wtf8CodeUnitAt(storage(value), index)
-
-@PublishedApi
-internal fun stringSubSequence(value: String, startIndex: Int, endIndex: Int): CharSequence {
-    if (startIndex < 0 || endIndex < startIndex) throw IndexOutOfBoundsException()
-    val bytes = storage(value)
+internal fun compactString(bytes: LuaString): String {
     val size = byteLength(bytes)
-    var position = 0
-    var index = 0
-    var startByte = 0
-    var prefix = ""
-    while (index < endIndex) {
-        if (position >= size) throw IndexOutOfBoundsException()
-        if (index == startIndex) startByte = position
-        val width = wtf8SequenceSize(bytes, position)
-        if (width == 4) {
-            // A UTF-16 cut inside a supplementary character leaves a lone surrogate.
-            index++
-            if (index == endIndex) {
-                if (startIndex == endIndex) return ""
-                val high = wtf8CodeUnitAt(bytes, 0, startByte = position)
-                return prefix + sub(bytes, startByte + 1, position) + charToString(high)
-            }
-            if (index == startIndex) {
-                prefix = charToString(wtf8CodeUnitAt(bytes, 1, startByte = position))
-                startByte = position + width
-            }
-        }
-        position += width
-        index++
+    var offset = 0
+    while (offset < size) {
+        if (byte(bytes, offset + 1) >= 128 || byte(bytes, offset + 2) != 0) return String(bytes, true)
+        offset += 2
     }
-    if (startIndex == endIndex) return ""
-    // Lua string.sub takes one-based inclusive bounds.
-    return prefix + sub(bytes, startByte + 1, position)
+    // Capture the low byte of every pair. Lua patterns match embedded zeros.
+    val pair = char('('.code, '.'.code, ')'.code, '.'.code)
+    return String(gsub(bytes, pair, char('%'.code, '1'.code)), false)
 }

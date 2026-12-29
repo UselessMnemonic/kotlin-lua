@@ -127,9 +127,10 @@ class LuaCompilerInvocationTest {
                 val lastSeat = initialize()
             """.trimIndent())
         }
+        val runtime = compileRuntime(directory)
         val library = directory.resolve("inventory.klib")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error", "-libraries", metadata.path,
+            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error", "-libraries", listOf(metadata, runtime).joinToString(File.pathSeparator),
             "-output", library.path, seats.path, lookup.path,
         )
         val main = directory.resolve("Main.kt").apply {
@@ -144,7 +145,6 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
-        val runtime = compileRuntime(directory)
         for (target in LuaTarget.entries) {
             val program = linkProgram(target, listOf(metadata, library, runtime), listOf(main))
             // Emission must succeed even if a VM cannot load the entire script in one scope.
@@ -248,6 +248,7 @@ class LuaCompilerInvocationTest {
         val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
+        val surrogatePair = File("compiler/testData/codegen/box/strings/surrogatePair.kt")
         val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
@@ -260,14 +261,15 @@ class LuaCompilerInvocationTest {
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
-        val stdlib by lazy { compileStandardLibrary(directory, "generated") }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + lateinitCase).flatMap { source ->
+        val stdlib by lazy { compileStandardLibrary(directory, "generated", dependency = runtime) }
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings")
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + surrogatePair + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
+                surrogatePair -> "strings/${source.name}"
                 boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
@@ -1053,12 +1055,12 @@ class LuaCompilerInvocationTest {
             external interface Vector {
                 operator fun plus(other: Vector): Vector
                 operator fun plus(scale: Double): Vector
-                fun plus(label: String): String
+                fun plus(label: LuaString): LuaString
             }
             @LuaExport fun sum(a: Vector, b: Vector) = a + b
             @LuaExport fun explicit(a: Vector, b: Vector) = a.plus(b)
             @LuaExport fun scale(a: Vector) = a.plus(4.0)
-            @LuaExport fun label(a: Vector) = a.plus("name")
+            @LuaExport fun label(a: Vector) = a.plus("name".toUtf8())
             @LuaExport fun discard(left: () -> Vector, right: () -> Vector) {
                 left() + right()
             }
@@ -1090,7 +1092,7 @@ class LuaCompilerInvocationTest {
             }
             external interface tonumber {
                 companion object {
-                    operator fun invoke(text: String): Double
+                    operator fun invoke(text: LuaString): Double
                 }
             }
             @LuaExport fun bound(next: () -> Vector): Double {
@@ -1101,7 +1103,7 @@ class LuaCompilerInvocationTest {
             @LuaExport fun call(v: Vector) = (v::invoke)(4.0)
             @LuaExport fun factory(): Double {
                 val parse = tonumber.Companion::invoke
-                return tonumber("1") + tonumber.invoke("2") + parse("3")
+                return tonumber("1".toUtf8()) + tonumber.invoke("2".toUtf8()) + parse("3".toUtf8())
             }
         """, """
             local calls = 0
@@ -1119,19 +1121,19 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportExternalNames(@TempDir directory: File) {
         checkLuaLibrary(directory, """
-            @LuaName("tonumber") external fun parse(s: String): Double
+            @LuaName("tonumber") external fun parse(s: LuaString): Double
             @LuaName("math") external object Numbers {
                 @LuaName("abs") @LuaStatic fun absolute(x: Double): Double
             }
             @LuaName("tonumber") external interface Parser {
-                companion object { operator fun invoke(s: String): Double }
+                companion object { operator fun invoke(s: LuaString): Double }
             }
             external interface Record {
                 @LuaName("a.b") var amount: Double
                 @LuaName("end") fun finish(): Double
             }
             @LuaExport fun run(r: Record): Double {
-                r.amount = Numbers.absolute(parse("-3")) + Parser("2")
+                r.amount = Numbers.absolute(parse("-3".toUtf8())) + Parser("2".toUtf8())
                 return (r::finish)() + r.amount
             }
         """, """
@@ -1365,6 +1367,25 @@ class LuaCompilerInvocationTest {
             @LuaExport fun bytesOrNull(x: Any?) = identity(x) as? LuaString
             @LuaExport fun bytes(x: Any?) = x as LuaString
             @LuaExport fun pass(x: LuaString): Any = identity(x)
+            @LuaExport fun decode(bytes: LuaString) = bytes.decodeUtf8()
+            @LuaExport fun encode(text: String) = text.toUtf8()
+            private class Label(val text: String) {
+                override fun toString() = text
+            }
+            @LuaExport fun label(text: String): Any = Label(text)
+            @LuaExport fun isolated(prefix: String) = prefix + "\uDC00\uD800"
+            @LuaExport fun render(value: Any): Int = value.toString()[4].code
+            @LuaExport fun interpolate(value: Any?): Int = "[${'$'}value]"[6].code
+            @LuaExport fun renderedLength(value: Any): Int = try {
+                value.toString().length
+            } catch (e: IllegalArgumentException) {
+                -1
+            }
+            @LuaExport fun decodedLength(bytes: LuaString): Int = try {
+                bytes.decodeUtf8().length
+            } catch (e: IllegalArgumentException) {
+                -1
+            }
         """, """
             local binary = string.char(255, 0, 128, 65, 0)
             for _, value in ipairs({"", "hello", binary}) do
@@ -1372,7 +1393,36 @@ class LuaCompilerInvocationTest {
                 assert(api.bytesOrNull(value) == value and api.bytes(value) == value)
                 assert(rawequal(api.pass(value), value))
             end
+            local high = string.char(0xED, 0xA0, 0x80)
+            local low = string.char(0xED, 0xB0, 0x80)
+            local pair = string.char(0xF0, 0x90, 0x80, 0x80)
+            local replacement = string.char(0xEF, 0xBF, 0xBD)
+            local before = string.char(0xED, 0x9F, 0xBF) .. pair .. string.char(0)
+            local text = api.isolated(api.decode(before))
+            local label = api.label(text)
+            for i = 1, 2 do
+                assert(tostring(text) == before .. replacement .. replacement)
+                assert(tostring(label) == tostring(text))
+                assert(api.render(label) == 0xDC00 and api.interpolate(label) == 0xD800)
+                assert(api.encode(text) == tostring(text))
+            end
+            local mixed = string.char(0, 0xC2, 0x80, 0xE0, 0xA0, 0x80, 0xF4, 0x8F, 0xBF, 0xBF)
+            for _, bytes in ipairs({"", "hello", before, pair, mixed}) do
+                local text = api.decode(bytes)
+                assert(not api.isBytes(text) and api.encode(text) == bytes)
+            end
+            assert(api.decodedLength(mixed) == 5 and api.decodedLength(pair) == 2)
+            for _, bytes in ipairs({
+                binary, high, low, high .. low, string.char(0x80), string.char(0xC0, 0x80),
+                string.char(0xE0, 0x9F, 0xBF), string.char(0xF0, 0x8F, 0xBF, 0xBF),
+                string.char(0xC2), string.char(0xE2, 0x82), string.char(0xF0, 0x90, 0x80),
+                string.char(0xE2, 0x41, 0xAC), string.char(0xF4, 0x90, 0x80, 0x80),
+            }) do
+                assert(api.isBytes(bytes) and api.pass(bytes) == bytes)
+                assert(api.decodedLength(bytes) == -1)
+            end
             local fake = setmetatable({}, {__tostring = function() return binary end})
+            assert(api.renderedLength(fake) == -1 and api.renderedLength(binary) == -1)
             assert(not api.isBytes(fake) and not api.isBytes(nil) and not api.isBytes(123))
             assert(api.bytesOrNull(fake) == nil and not pcall(api.bytes, fake))
             assert(api.LuaString == nil)
@@ -1462,8 +1512,10 @@ class LuaCompilerInvocationTest {
             assert(not api.same(api.box(65), api.box(66)))
             assert(api.nullable(nil) and not api.isUnit(nil) and api.safeCode(nil) == nil)
             assert(api.nullableEquals(nil, nil) and not api.equalTo(0, nil))
-            assert(api.text(api.box(65)) == "A" and api.typedText(65) == "A")
-            assert(api.typedText(0xD800) == string.char(237, 160, 128) and api.sum(3) == 68)
+            local erased, typed = api.text(api.box(65)), api.typedText(65)
+            assert(type(erased) == "table" and type(typed) == "table")
+            assert(tostring(erased) == "A" and tostring(typed) == "A")
+            assert(tostring(api.typedText(0xD800)) == string.char(239, 191, 189) and api.sum(3) == 68)
         """)
     }
 
@@ -1479,6 +1531,14 @@ class LuaCompilerInvocationTest {
                     Units(first + startIndex, endIndex - startIndex)
             }
 
+            @LuaExport fun joinText(left: String, right: String) = "${'$'}left${'$'}right"
+            @LuaExport fun isText(value: Any?) = value is String
+            @LuaExport fun isNative(value: Any?) = value is LuaString
+            @LuaExport fun hashText(value: Any) = value.hashCode()
+            @LuaExport fun orderText(left: String, right: String) = left.compareTo(right)
+            @LuaExport fun asText(value: Any) = value.toString()
+            @LuaExport fun mixed() = "\u0000😀😀"
+            @LuaExport fun literal() = "\u0000λ€😀\uD800!\uDC00"
             @LuaExport fun sequence(custom: Boolean): Any = if (custom) Units(0xD7FF, 3) else "Lua"
             @LuaExport fun isSequence(value: Any?) = value is CharSequence
             @LuaExport fun size(value: Any) = (value as CharSequence).length
@@ -1488,6 +1548,23 @@ class LuaCompilerInvocationTest {
             @LuaExport fun stringUnit(value: String, index: Int) = value[index].code
             @LuaExport fun stringSlice(value: String, start: Int, end: Int) = value.subSequence(start, end)
         """, """
+            local mixed = api.mixed()
+            local high, low = api.stringSlice(mixed, 1, 2), api.stringSlice(mixed, 2, 3)
+            local pair = string.char(240, 159, 152, 128)
+            local joined = api.joinText(high, low)
+            assert(tostring(joined) == pair and api.hashText(joined) == 1772899)
+            assert(rawequal(joined, api.asText(joined)))
+            assert(api.orderText(high, joined) < 0 and api.orderText(joined, high) > 0)
+            assert(api.orderText(joined, api.stringSlice(mixed, 3, 5)) == 0)
+            assert(tostring(api.joinText(low, high)) == tostring(low) .. tostring(high))
+            assert(tostring(api.joinText(high, api.stringSlice(mixed, 0, 0))) == tostring(high))
+            assert(type(mixed) == "table" and api.isText(mixed) and not api.isNative(mixed))
+            assert(not api.isText(pair) and not api.isSequence(pair) and api.isNative(pair))
+            local literal = api.literal()
+            assert(api.size(literal) == 8 and api.unit(literal, 0) == 0)
+            assert(api.unit(literal, 1) == 955 and api.unit(literal, 2) == 8364)
+            assert(api.unit(literal, 3) == 0xD83D and api.unit(literal, 4) == 0xDE00)
+            assert(api.unit(literal, 5) == 0xD800 and api.unit(literal, 7) == 0xDC00)
             local units, text = api.sequence(true), api.sequence(false)
             assert(api.isSequence(units) and api.isSequence(text))
             assert(not api.isSequence(nil) and not api.isSequence(123) and not api.isSequence({length=3}))
@@ -1498,46 +1575,60 @@ class LuaCompilerInvocationTest {
             assert(api.size(prefix) == 2 and api.unit(prefix, 0) == 76 and api.unit(prefix, 1) == 117)
             assert(api.size(api.slice(text, 3, 3)) == 0 and api.size(api.slice(units, 1, 1)) == 0)
             local supplementary = string.char(240, 159, 152, 128)
-            local mixed = string.char(0) .. supplementary .. supplementary
+            assert(tostring(mixed) == string.char(0) .. supplementary .. supplementary)
             assert(api.stringLength(mixed) == 5 and api.size(mixed) == 5)
             assert(api.stringUnit(mixed, 1) == 0xD83D and api.unit(mixed, 2) == 0xDE00)
             local split = api.stringSlice(mixed, 2, 4)
             assert(api.size(split) == 2 and api.unit(split, 0) == 0xDE00 and api.unit(split, 1) == 0xD83D)
-            assert(api.slice(mixed, 2, 2) == "" and api.slice(mixed, 1, 3) == supplementary)
+            assert(tostring(api.slice(mixed, 2, 2)) == "" and tostring(api.slice(mixed, 1, 3)) == supplementary)
             assert(not pcall(api.unit, mixed, 5) and not pcall(api.slice, mixed, -1, 0))
             assert(not pcall(api.slice, mixed, 2, 1) and not pcall(api.slice, mixed, 6, 6))
         """)
     }
 
     @Test
-    fun exportWtf8CodeUnits(@TempDir directory: File) {
-        // Compile the probes in the runtime module so the storage operations can stay internal.
+    fun exportCompactStringStorage(@TempDir directory: File) {
+        // Inspect storage in the runtime module without making its layout public.
         val probe = directory.resolve("Probe.kt")
         probe.writeText("""
-            import kotlin.lua.LuaString
-            import kotlin.lua.internal.*
-            fun lengthOf(bytes: LuaString) = wtf8Length(bytes)
-            fun codeUnitAt(bytes: LuaString, index: Int) = wtf8CodeUnitAt(bytes, index).code
+            fun payload(text: String) = text.bytes
+            fun isWide(text: String) = text.wide
         """.trimIndent())
         val runtime = compileStandardLibrary(directory, "runtime", probe.path)
         checkLuaLibrary(directory, """
-            @LuaExport fun length(bytes: LuaString) = lengthOf(bytes)
-            @LuaExport fun unit(bytes: LuaString, index: Int): Int =
-                try { codeUnitAt(bytes, index) } catch (_: IndexOutOfBoundsException) { -1 }
+            @LuaExport fun bytes(text: String) = payload(text)
+            @LuaExport fun wide(text: String) = isWide(text)
+            @LuaExport fun decoded(bytes: LuaString) = bytes.decodeUtf8()
+            @LuaExport fun unit(text: String, index: Int) = text[index].code
+            @LuaExport fun ascii() = "A\u0000\u007F"
+            @LuaExport fun units() = "\u0080\u0100😀\uD800"
+            @LuaExport fun join(a: String, b: String) = a + b
+            @LuaExport fun slice(s: String, a: Int, b: Int) = s.subSequence(a, b) as String
+            @LuaExport fun same(a: String, b: String) = a == b && a.hashCode() == b.hashCode()
+            @LuaExport fun zero() = "\u0000"
+            @LuaExport fun zeros() = "\u0000\u0001"
         """, """
-            local function check(bytes, units)
-                assert(api.length(bytes) == #units)
-                for i, expected in ipairs(units) do
-                    assert(api.unit(bytes, i - 1) == expected)
-                end
-                assert(api.unit(bytes, -1) == -1 and api.unit(bytes, #units) == -1)
-            end
-            check("", {})
-            check(string.char(0, 127, 194, 128, 223, 191, 224, 160, 128, 239, 191, 191, 0),
-                  {0, 0x7F, 0x80, 0x7FF, 0x800, 0xFFFF, 0})
-            check(string.char(237, 160, 128, 65, 237, 191, 191), {0xD800, 65, 0xDFFF})
-            check(string.char(240, 144, 128, 128, 240, 159, 152, 128, 244, 143, 191, 191, 66),
-                  {0xD800, 0xDC00, 0xD83D, 0xDE00, 0xDBFF, 0xDFFF, 66})
+            local a, w = api.ascii(), api.units()
+            local narrow = string.char(65, 0, 127)
+            local expanded = string.char(65, 0, 0, 0, 127, 0)
+            local units = string.char(128, 0, 0, 1, 61, 216, 0, 222, 0, 216)
+            assert(not api.wide(a) and api.bytes(a) == narrow)
+            assert(api.wide(w) and api.bytes(w) == units)
+            assert(api.same(a, api.decoded(narrow)) and not api.wide(api.decoded(narrow)))
+            assert(api.wide(api.decoded(string.char(194, 128))))
+            assert(api.unit(w, 0) == 128 and api.unit(w, 4) == 0xD800)
+            assert(not pcall(api.unit, w, -1) and not pcall(api.unit, w, 5))
+            assert(api.bytes(api.join(a, a)) == narrow .. narrow)
+            assert(api.bytes(api.join(w, a)) == units .. expanded)
+            assert(api.bytes(api.join(w, w)) == units .. units)
+            local both = api.join(a, w)
+            assert(api.bytes(both) == expanded .. units)
+            local prefix = api.slice(both, 0, 3)
+            assert(not api.wide(prefix) and api.same(a, prefix))
+            assert(not api.wide(api.slice(w, 1, 1)))
+            local single = api.slice(w, 1, 2)
+            assert(api.bytes(single) == api.bytes(api.zeros()) and not api.same(single, api.zeros()))
+            assert(api.same(api.slice(prefix, 1, 2), api.zero()))
         """, runtime = runtime)
     }
 
@@ -1672,15 +1763,20 @@ class LuaCompilerInvocationTest {
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
-    private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String): File {
+    private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String, dependency: File? = null): File {
         val library = directory.resolve("lua-$source.klib")
         val builtins = if (source == "runtime") {
-            val common = "libraries/stdlib/src/kotlin/CharSequence.kt"
-            arrayOf("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=$common", common, "libraries/stdlib/lua/builtins")
+            val common = listOf(
+                "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
+            ).map { "libraries/stdlib/src/kotlin/$it" }
+            arrayOf(
+                "-Xstdlib-compilation", "-Xmulti-platform", "-Xexpect-actual-classes",
+                "-Xcommon-sources=${common.joinToString(",")}", *common.toTypedArray(), "libraries/stdlib/lua/builtins",
+            )
         } else emptyArray()
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
-            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+            "-libraries", listOfNotNull(ForTestCompileRuntime.stdlibCommonForTests(), dependency).joinToString(File.pathSeparator),
             "-output", library.path, "libraries/stdlib/lua/$source", *builtins, *additionalSources,
         )
         return library
@@ -1928,19 +2024,28 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun expandsDynamicResults(@TempDir directory: File) {
-        val file = directory.resolve("Spread.kt").apply {
+        val forward = directory.resolve("Forward.kt").apply {
             writeText("""
                 fun forward(send: dynamic, read: dynamic, a: Int, b: Int) {
                     send(a, *read(), b, *read())
                 }
+            """.trimIndent())
+        }
+        val file = directory.resolve("Spread.kt").apply {
+            writeText("""
+                import kotlin.lua.toUtf8
+
                 fun mark(i: Int): Int {
                     println(i)
                     return i
                 }
-                fun range(s: dynamic, flag: Boolean): dynamic = if (flag) s.find(s, "bc") else s.find(s, "a")
+                fun range(s: dynamic, flag: Boolean): dynamic =
+                    if (flag) s.find(s, "bc".toUtf8()) else s.find(s, "a".toUtf8())
                 fun main() {
-                    val s: dynamic = "abcd"
-                    val (first, _, capture, missing) = s.find(s, "(bc)")
+                    val s: dynamic = "abcd".toUtf8()
+                    val bc = "bc".toUtf8()
+                    val a = "a".toUtf8()
+                    val (first, _, capture, missing) = s.find(s, "(bc)".toUtf8())
                     println(first)
                     println(capture)
                     println(missing)
@@ -1949,26 +2054,27 @@ class LuaCompilerInvocationTest {
                     println(one)
                     println(two)
                     println(s.sub(s, *range(s, true)))
-                    println(s.format("%d:%d:%d:%d:%d", *s.find(s, "bc"), 9, *s.find(s, "a")))
-                    println(s.format("%d", *s.byte(s, 2, 1), 7))
-                    println(s.format("%d:%d:%s", *s.find(s, "bc"), s.format("%d:%d:%d", *s.find(s, "a"), 9)))
-                    println(s.sub(s, mark(1), *s.find(s, "missing"), mark(2)))
-                    println(s.sub(s, *(if (false) s.find(s, "bc") else s.find(s, "a"))))
+                    println(s.format("%d:%d:%d:%d:%d".toUtf8(), *s.find(s, bc), 9, *s.find(s, a)))
+                    println(s.format("%d".toUtf8(), *s.byte(s, 2, 1), 7))
+                    println(s.format("%d:%d:%s".toUtf8(), *s.find(s, bc), s.format("%d:%d:%d".toUtf8(), *s.find(s, a), 9)))
+                    println(s.sub(s, mark(1), *s.find(s, "missing".toUtf8()), mark(2)))
+                    println(s.sub(s, *(if (false) s.find(s, bc) else s.find(s, a))))
                 }
             """.trimIndent())
         }
+        val emptyMain = directory.resolve("EmptyMain.kt").apply { writeText("fun main() {}") }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
         checkInvocation(
             ExitCode.COMPILATION_ERROR, "missing appendResults", "-lua-target", "luau", "-libraries", metadata.path,
-            "-output", directory.resolve("missing.lua").path, file.path,
+            "-output", directory.resolve("missing.lua").path, forward.path, emptyMain.path,
         )
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "",
                 "-lua-target", target.description, "-libraries", libraries,
-                "-Xverify-ir=error", "-output", script.path, file.path,
+                "-Xverify-ir=error", "-output", script.path, forward.path, file.path,
             )
             val helpers = script.readLines().filter { "local function" in it && "..." in it }
             assertEquals(1, helpers.size)
@@ -2277,7 +2383,8 @@ class LuaCompilerInvocationTest {
                 local p, q = $sample(), $sample()
                 assert(p:equals(q) and not p:overload() and p == q)
                 assert(p:hashCode() == 42 and p:hash(q) == 42)
-                assert(p:toString() == "probe" and tostring(p) == "probe")
+                local text = p:toString()
+                assert(type(text) == "table" and tostring(text) == "probe" and tostring(p) == "probe")
                 local reads = 0
                 local mt = {
                     __eq = function(a, b) return a.id == b.id end,
@@ -2335,7 +2442,9 @@ class LuaCompilerInvocationTest {
                 assert(rawequal(a.__eq, x.__eq))
                 assert(not rawequal(a, b) and a == b and b == a)
                 assert(a:hashCode() == b:hashCode() and x:hashCode() == x:hashCode())
-                assert(a:toString() == "9007199254740993" and x:toString() == tostring(x))
+                local text = a:toString()
+                assert(type(text) == "table" and tostring(text) == "9007199254740993")
+                assert(tostring(x:toString()) == tostring(x))
                 assert(a:equals(b) and a ~= low and a ~= high)
                 assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
                 local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
@@ -2561,6 +2670,10 @@ class LuaCompilerInvocationTest {
             compile("if (index in a.indices) a[index] = index", checked = true)
             compile("for ((i, n) in a.withIndex()) a[i] = n", checked = true)
             val libraries = metadata.path + File.pathSeparator + runtime.path
+            // The linked UTF-8 codec also writes to arrays. Measure only the checks added by copy.
+            fun checkCount() = script.readLines().count { " >= 0" in it && " < " in it }
+            compile("", checked = true, libraries = libraries)
+            val runtimeChecks = checkCount()
             for (body in listOf(
                 "for (i in a.indices) b[i] = a[i]",
                 "for (i in a.indices) a[i + 1] = i",
@@ -2568,7 +2681,7 @@ class LuaCompilerInvocationTest {
                 "for (i in 0..a.size) a[i] = i",
             )) {
                 compile(body, checked = true, libraries = libraries)
-                assertEquals(1, script.readLines().count { " >= 0" in it && " < " in it }, body)
+                assertEquals(1, checkCount() - runtimeChecks, body)
             }
         }
     }
@@ -2948,33 +3061,36 @@ class LuaCompilerInvocationTest {
     fun dynamicCalls(@TempDir directory: File) {
         val file = directory.resolve("Dynamic.kt").apply {
             writeText("""
-                fun find(s: dynamic): dynamic = s.find(s, "bc")
+                import kotlin.lua.toUtf8
+
+                fun find(s: dynamic): dynamic = s.find(s, "bc".toUtf8())
                 fun show(n: dynamic): dynamic {
                     println(n)
                     return n
                 }
                 fun main() {
-                    val s: dynamic = "abcd"
+                    val s: dynamic = "abcd".toUtf8()
                     val sub = s.sub
                     println(sub(s, 2, 3))
                     println(s.sub(text = s, first = 2, last = 3))
                     println(s.end)
-                    println(s["sub"](s, 3))
-                    println(s[show("sub")](s, find(s)))
+                    println(s["sub".toUtf8()](s, 3))
+                    println(s[show("sub".toUtf8())](s, find(s)))
                     s.sub(s, show(4))
                     println(s.sub(s, show(1), show(2)))
                     println(find(s))
-                    show(s.find(s, "cd"))
+                    show(s.find(s, "cd".toUtf8()))
                     val stored = find(s)
                     println(stored)
                 }
             """.trimIndent())
         }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "",
-                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-lua-target", target.description, "-libraries", libraries,
                 "-Xverify-ir=error", "-output", script.path, file.path,
             )
             checkScript(target, script, listOf("bc", "bc", "nil", "cd", "sub", "bcd", "4", "1", "2", "ab", "2", "3", "2"))
@@ -3024,6 +3140,7 @@ class LuaCompilerInvocationTest {
             )
             file.writeText("""
                 fun main() {
+                    println("λ😀")
                     println(seatsLeft(12, 5))
                     println(seatsLeft(-2147483648, 1))
                     println(add(2147483647, 1))
@@ -3034,13 +3151,11 @@ class LuaCompilerInvocationTest {
             checkInvocation(ExitCode.OK, "", *args)
             val original = script.readText()
             assertTrue(original.isNotBlank())
-            checkScript(target, script, listOf("7", "2147483647", "-2147483648"))
+            checkScript(target, script, listOf("λ😀", "7", "2147483647", "-2147483648"))
             file.writeText("class Item; fun cast(value: Any?) = value as Item; fun main() {}")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
             file.writeText("fun main() { println(1L) }")
             checkInvocation(ExitCode.COMPILATION_ERROR, "Supply the Lua runtime KLIB", *args)
-            file.writeText("fun main() { println(\"λ\") }")
-            checkInvocation(ExitCode.COMPILATION_ERROR, "non-ASCII string literal", *args)
             assertEquals(original, script.readText())
             file.writeText("fun noEntry(): Int = 1")
             checkInvocation(ExitCode.COMPILATION_ERROR, "parameterless fun main()", *args)
@@ -3108,13 +3223,17 @@ class LuaCompilerInvocationTest {
     @Test
     fun linksLuaLibraryAcrossDialects(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val runtime = compileRuntime(directory)
         val source = directory.resolve("Seats.kt").apply {
             writeText("""
                 package seats
+
+                import kotlin.lua.toUtf8
+
                 typealias Seats = Int
                 fun records(s: dynamic): dynamic {
                     println("records")
-                    return s.gmatch(s, "(%a)()(%d)")
+                    return s.gmatch(s, "(%a)()(%d)".toUtf8())
                 }
                 fun report(s: dynamic) {
                     for ((letter, _, digit) in records(s)) {
@@ -3139,24 +3258,26 @@ class LuaCompilerInvocationTest {
                 fun unused(): Double = 1.5
                 private fun reserved(): Int = 5
                 fun seatsLeft(n: Seats): Seats = n - reserved()
-                fun range(s: dynamic): dynamic = s.sub(s, *s.find(s, "bc"))
-                fun mixed(s: dynamic): dynamic = s.format("%d:%d:%d", *s.find(s, "bc"), 9)
+                fun range(s: dynamic): dynamic = s.sub(s, *s.find(s, "bc".toUtf8()))
+                fun mixed(s: dynamic): dynamic = s.format("%d:%d:%d".toUtf8(), *s.find(s, "bc".toUtf8()), 9)
             """.trimIndent())
         }
         val library = directory.resolve("seats.klib")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", listOf(metadata, runtime).joinToString(File.pathSeparator),
             "-output", library.path, source.path,
         )
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import seats.*
+                import kotlin.lua.toUtf8
+
                 fun main() {
                     val count: Seats = seatsLeft(12)
                     println(count)
-                    println(range("abcd"))
-                    println(mixed("abcd"))
-                    report("a1b2")
+                    println(range("abcd".toUtf8()))
+                    println(mixed("abcd".toUtf8()))
+                    report("a1b2".toUtf8())
                     printRanges()
                     println(sum(1, null, 3))
                 }
@@ -3166,7 +3287,6 @@ class LuaCompilerInvocationTest {
             ExitCode.COMPILATION_ERROR, "common standard library metadata", "-lua-target", "luau",
             "-libraries", library.path, main.path,
         )
-        val runtime = compileRuntime(directory)
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
