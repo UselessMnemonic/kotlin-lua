@@ -33,7 +33,7 @@ internal class LuaCodegenPipelinePhase(
     postActions = setOf(PerformanceNotifications.BackendFinished),
 ) {
     override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
-        val (result, configuration) = input
+        val configuration = input.configuration
         val output = configuration.outputFile?.let { File(it).absoluteFile }
         if (output?.isDirectory == true) {
             configuration.report(COMPILER_ARGUMENTS_ERROR, "Lua output is a directory: $output")
@@ -45,7 +45,7 @@ internal class LuaCodegenPipelinePhase(
         }
         try {
             val program = generateLuaProgram(
-                result.irModuleFragment, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
+                input.mainModule, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
                 runtimeFunctions = input.runtimeFunctions,
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
                 integerDivisionCheck = configuration.integerDivisionCheck,

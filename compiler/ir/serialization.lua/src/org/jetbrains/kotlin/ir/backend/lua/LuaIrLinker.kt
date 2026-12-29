@@ -125,17 +125,25 @@ class LuaIrLinker(
 
     fun linkedFunction(symbol: IrSimpleFunctionSymbol): IrSimpleFunctionSymbol? = runtimeSymbols[symbol]
 
+    class LinkedModules(val main: IrModuleFragment, val dependencies: List<IrModuleFragment>)
+
     fun link(
         module: IrModuleFragment,
         libraries: List<KotlinLibrary>,
+        included: KotlinLibrary?,
         runtimeClasses: List<ClassId>,
         runtimeFunctions: (List<IrModuleFragment>) -> List<IrSimpleFunctionSymbol>,
-    ): List<IrModuleFragment> {
-        val dependencies = libraries.filter { it.ir != null }.map { library ->
+    ): LinkedModules {
+        var main = module
+        val dependencies = libraries.filter { it.ir != null }.mapNotNull { library ->
             val descriptor = ModuleDescriptorImpl(
                 Name.special("<${library.uniqueName}>"), LockBasedStorageManager("Lua KLIB"), DefaultBuiltIns.Instance
             )
-            deserializeIrModuleHeader(descriptor, library)
+            if (library == included) {
+                // Main functions and exports have no incoming references from source IR.
+                main = deserializeFullModule(descriptor, library)
+                null
+            } else deserializeIrModuleHeader(descriptor, library)
         }
         for (classId in runtimeClasses) {
             getSymbolAndPutIntoQueue(classId.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL)
@@ -192,7 +200,7 @@ class LuaIrLinker(
         deserializeAllReachableTopLevels()
         // Inspect reachable dependency bodies as well as the entry module before
         // queuing helpers that have no explicit IR references before lowering.
-        for (stub in runtimeFunctions(dependencies + module)) {
+        for (stub in runtimeFunctions(dependencies + main)) {
             val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
             if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
         }
@@ -210,7 +218,7 @@ class LuaIrLinker(
             }))
         }
         bindClassMembers(module, dependencies, classes)
-        return dependencies
+        return LinkedModules(main, dependencies)
     }
 
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this

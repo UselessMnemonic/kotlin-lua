@@ -35,6 +35,10 @@ object LuaConfigurationKeys {
     @JvmField
     val LUA_STRONG_NUMBER_CHECK = CompilerConfigurationKey.create<Boolean>("LUA_STRONG_NUMBER_CHECK")
 
+    // Main Kotlin/Lua KLIB to link
+    @JvmField
+    val INCLUDES = CompilerConfigurationKey.create<String>("INCLUDES")
+
     // Lua script output path
     @JvmField
     val OUTPUT_FILE = CompilerConfigurationKey.create<String>("OUTPUT_FILE")
@@ -67,6 +71,10 @@ var CompilerConfiguration.luaLongAsNumber: Boolean
 var CompilerConfiguration.luaStrongNumberCheck: Boolean
     get() = getBoolean(LuaConfigurationKeys.LUA_STRONG_NUMBER_CHECK)
     set(value) { put(LuaConfigurationKeys.LUA_STRONG_NUMBER_CHECK, value) }
+
+var CompilerConfiguration.includes: String?
+    get() = get(LuaConfigurationKeys.INCLUDES)
+    set(value) { put(LuaConfigurationKeys.INCLUDES, requireNotNull(value) { "nullable values are not allowed" }) }
 
 var CompilerConfiguration.outputFile: String?
     get() = get(LuaConfigurationKeys.OUTPUT_FILE)

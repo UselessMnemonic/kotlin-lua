@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -3494,6 +3495,75 @@ class LuaCompilerInvocationTest {
             assertTrue(archive.getEntry("default/linkdata/module").size > 0)
             assertTrue(archive.getEntry("default/ir/bodies.knb").size > 0)
         }
+    }
+
+    @Test
+    fun linkMainKlib(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val paths = libraries.joinToString(File.pathSeparator)
+        val source = directory.resolve("App.kt")
+        val dependency = directory.resolve("library.klib")
+        val main = directory.resolve("application.klib")
+        source.writeText("package library\nfun answer() = 42\nfun main() = println(0)")
+        checkInvocation(ExitCode.OK, "", "-lua-target", "5.1", "-libraries", paths, "-output", dependency.path, source.path)
+        source.writeText("""
+            private fun display(x: Int) = println(x)
+            fun main() {
+                val numbers = intArrayOf(library.answer())
+                display(numbers[0])
+                println(9007199254740993L)
+            }
+        """.trimIndent())
+        val classpath = paths + File.pathSeparator + dependency.path
+        checkInvocation(ExitCode.OK, "", "-lua-target", "5.1", "-libraries", classpath, "-output", main.path, source.path)
+        assertTrue(source.delete())
+        val original = main.readBytes()
+        for (target in listOf(LuaTarget.LUA_5_1, LuaTarget.LUA_5_3)) {
+            val output = directory.resolve("$target.lua")
+            val options = if (target == LuaTarget.LUA_5_3) arrayOf("-Xlua-integer-width=64") else emptyArray()
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", classpath, "-Xinclude=${main.path}",
+                "-Xverify-ir=error", *options, "-output", output.path,
+            )
+            assertEquals(target == LuaTarget.LUA_5_3, output.readText().startsWith("-- Kotlin/Lua integer-width=64"))
+            checkScript(target, output, listOf("42", "9007199254740993"))
+        }
+        assertTrue(original.contentEquals(main.readBytes()))
+    }
+
+    @Test
+    fun linkExportedKlib(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
+        val args = arrayOf("-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator))
+        val source = directory.resolve("Api.kt")
+        val library = directory.resolve("api.klib")
+        val script = directory.resolve("api.luau")
+        source.writeText("import kotlin.lua.*\n@LuaExport fun vector(x: Any?) = x is LuauVector")
+        checkInvocation(ExitCode.OK, "", *args, "-output", library.path, source.path)
+        assertTrue(source.delete())
+        checkInvocation(ExitCode.OK, "", *args, "-Xinclude=${library.path}", "-output", script.path)
+        val runner = directory.resolve("run.luau")
+        runner.writeText("""local api = require("./api")
+            assert(api.vector(vector.create(1, 2, 3)) and not api.vector(false))
+            print("OK")
+        """)
+        checkScript(LuaTarget.LUAU, runner, listOf("OK"))
+    }
+
+    @Test
+    fun rejectInvalidLinkInputs(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val script = directory.resolve("bad.lua")
+        val args = arrayOf("-lua-target", "5.1", "-libraries", metadata.path, "-Xinclude=${metadata.path}")
+        checkInvocation(ExitCode.COMPILATION_ERROR, "requires a Lua script output", *args)
+        checkInvocation(ExitCode.COMPILATION_ERROR, "requires a Lua script output", *args, "-output", "bad.klib")
+        checkInvocation(ExitCode.COMPILATION_ERROR, "cannot be combined with -Xinclude", *args, "-output", script.path, "bad.kt")
+        checkInvocation(ExitCode.COMPILATION_ERROR, "KLIB with IR", *args, "-output", script.path)
+        checkInvocation(
+            ExitCode.COMPILATION_ERROR, "Library not found", "-lua-target", "5.1", "-libraries", metadata.path,
+            "-Xinclude=${directory.resolve("missing.klib")}", "-output", script.path,
+        )
+        assertFalse(script.exists())
     }
 
     @Test

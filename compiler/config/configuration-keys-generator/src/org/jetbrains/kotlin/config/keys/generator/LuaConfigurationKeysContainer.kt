@@ -16,6 +16,7 @@ object LuaConfigurationKeysContainer : KeysContainer("org.jetbrains.kotlin.lua.c
     val LUA_INTEGER_WIDTH by key<Int>()
     val LUA_LONG_AS_NUMBER by key<Boolean>()
     val LUA_STRONG_NUMBER_CHECK by key<Boolean>()
+    val INCLUDES by key<String>("Main Kotlin/Lua KLIB to link")
     val OUTPUT_FILE by key<String>("Lua script output path")
     val LIBRARIES by key<List<String>>()
 }

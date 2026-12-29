@@ -19,7 +19,7 @@ class LuaCliPipeline @JvmOverloads constructor(
     private val consumeProgram: ((LuaProgram) -> Unit)? = null,
 ) : AbstractCliPipeline<K2LuaCompilerArguments>() {
     override fun createCompoundPhase(arguments: K2LuaCompilerArguments): CompilerPhase<PipelineContext, ArgumentsPipelineArtifact<K2LuaCompilerArguments>, *> {
-        if (arguments.version && arguments.freeArgs.isEmpty()) return LuaConfigurationPipelinePhase
+        if (arguments.version && arguments.freeArgs.isEmpty() && arguments.includes == null) return LuaConfigurationPipelinePhase
         val fir2Ir = LuaConfigurationPipelinePhase then
                 LuaFrontendPipelinePhase then
                 LuaFir2IrPipelinePhase

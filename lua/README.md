@@ -199,6 +199,25 @@ inputs through the CLI parser. `LuaCompilerInvocationTest` exercises
 the corresponding fragment flags through FIR for both dialects, including
 an incompatible actual return type.
 
+### Linking an application KLIB
+
+Use `-Xinclude` to select the main module, following Kotlin/JS. Pass its
+dependencies through `-libraries`. For example, with common metadata and
+the PUC stdlib in `$libraries`:
+
+```sh
+kotlinc-lua -lua-target 5.1 -libraries "$libraries" -output app.klib App.kt
+kotlinc-lua -lua-target 5.1 -libraries "$libraries" -Xinclude=app.klib -output legacy.lua
+kotlinc-lua -lua-target 5.3 -libraries "$libraries" -Xinclude=app.klib -output modern.lua
+```
+
+The link invocation rejects source files and requires a script output.
+An empty frontend session supplies built-ins and external symbol lookup.
+The IR linker loads the entire entry module, including unreferenced exports,
+and deserializes dependencies on demand. The normal lowering and code
+generation phases operate on that entry module. No source files are needed
+at link time. Backend options apply independently to each output.
+
 ### Internal KMP script compilation
 
 `registerLuaTarget` creates a non-publishable `KotlinLuaTarget` through
@@ -222,8 +241,7 @@ compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
 
 **Planned (KL-051).** Compile each target to a KLIB once. Each named binary
 will link that KLIB with the same dependencies and its own output name,
-runtime version and compatible backend options. This requires a link-only
-compiler invocation. The current script pipeline starts from source.
+runtime version and compatible backend options. The CLI supports this separation with `-Xinclude`.
 
 `KotlinLuaCompilationFactory` delegates to `KotlinCompilationImplFactory`.
 Its standard K2 configurator supplies fragments and refinement edges to
