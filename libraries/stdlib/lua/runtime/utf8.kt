@@ -29,7 +29,7 @@ internal external fun char(first: Int, second: Int, third: Int): LuaString
 internal external fun char(first: Int, second: Int, third: Int, fourth: Int): LuaString
 
 @LuaQualifier("table")
-private external fun concat(parts: Array<LuaString?>, separator: LuaString, start: Int, end: Int): LuaString
+internal external fun concat(parts: Array<LuaString?>, separator: LuaString, start: Int, end: Int): LuaString
 
 // Encoding and decoding fill a dense prefix. Pass its exact one-based bounds to Lua.
 internal fun encodeUtf8(text: String): LuaString {

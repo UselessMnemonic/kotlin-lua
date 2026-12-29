@@ -239,6 +239,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             put(builtIns.arrayClass, LuaArrayKind.GENERIC)
             put(builtIns.byteArray, LuaArrayKind.BYTE)
             put(builtIns.shortArray, LuaArrayKind.SHORT)
+            put(builtIns.charArray, LuaArrayKind.CHAR)
             put(builtIns.intArray, LuaArrayKind.INT)
             put(builtIns.longArray, LuaArrayKind.LONG)
             put(builtIns.floatArray, LuaArrayKind.FLOAT)
@@ -282,12 +283,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     private val byteArrayOf by CallableId(FqName("kotlin"), Name.identifier("byteArrayOf")).functionSymbol()
     private val shortArrayOf by CallableId(FqName("kotlin"), Name.identifier("shortArrayOf")).functionSymbol()
+    private val charArrayOf by CallableId(FqName("kotlin"), Name.identifier("charArrayOf")).functionSymbol()
     private val intArrayOf by CallableId(FqName("kotlin"), Name.identifier("intArrayOf")).functionSymbol()
     private val longArrayOf by CallableId(FqName("kotlin"), Name.identifier("longArrayOf")).functionSymbol()
     private val floatArrayOf by CallableId(FqName("kotlin"), Name.identifier("floatArrayOf")).functionSymbol()
     private val doubleArrayOf by CallableId(FqName("kotlin"), Name.identifier("doubleArrayOf")).functionSymbol()
     internal val arrayFactories by lazy {
-        setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf) + unsignedArrayFunctions(factory = true)
+        setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, charArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf) + unsignedArrayFunctions(factory = true)
     }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)

@@ -1534,6 +1534,19 @@ and bytes, since the same bytes can represent different strings. Ordering
 and hashing use UTF-16 code units. Concatenation widens an ASCII operand
 only when necessary. Adjacent surrogates require no special join logic.
 
+The Lua runtime KLIB supplies text operations in
+`libraries/stdlib/lua/runtime/text`. Slices, literal search, region
+comparisons, replacements and `CharArray` copies all use UTF-16 offsets.
+Case-insensitive matching uses Kotlin's generated Native/Wasm simple
+case mappings. It compares individual characters without locale rules
+or multi-character expansion. Native Lua pattern characters are literal.
+
+Loops over a statically known `String` using the standard iterator capture
+the receiver once and read code units directly in a numeric loop.
+`CharSequence.indices` captures the logical length once for numeric loops
+and membership tests. Access through a custom sequence stays virtual.
+Materializing a range or iterator is a separate capability.
+
 Kotlin `String.toString()` returns the same object. Interpolation and
 erased calls retain the original code units. Lua `__tostring` and
 `String.toUtf8()` share the same conversion. ASCII reuses the payload

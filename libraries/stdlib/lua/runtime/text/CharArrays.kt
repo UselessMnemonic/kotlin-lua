@@ -1,0 +1,52 @@
+/*
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package kotlin.text
+
+import kotlin.lua.LuaString
+import kotlin.lua.internal.*
+
+private fun checkBounds(startIndex: Int, endIndex: Int, size: Int) {
+    if (startIndex < 0 || endIndex > size) throw IndexOutOfBoundsException()
+    if (startIndex > endIndex) throw IllegalArgumentException()
+}
+
+public fun CharArray.concatToString(): String = concatToString(0, size)
+
+public fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = size): String {
+    checkBounds(startIndex, endIndex, size)
+    if (startIndex == endIndex) return ""
+    var wide = false
+    for (i in startIndex until endIndex) {
+        if (this[i].code >= 128) {
+            wide = true
+            break
+        }
+    }
+    val count = endIndex - startIndex
+    val parts = arrayOfNulls<LuaString>(count)
+    for (i in 0 until count) {
+        val unit = this[startIndex + i].code
+        parts[i] = if (wide) char(unit % 256, unit ushr 8) else char(unit)
+    }
+    return String(concat(parts, "".bytes, 1, count), wide)
+}
+
+public fun String.toCharArray(): CharArray = toCharArray(0, length)
+
+public fun String.toCharArray(startIndex: Int = 0, endIndex: Int = length): CharArray {
+    checkBounds(startIndex, endIndex, length)
+    return toCharArray(CharArray(endIndex - startIndex), 0, startIndex, endIndex)
+}
+
+public fun String.toCharArray(
+    destination: CharArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = length,
+): CharArray {
+    checkBounds(startIndex, endIndex, length)
+    val count = endIndex - startIndex
+    if (destinationOffset < 0 || destinationOffset > destination.size - count) throw IndexOutOfBoundsException()
+    for (i in 0 until count) destination[destinationOffset + i] = codeUnit(startIndex + i).toChar()
+    return destination
+}

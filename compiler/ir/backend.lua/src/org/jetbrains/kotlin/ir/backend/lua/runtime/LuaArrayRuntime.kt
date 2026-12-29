@@ -11,6 +11,7 @@ internal enum class LuaArrayKind(val metatable: LuaName) {
     GENERIC(LuaName("KArray")),
     BYTE(LuaName("KByteArray")),
     SHORT(LuaName("KShortArray")),
+    CHAR(LuaName("KCharArray")),
     INT(LuaName("KIntArray")),
     LONG(LuaName("KLongArray")),
     UBYTE(LuaName("KUByteArray")),

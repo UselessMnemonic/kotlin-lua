@@ -51,3 +51,7 @@ internal fun compactString(bytes: LuaString): String {
 // The receiver may be a user implementation. Capture length once when constructing indices.
 @PublishedApi
 internal fun charSequenceLength(value: CharSequence): Int = value.length
+
+// Only used for a numeric traversal bounded by this immutable string's length.
+@PublishedApi
+internal fun stringCharAt(value: String, index: Int): Char = value.codeUnit(index).toChar()

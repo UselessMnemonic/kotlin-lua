@@ -477,6 +477,18 @@ private class IrModuleToLuaTransformer(
             }
             val body = statements.drop(start)
             val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
+            if (source.type.isString()) {
+                val text = receiver(source)
+                val index = freshName()
+                val length = runtimeCall(LuaRuntimeIntrinsic.CHAR_SEQUENCE_LENGTH, listOf(text))
+                val last = LuaBinaryOperation(LuaBinaryOperator.SUB, length, LuaIntegerLiteral(1))
+                val read = runtimeCall(LuaRuntimeIntrinsic.STRING_CHAR_AT, listOf(text, index))
+                val binding = LuaLocalVariable(names.single(), read)
+                loops.translateFor(loop, this, { block(userStatements) }) {
+                    LuaNumericFor(index, LuaIntegerLiteral(0), last, null, it.copy(statements = listOf(binding) + it.statements))
+                }
+                return
+            }
             if (source.type is IrDynamicType) {
                 consumeResults(source) { iterator ->
                     loops.translateFor(loop, this, { block(userStatements) }) { LuaGenericFor(names, iterator, it) }
