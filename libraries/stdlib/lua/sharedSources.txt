@@ -22,6 +22,7 @@ src/kotlin/annotations/WasExperimental.kt
 src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
+src/kotlin/util/Preconditions.kt
 jvm/builtins/Annotation.kt
 jvm/builtins/Any.kt
 jvm/builtins/Library.kt

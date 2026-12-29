@@ -46,6 +46,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
         outputs.file(output)
 
         args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
+        args("-opt-in=kotlin.contracts.ExperimentalContracts")
         args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
         args(commonSources)
         args(platformSources)
