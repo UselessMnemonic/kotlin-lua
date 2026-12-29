@@ -2696,6 +2696,12 @@ class LuaCompilerInvocationTest {
         checkLuaLibrary(directory, """
             @LuaExport fun ints() = intArrayOf(Int.MIN_VALUE, 0, Int.MAX_VALUE)
             @LuaExport fun doubles() = doubleArrayOf(1.0, -0.0)
+            @LuaExport fun zeros() = DoubleArray(2)
+            @LuaExport fun rounded(value: Float): FloatArray {
+                val a = FloatArray(2)
+                a[1] = value
+                return a
+            }
             @LuaExport fun read(a: IntArray, i: Int) = a[i]
             @LuaExport fun write(a: IntArray, i: Int, value: Int) { a[i] = value }
             @LuaExport fun isInts(x: Any?) = x is IntArray
@@ -2712,6 +2718,12 @@ class LuaCompilerInvocationTest {
             api.write(a, 2, 20)
             assert(a[3] == 20)
             assert(b.n == 2 and b[1] == 1 and 1 / b[2] == -math.huge)
+            local d, f = api.zeros(), api.rounded(16777217)
+            assert(d[1] == 0 and d[2] == 0 and f[1] == 0 and f[2] == 16777216)
+            if math.type then
+                assert(math.type(d[1]) == "float" and math.type(f[1]) == "float")
+                assert(math.type(b[1]) == "float" and math.type(a[1]) == "integer")
+            end
             assert(api.integral(300) and api.floating(300))
             assert(api.integral(0.5) and api.floating(0.5))
             assert(not api.integral("1") and not api.floating(nil))

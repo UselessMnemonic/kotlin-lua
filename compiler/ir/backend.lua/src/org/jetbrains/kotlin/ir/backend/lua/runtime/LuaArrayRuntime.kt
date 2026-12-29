@@ -37,6 +37,18 @@ internal class LuaArrayRuntime {
 
     fun length(array: LuaName): LuaIndex = LuaIndex(array, length)
 
+    /** Kotlin indices are zero-based. Translate exactly once, at the packed table boundary. */
+    fun element(array: LuaName, index: LuaExpression): LuaIndex {
+        val key = when (index) {
+            is LuaIntegerLiteral -> LuaIntegerLiteral(index.value + 1)
+            else -> LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1))
+        }
+        return slot(array, key)
+    }
+
+    /** Traversal and bulk copies already use physical keys 1..n. */
+    fun slot(array: LuaName, key: LuaExpression): LuaIndex = LuaIndex(array, key)
+
     fun initialize(array: LuaName, count: LuaExpression, kind: LuaArrayKind = LuaArrayKind.GENERIC): List<LuaStatement> {
         return listOf(
             LuaIndexAssignment(length(array), count),

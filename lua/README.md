@@ -996,6 +996,12 @@ including trailing holes. Native callers must preserve `n` and the metatable.
 checks for a negative size and requires the runtime KLIB. Kotlin reads and
 writes use key `i + 1`. Dynamic indexing keeps native keys.
 
+`LuaArrayRuntime.element` translates a Kotlin index once. Numeric loops,
+spreads and bulk copies use `LuaArrayRuntime.slot` with physical keys from
+one through `n`. Primitive arrays share this layout and retain distinct
+metatables. FloatArray and DoubleArray constructors emit floating zero
+for uninitialized elements so an integer-aware VM preserves the category.
+
 ### Array range checks (1C.38)
 
 Following the opt-in policy of KL-048, all supported array subscripts are
