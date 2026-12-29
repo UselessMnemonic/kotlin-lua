@@ -143,6 +143,10 @@ class LuaFrontendTest {
                     "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
                 )
                 main.defaultSourceSet.kotlin.srcDir(luaSources.resolve("builtins"))
+                val generated = luaSources.resolve("../native-wasm/src/generated").canonicalFile
+                main.defaultSourceSet.kotlin.srcDir(generated).exclude {
+                    it.file.parentFile == generated && it.name !in setOf("_UppercaseMappings.kt", "_LowercaseMappings.kt")
+                }
             }
             library.evaluate()
             val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
@@ -384,6 +388,7 @@ class LuaFrontendTest {
                     actual fun reservationCount(): Int = 0
                     @LuaExport fun labelLength() = reservations.seatLabel().length
                     @LuaExport fun section() = reservations.seatSection(reservations.seatLabel()) == "😀"
+                    @LuaExport fun search() = reservations.seatLabel().indexOf("😀", ignoreCase = true)
                     @LuaExport fun code(index: Int) = reservations.labelCode(reservations.seatLabel(), index)
                     @LuaExport fun erased(value: Int): Any = value.toChar()
                     @LuaExport fun read(value: Any) = (value as Char).code
@@ -391,6 +396,7 @@ class LuaFrontendTest {
                 """
                     assert(api.labelLength() == 4)
                     assert(api.section())
+                    assert(api.search() == 1)
                     assert(api.code(0) == 0 and api.code(3) == 0xD800)
                     assert(api.code(1) == 0xD83D and api.code(2) == 0xDE00)
                     assert(api.read(api.erased(0xD800)) == 0xD800)

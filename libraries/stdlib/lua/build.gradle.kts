@@ -38,6 +38,10 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
         "internal/Annotations.kt",
         "internal/AnnotationsBuiltin.kt",
     ).map { layout.projectDirectory.file("../src/kotlin/$it").asFile }
+    val caseMappings = listOf("_UppercaseMappings.kt", "_LowercaseMappings.kt").map {
+        layout.projectDirectory.file("../native-wasm/src/generated/$it").asFile
+    }
+    inputs.files(caseMappings).withPathSensitivity(PathSensitivity.RELATIVE)
     val output = outputKlib
     inputs.files(metadata).withPathSensitivity(PathSensitivity.NONE)
     inputs.files(commonSources).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -50,6 +54,7 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
     args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xverify-ir=error")
     args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
     args(commonSources)
+    args(caseMappings)
     argumentProviders.add {
         listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
     }
