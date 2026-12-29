@@ -57,6 +57,7 @@ class LuaIrLinker(
     configuration: CompilerConfiguration,
     private val builtIns: IrBuiltIns,
     private val finder: DeclarationFinder,
+    intrinsicFunctions: Set<IrSimpleFunctionSymbol>,
 ) : KotlinIrLinker(configuration, createSymbolTable(builtIns)) {
     override val irMangler: LuaManglerIr = LuaManglerIr
     override val fakeOverrideBuilder: IrLinkerFakeOverrideProvider =
@@ -77,6 +78,13 @@ class LuaIrLinker(
         is IdSignature.CommonSignature -> withoutExpect()
         is IdSignature.AccessorSignature -> IdSignature.AccessorSignature(propertySignature.withoutExpect(), accessorSignature.withoutExpect())
         else -> this
+    }
+
+    // FIR already owns the symbols for compiler-provided types. Loading a
+    // second copy from the runtime KLIB breaks symbol-based intrinsic lookup.
+    private val intrinsicDeclarations = with(StandardClassIds) {
+        (primitiveTypes + elementTypeByPrimitiveArrayType.keys + listOf(Array, Any, Unit, Nothing, Number, Annotation))
+            .mapTo(mutableSetOf<IdSignature>()) { it.toIdSignature() } + intrinsicFunctions.map { signature(it.owner) }
     }
 
     override fun isBuiltInModule(module: IrModuleFragment): Boolean = false
@@ -100,7 +108,8 @@ class LuaIrLinker(
                 return top.withoutExpect().takeIf { super.contains(it) }
             }
 
-            override fun contains(idSig: IdSignature): Boolean = super.contains(idSig) || ownerSignature(idSig) != null
+            override fun contains(idSig: IdSignature): Boolean =
+                idSig.topLevelSignature() !in intrinsicDeclarations && (super.contains(idSig) || ownerSignature(idSig) != null)
 
             override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
                 super.tryDeserializeIrSymbol(idSig, symbolKind)?.let { return it }

@@ -26,6 +26,7 @@ fun assertExists(file: File) {
 val BUILT_INS_COMMON_DIR = File("libraries/stdlib/src/kotlin")
 val BUILT_INS_NATIVE_DIR_JVM = File("libraries/stdlib/jvm/builtins")
 val BUILT_INS_NATIVE_DIR_JS = File("libraries/stdlib/js/builtins/")
+val BUILT_INS_NATIVE_DIR_LUA = File("libraries/stdlib/lua/builtins/")
 val BUILT_INS_NATIVE_DIR_WASM = File("libraries/stdlib/wasm/builtins/")
 val BUILT_INS_NATIVE_DIR_NATIVE = File("kotlin-native/runtime/src/main/kotlin/")
 val RUNTIME_JVM_DIR = File("libraries/stdlib/jvm/runtime/")
@@ -70,6 +71,7 @@ fun generateBuiltIns(generate: (File, (PrintWriter) -> BuiltInsGenerator) -> Uni
     assertExists(BUILT_INS_COMMON_DIR)
     assertExists(BUILT_INS_NATIVE_DIR_JVM)
     assertExists(BUILT_INS_NATIVE_DIR_JS)
+    assertExists(BUILT_INS_NATIVE_DIR_LUA)
     assertExists(BUILT_INS_NATIVE_DIR_WASM)
     assertExists(BUILT_INS_NATIVE_DIR_NATIVE)
     assertExists(RUNTIME_JVM_DIR)
@@ -78,18 +80,21 @@ fun generateBuiltIns(generate: (File, (PrintWriter) -> BuiltInsGenerator) -> Uni
     generate(File(BUILT_INS_COMMON_DIR, "Primitives.kt")) { CommonPrimitivesGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JVM, "Primitives.kt")) { JvmPrimitivesGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JS, "Primitives.kt")) { JsPrimitivesGenerator(it) }
+    generate(File(BUILT_INS_NATIVE_DIR_LUA, "Primitives.kt")) { LuaPrimitivesGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_WASM, "kotlin/Primitives.kt")) { WasmPrimitivesGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_NATIVE, "kotlin/Primitives.kt")) { NativePrimitivesGenerator(it) }
 
     generate(File(BUILT_INS_COMMON_DIR, "Boolean.kt")) { CommonBooleanGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JVM, "Boolean.kt")) { JvmBooleanGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JS, "Boolean.kt")) { JsBooleanGenerator(it) }
+    generate(File(BUILT_INS_NATIVE_DIR_LUA, "Boolean.kt")) { LuaBooleanGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_WASM, "kotlin/Boolean.kt")) { WasmBooleanGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_NATIVE, "kotlin/Boolean.kt")) { NativeBooleanGenerator(it) }
 
     generate(File(BUILT_INS_COMMON_DIR, "Char.kt")) { CommonCharGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JVM, "Char.kt")) { JvmCharGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_JS, "Char.kt")) { JsCharGenerator(it) }
+    generate(File(BUILT_INS_NATIVE_DIR_LUA, "Char.kt")) { LuaCharGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_WASM, "kotlin/Char.kt")) { WasmCharGenerator(it) }
     generate(File(BUILT_INS_NATIVE_DIR_NATIVE, "kotlin/Char.kt")) { NativeCharGenerator(it) }
 
@@ -100,7 +105,9 @@ fun generateBuiltIns(generate: (File, (PrintWriter) -> BuiltInsGenerator) -> Uni
     generate(File(BUILT_INS_NATIVE_DIR_JVM, "Array.kt")) { GenerateJvmArrays(it, primitiveArrays = false) }
     generate(File(BUILT_INS_NATIVE_DIR_JVM, "Arrays.kt")) { GenerateJvmArrays(it, primitiveArrays = true) }
     generate(File(BUILT_INS_NATIVE_DIR_JS, "Array.kt")) { GenerateJsArrays(it, primitiveArrays = false) }
+    generate(File(BUILT_INS_NATIVE_DIR_LUA, "Array.kt")) { GenerateLuaArrays(it, primitiveArrays = false) }
     generate(File(BUILT_INS_NATIVE_DIR_JS, "Arrays.kt")) { GenerateJsArrays(it, primitiveArrays = true) }
+    generate(File(BUILT_INS_NATIVE_DIR_LUA, "Arrays.kt")) { GenerateLuaArrays(it, primitiveArrays = true) }
     generate(File(BUILT_INS_NATIVE_DIR_WASM, "kotlin/Array.kt")) { GenerateWasmArrays(it, primitiveArrays = false) }
     generate(File(BUILT_INS_NATIVE_DIR_WASM, "kotlin/Arrays.kt")) { GenerateWasmArrays(it, primitiveArrays = true) }
     generate(File(BUILT_INS_NATIVE_DIR_NATIVE, "kotlin/Array.kt")) { GenerateNativeArrays(it, primitiveArrays = false) }

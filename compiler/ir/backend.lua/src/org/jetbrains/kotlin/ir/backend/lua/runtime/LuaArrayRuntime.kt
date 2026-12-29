@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.lua.ast.*
 
 internal enum class LuaArrayKind(val metatable: LuaName) {
     GENERIC(LuaName("KArray")),
+    BOOLEAN(LuaName("KBooleanArray")),
     BYTE(LuaName("KByteArray")),
     SHORT(LuaName("KShortArray")),
     CHAR(LuaName("KCharArray")),

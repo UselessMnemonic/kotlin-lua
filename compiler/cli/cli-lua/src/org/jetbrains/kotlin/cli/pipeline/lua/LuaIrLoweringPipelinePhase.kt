@@ -27,7 +27,9 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
         var appendResults = input.symbols.appendResults
         var runtimeFunctions = input.symbols.runtimeFunctions
         val dependencies = if (input.libraries.any { it.ir != null }) {
-            val linker = LuaIrLinker(configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins())
+            val linker = LuaIrLinker(
+                configuration, result.irBuiltIns, result.pluginContext.finderForBuiltins(), input.symbols.intrinsicFunctions,
+            )
             val modules = linker.link(
                 result.irModuleFragment, input.libraries, LuaExceptionClass.entries.map { it.classId } + LuaBackendContext.sharedVariableBoxId,
             ) { reachable ->

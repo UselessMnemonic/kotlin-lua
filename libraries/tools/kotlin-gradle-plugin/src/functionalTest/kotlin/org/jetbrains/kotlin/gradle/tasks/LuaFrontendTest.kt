@@ -139,19 +139,19 @@ class LuaFrontendTest {
             main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
             if (source == "runtime") {
                 val commonMain = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
-                commonMain.kotlin.srcDir(luaSources.resolve("../src/kotlin")).include(
-                    "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
-                )
+                val (common, platform) = luaSources.resolve("sharedSources.txt").readLines().partition { it.startsWith("src/") }
+                commonMain.kotlin.srcDir(luaSources.parentFile).include(common)
                 main.defaultSourceSet.kotlin.srcDir(luaSources.resolve("builtins"))
-                val generated = luaSources.resolve("../native-wasm/src/generated").canonicalFile
-                main.defaultSourceSet.kotlin.srcDir(generated).exclude {
-                    it.file.parentFile == generated && it.name !in setOf("_UppercaseMappings.kt", "_LowercaseMappings.kt")
-                }
+                val shared = library.objects.sourceDirectorySet("shared", "Shared Lua stdlib sources")
+                shared.srcDir(luaSources.parentFile).include(platform)
+                main.defaultSourceSet.kotlin.source(shared)
             }
             library.evaluate()
             val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
             task.compilerOptions.freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")
-            if (source == "runtime") task.compilerOptions.freeCompilerArgs.add("-Xstdlib-compilation")
+            if (source == "runtime") {
+                task.compilerOptions.freeCompilerArgs.addAll("-Xstdlib-compilation", "-Xdont-warn-on-error-suppression")
+            }
             task.outputFileName.set("kotlin-lua-$name.klib")
             task.compile()
             return task
@@ -246,6 +246,7 @@ class LuaFrontendTest {
                 fun seats(vararg values: Int?): Int = values.size
                 fun seatLabel(): String = "\u0000\uD83D\uDE00\uD800"
                 fun seatSection(text: CharSequence) = text.substring(1, text.lastIndex)
+                fun occupied(size: Int) = BooleanArray(size) { it == 1 }
                 fun generate(n: Int, init: (Int) -> Int): Array<Int> = Array(n, init)
                 fun <T, R> T.convert(action: T.() -> R): R = action()
                 inline fun <T, R> T.mapSeat(action: (T) -> R): R = action(this)
@@ -389,6 +390,7 @@ class LuaFrontendTest {
                     @LuaExport fun labelLength() = reservations.seatLabel().length
                     @LuaExport fun section() = reservations.seatSection(reservations.seatLabel()) == "😀"
                     @LuaExport fun search() = reservations.seatLabel().indexOf("😀", ignoreCase = true)
+                    @LuaExport fun booked(index: Int) = reservations.occupied(3)[index]
                     @LuaExport fun code(index: Int) = reservations.labelCode(reservations.seatLabel(), index)
                     @LuaExport fun erased(value: Int): Any = value.toChar()
                     @LuaExport fun read(value: Any) = (value as Char).code
@@ -397,6 +399,7 @@ class LuaFrontendTest {
                     assert(api.labelLength() == 4)
                     assert(api.section())
                     assert(api.search() == 1)
+                    assert(api.booked(0) == false and api.booked(1) == true)
                     assert(api.code(0) == 0 and api.code(3) == 0xD800)
                     assert(api.code(1) == 0xD83D and api.code(2) == 0xDE00)
                     assert(api.read(api.erased(0xD800)) == 0xD800)
