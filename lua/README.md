@@ -1537,7 +1537,7 @@ only when necessary. Adjacent surrogates require no special join logic.
 Kotlin `String.toString()` returns the same object. Interpolation and
 erased calls retain the original code units. Lua `__tostring` and
 `String.toUtf8()` share the same conversion. ASCII reuses the payload
-directly. Wide strings lazily cache standard UTF-8, replacing each
+directly. Wide strings are encoded as UTF-8 on demand, replacing each
 isolated surrogate with U+FFFD. `LuaString.decodeUtf8()` rejects malformed
 input with `IllegalArgumentException`. Both extensions live in `kotlin.lua`.
 

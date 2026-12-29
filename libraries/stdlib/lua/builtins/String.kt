@@ -15,16 +15,7 @@ public actual class String internal constructor(
 ) : Comparable<String>, CharSequence {
     public actual companion object {}
 
-    private var nativeBytes: LuaString? = null
-
-    internal fun utf8(): LuaString {
-        if (!wide) return bytes
-        val cached = nativeBytes
-        if (cached != null) return cached
-        val encoded = encodeUtf8(this)
-        nativeBytes = encoded
-        return encoded
-    }
+    internal fun utf8(): LuaString = if (wide) encodeUtf8(this) else bytes
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual operator fun plus(other: Any?): String = stringConcat(this, other?.toString() ?: "null")
