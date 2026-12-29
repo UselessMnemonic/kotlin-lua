@@ -2887,6 +2887,39 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun primitiveArrayDefaultFill(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun main() {
+                    var calls = 0
+                    val flags = BooleanArray(++calls)
+                    println(flags[0])
+                    println(IntArray(0).size)
+                    val values = IntArray(3) { calls++; it + calls }
+                    println(values[2])
+                    println(calls)
+                    try {
+                        IntArray(-1)
+                        println("missing failure")
+                    } catch (e: IllegalArgumentException) {
+                        println("OK")
+                    }
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", libraries.joinToString(File.pathSeparator), "-output", script.path, source.path,
+            )
+            assertEquals(target == LuaTarget.LUAU, "table.create(" in script.readText())
+            checkScript(target, script, listOf("false", "0", "6", "4", "OK"))
+        }
+    }
+
+    @Test
     fun primitiveArrayStorageAndDefaultNumericChecks(@TempDir directory: File) {
         checkLuaLibrary(directory, """
             @LuaExport fun ints() = intArrayOf(Int.MIN_VALUE, 0, Int.MAX_VALUE)
