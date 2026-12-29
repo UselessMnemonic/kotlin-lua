@@ -38,7 +38,7 @@ Implemented in this fork:
 
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
-  The Lua presets are internal. There is no public DSL or automatic stdlib dependency.
+  The Lua presets are internal. KGP selects the stdlib through Gradle module metadata.
   The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
@@ -270,8 +270,10 @@ Target registration is internal. The Lua compile task takes its libraries
 from the compilation's `compileDependencyFiles`. In the functional test,
 `commonMain` supplies common metadata, `luaCommonMain` contributes a shared
 library and each leaf supplies its own platform stdlib. Named links reuse
-the resulting classpath. Test-to-main friend access, default stdlib
-selection and publication of consumer projects require further work.
+the resulting classpath. This bootstrap fixture explicitly supplies the
+libraries it builds. A separate test uses the default stdlib dependency
+with custom target names. Test-to-main friend access and publication of
+consumer projects require further work.
 
 ### Compiler resolution and Build Tools API
 
@@ -595,13 +597,14 @@ to both library producers and final links.
 | PUC Lua (5.1 and 5.3) | `kotlin-stdlib-lua.klib` | `distLuaKlib` |
 | Luau | `kotlin-stdlib-luau.klib` | `distLuauKlib` |
 
-Run `./gradlew :kotlin-stdlib-lua:publish` to publish to the repository's
-default local Maven repository under `build/repo`. The modules are
-`org.jetbrains.kotlin:kotlin-stdlib-lua` and `org.jetbrains.kotlin:kotlin-stdlib-luau`.
-Each publishes its platform KLIB and a `metadata` classifier containing the
-common declarations needed by FIR. Use the same version for both files.
-Direct artifact resolution in Gradle uses `group:module:version@klib` and
-`group:module:version:metadata@klib`. Root stdlib variant selection is pending.
+Run `./gradlew :kotlin-stdlib:publish` to publish the standard library to
+the local Maven repository under `build/repo`. Like Wasm, Lua uses Gradle
+module metadata on `org.jetbrains.kotlin:kotlin-stdlib`. Its `available-at`
+entries select `kotlin-stdlib-lua` or `kotlin-stdlib-luau` according to
+the compilation's platform and dialect attributes. Both PUC versions
+use the same variant. Each variant supplies the platform KLIB and common
+FIR metadata (classifier `metadata`) at the same version. Consumers using
+only Maven POMs must request both artifacts explicitly.
 
 Each target compiles the shared sources directly. No target library depends
 on another. Only the Luau build includes the `luau/` declarations.

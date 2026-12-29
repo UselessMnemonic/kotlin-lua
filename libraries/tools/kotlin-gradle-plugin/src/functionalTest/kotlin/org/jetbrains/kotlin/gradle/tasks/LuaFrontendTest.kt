@@ -100,6 +100,31 @@ class LuaFrontendTest {
         assertTrue(main.compileTaskProvider.get() in modern.get().taskDependencies.getDependencies(modern.get()))
     }
 
+    @Test
+    fun defaultStdlibFollowsTargetKind() {
+        val project = buildProjectWithMPP()
+        project.repositories.kotlinBuildDeps()
+        val targets = KotlinLuaTargetType.values().associateWith { type ->
+            project.registerLuaTarget("custom${type.name}", type)
+        }
+        val links = targets.mapValues { (_, target) -> target.binaries.executable("app") }
+        project.evaluate()
+
+        for ((type, target) in targets) {
+            val main = target.compilations.getByName("main")
+            val compile = main.compileTaskProvider.get() as Kotlin2LuaCompile
+            val files = compile.libraries.files
+            assertEquals(2, files.size)
+            val module = "kotlin-stdlib-${type.targetName}"
+            assertTrue(files.all { it.name.startsWith("$module-") && it.extension == "klib" })
+            assertEquals(1, files.count { it.name.endsWith("-metadata.klib") })
+            assertEquals(files, links.getValue(type).get().libraries.files)
+            val classpath = project.configurations.getByName(main.compileDependencyConfigurationName)
+            val modules = classpath.incoming.resolutionResult.allComponents.map { it.id }.filterIsInstance<ModuleComponentIdentifier>()
+            assertEquals(setOf(project.getKotlinPluginVersion()), modules.map { it.version }.toSet())
+        }
+    }
+
     private val errorPattern = Regex("""(?:.*: )?error: (.+)""")
 
     abstract class Services {

@@ -1078,8 +1078,33 @@ publishing {
             variant("wasmWasiSourcesElements")
         }
 
+        fun luaModule(target: String) = module("${target}Module") {
+            val klib = configurations.detachedConfiguration(
+                dependencies.project(":kotlin-stdlib-lua", configuration = "dist${target.replaceFirstChar { it.uppercase() }}Klib")
+            )
+            mavenPublication {
+                artifactId = "$artifactBaseName-$target"
+                configureKotlinPomAttributes(project, "Kotlin Standard Library for ${target.replaceFirstChar { it.uppercase() }}", packaging = "klib")
+            }
+            variant("${target}ApiElements") {
+                // The bootstrap plugin has no Lua platform enum. Publish the wire value only.
+                configuration { isCanBeConsumed = false }
+                attributes {
+                    attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                    attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named("non-jvm"))
+                    attribute(Usage.USAGE_ATTRIBUTE, objects.named(KotlinUsages.KOTLIN_API))
+                    attribute(Attribute.of(KotlinPlatformType.attribute.name, String::class.java), "lua")
+                    attribute(Attribute.of("org.jetbrains.kotlin.lua.dialect", String::class.java), target)
+                }
+                artifact(layout.file(providers.provider { klib.singleFile })) { builtBy(klib) }
+                artifact(tasks.named<Jar>("commonMetadataJar").flatMap { it.archiveFile }) {
+                    classifier = "metadata"
+                }
+            }
+        }
+
         // Makes all variants from accompanying artifacts visible through `available-at`
-        rootModule.include(js, wasmJs, wasmWasi)
+        rootModule.include(js, wasmJs, wasmWasi, luaModule("lua"), luaModule("luau"))
     }
 
     publications {
