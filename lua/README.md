@@ -593,6 +593,14 @@ to both library producers and final links.
 | PUC Lua (5.1 and 5.3) | `kotlin-stdlib-lua.klib` | `distLuaKlib` |
 | Luau | `kotlin-stdlib-luau.klib` | `distLuauKlib` |
 
+Run `./gradlew :kotlin-stdlib-lua:publish` to publish to the repository's
+default local Maven repository under `build/repo`. The modules are
+`org.jetbrains.kotlin:kotlin-stdlib-lua` and `org.jetbrains.kotlin:kotlin-stdlib-luau`.
+Each publishes its platform KLIB and a `metadata` classifier containing the
+common declarations needed by FIR. Use the same version for both files.
+Direct artifact resolution in Gradle uses `group:module:version@klib` and
+`group:module:version:metadata@klib`. Root stdlib variant selection is pending.
+
 Each target compiles the shared sources directly. No target library depends
 on another. Only the Luau build includes the `luau/` declarations.
 The runtime includes the exception hierarchy and the
