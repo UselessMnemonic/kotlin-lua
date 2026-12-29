@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.fir.DependencyListForCliModule
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.pipeline.*
 import org.jetbrains.kotlin.ir.backend.lua.loadLuaKlibs
+import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.name.Name
 
@@ -40,7 +41,7 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
         val sources = collectSources(configuration, environment.toVfsBasedProjectEnvironment())
         val diagnostics = configuration.diagnosticsCollector
         if (diagnostics.hasErrors) return null
-        if (sources.isEmpty()) {
+        if (sources.isEmpty() && configuration.includes == null) {
             if (!configuration.printVersion) configuration.report(COMPILER_ARGUMENTS_ERROR, "No source files")
             return null
         }

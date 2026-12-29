@@ -12,6 +12,17 @@ import com.intellij.util.xmlb.annotations.Transient
 
 class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
+        value = "-Xinclude",
+        valueDescription = "<path>",
+        description = "Link the specified Kotlin/Lua KLIB as the main module without source files.",
+    )
+    var includes: String? = null
+        set(value) {
+            checkFrozen()
+            field = if (value.isNullOrEmpty()) null else value
+        }
+
+    @Argument(
         value = "-Xinteger-division-check",
         description = "Check for division by zero in integer arithmetic and throw ArithmeticException.",
     )

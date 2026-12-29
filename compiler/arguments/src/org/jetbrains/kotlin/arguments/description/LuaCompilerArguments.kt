@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.arguments.dsl.base.compilerArgumentsLevel
 import org.jetbrains.kotlin.arguments.dsl.defaultFalse
 import org.jetbrains.kotlin.arguments.dsl.defaultNull
 import org.jetbrains.kotlin.arguments.dsl.types.BooleanType
+import org.jetbrains.kotlin.arguments.dsl.types.PathType
 import org.jetbrains.kotlin.arguments.dsl.types.SearchPathType
 import org.jetbrains.kotlin.arguments.dsl.types.StringType
 
@@ -38,6 +39,21 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
         lifecycle(
             introducedVersion = KotlinReleaseVersion.v2_5_0,
         )
+    }
+
+    @OptIn(ExperimentalArgumentApi::class)
+    compilerArgument {
+        name = "Xinclude"
+        compilerName = "includes"
+        description = "Link the specified Kotlin/Lua KLIB as the main module without source files.".asReleaseDependent()
+        valueType = StringType.defaultNull
+        valueDescription = "<path>".asReleaseDependent()
+        argumentType = PathType.defaultNull
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
     }
 
     compilerArgument {

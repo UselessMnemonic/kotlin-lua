@@ -37,6 +37,7 @@ internal data class LuaFir2IrPipelineArtifact(
     override val configuration: CompilerConfiguration,
     val libraries: List<KotlinLibrary>,
     val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
+    val mainModule: IrModuleFragment = result.irModuleFragment,
     val dependencies: List<IrModuleFragment> = emptyList(),
     val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol> = emptyMap(),
     val appendResults: IrSimpleFunctionSymbol? = null,

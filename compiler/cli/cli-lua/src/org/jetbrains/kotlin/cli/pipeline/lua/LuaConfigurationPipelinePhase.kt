@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.cli.pipeline.ConfigurationUpdater
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
@@ -44,7 +45,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
     fun fillConfiguration(arguments: K2LuaCompilerArguments, configuration: CompilerConfiguration) {
         configuration.targetPlatform = LuaPlatforms.defaultLuaPlatform
         val value = arguments.luaTarget
-        if (value == null && arguments.version && arguments.freeArgs.isEmpty()) return
+        if (value == null && arguments.version && arguments.freeArgs.isEmpty() && arguments.includes == null) return
 
         val target = value?.let(LuaTarget::fromString)
         if (target == null) {
@@ -80,6 +81,21 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         configuration.moduleName = arguments.outputFile?.let { File(it) }?.takeIf { it.extension == "klib" }?.nameWithoutExtension ?: "main"
         configuration.allowKotlinPackage = arguments.allowKotlinPackage
         configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar).orEmpty().filter { it.isNotBlank() }
+        arguments.includes?.let { path ->
+            val problem = when {
+                path.isBlank() -> "Specify the path to a Kotlin/Lua KLIB with -Xinclude."
+                arguments.freeArgs.isNotEmpty() -> "Source files cannot be combined with -Xinclude."
+                arguments.outputFile == null || arguments.outputFile?.endsWith(".klib") == true ->
+                    "Option '-Xinclude' requires a Lua script output."
+                else -> null
+            }
+            if (problem != null) {
+                configuration.report(COMPILER_ARGUMENTS_ERROR, problem)
+                return
+            }
+            configuration.includes = path
+            configuration.libraries = (configuration.libraries + path).distinct()
+        }
         val commonSources = arguments.commonSources.toSet()
         val structure = configuration.hmppModuleStructure
         for (path in arguments.freeArgs) {
