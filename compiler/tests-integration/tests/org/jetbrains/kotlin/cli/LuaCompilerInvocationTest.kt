@@ -1772,6 +1772,8 @@ class LuaCompilerInvocationTest {
             arrayOf(
                 "-Xstdlib-compilation", "-Xmulti-platform", "-Xexpect-actual-classes",
                 "-Xcommon-sources=${common.joinToString(",")}", *common.toTypedArray(), "libraries/stdlib/lua/builtins",
+                "libraries/stdlib/native-wasm/src/generated/_UppercaseMappings.kt",
+                "libraries/stdlib/native-wasm/src/generated/_LowercaseMappings.kt",
             )
         } else emptyArray()
         checkInvocation(
