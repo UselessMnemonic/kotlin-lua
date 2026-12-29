@@ -88,7 +88,7 @@ projectTests {
         dependsOn(":dist")
         dependsOn(":kotlin-stdlib:compileKotlinWasmJs")
         providers.gradleProperty("luaTestTools").orNull?.let { directory ->
-            for (tool in listOf("lua5.1", "luau")) {
+            for (tool in listOf("lua5.1", "lua5.3", "luau")) {
                 addFileProperty(File(directory, tool), "lua.test.$tool")
             }
         }

@@ -21,7 +21,9 @@ import org.jetbrains.kotlin.js.config.JsGenerationGranularity
 import org.jetbrains.kotlin.library.metadata.KlibMetadataProtoBuf
 import org.jetbrains.kotlin.library.metadata.parsePackageFragment
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.lua.config.luaIntegerWidth
 import org.jetbrains.kotlin.lua.config.luaTarget
+import org.jetbrains.kotlin.lua.config.strongNumericTypeChecks
 import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -1825,6 +1827,81 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun lua53NumericOptions() {
+        val compiler = K2LuaCompiler()
+        for (width in listOf(null, "32", "64")) {
+            for (strong in listOf(false, true)) {
+                val args = compiler.createArguments()
+                val options = buildList {
+                    addAll(listOf("-lua-target", "5.3"))
+                    if (width != null) add("-Xlua-integer-width=$width")
+                    if (strong) add("-Xstrong-numeric-type-checks")
+                }
+                compiler.parseArguments(options.toTypedArray(), args)
+                val configuration = CompilerConfiguration.create()
+                LuaConfigurationUpdater.fillConfiguration(args, configuration)
+                assertEquals(width?.toInt() ?: 64, configuration.luaIntegerWidth)
+                assertEquals(strong, configuration.strongNumericTypeChecks)
+            }
+        }
+        for (target in listOf("5.1", "luau")) {
+            for (option in listOf("-Xlua-integer-width=32", "-Xstrong-numeric-type-checks")) {
+                checkInvocation(ExitCode.COMPILATION_ERROR, "require Lua 5.3", "-lua-target", target, option, "source.kt")
+            }
+        }
+        checkInvocation(ExitCode.COMPILATION_ERROR, "integer width", "-lua-target", "5.3", "-Xlua-integer-width=16", "source.kt")
+    }
+
+    @Test
+    fun lua53NumericPredicates(@TempDir directory: File) {
+        val source = directory.resolve("Api.kt").apply {
+            writeText("""
+                import kotlin.lua.*
+                @LuaExport fun small(x: Any?) = x is Byte
+                @LuaExport fun integer(x: Any?) = x as? Int
+                @LuaExport fun floating(x: Any?) = x is Double?
+                @LuaExport fun convert(x: Int): Any = x.toDouble()
+                @LuaExport fun folded(): Any = 21.0 + 21.0
+                @LuaExport fun increment(x: Int): Any = x + 1
+                @LuaExport fun mask(x: Int) = x and Int.MIN_VALUE
+                @LuaExport fun product(x: Int, y: Int) = x * y
+                @LuaExport fun once(f: dynamic) = f() is Float
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        for (width in listOf(null, "32", "64")) {
+            val output = directory.resolve("api.lua")
+            val options = listOfNotNull(width?.let { "-Xlua-integer-width=$it" })
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", "5.3", "-Xstrong-numeric-type-checks", *options.toTypedArray(),
+                "-libraries", libraries.joinToString(File.pathSeparator), "-output", output.path, source.path,
+            )
+            assertTrue(output.readText().startsWith("-- Kotlin/Lua integer-width=${width ?: "64"} strong-numeric-type-checks=true"))
+            val runner = directory.resolve("run.lua")
+            runner.writeText("""
+                local minimum = math.mininteger
+                math.mininteger = -2147483647 - 1
+                local ok, message = pcall(dofile, "${output.invariantSeparatorsPath}")
+                math.mininteger = minimum
+                assert(ok == ${width == "32"})
+                if not ok then assert(string.find(message, "64-bit", 1, true)) end
+                local api = dofile("${output.invariantSeparatorsPath}")
+                assert(api.small(300) and not api.small(1.0))
+                assert(api.integer(42) == 42 and api.integer(42.0) == nil)
+                assert(api.integer(false) == nil and api.integer(nil) == nil)
+                assert(api.floating(nil) and api.floating(42.0) and not api.floating(42))
+                assert(api.floating(api.convert(42)) and api.floating(api.folded()))
+                assert(api.integer(api.increment(2147483647)) == -2147483648)
+                assert(api.mask(-1) == -2147483648 and api.product(2147483647, 2147483647) == 1)
+                local calls = 0
+                assert(api.once(function() calls = calls + 1 return 1.0 end) and calls == 1)
+                print("OK")
+            """.trimIndent())
+            checkScript(LuaTarget.LUA_5_3, runner, listOf("OK"))
+        }
+    }
+
+    @Test
     fun reportsSourceDiagnosticsBeforeCodeGeneration(@TempDir directory: File) {
         val file = directory.resolve("Seating.kt")
         val stdlib = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
@@ -1900,7 +1977,7 @@ class LuaCompilerInvocationTest {
     }
 
     private fun checkScript(target: LuaTarget, script: File, expected: List<String>) {
-        val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+        val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
         System.getProperty("lua.test.$tool")?.let { interpreter ->
             val log = script.resolveSibling("${script.name}.log")
             val process = ProcessBuilder(interpreter, script.path).redirectErrorStream(true).redirectOutput(log).start()

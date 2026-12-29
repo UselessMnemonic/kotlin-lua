@@ -63,13 +63,16 @@ class LuaAttributesTest {
         variant("shared", LuaAttributes.PORTABLE)
         variant("game", "luau")
         variant("legacy", "5.1")
+        variant("modern", "5.3")
         assertEquals("luau", selectedDialect(LuaTarget.LUAU))
         assertEquals("5.1", selectedDialect(LuaTarget.LUA_5_1))
+        assertEquals("5.3", selectedDialect(LuaTarget.LUA_5_3))
     }
 
     @Test
-    fun lua51CannotConsumeLuauOnlyLibrary() {
+    fun pucLuaCannotConsumeLuauOnlyLibrary() {
         variant("luauOnly", "luau")
         assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1))
+        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_3))
     }
 }

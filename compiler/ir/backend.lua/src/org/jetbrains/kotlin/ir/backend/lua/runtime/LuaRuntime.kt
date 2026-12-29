@@ -7,11 +7,37 @@ package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
+import org.jetbrains.kotlin.lua.config.LuaTarget
 
 /** Declare only helpers referenced by this script, in first-use order. */
-internal class LuaRuntime {
+internal class LuaRuntime(private val target: LuaTarget) {
     private val functions = mutableListOf<LuaStatement>()
     val declarations: List<LuaStatement> get() = functions
+
+    fun unpack(values: LuaName, count: LuaExpression): LuaCall {
+        val table = if (target == LuaTarget.LUA_5_3) LuaName("table") else null
+        return LuaCall(LuaBuiltIns.unpack, listOf(values, LuaIntegerLiteral(1), count), qualifier = table)
+    }
+
+    // Check the executing VM before imports or user initializers. Lua 5.3 permits
+    // independent choices of integer and floating-point representations.
+    fun checkNumericModel(width: Int): List<LuaStatement> {
+        val math = LuaName("math")
+        val minimum = LuaIndex(math, LuaStringLiteral("mininteger".encodeToByteArray()))
+        val limit = LuaNumberLiteral(Math.scalb(1.0, width - 1))
+        val narrow = LuaBinaryOperation(GT, minimum, LuaUnaryOperation(LuaUnaryOperator.NEGATE, limit))
+        val invalid = LuaBinaryOperation(OR, LuaBinaryOperation(EQ, minimum, LuaNilLiteral), narrow)
+        fun reject(condition: LuaExpression, message: String): LuaIf {
+            val error = LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral(message.encodeToByteArray())))
+            return LuaIf(condition, LuaBlock(listOf(LuaCallStatement(error))))
+        }
+        val one = LuaNumberLiteral(1.0)
+        val increment = LuaBinaryOperation(ADD, one, LuaNumberLiteral(Math.ulp(1.0)))
+        return listOf(
+            reject(invalid, "Kotlin/Lua requires at least $width-bit Lua integers."),
+            reject(LuaBinaryOperation(EQ, increment, one), "Kotlin/Lua requires binary64 floating point."),
+        )
+    }
 
     // Float32Array rounds on storage in K/JS. Scale the magnitude to units
     // of the last binary32 place (at least 2^-149 for subnormals). Adding
@@ -19,6 +45,16 @@ internal class LuaRuntime {
     val roundFloat: LuaName by lazy {
         val name = LuaName("roundFloat")
         val x = LuaName("x")
+        if (target == LuaTarget.LUA_5_3) {
+            // Lua 5.3 replaced frexp and ldexp. Unpack also returns the next byte offset.
+            val format = LuaStringLiteral("f".encodeToByteArray())
+            val string = LuaName("string")
+            val packed = LuaCall(LuaName("pack"), listOf(format, x), qualifier = string)
+            val unpacked = LuaCall(LuaBuiltIns.unpack, listOf(format, packed), qualifier = string)
+            val body = LuaBlock(emptyList(), LuaReturn(LuaSingleResult(unpacked)))
+            functions += LuaLocalFunction(name, listOf(x), body)
+            return@lazy name
+        }
         val magnitude = LuaName("magnitude")
         val step = LuaName("step")
         val rounded = LuaName("rounded")
@@ -128,7 +164,8 @@ internal class LuaRuntime {
         val body = LuaBlock(
             listOf(
                 LuaLocalVariable(result, LuaIntegerLiteral(0)),
-                LuaLocalVariable(weight, LuaIntegerLiteral(1)),
+                // The final modulus is 2^32. Keep it exact even on 32-bit Lua 5.3 builds.
+                LuaLocalVariable(weight, LuaNumberLiteral(1.0)),
                 LuaNumericFor(LuaName("_"), LuaIntegerLiteral(1), LuaIntegerLiteral(32), null, step),
             ),
             LuaReturn(result),
@@ -160,7 +197,8 @@ internal class LuaRuntime {
     // Both dialects expose the script environment. _G can differ from it in Luau.
     val globals: LuaName by lazy {
         val name = LuaName("globals")
-        functions += LuaLocalVariable(name, LuaCall(LuaName("getfenv"), listOf(LuaIntegerLiteral(1))))
+        val environment = if (target == LuaTarget.LUA_5_3) LuaName("_ENV") else LuaCall(LuaName("getfenv"), listOf(LuaIntegerLiteral(1)))
+        functions += LuaLocalVariable(name, environment)
         name
     }
 

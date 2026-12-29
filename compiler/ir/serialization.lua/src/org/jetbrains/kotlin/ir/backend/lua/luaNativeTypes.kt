@@ -46,5 +46,5 @@ fun IrModuleFragment.requiredLuaNativeTypes(): Set<String> = buildSet {
 
 internal fun LuaTarget.supportsNativeTag(tag: String): Boolean = when (this) {
     LuaTarget.LUAU -> tag in luauNativeTags
-    LuaTarget.LUA_5_1 -> false
+    LuaTarget.LUA_5_1, LuaTarget.LUA_5_3 -> false
 }

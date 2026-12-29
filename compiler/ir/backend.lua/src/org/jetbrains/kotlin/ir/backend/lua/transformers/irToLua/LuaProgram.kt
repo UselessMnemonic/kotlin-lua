@@ -77,13 +77,21 @@ class LuaProgram internal constructor(
     private val statements: List<LuaStatement>,
     private val modules: List<LuaModule>,
     private val entry: LuaBlock,
+    private val integerWidth: Int?,
+    private val strongNumericTypeChecks: Boolean,
 ) {
+    private fun output(name: String, code: String): LuaOutput {
+        if (integerWidth == null) return LuaOutput(name, code)
+        val header = "-- Kotlin/Lua integer-width=$integerWidth strong-numeric-type-checks=$strongNumericTypeChecks"
+        return LuaOutput(name, "$header\n$code")
+    }
+
     fun generate(granularity: JsGenerationGranularity): List<LuaOutput> {
         val artifacts = LuaArtifactProducer.generateArtifacts(modules, granularity)
         val block = LuaBlock(setup + statements)
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
             val program = LuaBlock(block.statements + entry.statements, entry.returnStatement)
-            return listOf(LuaOutput(artifacts.last().name, LuaPrinter(target).print(program)))
+            return listOf(output(artifacts.last().name, LuaPrinter(target).print(program)))
         }
 
         val names = block.statements.mapNotNull { it.localName }
@@ -107,7 +115,7 @@ class LuaProgram internal constructor(
             }
             val result = if (index == artifacts.lastIndex) entry.returnStatement else null
             val code = printer.print(LuaBlock(body, result)).trimEnd().prependIndent("    ")
-            LuaOutput(artifact.name, "return function(chunk)\n$code\nend\n")
+            output(artifact.name, "return function(chunk)\n$code\nend\n")
         }
     }
 }

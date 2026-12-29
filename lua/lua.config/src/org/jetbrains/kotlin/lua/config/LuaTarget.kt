@@ -8,7 +8,8 @@ package org.jetbrains.kotlin.lua.config
 /** Output dialects have no version ordering. */
 enum class LuaTarget(val description: String) {
     LUAU("luau"),
-    LUA_5_1("5.1");
+    LUA_5_1("5.1"),
+    LUA_5_3("5.3");
 
     companion object {
         fun fromString(value: String): LuaTarget? = entries.firstOrNull { it.description == value }

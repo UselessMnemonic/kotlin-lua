@@ -31,13 +31,36 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
 
     compilerArgument {
         name = "lua-target"
-        description = "Select the Lua language dialect (luau or 5.1). Required for compilation.".asReleaseDependent()
+        description = "Select the Lua language dialect (luau, 5.1, or 5.3). Required for compilation.".asReleaseDependent()
         valueType = StringType.defaultNull
         valueDescription = "<dialect>".asReleaseDependent()
 
         lifecycle(
             introducedVersion = KotlinReleaseVersion.v2_5_0,
         )
+    }
+
+    compilerArgument {
+        name = "Xlua-integer-width"
+        description = "Set the minimum Lua 5.3 integer width in bits (default: 64).".asReleaseDependent()
+        valueType = StringType.defaultNull
+        valueDescription = "<32|64>".asReleaseDependent()
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
+    }
+
+    compilerArgument {
+        name = "Xstrong-numeric-type-checks"
+        description = "Distinguish integer and floating-point values in Lua 5.3 type checks and casts.".asReleaseDependent()
+        valueType = BooleanType.defaultFalse
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
     }
 
     compilerArgument {

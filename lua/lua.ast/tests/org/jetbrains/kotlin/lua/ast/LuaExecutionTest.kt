@@ -42,7 +42,7 @@ class LuaExecutionTest {
                     return step, "state", 0
                 end
             """.trimIndent() + "\n" + LuaPrinter(target).print(LuaBlock(listOf(loop))) + "assert(calls == 1)\n")
-            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
             assertEquals(listOf("false", "first", "1", "second"), runTool(tool, file.path).split(Regex("\\s+")))
         }
     }
@@ -62,7 +62,7 @@ class LuaExecutionTest {
                 appendLine("local function pair() return 1, 2 end")
                 appendLine("assert(select('#', " + printer.print(call) + ") == 2)")
                 appendLine("assert(select('#', " + printer.print(LuaSingleResult(call)) + ") == 1)")
-                if (target == LuaTarget.LUAU) {
+                if (target != LuaTarget.LUA_5_1) {
                     val division = LuaBinaryOperation(LuaBinaryOperator.FLOOR_DIV, LuaIntegerLiteral(7), LuaIntegerLiteral(2))
                     appendLine("assert(" + printer.print(division) + " == 3)")
                 }
@@ -72,6 +72,7 @@ class LuaExecutionTest {
                     runTool("luac5.1", "-p", file.path)
                     assertEquals("7", runTool("lua5.1", file.path))
                 }
+                LuaTarget.LUA_5_3 -> assertEquals("7", runTool("lua5.3", file.path))
                 LuaTarget.LUAU -> {
                     runTool("luau-compile", "--null", file.path)
                     assertEquals("7", runTool("luau", file.path))

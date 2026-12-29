@@ -13,4 +13,6 @@ enum class LuaTarget(val target: String) {
     LUAU("luau"),
     /***/
     LUA_5_1("5.1"),
+    /***/
+    LUA_5_3("5.3"),
 }

@@ -34,6 +34,7 @@ private class KotlinLuaTargetPreset(
     override val name: String = when (dialect) {
         LuaTarget.LUAU -> "luau"
         LuaTarget.LUA_5_1 -> "lua51"
+        LuaTarget.LUA_5_3 -> "lua53"
     }
     override val platformType: KotlinPlatformType get() = KotlinPlatformType.lua
 
