@@ -611,6 +611,7 @@ public final class org/jetbrains/kotlin/gradle/dsl/KotlinVersion$Companion {
 public final class org/jetbrains/kotlin/gradle/dsl/LuaTarget : java/lang/Enum {
 	public static final field LUAU Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
 	public static final field LUA_5_1 Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
+	public static final field LUA_5_3 Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getTarget ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lorg/jetbrains/kotlin/gradle/dsl/LuaTarget;
