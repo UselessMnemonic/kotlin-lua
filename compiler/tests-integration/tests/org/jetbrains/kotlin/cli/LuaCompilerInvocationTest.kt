@@ -2887,6 +2887,56 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun denseArrayTraversal(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                value class Maybe(val value: Int?)
+
+                fun count(values: Array<Int>): Int {
+                    var n = 0
+                    for (x in values) n++
+                    return n
+                }
+
+                fun main() {
+                    var total = 0
+                    for (flag in arrayOf(true, false, true)) {
+                        if (!flag) continue
+                        total++
+                    }
+                    val dense = arrayOf(3, 5, 7)
+                    for ((i, value) in dense.withIndex()) total += i * value
+                    println(total)
+
+                    for (v in arrayOf(Maybe(null), Maybe(4))) println(v.value ?: -1)
+                    val holes = arrayOf<Int?>(1, 2, 3)
+                    val alias = holes
+                    for (v in holes) {
+                        alias[1] = null
+                        println(v ?: -1)
+                    }
+                    val extra = arrayOf(1, 2)
+                    extra[2] = 3
+                    println(count(extra))
+                    for (v in arrayOf(1, null, 2, null)) println(v ?: -1)
+                    for (v in intArrayOf(9)) println(v)
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", libraries.joinToString(File.pathSeparator), "-output", script.path, source.path,
+            )
+            val loops = script.readLines().count { " in ipairs(" in it }
+            assertEquals(if (target == LuaTarget.LUAU) 2 else 0, loops, target.description)
+            checkScript(target, script, listOf("21", "-1", "4", "1", "-1", "3", "2", "1", "-1", "2", "-1", "9"))
+        }
+    }
+
+    @Test
     fun primitiveArrayDefaultFill(@TempDir directory: File) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         val source = directory.resolve("Main.kt").apply {
