@@ -399,8 +399,8 @@ An implicit conversion to Boolean materializes a Boolean. Elvis tests nil.
 ### Dynamic inputs (1C.66)
 
 Implicit dynamic casts trust the supplied value and consume one result.
-Valid unsigned magnitudes recover their signed storage bits. ULong keeps
-its exact KLong representation. A nullable Boolean preserves nil and false.
+Implicit imports of unsigned magnitudes recover their signed storage bits.
+Unsigned boxes unwrap to the corresponding typed storage. A nullable Boolean preserves nil and false.
 Explicit casts and type checks still use Kotlin classifiers, so a plain
 Lua number does not satisfy `is UInt`.
 
@@ -1092,11 +1092,11 @@ box layout is private to the runtime.
 counterparts. Unsigned operations recover the magnitude before widening,
 division or comparison. Erased values carry distinct unsigned classifiers.
 
-A statically unsigned value passed to `dynamic` uses its native representation.
-For `UByte`, `UShort` and `UInt`, expose the nonnegative magnitude, including
-`4294967295` for `UInt.MAX_VALUE`. Null stays nil. `ULong` retains its exact
-two-word `KLong` value. This also applies to dynamic call arguments, table
-keys and writes. Existing boxes passed through `Any` keep their identity.
+All four unsigned classifiers box through `Any`, erased generics and
+`dynamic`, including arguments, table keys and writes. Null stays nil.
+An existing box retains its identity. Use an explicit conversion such
+as `UInt.MAX_VALUE.toDouble()` when native code expects a magnitude.
+Checked casts to unsigned types accept only the corresponding box.
 
 All four unsigned array types use the existing Kotlin array storage,
 logical length and optional bounds checks. Each has a distinct metatable.
