@@ -1153,10 +1153,31 @@ private class IrModuleToLuaTransformer(
             return array
         }
 
-        private fun MutableList<LuaStatement>.newArray(size: LuaName, kind: LuaArrayKind = LuaArrayKind.GENERIC): LuaName {
+        private fun MutableList<LuaStatement>.newArray(
+            size: LuaName,
+            kind: LuaArrayKind = LuaArrayKind.GENERIC,
+            zeroFill: Boolean = false,
+        ): LuaName {
             failIf(LuaBinaryOperation(LuaBinaryOperator.LT, size, LuaIntegerLiteral(0)), LuaExceptionClass.ILLEGAL_ARGUMENT)
-            val array = temporary(LuaEmptyTable)
+            val zero = if (!zeroFill) null else when (kind) {
+                LuaArrayKind.BOOLEAN -> LuaBooleanLiteral(false)
+                LuaArrayKind.FLOAT, LuaArrayKind.DOUBLE -> LuaNumberLiteral(0.0)
+                LuaArrayKind.LONG, LuaArrayKind.ULONG -> temporary(longConstant(0))
+                else -> LuaIntegerLiteral(0)
+            }
+            // Only dense default initialization can replace the stores. A Kotlin initializer
+            // can observe its index and must still run once per element in order.
+            val array = if (target == LuaTarget.LUAU && zero != null) {
+                temporary(LuaCall(LuaName("create"), listOf(size, zero), qualifier = LuaName("table")))
+            } else {
+                temporary(LuaEmptyTable)
+            }
             addAll(arrays.initialize(array, size, kind))
+            if (target != LuaTarget.LUAU && zero != null) {
+                val slot = freshName()
+                val store = LuaIndexAssignment(arrays.slot(array, slot), zero)
+                add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
+            }
             return array
         }
 
@@ -2003,19 +2024,7 @@ private class IrModuleToLuaTransformer(
             val kind = symbols.arrayKinds[constructor.constructedClass.symbol]
             if (kind != null && kind != LuaArrayKind.GENERIC) {
                 val size = receiver(call.arguments.single())
-                val array = newArray(size, kind)
-                if (call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION) {
-                    val slot = freshName()
-                    val zero = when (kind) {
-                        LuaArrayKind.BOOLEAN -> LuaBooleanLiteral(false)
-                        LuaArrayKind.FLOAT, LuaArrayKind.DOUBLE -> LuaNumberLiteral(0.0)
-                        LuaArrayKind.LONG, LuaArrayKind.ULONG -> temporary(longConstant(0))
-                        else -> LuaIntegerLiteral(0)
-                    }
-                    val store = LuaIndexAssignment(arrays.slot(array, slot), zero)
-                    add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
-                }
-                return array
+                return newArray(size, kind, zeroFill = call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION)
             }
             val args = arguments(call.arguments, constructor.parameters)
             classes.constructor(call.symbol)?.let { return LuaCall(it, args) }

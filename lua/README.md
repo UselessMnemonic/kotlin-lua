@@ -1221,10 +1221,10 @@ or overflowing input throws `NumberFormatException` or returns null.
 
 `ByteArray`, `ShortArray`, `IntArray` and `LongArray` each use a distinct metatable
 and the same logical length, range check policy and storage offset as a
-generic array. A numeric loop fills the slots of a size-only constructor
-with zero. LongArray shares one immutable zero value across those slots.
-An initializer lambda writes the values
-directly instead. Signed integer varargs, spreads and the corresponding
+generic array. Size-only primitive array constructors use Luau's
+`table.create(size, zero)` or a numeric loop on PUC Lua. LongArray shares
+one immutable zero value across those slots. Initializer lambdas write
+each element directly in index order. Generic arrays retain sparse storage. Signed integer varargs, spreads and the corresponding
 array factories use the same storage. Runtime checks compare metatable
 identity. Other primitive array families and alternative storage formats
 remain open.
