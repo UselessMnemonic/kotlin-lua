@@ -2731,6 +2731,39 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun sharedArrayStorage(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport fun adopt(t: LuaTable) = t.asArray()
+            @LuaExport fun sized(t: LuaTable, n: Int) = t.asArray(n)
+            @LuaExport fun expose(a: Array<dynamic>) = a.asLuaTable()
+            @LuaExport fun remove(a: Array<dynamic>) { a[0] = null }
+            @LuaExport fun first(a: Array<dynamic>) = a[0]
+        """, """
+            local a = {[1] = 1, [3] = false, n = 4}
+            assert(rawequal(api.adopt(a), a) and a.size == 4)
+            assert(rawequal(api.expose(a), a))
+            api.remove(a)
+            assert(a[1] == nil and a.size == 4)
+            a[1] = 42
+            assert(api.first(a) == 42 and rawequal(api.adopt(a), a))
+            assert(not pcall(api.sized, a, 2) and a.size == 4)
+            assert(api.adopt({false, true, nil, 42}).size == 2)
+            assert(api.sized({n = 1}, 5).size == 5)
+            assert(api.adopt({}).size == 0)
+            assert(not pcall(api.sized, {}, -1))
+            assert(not pcall(api.adopt, {size = 10}))
+            assert(not pcall(api.adopt, {n = 1.5}))
+            assert(not pcall(api.adopt, setmetatable({}, {})))
+            assert(not pcall(api.adopt, {n = "2"}))
+            assert(not pcall(api.adopt, {n = -1}))
+            assert(not pcall(api.adopt, {n = 2147483648}))
+            assert(not pcall(api.adopt, {n = 0/0}))
+            assert(not pcall(api.adopt, setmetatable({}, {__metatable = false})))
+            if table.freeze then assert(not pcall(api.adopt, table.freeze({}))) end
+        """)
+    }
+
+    @Test
     fun arrayStorageBoundary(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
