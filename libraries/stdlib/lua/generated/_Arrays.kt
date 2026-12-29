@@ -963,3 +963,1062 @@ public fun UByteArray.getOrNull(index: Int): UByte? {
 public fun UShortArray.getOrNull(index: Int): UShort? {
     return if (index in indices) get(index) else null
 }
+
+private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
+    if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
+    if (fromIndex > toIndex) throw IllegalArgumentException()
+}
+
+// All KArray kinds store elements at one-based keys, including holes for null.
+private fun copyArrayRange(source: dynamic, destination: dynamic, destinationOffset: Int, startIndex: Int, endIndex: Int) {
+    if (startIndex == endIndex) return
+    moveArrayElements(source, startIndex + 1, endIndex, destinationOffset + 1, destination)
+}
+
+private fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
+    if (target > first) {
+        var i = last - first
+        while (i >= 0) {
+            destination[target + i] = source[first + i]
+            i--
+        }
+    } else {
+        var i = 0
+        while (i <= last - first) {
+            destination[target + i] = source[first + i]
+            i++
+        }
+    }
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun <T> Array<out T>.copyInto(destination: Array<T>, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): Array<T> {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun ByteArray.copyInto(destination: ByteArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): ByteArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun ShortArray.copyInto(destination: ShortArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): ShortArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun IntArray.copyInto(destination: IntArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): IntArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun LongArray.copyInto(destination: LongArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): LongArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun FloatArray.copyInto(destination: FloatArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): FloatArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun DoubleArray.copyInto(destination: DoubleArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): DoubleArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun BooleanArray.copyInto(destination: BooleanArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): BooleanArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@IgnorableReturnValue
+public fun CharArray.copyInto(destination: CharArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): CharArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+@IgnorableReturnValue
+public fun UIntArray.copyInto(destination: UIntArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): UIntArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+@IgnorableReturnValue
+public fun ULongArray.copyInto(destination: ULongArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): ULongArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+@IgnorableReturnValue
+public fun UByteArray.copyInto(destination: UByteArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): UByteArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Copies this array or its subrange into the [destination] array and returns that array.
+ *
+ * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.
+ *
+ * @param destination the array to copy to.
+ * @param destinationOffset the position in the [destination] array to copy to, 0 by default.
+ * @param startIndex the beginning (inclusive) of the subrange to copy, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange to copy, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException or [IllegalArgumentException] when [startIndex] or [endIndex] is out of range of this array indices or when `startIndex > endIndex`.
+ * @throws IndexOutOfBoundsException when the subrange doesn't fit into the [destination] array starting at the specified [destinationOffset],
+ * or when that index is out of the [destination] array indices range.
+ *
+ * @return the [destination] array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+@IgnorableReturnValue
+public fun UShortArray.copyInto(destination: UShortArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): UShortArray {
+    checkArrayRange(startIndex, endIndex, size)
+    if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+        throw IndexOutOfBoundsException()
+    copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+    return destination
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun <T> Array<T>.fill(element: T, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun ByteArray.fill(element: Byte, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun ShortArray.fill(element: Short, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun IntArray.fill(element: Int, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun LongArray.fill(element: Long, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun FloatArray.fill(element: Float, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun DoubleArray.fill(element: Double, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun BooleanArray.fill(element: Boolean, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@SinceKotlin("1.3")
+public fun CharArray.fill(element: Char, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.fill(element: UInt, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.fill(element: ULong, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.fill(element: UByte, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Fills this array or its subrange with the specified [element] value.
+ *
+ * @param fromIndex the start of the range (inclusive) to fill, 0 by default.
+ * @param toIndex the end of the range (exclusive) to fill, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.fill(element: UShort, fromIndex: Int = 0, toIndex: Int = size): Unit {
+    checkArrayRange(fromIndex, toIndex, size)
+    for (i in fromIndex until toIndex) this[i] = element
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun <T> Array<T>.copyOf(): Array<T> {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun ByteArray.copyOf(): ByteArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun ShortArray.copyOf(): ShortArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun IntArray.copyOf(): IntArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun LongArray.copyOf(): LongArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun FloatArray.copyOf(): FloatArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun DoubleArray.copyOf(): DoubleArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun BooleanArray.copyOf(): BooleanArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+public fun CharArray.copyOf(): CharArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.copyOf(): UIntArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.copyOf(): ULongArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.copyOf(): UByteArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.copyOf(): UShortArray {
+    return copyOfRange(0, size)
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun ByteArray.copyOf(newSize: Int): ByteArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = ByteArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun ShortArray.copyOf(newSize: Int): ShortArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = ShortArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun IntArray.copyOf(newSize: Int): IntArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = IntArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun LongArray.copyOf(newSize: Int): LongArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = LongArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun FloatArray.copyOf(newSize: Int): FloatArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = FloatArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+public fun DoubleArray.copyOf(newSize: Int): DoubleArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = DoubleArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with `false` values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `false` values.
+ */
+public fun BooleanArray.copyOf(newSize: Int): BooleanArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = BooleanArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with null char (`\u0000`) values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with null char (`\u0000`) values.
+ */
+public fun CharArray.copyOf(newSize: Int): CharArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = CharArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with `null` values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `null` values.
+ */
+@Suppress("UNCHECKED_CAST")
+public fun <T> Array<T>.copyOf(newSize: Int): Array<T?> {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = arrayOfNulls<Any?>(newSize) as Array<T?>
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.copyOf(newSize: Int): UIntArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = UIntArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.copyOf(newSize: Int): ULongArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = ULongArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.copyOf(newSize: Int): UByteArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = UByteArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.copyOf(newSize: Int): UShortArray {
+    if (newSize < 0) throw IllegalArgumentException()
+    val result = UShortArray(newSize)
+    copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@Suppress("UNCHECKED_CAST")
+public fun <T> Array<T>.copyOfRange(fromIndex: Int, toIndex: Int): Array<T> {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = arrayOfNulls<Any?>(toIndex - fromIndex) as Array<T>
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun ByteArray.copyOfRange(fromIndex: Int, toIndex: Int): ByteArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = ByteArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun ShortArray.copyOfRange(fromIndex: Int, toIndex: Int): ShortArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = ShortArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun IntArray.copyOfRange(fromIndex: Int, toIndex: Int): IntArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = IntArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun LongArray.copyOfRange(fromIndex: Int, toIndex: Int): LongArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = LongArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun FloatArray.copyOfRange(fromIndex: Int, toIndex: Int): FloatArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = FloatArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun DoubleArray.copyOfRange(fromIndex: Int, toIndex: Int): DoubleArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = DoubleArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun BooleanArray.copyOfRange(fromIndex: Int, toIndex: Int): BooleanArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = BooleanArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+public fun CharArray.copyOfRange(fromIndex: Int, toIndex: Int): CharArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = CharArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.copyOfRange(fromIndex: Int, toIndex: Int): UIntArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = UIntArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.copyOfRange(fromIndex: Int, toIndex: Int): ULongArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = ULongArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.copyOfRange(fromIndex: Int, toIndex: Int): UByteArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = UByteArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
+
+/**
+ * Returns a new array which is a copy of the specified range of the original array.
+ *
+ * @param fromIndex the start of the range (inclusive) to copy.
+ * @param toIndex the end of the range (exclusive) to copy.
+ *
+ * @throws IndexOutOfBoundsException if [fromIndex] is less than zero or [toIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.copyOfRange(fromIndex: Int, toIndex: Int): UShortArray {
+    checkArrayRange(fromIndex, toIndex, size)
+    val result = UShortArray(toIndex - fromIndex)
+    copyArrayRange(this, result, 0, fromIndex, toIndex)
+    return result
+}
