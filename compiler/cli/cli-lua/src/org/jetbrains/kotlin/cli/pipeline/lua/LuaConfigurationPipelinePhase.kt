@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_ERROR
 import org.jetbrains.kotlin.cli.common.allowKotlinPackage
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.cli.common.config.addKotlinSourceRoot
+import org.jetbrains.kotlin.cli.common.kotlinPaths
 import org.jetbrains.kotlin.cli.pipeline.AbstractConfigurationPhase
 import org.jetbrains.kotlin.cli.pipeline.ArgumentsPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors
@@ -80,7 +81,9 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         arguments.outputFile?.let { configuration.outputFile = it }
         configuration.moduleName = arguments.outputFile?.let { File(it) }?.takeIf { it.extension == "klib" }?.nameWithoutExtension ?: "main"
         configuration.allowKotlinPackage = arguments.allowKotlinPackage
-        configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar).orEmpty().filter { it.isNotBlank() }
+        // An explicit search path also supports compiling the stdlib itself.
+        configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar)?.filter { it.isNotBlank() }
+            ?: configuration.distributionLibraries(target)
         arguments.includes?.let { path ->
             val problem = when {
                 path.isBlank() -> "Specify the path to a Kotlin/Lua KLIB with -Xinclude."
@@ -101,5 +104,16 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         for (path in arguments.freeArgs) {
             configuration.addKotlinSourceRoot(path, path in commonSources, structure?.getModuleNameForSource(path))
         }
+    }
+
+    private fun CompilerConfiguration.distributionLibraries(target: LuaTarget): List<String> {
+        val directory = kotlinPaths?.libPath ?: return emptyList()
+        val metadata = directory.resolve("kotlin-stdlib-common.klib")
+        if (!metadata.isFile) return emptyList()
+        val library = when (target) {
+            LuaTarget.LUAU -> "kotlin-stdlib-luau.klib"
+            LuaTarget.LUA_5_1, LuaTarget.LUA_5_3 -> "kotlin-stdlib-lua.klib"
+        }
+        return listOf(metadata.path, directory.resolve(library).path)
     }
 }

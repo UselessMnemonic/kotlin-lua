@@ -3692,10 +3692,29 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun distributionLibraries(@TempDir directory: File) {
+        val lib = directory.resolve("lib").apply { mkdirs() }
+        ForTestCompileRuntime.stdlibCommonForTests().copyRecursively(lib.resolve("kotlin-stdlib-common.klib"))
+        compileDialectStdlib(directory, LuaTarget.LUA_5_1).copyTo(lib.resolve("kotlin-stdlib-lua.klib"))
+        compileDialectStdlib(directory, LuaTarget.LUAU).copyTo(lib.resolve("kotlin-stdlib-luau.klib"))
+        val source = directory.resolve("Main.kt")
+        val output = directory.resolve("main.lua")
+        for (target in LuaTarget.entries) {
+            val args = arrayOf("-kotlin-home", directory.path, "-lua-target", target.description, "-output", output.path, source.path)
+            source.writeText("fun main() = println(arrayOf(42)[0])")
+            checkInvocation(ExitCode.OK, "", *args)
+            checkScript(target, output, listOf("42"))
+            source.writeText("fun pass(x: kotlin.lua.LuauBuffer) = x\nfun main() = println(42)")
+            if (target == LuaTarget.LUAU) checkInvocation(ExitCode.OK, "", *args)
+            else checkInvocation(ExitCode.COMPILATION_ERROR, "UNRESOLVED_REFERENCE", *args, "-Xrender-internal-diagnostic-names")
+        }
+    }
+
+    @Test
     fun requiresCommonMetadata(@TempDir directory: File) {
         val file = directory.resolve("Seating.kt").apply { writeText("fun capacity(): Int = 12") }
         val args = arrayOf("-lua-target", "luau", file.path)
-        checkInvocation(ExitCode.COMPILATION_ERROR, "common standard library metadata", *args)
+        checkInvocation(ExitCode.COMPILATION_ERROR, "common standard library metadata", *args, "-kotlin-home", directory.path)
         checkInvocation(ExitCode.COMPILATION_ERROR, "requires the light tree parser", *args, "-Xuse-fir-lt=false")
         checkInvocation(ExitCode.COMPILATION_ERROR, "Library not found", *args, "-libraries", directory.resolve("missing.klib").path)
         checkInvocation(

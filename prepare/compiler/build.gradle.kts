@@ -167,6 +167,8 @@ dependencies {
     libraries(kotlinStdlib(classifier = "distJsKlib"))
     libraries(kotlinStdlib(classifier = "distWasmJsKlib"))
     libraries(kotlinStdlib(classifier = "distWasmWasiKlib"))
+    libraries(project(":kotlin-stdlib-lua", configuration = "distLuaKlib"))
+    libraries(project(":kotlin-stdlib-lua", configuration = "distLuauKlib"))
 
     librariesStripVersion(libs.kotlinx.coroutines.core) { isTransitive = false }
 
@@ -421,6 +423,10 @@ val distKotlinc = distTask<Sync>("distKotlinc") {
     into("lib") {
         from(jarFiles) { rename { "$compilerBaseName.jar" } }
         from(librariesFiles)
+        from(distCommonContents) {
+            include("*.klib")
+            rename { "kotlin-stdlib-common.klib" }
+        }
         from(librariesKotlinTestFiles)
         from(librariesStripVersionFiles) {
             rename {
