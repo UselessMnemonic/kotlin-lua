@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.backend.common.FileLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
-import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
@@ -34,11 +33,8 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols) :
     private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
         IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
 
-    private fun IrExpression.useAsDynamic(): IrExpression {
-        val kind = symbols.unsignedKinds[type.classOrNull] ?: return this
-        // ULong already carries the exact KLong representation.
-        return if (kind == LuaUnsignedKind.ULong) this else wrap(LuaStatementOrigin.UNSIGNED_TO_DYNAMIC)
-    }
+    private fun IrExpression.useAsDynamic(): IrExpression =
+        if (type.classOrNull in symbols.unsignedKinds) wrap(LuaStatementOrigin.BOX_SCALAR) else this
 
     override fun IrExpression.useAs(type: IrType): IrExpression = when {
         type is IrDynamicType -> useAsDynamic()

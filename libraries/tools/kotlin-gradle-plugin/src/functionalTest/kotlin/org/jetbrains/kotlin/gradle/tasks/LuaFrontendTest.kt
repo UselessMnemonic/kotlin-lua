@@ -275,7 +275,7 @@ class LuaFrontendTest {
                     override fun toString() = "ticket=${'$'}number"
                 }
                 fun parseWord(text: String): UInt = text.toUInt(16)
-                fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value > 0
+                fun isMaximum(value: dynamic): Boolean = value == UInt.MAX_VALUE && value != 4294967295.0
                 fun fromNative(value: dynamic): UInt = value
                 fun advance(start: dynamic): dynamic {
                     var current: dynamic = start

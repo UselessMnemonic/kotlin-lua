@@ -8,7 +8,7 @@ fun box(): String {
     val division = x
     x %= 3
     val modulo = x
-    x += UByte.MAX_VALUE
+    x += UByte.MAX_VALUE.toInt()
     if (division != 4.5 || modulo != 1.5) return "fraction"
     if (x != 256.5) return "unsigned"
     return "OK"
