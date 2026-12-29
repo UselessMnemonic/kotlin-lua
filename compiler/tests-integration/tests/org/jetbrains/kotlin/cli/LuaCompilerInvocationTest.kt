@@ -1693,14 +1693,15 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportNativeLibraryCompatibility(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val stdlibs = LuaTarget.entries.associate { it.description to compileDialectStdlib(directory, it) }
+        val lua = compileDialectStdlib(directory, LuaTarget.LUA_5_1)
+        val luau = compileDialectStdlib(directory, LuaTarget.LUAU)
         fun compile(name: String, target: String, text: String, dependency: File?, error: String = ""): File {
             val source = directory.resolve("$name.kt").apply { writeText(text) }
             val output = directory.resolve("$name.klib")
             checkInvocation(
                 if (error.isEmpty()) ExitCode.OK else ExitCode.COMPILATION_ERROR, error,
                 "-lua-target", target, "-Xrender-internal-diagnostic-names",
-                "-libraries", listOfNotNull(metadata, stdlibs.getValue(target), dependency).joinToString(File.pathSeparator),
+                "-libraries", listOfNotNull(metadata, if (target == "luau") luau else lua, dependency).joinToString(File.pathSeparator),
                 "-output", output.path, source.path,
             )
             assertEquals(error.isEmpty(), output.exists())
@@ -1715,7 +1716,7 @@ class LuaCompilerInvocationTest {
         for (target in listOf("5.1", "5.3")) {
             compile("reuse", target, "fun reuse() = plain()", portable)
             compile("absent", target, signature, null, "UNRESOLVED_REFERENCE")
-            for (library in listOf(stdlibs.getValue("luau"), api, body)) {
+            for (library in listOf(luau, api, body)) {
                 compile("reject", target, "fun plain() = 1", library, "unsupported native Lua types")
             }
         }

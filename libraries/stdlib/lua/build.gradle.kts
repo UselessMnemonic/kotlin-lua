@@ -23,10 +23,10 @@ dependencies {
     commonMetadata(project(":kotlin-stdlib", configuration = "commonMainMetadataElements"))
 }
 
-// Each dialect compiles the common sources directly. No stdlib KLIB depends on another.
-fun registerStdlib(dialect: String, target: String) {
-    val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${dialect.lowercase()}.klib")
-    val compileStdlib = tasks.register<JavaExec>("compile${dialect}Stdlib") {
+// Each target compiles the common sources directly. No stdlib KLIB depends on another.
+fun registerStdlib(name: String, compilerTarget: String) {
+    val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${name.lowercase()}.klib")
+    val compileStdlib = tasks.register<JavaExec>("compile${name}Stdlib") {
         classpath(compilerClasspath)
         mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
@@ -42,14 +42,14 @@ fun registerStdlib(dialect: String, target: String) {
         inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
-        if (target == "luau") inputs.dir("luau").withPathSensitivity(PathSensitivity.RELATIVE)
+        if (compilerTarget == "luau") inputs.dir("luau").withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.file(output)
 
-        args("-lua-target", target, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
+        args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
         args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
         args(commonSources)
         args(platformSources)
-        if (target == "luau") args("luau")
+        if (compilerTarget == "luau") args("luau")
         argumentProviders.add {
             listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
         }
@@ -59,13 +59,12 @@ fun registerStdlib(dialect: String, target: String) {
         dependsOn(compileStdlib)
     }
 
-    configurations.consumable("dist${dialect}Klib") {
+    configurations.consumable("dist${name}Klib") {
         outgoing.artifact(outputKlib) {
             builtBy(compileStdlib)
         }
     }
 }
 
-registerStdlib("Lua51", "5.1")
-registerStdlib("Lua53", "5.3")
+registerStdlib("Lua", "5.1")
 registerStdlib("Luau", "luau")
