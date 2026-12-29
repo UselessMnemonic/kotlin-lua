@@ -1533,6 +1533,11 @@ The collection interfaces come from the Native/Wasm sources and the Lua
 `Iterable` declarations. Concrete collection implementations and
 materialized array iterators remain separate work.
 
+`Nothing` still comes from common metadata. With an actual `Nothing`,
+FIR currently trusts the equality contract of the lower bound of `dynamic`
+and can narrow a dynamic receiver after an equality check. See the
+`checks/dynamicComparison.kt` regression case.
+
 Bodyless declarations describe operations supplied by the compiler.
 `@IntrinsicConstEvaluation` identifies operations eligible for constant
 evaluation. The Lua linker preserves the compiler's canonical symbols for

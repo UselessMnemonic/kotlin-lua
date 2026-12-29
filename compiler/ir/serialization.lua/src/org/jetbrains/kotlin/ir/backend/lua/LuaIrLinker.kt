@@ -109,7 +109,7 @@ class LuaIrLinker(
             }
 
             override fun contains(idSig: IdSignature): Boolean =
-                idSig.topLevelSignature() !in intrinsicDeclarations && (super.contains(idSig) || ownerSignature(idSig) != null)
+                idSig.topLevelSignature().withoutExpect() !in intrinsicDeclarations && (super.contains(idSig) || ownerSignature(idSig) != null)
 
             override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
                 super.tryDeserializeIrSymbol(idSig, symbolKind)?.let { return it }
@@ -367,7 +367,11 @@ class LuaIrLinker(
                     symbols[signature(function.owner)] = function
                 }
             }
-            return symbols[idSig]
+            // Libraries built against common metadata can retain an expect owner
+            // even when the consumer sees the actual built-in declaration.
+            return symbols[idSig] ?: symbols[idSig.withoutExpect()].takeIf {
+                idSig.topLevelSignature().withoutExpect() in intrinsicDeclarations
+            }
         }
 
         override fun getDefinedPackageNames(): Set<FqName>? = null

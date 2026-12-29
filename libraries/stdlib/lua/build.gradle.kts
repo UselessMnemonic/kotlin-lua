@@ -30,6 +30,7 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
     mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
     val metadata = commonMetadata.incoming.files
+    // TODO: Include Nothing.kt once FIR stops treating dynamic equality as a safe smart cast via its lower bound.
     val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
         .partition { it.startsWith("src/") }
     val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }

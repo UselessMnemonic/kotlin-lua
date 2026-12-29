@@ -162,19 +162,24 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
     internal val memberStringPlus by lazy { builtIns.stringClass.getSimpleFunction("plus") }
+
+    // The common expect and the Lua actual can both be visible when linking.
+    private fun Iterable<IrSimpleFunctionSymbol>.singleBuiltin(): IrSimpleFunctionSymbol? =
+        singleOrNull { !it.owner.isExpect } ?: singleOrNull()
+
     internal val extensionStringPlus by lazy {
-        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, OperatorNameConventions.PLUS)).singleOrNull {
+        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, OperatorNameConventions.PLUS)).filter {
             it.owner.hasShape(
                 extensionReceiver = true, regularParameters = 1,
                 parameterTypes = listOf(builtIns.stringType.makeNullable(), builtIns.anyNType),
             )
-        }
+        }.singleBuiltin()
     }
 
     internal val nullableToString by lazy {
-        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).singleOrNull {
+        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).filter {
             it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true
-        }
+        }.singleBuiltin()
     }
     internal val scalarHashCodes by lazy {
         (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.anyClass).mapTo(mutableSetOf()) {
