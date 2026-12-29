@@ -1120,6 +1120,9 @@ respectively. The common `Preconditions.kt` supplies lazy messages,
 `requireNotNull`, `checkNotNull` and `error`. The linker resolves common
 constructor references to the corresponding Lua overload by signature.
 
+`Result` preserves successful null and false values. `runCatching` catches
+Kotlin throwables. A raw Lua failure can still reach a dynamic handler.
+
 ### Generic arrays (1C.16)
 
 Generic Kotlin arrays use one shared KArray metatable per script. The raw
@@ -1700,7 +1703,11 @@ generators. The generated array classes describe the Kotlin operations
 and the effect of `-Xlua-enable-array-range-checks`.
 
 The stdlib build and both test harnesses use `lua/sharedSources.txt`
-relative to `libraries/stdlib`. Entries under `src/` are common sources.
+relative to `libraries/stdlib`. Entries under `src/` and `lua/common/`
+are common sources. The common `Result.kt` uses an internal
+`kotlin.io.Serializable` marker. Lua supplies its minimal expect header
+until the full common I/O declarations are available and shares the
+empty actual interface with Wasm. This does not provide serialization.
 The remaining files contribute platform declarations or implementations.
 As in Kotlin/JS, several built-ins are shared with the JVM source tree.
 The collection interfaces come from the Native/Wasm sources and the Lua

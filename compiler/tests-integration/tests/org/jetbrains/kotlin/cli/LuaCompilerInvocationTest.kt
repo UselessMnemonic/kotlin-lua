@@ -1815,7 +1815,7 @@ class LuaCompilerInvocationTest {
         val library = directory.resolve("lua-$source-${target.description}.klib")
         val builtins = if (source == "runtime") {
             val stdlib = File("libraries/stdlib")
-            val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") }
+            val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") || it.startsWith("lua/common/") }
             val sources = common.map { stdlib.resolve(it).path }
             arrayOf(
                 "-Xstdlib-compilation",
