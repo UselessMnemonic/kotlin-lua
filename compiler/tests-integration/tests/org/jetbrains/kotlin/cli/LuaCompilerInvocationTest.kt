@@ -2411,6 +2411,48 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun resultAcrossKlibs(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val producer = directory.resolve("Producer.kt").apply {
+            writeText("""
+                package lib
+
+                fun read(value: Int?): Result<Int?> = runCatching {
+                    require(value != 0) { "zero" }
+                    value
+                }
+            """.trimIndent())
+        }
+        val library = directory.resolve("lib.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-Xverify-ir=error",
+            "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, producer.path,
+        )
+        val consumer = directory.resolve("Consumer.kt").apply {
+            writeText("""
+                fun main() {
+                    println(lib.read(null).isSuccess)
+                    println(lib.read(42).getOrThrow())
+                    try {
+                        lib.read(0).getOrThrow()
+                    } catch (e: IllegalArgumentException) {
+                        println(e.message)
+                    }
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", (libraries + library).joinToString(File.pathSeparator),
+                "-output", script.path, consumer.path,
+            )
+            checkScript(target, script, listOf("true", "42", "zero"))
+        }
+    }
+
+    @Test
     fun linksClassMembersAcrossDialects(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val source = directory.resolve("Meter.kt").apply {
