@@ -560,8 +560,14 @@ order before swapping or reusing them.
 Each `step` validates its stride before evaluating the next one.
 A nonpositive stride throws `IllegalArgumentException` even for an empty
 progression. Positive constants need no validation or runtime dependency.
-Stored Int progressions and arbitrary iterables still require
-separate lowering.
+Stored Int progressions still require separate lowering.
+
+### Kotlin iterator loops
+
+For ordinary iterables, keep the iterator local and the `while` loop
+from FIR-to-IR. Only `hasNext()` decides whether to advance. A null or
+false result from `next()` is a Kotlin element. Direct array loops use
+the logical length and visit holes, including trailing nulls.
 
 ### Dynamic writes (1C.10, 1C.67)
 

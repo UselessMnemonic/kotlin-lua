@@ -477,6 +477,14 @@ private class IrModuleToLuaTransformer(
             return result
         }
 
+        // Otherwise keep the FIR-to-IR iterator variable and while (hasNext()) loop.
+        // In particular, a null result from next() is an ordinary Kotlin element.
+        private fun IrExpression.hasSpecializedLoop(): Boolean =
+            type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
+                    type.classOrNull in symbols.wordProgressions ||
+                    this is IrCall && (isArrayExtension("withIndex") || isArrayExtension("<get-indices>") ||
+                            isTextIndices() || progressionOperation(long = false) != null)
+
         private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
             val element = statements.firstOrNull() as? IrVariable ?: unsupported("loop binding")
@@ -743,7 +751,7 @@ private class IrModuleToLuaTransformer(
                         return initializeArray(statement.statements.last() as IrWhileLoop)
                     }
                     val source = statement.forLoopSource()
-                    if (source != null) {
+                    if (source != null && source.hasSpecializedLoop()) {
                         val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("loop header")
                         return forLoop(loop, source)
                     }
