@@ -1529,13 +1529,14 @@ declaring function, including when calling an override. These functions count
 toward the chunk local limit. Fully supplied calls bypass them. This internal
 convention does not define exported arities or external argument omission.
 
-### Generic array aggregates (1C.25)
+### Array aggregates and safe access (1C.25)
 
-The initial standard library KLIB provides `Array<out T>.forEach`,
-`forEachIndexed`, and the predicate overloads of `any`, `all` and `count`.
-They use the common `Aggregates` templates for object arrays. FIR reads
-common metadata and the Lua linker supplies executable inline bodies.
-The compiler has no special cases for these functions.
+Object, primitive and unsigned arrays use the common `Aggregates` templates
+for `forEach`, `forEachIndexed` and the predicate overloads of `any`, `all`
+and `count`. Their inline bodies use the existing array loop lowering.
+The `Elements` templates supply `getOrNull` and `getOrElse` for the same
+array families. Both check the logical bounds even when implicit checks
+are disabled. An in-bounds null or false value never calls the fallback.
 
 Build the dialect KLIBs from the runtime and generated sources using the
 in-tree compiler. From the repository root on Linux or macOS:

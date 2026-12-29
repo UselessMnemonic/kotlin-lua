@@ -1,9 +1,22 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 fun firstPositive(values: Array<Int>): Int {
     values.forEach { if (it > 0) return it }
     return -1
 }
 
 fun box(): String {
+    val ints = intArrayOf(1, 2, 3)
+    var seen = 0
+    ints.forEachIndexed { index, value ->
+        if (index == 0) ints[1] = 4
+        seen += value
+    }
+    if (seen != 8 || ints.count { it > 2 } != 2) return "primitive traversal"
+    if (!BooleanArray(0).all { false } || CharArray(0).any { true }) return "empty primitive"
+    var matches = 0
+    if (!uintArrayOf(0u, UInt.MAX_VALUE, 1u).any { matches++; it == UInt.MAX_VALUE } || matches != 2) return "unsigned"
+    longArrayOf(9007199254740993L).forEach { if (it != 9007199254740993L) return "long" }
     val numbers = Array(5) { it + 1 }
     var sum = 0
     numbers.forEach { sum += it }
