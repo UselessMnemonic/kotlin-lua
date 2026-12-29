@@ -512,8 +512,8 @@ membership checks use a script-local helper.
 
 ### Linked runtime helpers (1C.19)
 
-Build `libraries/stdlib/lua/runtime` as one Lua KLIB for CLI and KMP
-consumers. Supply that KLIB to both library producers and final links
+Build the Lua standard library with `:kotlin-stdlib-lua:assemble` for CLI
+and KMP consumers. Supply that KLIB to both library producers and final links
 when they use the runtime. The runtime includes the exception hierarchy and the
 Kotlin implementation of `kotlin.lua.internal.appendResults`. The linker
 resolves that declaration by signature. Code generation emits it on use.
@@ -965,9 +965,9 @@ KMP compilation libraries. Platform declarations precede common metadata
 regardless of input order. Runtime provisioning is still explicit.
 
 ```sh
-kotlinc-lua -lua-target luau -Xallow-kotlin-package -libraries "$metadata" \
-    -output runtime.klib libraries/stdlib/lua/runtime
-kotlinc-lua -lua-target 5.1 -libraries "$metadata:runtime.klib" -output main.lua Main.kt
+./gradlew :kotlin-stdlib-lua:assemble
+runtime=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
+kotlinc-lua -lua-target 5.1 -libraries "$metadata:$runtime" -output main.lua Main.kt
 ```
 
 Typed catches use nominal class membership in source order. A dynamic
@@ -1516,6 +1516,49 @@ boundaries such as `Any` and generic array storage, the internal `KChar`
 box preserves the distinction between a character and an equal-valued Int.
 Nullable values use nil for null. A character converted to text can contain
 an isolated surrogate.
+
+### Built-in declarations
+
+`libraries/stdlib/lua/builtins` contains Lua actuals. The shared built-ins
+generator writes `Array.kt`, `Arrays.kt`, `Primitives.kt`, `Boolean.kt` and
+`Char.kt`. Run `./gradlew :generators:generateBuiltins` after changing the
+generators. The generated array classes describe the Kotlin operations
+and the effect of `-Xlua-enable-array-range-checks`.
+
+The stdlib build and both test harnesses use `lua/sharedSources.txt`
+relative to `libraries/stdlib`. Entries under `src/` are common sources.
+The remaining files contribute platform declarations or implementations.
+As in Kotlin/JS, several built-ins are shared with the JVM source tree.
+The collection interfaces come from the Native/Wasm sources and the Lua
+`Iterable` declarations. Concrete collection implementations and
+materialized array iterators remain separate work.
+
+Like Kotlin/JS, Lua pairs the common `Nothing` declaration with
+`jvm/builtins/Nothing.kt`. Both platforms expose an upstream FIR issue
+with dynamic comparisons. For example, this fails during FIR-to-IR
+conversion on the Kotlin 2.5.0 baseline.
+
+```kotlin
+fun main() {
+    val max = UInt.MAX_VALUE
+    val native: dynamic = max
+    if (native != max) return
+    println(native < max)
+}
+```
+
+FIR uses the lower bound of `dynamic` (`Nothing`) to infer an equality
+contract. After the equality check, FIR resolves `UInt.compareTo` with
+one ordinary argument. FIR-to-IR still expects a dynamic call with a
+vararg argument list. The Lua comparison fixture checks ordering before
+equality so both operations can be exercised independently.
+
+Bodyless declarations describe operations supplied by the compiler.
+`@IntrinsicConstEvaluation` identifies operations eligible for constant
+evaluation. The Lua linker preserves the compiler's canonical symbols for
+primitive types, arrays and intrinsic functions across KLIB boundaries.
+Ordinary implementations such as `String` and `Throwable` link their
+Kotlin bodies. A declaration alone does not enable a new lowering.
 
 ### String storage and construction (1D.7)
 

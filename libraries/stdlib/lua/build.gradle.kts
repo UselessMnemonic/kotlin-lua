@@ -30,18 +30,11 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
     mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
     val metadata = commonMetadata.incoming.files
-    val commonSources = listOf(
-        "CharSequence.kt",
-        "Comparable.kt",
-        "Enum.kt",
-        "String.kt",
-        "internal/Annotations.kt",
-        "internal/AnnotationsBuiltin.kt",
-    ).map { layout.projectDirectory.file("../src/kotlin/$it").asFile }
-    val caseMappings = listOf("_UppercaseMappings.kt", "_LowercaseMappings.kt").map {
-        layout.projectDirectory.file("../native-wasm/src/generated/$it").asFile
-    }
-    inputs.files(caseMappings).withPathSensitivity(PathSensitivity.RELATIVE)
+    val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
+        .partition { it.startsWith("src/") }
+    val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
+    val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
+    inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
     val output = outputKlib
     inputs.files(metadata).withPathSensitivity(PathSensitivity.NONE)
     inputs.files(commonSources).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -51,10 +44,10 @@ val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
     outputs.file(output)
 
     // Compile shared IR against the baseline dialect without the Luau-only declarations.
-    args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xverify-ir=error")
+    args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
     args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
     args(commonSources)
-    args(caseMappings)
+    args(platformSources)
     argumentProviders.add {
         listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
     }

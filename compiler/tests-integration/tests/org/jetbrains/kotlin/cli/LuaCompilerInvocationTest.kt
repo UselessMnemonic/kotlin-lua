@@ -251,6 +251,7 @@ class LuaCompilerInvocationTest {
         val stringCases = listOf(
             "strings/surrogatePair.kt", "jdk/noStringToCharArray.kt", "ranges/forInStringVarUpdatedInLoopBody.kt",
         ).map { File("compiler/testData/codegen/box", it) }
+        val booleanArrayLoop = File("compiler/testData/codegen/box/arrays/forEachBooleanArray.kt")
         val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
@@ -265,13 +266,14 @@ class LuaCompilerInvocationTest {
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated", dependency = runtime) }
         val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + stringCases + lateinitCase).flatMap { source ->
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars + stringCases + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
                 in stringCases -> "strings/${source.name}"
+                booleanArrayLoop -> "stdlib/${source.name}"
                 boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
@@ -1768,14 +1770,13 @@ class LuaCompilerInvocationTest {
     private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String, dependency: File? = null): File {
         val library = directory.resolve("lua-$source.klib")
         val builtins = if (source == "runtime") {
-            val common = listOf(
-                "CharSequence.kt", "Comparable.kt", "Enum.kt", "String.kt", "internal/Annotations.kt", "internal/AnnotationsBuiltin.kt",
-            ).map { "libraries/stdlib/src/kotlin/$it" }
+            val stdlib = File("libraries/stdlib")
+            val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") }
+            val sources = common.map { stdlib.resolve(it).path }
             arrayOf(
-                "-Xstdlib-compilation", "-Xmulti-platform", "-Xexpect-actual-classes",
-                "-Xcommon-sources=${common.joinToString(",")}", *common.toTypedArray(), "libraries/stdlib/lua/builtins",
-                "libraries/stdlib/native-wasm/src/generated/_UppercaseMappings.kt",
-                "libraries/stdlib/native-wasm/src/generated/_LowercaseMappings.kt",
+                "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
+                "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(), "libraries/stdlib/lua/builtins",
+                *platform.map { stdlib.resolve(it).path }.toTypedArray(),
             )
         } else emptyArray()
         checkInvocation(

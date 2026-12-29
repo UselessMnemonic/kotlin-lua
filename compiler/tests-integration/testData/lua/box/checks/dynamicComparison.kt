@@ -3,8 +3,9 @@ import kotlin.lua.toUtf8
 fun box(): String {
     val max = UInt.MAX_VALUE
     val native: dynamic = max
-    if (native != 4294967295.0 || native != max || native == -1) return "magnitude"
+    // Check ordering before equality can smart-cast the dynamic receiver (see lua/README.md).
     if (native <= 0 || native < max || native > max || native >= 4294967296.0) return "order"
+    if (native != 4294967295.0 || native != max || native == -1) return "magnitude"
     if (max == native) return "typed unsigned"
     val erased: Any = max
     if (erased == native) return "boxed"

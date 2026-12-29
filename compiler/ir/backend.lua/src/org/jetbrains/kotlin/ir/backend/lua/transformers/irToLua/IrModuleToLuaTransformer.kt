@@ -1953,7 +1953,11 @@ private class IrModuleToLuaTransformer(
                 val array = newArray(size, kind)
                 if (call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION) {
                     val slot = freshName()
-                    val zero = if (kind == LuaArrayKind.LONG || kind == LuaArrayKind.ULONG) temporary(longConstant(0)) else LuaIntegerLiteral(0)
+                    val zero = when (kind) {
+                        LuaArrayKind.BOOLEAN -> LuaBooleanLiteral(false)
+                        LuaArrayKind.LONG, LuaArrayKind.ULONG -> temporary(longConstant(0))
+                        else -> LuaIntegerLiteral(0)
+                    }
                     val store = LuaIndexAssignment(LuaIndex(array, slot), zero)
                     add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
                 }

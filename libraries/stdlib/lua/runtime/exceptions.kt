@@ -5,8 +5,6 @@
 
 package kotlin
 
-public open class Throwable(public open val message: String? = null, public open val cause: Throwable? = null)
-
 public open class Error(message: String? = null, cause: Throwable? = null) : Throwable(message, cause)
 
 public open class Exception(message: String? = null, cause: Throwable? = null) : Throwable(message, cause)

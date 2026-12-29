@@ -162,19 +162,24 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
     internal val memberStringPlus by lazy { builtIns.stringClass.getSimpleFunction("plus") }
+
+    // The common expect and the Lua actual can both be visible when linking.
+    private fun Iterable<IrSimpleFunctionSymbol>.singleBuiltin(): IrSimpleFunctionSymbol? =
+        singleOrNull { !it.owner.isExpect } ?: singleOrNull()
+
     internal val extensionStringPlus by lazy {
-        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, OperatorNameConventions.PLUS)).singleOrNull {
+        finder.findFunctions(CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, OperatorNameConventions.PLUS)).filter {
             it.owner.hasShape(
                 extensionReceiver = true, regularParameters = 1,
                 parameterTypes = listOf(builtIns.stringType.makeNullable(), builtIns.anyNType),
             )
-        }
+        }.singleBuiltin()
     }
 
     internal val nullableToString by lazy {
-        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).singleOrNull {
+        finder.findFunctions(CallableId(FqName("kotlin"), OperatorNameConventions.TO_STRING)).filter {
             it.owner.parameters.singleOrNull()?.type?.isNullableAny() == true
-        }
+        }.singleBuiltin()
     }
     internal val scalarHashCodes by lazy {
         (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.anyClass).mapTo(mutableSetOf()) {
@@ -237,6 +242,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val arrayKinds by lazy {
         buildMap {
             put(builtIns.arrayClass, LuaArrayKind.GENERIC)
+            put(builtIns.booleanArray, LuaArrayKind.BOOLEAN)
             put(builtIns.byteArray, LuaArrayKind.BYTE)
             put(builtIns.shortArray, LuaArrayKind.SHORT)
             put(builtIns.charArray, LuaArrayKind.CHAR)
@@ -281,6 +287,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val arrayGets by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("get")) } }
     internal val arraySets by lazy { arrayKinds.keys.associateWith { requireNotNull(it.getSimpleFunction("set")) } }
 
+    private val booleanArrayOf by CallableId(FqName("kotlin"), Name.identifier("booleanArrayOf")).functionSymbol()
     private val byteArrayOf by CallableId(FqName("kotlin"), Name.identifier("byteArrayOf")).functionSymbol()
     private val shortArrayOf by CallableId(FqName("kotlin"), Name.identifier("shortArrayOf")).functionSymbol()
     private val charArrayOf by CallableId(FqName("kotlin"), Name.identifier("charArrayOf")).functionSymbol()
@@ -288,8 +295,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     private val longArrayOf by CallableId(FqName("kotlin"), Name.identifier("longArrayOf")).functionSymbol()
     private val floatArrayOf by CallableId(FqName("kotlin"), Name.identifier("floatArrayOf")).functionSymbol()
     private val doubleArrayOf by CallableId(FqName("kotlin"), Name.identifier("doubleArrayOf")).functionSymbol()
-    internal val arrayFactories by lazy {
-        setOf(builtIns.arrayOf, byteArrayOf, shortArrayOf, charArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf) + unsignedArrayFunctions(factory = true)
+    private val builtinArrayFactories by lazy {
+        setOf(
+            builtIns.arrayOf, booleanArrayOf, byteArrayOf, shortArrayOf, charArrayOf, intArrayOf, longArrayOf, floatArrayOf, doubleArrayOf,
+        )
+    }
+    internal val arrayFactories by lazy { builtinArrayFactories + unsignedArrayFunctions(factory = true) }
+
+    val intrinsicFunctions: Set<IrSimpleFunctionSymbol> by lazy {
+        builtinArrayFactories + listOfNotNull(builtIns.arrayOfNulls, extensionStringPlus, nullableToString)
     }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
