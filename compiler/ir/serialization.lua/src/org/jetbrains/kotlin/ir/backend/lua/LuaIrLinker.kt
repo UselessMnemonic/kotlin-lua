@@ -113,6 +113,11 @@ class LuaIrLinker(
 
             override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
                 super.tryDeserializeIrSymbol(idSig, symbolKind)?.let { return it }
+                // Common stdlib bodies can call an expect constructor. Constructors
+                // cannot be fake overrides, so resolve the exact concrete overload.
+                if (symbolKind == BinarySymbolData.SymbolKind.CONSTRUCTOR_SYMBOL && ownerSignature(idSig) != null) {
+                    return super.tryDeserializeIrSymbol(idSig.withoutExpect(), symbolKind)
+                }
                 if (symbolKind != BinarySymbolData.SymbolKind.FUNCTION_SYMBOL || idSig == idSig.topLevelSignature()) return null
                 val owner = ownerSignature(idSig) ?: return null
                 super.tryDeserializeIrSymbol(owner, BinarySymbolData.SymbolKind.CLASS_SYMBOL)
