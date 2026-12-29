@@ -3260,7 +3260,9 @@ class LuaCompilerInvocationTest {
     fun dynamicWrites(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                fun mutate(t: dynamic) {
+                import kotlin.lua.LuaExport
+
+                @LuaExport fun mutate(t: dynamic) {
                     t.receiver()[t.key()] = t.value()
                     t.child.end = false
                     t[-1] = t[0]
@@ -3270,32 +3272,35 @@ class LuaCompilerInvocationTest {
                     t[key] = key++
                     t.child.after = key
                     val word: dynamic = UInt.MAX_VALUE
-                    t.child[UInt.MAX_VALUE] = UByte.MAX_VALUE
+                    t.child[word] = UByte.MAX_VALUE
                     t.child.word = word
-                    t.verify(UShort.MAX_VALUE, UInt.MAX_VALUE, t.child[UInt.MAX_VALUE])
+                    t.verify(UShort.MAX_VALUE, UInt.MAX_VALUE, t.child[word])
                 }
-                fun main() {}
             """.trimIndent())
         }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
-                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-libraries", libraries.joinToString(File.pathSeparator),
                 "-output", script.path, source.path,
             )
-            // Supply a native table to the only unary function without assuming its generated name.
-            val code = script.readText()
-            val mutate = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val runner = directory.resolve("$target-run.lua")
-            runner.writeText(code + """
+            runner.writeText("""
+                local api = (function()
+                ${script.readText()}
+                end)()
                 local t = { child = {} }
                 t.receiver = function() print("receiver") return t end
                 t.key = function() print("key") return 0 end
                 t.value = function() print("value") return 42, 99 end
                 t.verify = function(s, u, b)
-                    assert(s == 65535 and u == 4294967295 and b == 255)
-                    assert(t.child[u] == b and t.child[-1] == nil and t.child.word == u)
+                    assert(type(s) == "table" and type(u) == "table" and type(b) == "table")
+                    assert(tostring(s) == "65535" and tostring(u) == "4294967295" and tostring(b) == "255")
+                    -- Native table keys use identity even when two boxes compare equal.
+                    assert(t.child[t.child.word] == b and t.child[-1] == nil)
+                    assert(t.child.word == u and t.child[4294967295] == nil)
                 end
                 setmetatable(t, {
                     __index = function() error("unexpected read") end,
@@ -3304,7 +3309,7 @@ class LuaCompilerInvocationTest {
                         rawset(self, key, value)
                     end
                 })
-                $mutate(t)
+                api.mutate(t)
                 assert(t.child["end"] == false and t.child.after == 5 and t.name == 42)
                 assert(t[-1] == 42 and rawget(t, 0) == nil and t[4] == 4)
             """.trimIndent())
