@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.gradle.targets.lua
 
 import org.gradle.api.Project
-import org.gradle.api.file.FileCollection
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.internal.attributes.LuaAttributes
 import org.jetbrains.kotlin.gradle.plugin.*
@@ -22,7 +21,6 @@ internal abstract class KotlinLuaTarget @Inject constructor(
 ) : KotlinOnlyTarget<KotlinLuaCompilation>(project, KotlinPlatformType.lua),
     HasConfigurableKotlinCompilerOptions<KotlinLuaCompilerOptions> {
     val binaries = KotlinLuaBinaryContainer(this)
-    val commonMetadata = project.files()
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
     override val publishable: Boolean get() = false
     override val kotlinComponents: Set<KotlinTargetComponent> get() = emptySet()
@@ -43,7 +41,7 @@ private class KotlinLuaTargetPreset(
         }
 
     override fun createCompilationFactory(forTarget: KotlinLuaTarget): KotlinCompilationFactory<KotlinLuaCompilation> =
-        KotlinLuaCompilationFactory(forTarget, forTarget.commonMetadata)
+        KotlinLuaCompilationFactory(forTarget)
 
     override fun createKotlinTargetConfigurator(): AbstractKotlinTargetConfigurator<KotlinLuaTarget> =
         object : KotlinOnlyTargetConfigurator<KotlinLuaCompilation, KotlinLuaTarget>(createTestCompilation = true) {}
@@ -53,7 +51,5 @@ private val Project.luaPresets by projectStoredProperty {
     KotlinLuaTargetType.values().associateWith { KotlinLuaTargetPreset(this, it) }
 }
 
-internal fun Project.registerLuaTarget(name: String, type: KotlinLuaTargetType, metadata: FileCollection): KotlinLuaTarget =
-    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this) {
-        commonMetadata.from(metadata)
-    }
+internal fun Project.registerLuaTarget(name: String, type: KotlinLuaTargetType): KotlinLuaTarget =
+    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this)

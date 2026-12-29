@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.gradle.targets.lua
 
 import org.gradle.api.Project
-import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.plugin.*
@@ -24,7 +23,6 @@ internal class KotlinLuaCompilation(
 
 internal class KotlinLuaCompilationFactory(
     override val target: KotlinLuaTarget,
-    private val metadata: FileCollection,
 ) : KotlinCompilationFactory<KotlinLuaCompilation> {
     override val itemClass: Class<KotlinLuaCompilation> get() = KotlinLuaCompilation::class.java
 
@@ -45,7 +43,7 @@ internal class KotlinLuaCompilationFactory(
             KotlinCompilationImplFactory.KotlinCompilerOptionsFactory.Options(compilerOptions, kotlinOptions)
         })
         val compilation = KotlinLuaCompilation(factory.create(target, name), options)
-        val task = project.registerLuaCompilation(compilation, metadata)
+        val task = project.registerLuaCompilation(compilation)
         compilation.output.classesDirs.from(task.flatMap { it.destinationDirectory })
         return compilation
     }
@@ -53,7 +51,6 @@ internal class KotlinLuaCompilationFactory(
 
 private fun Project.registerLuaCompilation(
     compilation: KotlinLuaCompilation,
-    libraries: FileCollection,
 ): TaskProvider<Kotlin2LuaCompile> {
     val name = compilation.target.name
     val taskName = compilation.compileKotlinTaskName
@@ -62,7 +59,7 @@ private fun Project.registerLuaCompilation(
     return tasks.register(taskName, Kotlin2LuaCompile::class.java, options).apply {
         configure { task ->
             task.destinationDirectory.convention(layout.buildDirectory.dir(output))
-            task.libraries.from(libraries)
+            task.libraries.from(compilation.compileDependencyFiles)
             // KotlinCompilationK2MultiplatformConfigurator supplies fragments and refinement edges.
             task.source(task.multiplatformStructure.fragments.map { fragments -> fragments.map { it.sources } })
         }
