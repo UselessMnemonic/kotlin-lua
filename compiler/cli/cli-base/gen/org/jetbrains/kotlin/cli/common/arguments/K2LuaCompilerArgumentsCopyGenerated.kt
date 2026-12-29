@@ -14,9 +14,10 @@ fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerAr
     to.libraries = from.libraries
     to.luaEnableArrayRangeChecks = from.luaEnableArrayRangeChecks
     to.luaIntegerWidth = from.luaIntegerWidth
+    to.luaLongAsNumber = from.luaLongAsNumber
+    to.luaStrongNumberCheck = from.luaStrongNumberCheck
     to.luaTarget = from.luaTarget
     to.outputFile = from.outputFile
-    to.strongNumericTypeChecks = from.strongNumericTypeChecks
 
     return to
 }

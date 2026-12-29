@@ -30,6 +30,8 @@ import org.jetbrains.kotlin.ir.validation.IrValidatorConfig
 import org.jetbrains.kotlin.ir.validation.checkers.IrNestedOffsetRangeChecker
 import org.jetbrains.kotlin.ir.validation.validateIr
 import org.jetbrains.kotlin.ir.validation.withBasicChecks
+import org.jetbrains.kotlin.lua.config.luaIntegerWidth
+import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 
 private class LuaInlineFunctionResolver(context: LuaBackendContext) :
     InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, InlineMode.ALL_INLINE_FUNCTIONS)
@@ -49,7 +51,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaSharedVariablesLowering(this),
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
-        LuaBoxingLowering(symbols),
+        LuaBoxingLowering(symbols, boxLong = configuration.luaIntegerWidth == 64 && !configuration.luaLongAsNumber),
         LuaValueClassLowering(),
     )
     for (phase in phases) {

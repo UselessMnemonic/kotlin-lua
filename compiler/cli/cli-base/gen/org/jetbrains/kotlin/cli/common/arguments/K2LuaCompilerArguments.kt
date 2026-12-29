@@ -34,7 +34,7 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
         value = "-Xlua-integer-width",
         valueDescription = "<32|64>",
-        description = "Set the minimum Lua 5.3 integer width in bits (default: 64).",
+        description = "Set the minimum Lua 5.3 integer width in bits (default: 32).",
     )
     var luaIntegerWidth: String? = null
         set(value) {
@@ -43,10 +43,20 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
         }
 
     @Argument(
-        value = "-Xstrong-numeric-type-checks",
+        value = "-Xlua-long-as-number",
+        description = "Erase Long to a native Lua number. Requires Lua 5.3 with -Xlua-integer-width=64.",
+    )
+    var luaLongAsNumber: Boolean = false
+        set(value) {
+            checkFrozen()
+            field = value
+        }
+
+    @Argument(
+        value = "-Xlua-strong-number-check",
         description = "Distinguish integer and floating-point values in Lua 5.3 type checks and casts.",
     )
-    var strongNumericTypeChecks: Boolean = false
+    var luaStrongNumberCheck: Boolean = false
         set(value) {
             checkFrozen()
             field = value

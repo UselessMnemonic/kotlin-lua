@@ -20236,7 +20236,7 @@
                                 "shortName": null,
                                 "deprecatedName": null,
                                 "description": {
-                                    "current": "Set the minimum Lua 5.3 integer width in bits (default: 64).",
+                                    "current": "Set the minimum Lua 5.3 integer width in bits (default: 32).",
                                     "valueInVersions": []
                                 },
                                 "delimiter": null,
@@ -20277,7 +20277,52 @@
                                 "deprecatedMessage": null
                             },
                             {
-                                "name": "Xstrong-numeric-type-checks",
+                                "name": "Xlua-long-as-number",
+                                "shortName": null,
+                                "deprecatedName": null,
+                                "description": {
+                                    "current": "Erase Long to a native Lua number. Requires Lua 5.3 with -Xlua-integer-width=64.",
+                                    "valueInVersions": []
+                                },
+                                "delimiter": null,
+                                "affectsCompilationOutcome": true,
+                                "restrictedToCompilerPhase": "BACKEND_COMPILATION",
+                                "valueType": {
+                                    "type": "org.jetbrains.kotlin.arguments.dsl.types.BooleanType",
+                                    "isNullable": {
+                                        "current": false,
+                                        "valueInVersions": []
+                                    },
+                                    "defaultValue": {
+                                        "current": false,
+                                        "valueInVersions": []
+                                    }
+                                },
+                                "valueDescription": {
+                                    "current": null,
+                                    "valueInVersions": []
+                                },
+                                "releaseVersionsMetadata": {
+                                    "introducedVersion": "2.5.0",
+                                    "stabilizedVersion": null,
+                                    "deprecatedVersion": null,
+                                    "removedVersion": null
+                                },
+                                "argumentType": {
+                                    "type": "org.jetbrains.kotlin.arguments.dsl.types.BooleanType",
+                                    "isNullable": {
+                                        "current": false,
+                                        "valueInVersions": []
+                                    },
+                                    "defaultValue": {
+                                        "current": false,
+                                        "valueInVersions": []
+                                    }
+                                },
+                                "deprecatedMessage": null
+                            },
+                            {
+                                "name": "Xlua-strong-number-check",
                                 "shortName": null,
                                 "deprecatedName": null,
                                 "description": {

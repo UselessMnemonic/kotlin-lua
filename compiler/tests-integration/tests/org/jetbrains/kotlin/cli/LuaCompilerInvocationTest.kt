@@ -22,8 +22,9 @@ import org.jetbrains.kotlin.library.metadata.KlibMetadataProtoBuf
 import org.jetbrains.kotlin.library.metadata.parsePackageFragment
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.luaIntegerWidth
+import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 import org.jetbrains.kotlin.lua.config.luaTarget
-import org.jetbrains.kotlin.lua.config.strongNumericTypeChecks
+import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -100,6 +101,22 @@ class LuaCompilerInvocationTest {
                     script.writeText(loadArtifacts(output))
                 }
                 checkScript(target, script, listOf("main", "init", "42", "42"))
+                if (target == LuaTarget.LUA_5_3 && mode == JsGenerationGranularity.PER_MODULE) {
+                    val wide = linkProgram(target, listOf(metadata, library), files, "64").generate(mode)
+                    val raw = linkProgram(target, listOf(metadata, library), files, "64", true).generate(mode)
+                    for (mixed in listOf(listOf(output.first(), wide.last()), listOf(wide.first(), raw.last()))) {
+                        script.writeText(
+                            """
+                            local ok, message = pcall(function()
+                            ${loadArtifacts(mixed)}
+                            end)
+                            assert(not ok and message:find("Incompatible Kotlin/Lua numeric ABI", 1, true))
+                            print("OK")
+                            """.trimIndent()
+                        )
+                        checkScript(target, script, listOf("OK"))
+                    }
+                }
             }
         }
     }
@@ -170,10 +187,18 @@ class LuaCompilerInvocationTest {
         }
     }
 
-    private fun linkProgram(target: LuaTarget, dependencies: List<File>, files: List<File>): LuaProgram {
+    private fun linkProgram(
+        target: LuaTarget,
+        dependencies: List<File>,
+        files: List<File>,
+        integerWidth: String? = null,
+        longAsNumber: Boolean = false,
+    ): LuaProgram {
         val compiler = K2LuaCompiler()
         val arguments = compiler.createArguments().apply {
             luaTarget = target.description
+            luaIntegerWidth = integerWidth
+            luaLongAsNumber = longAsNumber
             libraries = dependencies.joinToString(File.pathSeparator)
             freeArgs = files.map { it.path }
         }
@@ -1835,19 +1860,23 @@ class LuaCompilerInvocationTest {
                 val options = buildList {
                     addAll(listOf("-lua-target", "5.3"))
                     if (width != null) add("-Xlua-integer-width=$width")
-                    if (strong) add("-Xstrong-numeric-type-checks")
+                    if (strong) add("-Xlua-strong-number-check")
                 }
                 compiler.parseArguments(options.toTypedArray(), args)
                 val configuration = CompilerConfiguration.create()
                 LuaConfigurationUpdater.fillConfiguration(args, configuration)
-                assertEquals(width?.toInt() ?: 64, configuration.luaIntegerWidth)
-                assertEquals(strong, configuration.strongNumericTypeChecks)
+                assertEquals(width?.toInt() ?: 32, configuration.luaIntegerWidth)
+                assertEquals(strong, configuration.luaStrongNumberCheck)
+                assertEquals(false, configuration.luaLongAsNumber)
             }
         }
         for (target in listOf("5.1", "luau")) {
-            for (option in listOf("-Xlua-integer-width=32", "-Xstrong-numeric-type-checks")) {
+            for (option in listOf("-Xlua-integer-width=32", "-Xlua-strong-number-check", "-Xlua-long-as-number")) {
                 checkInvocation(ExitCode.COMPILATION_ERROR, "require Lua 5.3", "-lua-target", target, option, "source.kt")
             }
+        }
+        for (width in listOf(emptyArray(), arrayOf("-Xlua-integer-width=32"))) {
+            checkInvocation(ExitCode.COMPILATION_ERROR, "requires '-Xlua-integer-width=64'", "-lua-target", "5.3", *width, "-Xlua-long-as-number", "source.kt")
         }
         checkInvocation(ExitCode.COMPILATION_ERROR, "integer width", "-lua-target", "5.3", "-Xlua-integer-width=16", "source.kt")
     }
@@ -1873,17 +1902,17 @@ class LuaCompilerInvocationTest {
             val output = directory.resolve("api.lua")
             val options = listOfNotNull(width?.let { "-Xlua-integer-width=$it" })
             checkInvocation(
-                ExitCode.OK, "", "-lua-target", "5.3", "-Xstrong-numeric-type-checks", *options.toTypedArray(),
+                ExitCode.OK, "", "-lua-target", "5.3", "-Xlua-strong-number-check", *options.toTypedArray(),
                 "-libraries", libraries.joinToString(File.pathSeparator), "-output", output.path, source.path,
             )
-            assertTrue(output.readText().startsWith("-- Kotlin/Lua integer-width=${width ?: "64"} strong-numeric-type-checks=true"))
+            assertTrue(output.readText().startsWith("-- Kotlin/Lua integer-width=${width ?: "32"} long-as-number=false strong-number-check=true"))
             val runner = directory.resolve("run.lua")
             runner.writeText("""
                 local minimum = math.mininteger
                 math.mininteger = -2147483647 - 1
                 local ok, message = pcall(dofile, "${output.invariantSeparatorsPath}")
                 math.mininteger = minimum
-                assert(ok == ${width == "32"})
+                assert(ok == ${width != "64"})
                 if not ok then assert(string.find(message, "64-bit", 1, true)) end
                 local api = dofile("${output.invariantSeparatorsPath}")
                 assert(api.small(300) and not api.small(1.0))
@@ -1898,6 +1927,78 @@ class LuaCompilerInvocationTest {
                 print("OK")
             """.trimIndent())
             checkScript(LuaTarget.LUA_5_3, runner, listOf("OK"))
+        }
+    }
+
+    @Test
+    fun lua53LongStorageAndErasure(@TempDir directory: File) {
+        val source = directory.resolve("Numbers.kt").apply {
+            writeText("""
+                import kotlin.lua.*
+
+                private fun <T> identity(x: T): T = x
+                @LuaExport fun typed() = longArrayOf(9007199254740993L, Long.MIN_VALUE, Long.MAX_VALUE)
+                @LuaExport fun erased(): Any = 9007199254740993L
+                @LuaExport fun exposed(): dynamic = 9007199254740993L
+                @LuaExport fun unsigned(): dynamic = ULong.MAX_VALUE
+                @LuaExport fun uint(): dynamic = UInt.MAX_VALUE
+                @LuaExport fun signed(x: Any?) = x is Long
+                @LuaExport fun word(x: Any?) = x is ULong
+                @LuaExport fun lower(x: Any?) = x is UInt
+                @LuaExport fun intValue(x: Any?) = x as? Int
+                @LuaExport fun longValue(x: Any?) = x as? Long
+                @LuaExport fun real(x: Any?) = x is Double
+                @LuaExport fun fromDynamic(x: dynamic) = (x as Long) == 9007199254740993L
+                @LuaExport fun exact(): Boolean {
+                    val id = 9007199254740993L
+                    val a = arrayOf<Long?>(id, null, Long.MIN_VALUE, Long.MAX_VALUE)
+                    val next: (Long) -> Long = { it + 1L }
+                    val x = identity(id)
+                    if (!x.equals(id) || next(x) != 9007199254740994L) return false
+                    return a[0] == id && a[1] == null && a[2] == Long.MIN_VALUE && a[3] == Long.MAX_VALUE &&
+                            x - 9007199254740992L == 1L && x * 3L == 27021597764222979L &&
+                            identity(ULong.MAX_VALUE) / 3uL == 6148914691236517205uL &&
+                            -7L / 3L == -2L && -7L % 3L == -1L
+                }
+            """.trimIndent())
+        }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        for ((width, unboxed) in listOf(32 to false, 64 to false, 64 to true)) {
+            for (strong in listOf(false, true)) {
+                val output = directory.resolve("numbers.lua")
+                val options = buildList {
+                    add("-Xlua-integer-width=$width")
+                    if (unboxed) add("-Xlua-long-as-number")
+                    if (strong) add("-Xlua-strong-number-check")
+                }
+                checkInvocation(
+                    ExitCode.OK, "", "-lua-target", "5.3", "-Xverify-ir=error", *options.toTypedArray(),
+                    "-libraries", libraries.joinToString(File.pathSeparator), "-output", output.path, source.path,
+                )
+                val runner = directory.resolve("verify.lua")
+                runner.writeText("""
+                    local api = dofile("${output.invariantSeparatorsPath}")
+                    local wide, unboxed, strong = ${width == 64}, $unboxed, $strong
+                    local a = api.typed()
+                    assert((math.type(a[1]) == "integer") == wide)
+                    if wide then
+                        assert(a[1] == 9007199254740993 and a[2] == math.mininteger and a[3] == math.maxinteger)
+                    end
+                    local c = api.erased()
+                    assert((type(c) == "number") == unboxed and api.signed(c))
+                    assert(api.signed(42) == unboxed and api.signed(42.0) == (unboxed and not strong))
+                    assert((api.intValue(c) ~= nil) == unboxed and api.real(c) == (unboxed and not strong))
+                    assert(api.signed(api.exposed()) and api.fromDynamic(api.exposed()))
+                    assert(api.word(api.unsigned()) and not api.signed(api.unsigned()))
+                    assert(api.lower(api.uint()) and not api.lower(4294967295))
+                    assert(api.intValue(42.5) == (not strong and 42.5 or nil))
+                    assert(api.longValue(42.5) == (unboxed and not strong and 42.5 or nil))
+                    assert(api.longValue(nil) == nil)
+                    assert(api.exact())
+                    print("OK")
+                """.trimIndent())
+                checkScript(LuaTarget.LUA_5_3, runner, listOf("OK"))
+            }
         }
     }
 

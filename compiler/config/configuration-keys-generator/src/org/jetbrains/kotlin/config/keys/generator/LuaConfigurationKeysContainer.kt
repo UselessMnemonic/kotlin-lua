@@ -14,7 +14,8 @@ object LuaConfigurationKeysContainer : KeysContainer("org.jetbrains.kotlin.lua.c
     val LUA_ENABLE_ARRAY_RANGE_CHECKS by key<Boolean>()
     val INTEGER_DIVISION_CHECK by key<Boolean>()
     val LUA_INTEGER_WIDTH by key<Int>()
-    val STRONG_NUMERIC_TYPE_CHECKS by key<Boolean>()
+    val LUA_LONG_AS_NUMBER by key<Boolean>()
+    val LUA_STRONG_NUMBER_CHECK by key<Boolean>()
     val OUTPUT_FILE by key<String>("Lua script output path")
     val LIBRARIES by key<List<String>>()
 }

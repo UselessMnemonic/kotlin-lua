@@ -78,11 +78,12 @@ class LuaProgram internal constructor(
     private val modules: List<LuaModule>,
     private val entry: LuaBlock,
     private val integerWidth: Int?,
-    private val strongNumericTypeChecks: Boolean,
+    private val luaLongAsNumber: Boolean,
+    private val luaStrongNumberCheck: Boolean,
 ) {
     private fun output(name: String, code: String): LuaOutput {
         if (integerWidth == null) return LuaOutput(name, code)
-        val header = "-- Kotlin/Lua integer-width=$integerWidth strong-numeric-type-checks=$strongNumericTypeChecks"
+        val header = "-- Kotlin/Lua integer-width=$integerWidth long-as-number=$luaLongAsNumber strong-number-check=$luaStrongNumberCheck"
         return LuaOutput(name, "$header\n$code")
     }
 
@@ -106,6 +107,19 @@ class LuaProgram internal constructor(
 
         return artifacts.mapIndexed { index, artifact ->
             val body = buildList {
+                if (integerWidth != null) {
+                    // A split program has one private chunk table. Check the calling
+                    // convention before loading definitions from another artifact.
+                    val key = LuaIndex(LuaName("chunk"), LuaStringLiteral("Kotlin/Lua numeric ABI".encodeToByteArray()))
+                    val abi = LuaStringLiteral("$integerWidth:$luaLongAsNumber".encodeToByteArray())
+                    if (index == 0) {
+                        add(LuaIndexAssignment(key, abi))
+                    } else {
+                        val message = LuaStringLiteral("Incompatible Kotlin/Lua numeric ABI.".encodeToByteArray())
+                        val error = LuaCallStatement(LuaCall(LuaName("error"), listOf(message)))
+                        add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.NEQ, key, abi), LuaBlock(listOf(error))))
+                    }
+                }
                 if (index == 0) addAll(setup)
                 for (file in artifact.files) addAll(file.definitions)
                 if (index == artifacts.lastIndex) {

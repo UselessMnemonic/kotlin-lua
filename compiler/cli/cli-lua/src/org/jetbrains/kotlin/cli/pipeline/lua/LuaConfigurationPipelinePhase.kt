@@ -20,9 +20,10 @@ import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
 import org.jetbrains.kotlin.lua.config.luaIntegerWidth
+import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.config.outputFile
-import org.jetbrains.kotlin.lua.config.strongNumericTypeChecks
+import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import java.io.File
@@ -52,20 +53,25 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
             return
         }
         val width = arguments.luaIntegerWidth
-        if (target != LuaTarget.LUA_5_3 && (width != null || arguments.strongNumericTypeChecks)) {
-            configuration.report(COMPILER_ARGUMENTS_ERROR, "Options '-Xlua-integer-width' and '-Xstrong-numeric-type-checks' require Lua 5.3.")
+        if (target != LuaTarget.LUA_5_3 && (width != null || arguments.luaStrongNumberCheck || arguments.luaLongAsNumber)) {
+            configuration.report(COMPILER_ARGUMENTS_ERROR, "Lua integer width, Long erasure and strong number checks require Lua 5.3.")
             return
         }
         if (target == LuaTarget.LUA_5_3) {
             configuration.luaIntegerWidth = when (width) {
-                null, "64" -> 64
-                "32" -> 32
+                "64" -> 64
+                null, "32" -> 32
                 else -> {
                     configuration.report(COMPILER_ARGUMENTS_ERROR, "Invalid Lua integer width '$width'. Expected '32' or '64'.")
                     return
                 }
             }
-            configuration.strongNumericTypeChecks = arguments.strongNumericTypeChecks
+            if (arguments.luaLongAsNumber && configuration.luaIntegerWidth != 64) {
+                configuration.report(COMPILER_ARGUMENTS_ERROR, "Option '-Xlua-long-as-number' requires '-Xlua-integer-width=64'.")
+                return
+            }
+            configuration.luaLongAsNumber = arguments.luaLongAsNumber
+            configuration.luaStrongNumberCheck = arguments.luaStrongNumberCheck
         }
         configuration.luaTarget = target
         configuration.luaEnableArrayRangeChecks = arguments.luaEnableArrayRangeChecks

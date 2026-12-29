@@ -16,9 +16,10 @@ import org.jetbrains.kotlin.js.config.JsGenerationGranularity
 import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
 import org.jetbrains.kotlin.lua.config.luaIntegerWidth
+import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.config.outputFile
-import org.jetbrains.kotlin.lua.config.strongNumericTypeChecks
+import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -49,7 +50,8 @@ internal class LuaCodegenPipelinePhase(
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
                 integerDivisionCheck = configuration.integerDivisionCheck,
                 integerWidth = configuration.luaIntegerWidth,
-                strongNumericTypeChecks = configuration.strongNumericTypeChecks,
+                luaLongAsNumber = configuration.luaLongAsNumber,
+                luaStrongNumberCheck = configuration.luaStrongNumberCheck,
             )
             if (output == null) {
                 requireNotNull(consumeProgram)(program)

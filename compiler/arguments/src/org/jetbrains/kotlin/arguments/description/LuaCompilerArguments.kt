@@ -42,7 +42,7 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
 
     compilerArgument {
         name = "Xlua-integer-width"
-        description = "Set the minimum Lua 5.3 integer width in bits (default: 64).".asReleaseDependent()
+        description = "Set the minimum Lua 5.3 integer width in bits (default: 32).".asReleaseDependent()
         valueType = StringType.defaultNull
         valueDescription = "<32|64>".asReleaseDependent()
 
@@ -53,7 +53,18 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
     }
 
     compilerArgument {
-        name = "Xstrong-numeric-type-checks"
+        name = "Xlua-long-as-number"
+        description = "Erase Long to a native Lua number. Requires Lua 5.3 with -Xlua-integer-width=64.".asReleaseDependent()
+        valueType = BooleanType.defaultFalse
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
+    }
+
+    compilerArgument {
+        name = "Xlua-strong-number-check"
         description = "Distinguish integer and floating-point values in Lua 5.3 type checks and casts.".asReleaseDependent()
         valueType = BooleanType.defaultFalse
 

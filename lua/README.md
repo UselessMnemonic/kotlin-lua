@@ -113,26 +113,34 @@ five phases for script compilation.
 
 ### Lua 5.3 numeric options
 
-The compiler targets the deployment VM. It does not probe the machine running
-Gradle or the CLI. For `-lua-target 5.3`, the minimum signed integer width
-defaults to **64**. Use `-Xlua-integer-width=32` for a portable build that
-also runs on a 32-bit integer VM. Both modes require binary64 floats. The
-generated program checks these requirements before loading dependencies or
-running Kotlin initializers. A stock `LUA_32BITS` build uses single-precision
-floats and is incompatible with both modes.
+Select the minimum guaranteed signed integer width at final compilation.
+The compiler does not probe the machine running Gradle or the CLI.
+Lua 5.3 defaults to `-Xlua-integer-width=32`. Both widths require binary64
+floats. A stock `LUA_32BITS` configuration uses single-precision floats.
 
-`-Xstrong-numeric-type-checks` independently opts in to `math.type` tests
-for Kotlin casts and type checks. Byte, Short and Int accept the integer
-subtype without a range check. Float and Double accept the float subtype.
-By default all five accept Lua numbers. Both options require Lua 5.3.
-Set the same flags through Gradle's `compilerOptions.freeCompilerArgs`.
-The final link selects the options. A shared KLIB carries neither setting.
+| Lua 5.3 options | Typed Long and ULong | Long through Any, generics or dynamic |
+| --- | --- | --- |
+| Default or width 32 | Two signed words | KLong |
+| Width 64 | Native integer | KLong |
+| Width 64 and `-Xlua-long-as-number` | Native integer | Native number |
 
-The 64-bit path can multiply any two Kotlin Int operands directly before
-normalizing the result. The portable path retains split multiplication for
-large operands. Long and ULong still use the existing two-word helpers in
-this increment. Native typed 64-bit storage and its boxing boundaries remain
-separate work.
+Nullable storage adds nil. ULong retains its own nominal box at erased
+boundaries in all modes. At width 64, the backend uses integer arithmetic
+to split and recombine signed words when crossing the KLong boundary.
+Addition, subtraction, negation and multiplication use native integers.
+Other operations can reuse the shared two-word algorithms.
+
+`-Xlua-strong-number-check` independently opts in to `math.type` checks.
+Byte, Short and Int accept integer values without a range check. Float
+and Double accept floats. With native Long erasure, Long follows Int.
+Ordinary checks accept either numeric subtype. A successful numeric cast
+preserves the payload, including fractions. Use explicit conversions for
+truncation. Lua 5.1 and Luau keep two-word Long storage and ordinary checks.
+
+Pass the same flags through Gradle's `compilerOptions.freeCompilerArgs`.
+The final link selects all three options. KLIBs remain portable. Script
+headers record these settings. Split artifacts verify width and Long
+erasure against the shared chunk before loading subsequent definitions.
 
 ### Separate compilation
 
