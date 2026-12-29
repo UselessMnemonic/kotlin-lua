@@ -1533,10 +1533,25 @@ The collection interfaces come from the Native/Wasm sources and the Lua
 `Iterable` declarations. Concrete collection implementations and
 materialized array iterators remain separate work.
 
-`Nothing` still comes from common metadata. With an actual `Nothing`,
-FIR currently trusts the equality contract of the lower bound of `dynamic`
-and can narrow a dynamic receiver after an equality check. See the
-`checks/dynamicComparison.kt` regression case.
+Like Kotlin/JS, Lua pairs the common `Nothing` declaration with
+`jvm/builtins/Nothing.kt`. Both platforms expose an upstream FIR issue
+with dynamic comparisons. For example, this fails during FIR-to-IR
+conversion on the Kotlin 2.5.0 baseline.
+
+```kotlin
+fun main() {
+    val max = UInt.MAX_VALUE
+    val native: dynamic = max
+    if (native != max) return
+    println(native < max)
+}
+```
+
+FIR uses the lower bound of `dynamic` (`Nothing`) to infer an equality
+contract. After the equality check, FIR resolves `UInt.compareTo` with
+one ordinary argument. FIR-to-IR still expects a dynamic call with a
+vararg argument list. The Lua comparison fixture checks ordering before
+equality so both operations can be exercised independently.
 
 Bodyless declarations describe operations supplied by the compiler.
 `@IntrinsicConstEvaluation` identifies operations eligible for constant
