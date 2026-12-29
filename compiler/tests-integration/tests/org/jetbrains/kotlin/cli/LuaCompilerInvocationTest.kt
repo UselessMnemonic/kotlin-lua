@@ -3734,8 +3734,9 @@ class LuaCompilerInvocationTest {
         val output = directory.resolve("main.lua")
         for (target in LuaTarget.entries) {
             val args = arrayOf("-kotlin-home", directory.path, "-lua-target", target.description, "-output", output.path, source.path)
-            source.writeText("fun main() = println(arrayOf(42)[0])")
+            source.writeText("fun main() = println(arrayOf(42).copyOf()[0])")
             checkInvocation(ExitCode.OK, "", *args)
+            assertEquals(target != LuaTarget.LUA_5_1, "table.move(" in output.readText(), target.description)
             checkScript(target, output, listOf("42"))
             source.writeText("fun pass(x: kotlin.lua.LuauBuffer) = x\nfun main() = println(42)")
             if (target == LuaTarget.LUAU) checkInvocation(ExitCode.OK, "", *args)
