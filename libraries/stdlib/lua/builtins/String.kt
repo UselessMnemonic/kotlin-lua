@@ -35,7 +35,9 @@ public actual class String internal constructor(
         return byte(bytes, offset + 1) + byte(bytes, offset + 2) * 256
     }
 
-    public actual override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
+    public actual override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = slice(startIndex, endIndex)
+
+    internal fun slice(startIndex: Int, endIndex: Int): String {
         if (startIndex < 0 || endIndex < startIndex || endIndex > length) throw IndexOutOfBoundsException()
         if (!wide) return String(sub(bytes, startIndex + 1, endIndex), false)
         return compactString(sub(bytes, startIndex * 2 + 1, endIndex * 2))

@@ -241,6 +241,7 @@ class LuaFrontendTest {
                 fun available(r: Any?) = if (r is Reservation) r.remaining(15) else 0
                 fun seats(vararg values: Int?): Int = values.size
                 fun seatLabel(): String = "\u0000\uD83D\uDE00\uD800"
+                fun seatSection(text: CharSequence) = text.substring(1, text.lastIndex)
                 fun generate(n: Int, init: (Int) -> Int): Array<Int> = Array(n, init)
                 fun <T, R> T.convert(action: T.() -> R): R = action()
                 inline fun <T, R> T.mapSeat(action: (T) -> R): R = action(this)
@@ -382,12 +383,14 @@ class LuaFrontendTest {
                     import kotlin.lua.LuaExport
                     actual fun reservationCount(): Int = 0
                     @LuaExport fun labelLength() = reservations.seatLabel().length
+                    @LuaExport fun section() = reservations.seatSection(reservations.seatLabel()) == "😀"
                     @LuaExport fun code(index: Int) = reservations.labelCode(reservations.seatLabel(), index)
                     @LuaExport fun erased(value: Int): Any = value.toChar()
                     @LuaExport fun read(value: Any) = (value as Char).code
                 """,
                 """
                     assert(api.labelLength() == 4)
+                    assert(api.section())
                     assert(api.code(0) == 0 and api.code(3) == 0xD800)
                     assert(api.code(1) == 0xD83D and api.code(2) == 0xDE00)
                     assert(api.read(api.erased(0xD800)) == 0xD800)

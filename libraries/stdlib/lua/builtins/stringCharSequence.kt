@@ -47,3 +47,7 @@ internal fun compactString(bytes: LuaString): String {
     val pair = char('('.code, '.'.code, ')'.code, '.'.code)
     return String(gsub(bytes, pair, char('%'.code, '1'.code)), false)
 }
+
+// The receiver may be a user implementation. Capture length once when constructing indices.
+@PublishedApi
+internal fun charSequenceLength(value: CharSequence): Int = value.length
