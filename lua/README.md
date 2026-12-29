@@ -1519,7 +1519,9 @@ The common inliner substitutes reified type operands before code generation
 (1C.33). Use ordinary classifier checks for linked types and native Lua type
 categories for Boolean, String, Int and functions. Int checks use the number
 category under KL-022/032, with no attempt to recover a boxed numeric type.
-Nullable targets admit nil. Nested type arguments remain erased. Class
+Nullable targets admit nil. Unchecked casts to a non-reified type
+parameter evaluate the argument once and check its upper bounds, as in
+Kotlin/JS. Nested type arguments remain erased. Class
 literals, reflection and general runtime type tokens remain unsupported.
 
 ### Default arguments (1C.29)

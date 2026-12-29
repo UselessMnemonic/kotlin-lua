@@ -1316,29 +1316,24 @@ private class IrModuleToLuaTransformer(
             return LuaBinaryOperation(LuaBinaryOperator.AND, result, writable)
         }
 
-        private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
-            if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
-            if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
-            val target = call.typeOperand.classOrNull ?: unsupported("type operand")
-            // Typed Char and Char? share the same code unit representation. A safe cast
-            // already has the right result for nil. Only a hard narrowing cast can fail.
-            val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
-            if (typedChar && (call.operator == IrTypeOperator.SAFE_CAST || call.operator == IrTypeOperator.CAST)) {
-                if (call.operator == IrTypeOperator.CAST && !call.typeOperand.isNullable() && call.argument.type.isNullable()) {
-                    return checkedNotNull(call.argument)
-                }
-                return expression(call.argument)
+        private fun MutableList<LuaStatement>.typeCheckNonNull(value: LuaName, type: IrType, typedChar: Boolean = false): LuaExpression {
+            // As in JS TypeOperatorLowering, only the upper bounds survive erasure.
+            val parameter = type.classifierOrNull as? IrTypeParameterSymbol
+            if (parameter != null) {
+                return parameter.owner.superTypes
+                    .filterNot { it.isNullableAny() }
+                    .map { typeCheckNonNull(value, it.makeNotNull()) }
+                    .reduceOrNull { left, right -> LuaBinaryOperation(LuaBinaryOperator.AND, left, right) }
+                    ?: LuaBooleanLiteral(true)
             }
-            // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
-            val value = receiver(call.argument)
+            val target = type.classOrNull ?: unsupported("type operand")
             fun nativeType(category: String) = LuaBinaryOperation(
                 LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral(category.encodeToByteArray())
             )
             // The common inliner substitutes reified operands. Nested type arguments
             // remain erased, and KL-014 function predicates ignore arity.
-            val type = call.typeOperand.makeNotNull()
             val native = LuaNativeType.fromClassId(target.owner.classId)
-            val check = when {
+            return when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
                 typedChar -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
@@ -1375,6 +1370,24 @@ private class IrModuleToLuaTransformer(
                 type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
+        }
+
+        private fun MutableList<LuaStatement>.typeOperator(call: IrTypeOperatorCall): LuaExpression {
+            if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
+            if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
+            val target = call.typeOperand.classOrNull
+            // Typed Char and Char? share the same code unit representation. A safe cast
+            // already has the right result for nil. Only a hard narrowing cast can fail.
+            val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
+            if (typedChar && (call.operator == IrTypeOperator.SAFE_CAST || call.operator == IrTypeOperator.CAST)) {
+                if (call.operator == IrTypeOperator.CAST && !call.typeOperand.isNullable() && call.argument.type.isNullable()) {
+                    return checkedNotNull(call.argument)
+                }
+                return expression(call.argument)
+            }
+            // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
+            val value = receiver(call.argument)
+            val check = typeCheckNonNull(value, call.typeOperand.makeNotNull(), typedChar)
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
             } else check
