@@ -519,6 +519,13 @@ private class IrModuleToLuaTransformer(
             symbols.isSupportedArray(symbol.owner.parameters.singleOrNull()?.type?.classOrNull) &&
                     symbol.owner.kotlinFqName.asString() == "kotlin.collections.$name"
 
+        private fun IrCall.isTextIndices(): Boolean =
+            symbol.owner.parameters.singleOrNull()?.type?.classOrNull?.owner?.classId == StandardClassIds.CharSequence &&
+                    symbol.owner.kotlinFqName.asString() == "kotlin.text.<get-indices>"
+
+        private fun MutableList<LuaStatement>.textLength(range: IrCall): LuaName =
+            temporary(runtimeCall(LuaRuntimeIntrinsic.CHAR_SEQUENCE_LENGTH, listOf(receiver(range.arguments.single()))))
+
         private fun MutableList<LuaStatement>.arrayLoop(
             loop: IrWhileLoop,
             source: IrExpression,
@@ -575,6 +582,10 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.intProgression(source: IrExpression, nested: Boolean = false): LuaIntProgression {
             val range = source as? IrCall ?: unsupported("for-loop source")
+            if (range.isTextIndices()) {
+                val last = LuaBinaryOperation(LuaBinaryOperator.SUB, textLength(range), LuaIntegerLiteral(1))
+                return LuaIntProgression(LuaIntegerLiteral(0), last, descending = false)
+            }
             if (range.isArrayExtension("<get-indices>")) {
                 val array = receiver(range.arguments.single())
                 val last = LuaBinaryOperation(LuaBinaryOperator.SUB, arrays.length(array), LuaIntegerLiteral(1))
@@ -1669,6 +1680,20 @@ private class IrModuleToLuaTransformer(
             if (call.isNativeIndexer()) return nativeIndex(call)
             if (call.isFunctionInvoke()) return invokeFunction(call)
             arrayMembership(call)?.let { return it.inBounds(arrays) }
+            if (call.symbol.owner.name == OperatorNameConventions.CONTAINS && call.arguments.size == 2 &&
+                call.arguments[1]?.type?.isInt() == true
+            ) {
+                val range = call.dispatchReceiver as? IrCall
+                if (range != null && range.isTextIndices()) {
+                    val length = textLength(range)
+                    val index = receiver(call.arguments[1])
+                    return LuaBinaryOperation(
+                        LuaBinaryOperator.AND,
+                        LuaBinaryOperation(LuaBinaryOperator.GE, index, LuaIntegerLiteral(0)),
+                        LuaBinaryOperation(LuaBinaryOperator.LT, index, length),
+                    )
+                }
+            }
             if (call.type.classOrNull in symbols.wordProgressions) {
                 val kind = symbols.unsignedKinds[call.symbol.owner.parameters.firstOrNull()?.type?.classOrNull]
                 when (val operation = call.progressionOperation(long = true, unsigned = kind)) {
