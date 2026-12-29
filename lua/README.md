@@ -266,10 +266,12 @@ invokes each task action. It checks an incompatible actual before compiling
 the valid sources and running each script when interpreter paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
-Registration and library inputs are internal. The compile task defaults
-to `main.lua`. The functional test sets `outputFileName` to produce one
-KLIB and passes it to both consumers. Test-to-main friend access, automatic
-dependency resolution and publication require further work.
+Target registration is internal. The Lua compile task takes its libraries
+from the compilation's `compileDependencyFiles`. In the functional test,
+`commonMain` supplies common metadata, `luaCommonMain` contributes a shared
+library and each leaf supplies its own platform stdlib. Named links reuse
+the resulting classpath. Test-to-main friend access, default stdlib
+selection and publication of consumer projects require further work.
 
 ### Compiler resolution and Build Tools API
 
