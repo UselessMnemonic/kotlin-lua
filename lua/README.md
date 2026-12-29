@@ -1545,7 +1545,8 @@ for `copyInto`, `copyOf`, `copyOfRange` and `fill`. These operations validate
 logical ranges before writing, independently of implicit array checks.
 Copies preserve overlapping ranges and holes. The shared move helper uses
 one-based inclusive storage keys. The public ranges stay zero-based with
-an exclusive end.
+an exclusive end. Lua 5.3 and Luau lower calls to the stdlib move helper
+to `table.move`. Lua 5.1 runs its overlap-safe Kotlin loops.
 
 Build the dialect KLIBs from the runtime and generated sources using the
 in-tree compiler. From the repository root on Linux or macOS:

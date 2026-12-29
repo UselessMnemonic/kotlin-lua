@@ -551,6 +551,14 @@ private class IrModuleToLuaTransformer(
             symbols.isSupportedArray(symbol.owner.parameters.singleOrNull()?.type?.classOrNull) &&
                     symbol.owner.kotlinFqName.asString() == "kotlin.collections.$name"
 
+        private fun IrCall.isArrayMove(): Boolean {
+            val callee = symbol.owner
+            val parameters = callee.parameters
+            return parameters.size == 5 && parameters.first().type is IrDynamicType && parameters.last().type is IrDynamicType &&
+                    (1..3).all { parameters[it].type.isInt() } && callee.returnType.isUnit() &&
+                    callee.kotlinFqName.asString() == "kotlin.collections.moveArrayElements"
+        }
+
         private fun IrCall.isTextIndices(): Boolean =
             symbol.owner.parameters.singleOrNull()?.type?.classOrNull?.owner?.classId == StandardClassIds.CharSequence &&
                     symbol.owner.kotlinFqName.asString() == "kotlin.text.<get-indices>"
@@ -807,6 +815,11 @@ private class IrModuleToLuaTransformer(
                             temporary(call(statement))
                             return
                         }
+                    }
+                    if (target != LuaTarget.LUA_5_1 && statement.isArrayMove()) {
+                        // The stdlib has validated both ranges and translated them to native keys.
+                        add(LuaCallStatement(LuaCall(LuaName("move"), arguments(statement.arguments), qualifier = LuaName("table"))))
+                        return
                     }
                     when (statement.symbol) {
                         in symbols.arraySets.values, in symbols.arrayGets -> {

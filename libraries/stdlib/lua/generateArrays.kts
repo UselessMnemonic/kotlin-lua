@@ -43,7 +43,7 @@ val source = buildString {
             moveArrayElements(source, startIndex + 1, endIndex, destinationOffset + 1, destination)
         }
 
-        private fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
+        internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
             if (target > first) {
                 var i = last - first
                 while (i >= 0) {
