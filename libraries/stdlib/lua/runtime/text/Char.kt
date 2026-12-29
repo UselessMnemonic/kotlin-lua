@@ -34,3 +34,23 @@ public fun Char.equals(other: Char, ignoreCase: Boolean = false): Boolean {
     val otherUpper = other.uppercaseChar()
     return upper == otherUpper || upper.lowercaseChar() == otherUpper.lowercaseChar()
 }
+
+public fun Char.isHighSurrogate(): Boolean = code in 0xd800..0xdbff
+
+public fun Char.isLowSurrogate(): Boolean = code in 0xdc00..0xdfff
+
+// Keep in sync with native-wasm/src/generated/_WhitespaceChars.kt.
+public fun Char.isWhitespace(): Boolean {
+    return code in 0x0009..0x000d
+            || code in 0x001c..0x0020
+            || code == 0x00a0
+            || code > 0x1000 && (
+                code == 0x1680
+                || code in 0x2000..0x200a
+                || code == 0x2028
+                || code == 0x2029
+                || code == 0x202f
+                || code == 0x205f
+                || code == 0x3000
+            )
+}
