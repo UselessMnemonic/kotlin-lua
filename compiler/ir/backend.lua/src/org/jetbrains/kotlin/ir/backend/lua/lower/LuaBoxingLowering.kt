@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.lower
 
 import org.jetbrains.kotlin.backend.common.FileLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -22,19 +23,24 @@ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 // Like K/JS AutoboxingTransformer, use the declaration's parameter and
 // result types to distinguish erased storage from typed operations.
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols) :
+internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private val boxLong: Boolean) :
     AbstractValueUsageTransformer(symbols.builtIns), FileLoweringPass {
     override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
 
-    private fun IrType.erased(): Boolean = classOrNull == irBuiltIns.anyClass || classifierOrNull is IrTypeParameterSymbol
+    private fun IrType.erased(): Boolean =
+        classOrNull == irBuiltIns.anyClass || classifierOrNull is IrTypeParameterSymbol ||
+                classOrNull?.owner?.kind == ClassKind.INTERFACE
 
-    private fun IrType.requiresBox(): Boolean = classOrNull == irBuiltIns.charClass || classOrNull in symbols.unsignedKinds
+    private fun IrType.boxAtDynamicBoundary(): Boolean =
+        classOrNull in symbols.unsignedKinds || (boxLong && classOrNull == irBuiltIns.longClass)
+
+    private fun IrType.requiresBox(): Boolean = classOrNull == irBuiltIns.charClass || boxAtDynamicBoundary()
 
     private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
         IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
 
     private fun IrExpression.useAsDynamic(): IrExpression =
-        if (type.classOrNull in symbols.unsignedKinds) wrap(LuaStatementOrigin.BOX_SCALAR) else this
+        if (type.boxAtDynamicBoundary()) wrap(LuaStatementOrigin.BOX_SCALAR) else this
 
     override fun IrExpression.useAs(type: IrType): IrExpression = when {
         type is IrDynamicType -> useAsDynamic()
@@ -66,6 +72,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols) :
             if (expression.arguments.any { it?.isNullConst() == true }) return this
             if (expression.arguments.all { it?.type?.classOrNull in symbols.unsignedKinds }) return this
             if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.charClass }) return this
+            if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.longClass }) return this
         }
         return useAsValue(parameter)
     }

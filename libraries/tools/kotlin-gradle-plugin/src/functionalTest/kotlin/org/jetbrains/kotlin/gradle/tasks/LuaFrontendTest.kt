@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 class LuaFrontendTest {
     @Test
     fun duplicateDialectUsesStandardTargetDiagnostic() {
-        for ((dialect, preset) in listOf(LuaTarget.LUAU to "luau", LuaTarget.LUA_5_1 to "lua51")) {
+        for ((dialect, preset) in listOf(LuaTarget.LUAU to "luau", LuaTarget.LUA_5_1 to "lua51", LuaTarget.LUA_5_3 to "lua53")) {
             val project = buildProjectWithMPP()
             project.registerLuaTarget("first", dialect, project.files())
             project.registerLuaTarget("second", dialect, project.files())
@@ -317,7 +317,7 @@ class LuaFrontendTest {
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
         val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile, stdlibTask.outputFile)
-        val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)
+        val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1, "modern" to LuaTarget.LUA_5_3)
         val targets = dialects.associate { (name, dialect) ->
             val dependencies = if (dialect == LuaTarget.LUAU) project.files(libraries, luauTask.outputFile) else libraries
             name to project.registerLuaTarget(name, dialect, dependencies)
@@ -363,7 +363,7 @@ class LuaFrontendTest {
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
 
-            val tool = if (target == LuaTarget.LUAU) "luau" else "lua5.1"
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.target}"
             fun checkLibrary(declarations: String, consumer: String) {
                 source(leaf.name, declarations.trimIndent())
                 task.compile()

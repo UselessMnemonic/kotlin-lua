@@ -11,9 +11,9 @@ package org.jetbrains.kotlin.gradle.dsl
 interface KotlinLuaCompilerOptions : org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions {
 
     /**
-     * Select the Lua language dialect (luau or 5.1). Required for compilation.
+     * Select the Lua language dialect (luau, 5.1, or 5.3). Required for compilation.
      *
-     * Possible values: "luau", "5.1"
+     * Possible values: "luau", "5.1", "5.3"
      *
      * Default value: null
      */

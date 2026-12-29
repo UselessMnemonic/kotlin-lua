@@ -11,12 +11,12 @@ A mixed Lua and JS source set is common and cannot use the web-only pipeline.
 `:lua:lua.config` defines `LuaTarget` and the compiler configuration key.
 Like `JvmTarget`, each choice has an explicit spelling.
 Like JS `EcmaVersion`, the choice lives in compiler configuration independently
-of platform identity. The spellings `luau` and `5.1` identify Luau and PUC-Lua
-5.1 respectively. Neither implies a superset of the other. Never compare enum
+of platform identity. The spellings `luau`, `5.1` and `5.3` identify Luau and the corresponding
+PUC-Lua dialects. Never compare enum
 ordinals to infer capabilities.
 
 `CompilerConfiguration.luaTarget` is unset until selected. There is no
-default dialect or supported Lua KLIB yet. Additional
+default dialect. Additional
 Lua versions need their own implementation and validation. The legacy
 `CommonPlatforms.defaultCommonPlatform` stays unchanged for compatibility.
 The simple platform registry includes Lua. Statistics identify it explicitly.
@@ -70,7 +70,7 @@ only when a compatible runtime and linker exist.
 
 Build with `./gradlew dist`. Run `dist/kotlinc/bin/kotlinc-lua` (or
 `kotlinc-lua.bat` on Windows) with `-help` or `-version` without a dialect.
-Choose `-lua-target luau` or `-lua-target 5.1` explicitly. Pass the common
+Choose `-lua-target luau`, `-lua-target 5.1` or `-lua-target 5.3` explicitly. Pass the common
 standard library metadata and any Lua KLIBs with `-libraries`. Separate multiple paths with
 the system path separator. The frontend currently requires the default
 light tree parser. Save this example as `Seating.kt` in a scratch directory.
@@ -110,6 +110,37 @@ five phases for script compilation.
    and validates the resulting module when IR verification is enabled.
 5. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
    the script and replaces the destination after writing a temporary file.
+
+### Lua 5.3 numeric options
+
+Select the minimum guaranteed signed integer width at final compilation.
+The compiler does not probe the machine running Gradle or the CLI.
+Lua 5.3 defaults to `-Xlua-integer-width=32`. Both widths require binary64
+floats. A stock `LUA_32BITS` configuration uses single-precision floats.
+
+| Lua 5.3 options | Typed Long and ULong | Long through Any, generics or dynamic |
+| --- | --- | --- |
+| Default or width 32 | Two signed words | KLong |
+| Width 64 | Native integer | KLong |
+| Width 64 and `-Xlua-long-as-number` | Native integer | Native number |
+
+Nullable storage adds nil. ULong retains its own nominal box at erased
+boundaries in all modes. At width 64, the backend uses integer arithmetic
+to split and recombine signed words when crossing the KLong boundary.
+Addition, subtraction, negation and multiplication use native integers.
+Other operations can reuse the shared two-word algorithms.
+
+`-Xlua-strong-number-check` independently opts in to `math.type` checks.
+Byte, Short and Int accept integer values without a range check. Float
+and Double accept floats. With native Long erasure, Long follows Int.
+Ordinary checks accept either numeric subtype. A successful numeric cast
+preserves the payload, including fractions. Use explicit conversions for
+truncation. Lua 5.1 and Luau keep two-word Long storage and ordinary checks.
+
+Pass the same flags through Gradle's `compilerOptions.freeCompilerArgs`.
+The final link selects all three options. KLIBs remain portable. Script
+headers record these settings. Split artifacts verify width and Long
+erasure against the shared chunk before loading subsequent definitions.
 
 ### Separate compilation
 
@@ -298,7 +329,7 @@ directly into compact string storage, preserving isolated surrogates.
 
 Run `./gradlew :lua:lua.ast:test` for the printer tests. To include syntax
 and execution checks, supply an absolute directory containing `lua5.1`,
-`luac5.1`, `luau` and `luau-compile` (or symlinks to them).
+`luac5.1`, `lua5.3`, `luau` and `luau-compile` (or symlinks to them).
 
 ```bash
 ./gradlew :lua:lua.ast:test -PluaTestTools=/absolute/path/to/tools
@@ -1115,7 +1146,8 @@ indexed writes and Float varargs. A typed spread copies already rounded
 values. A dynamic spread rounds each native result after capturing its
 arity. Each primitive array kind has its own metatable.
 
-Both dialects use the same arithmetic helper on binary64 VMs with
+Lua 5.3 uses `string.pack` and `string.unpack` with format `f`. Lua 5.1
+and Luau use the same arithmetic helper on binary64 VMs with
 round-to-nearest, ties-to-even. It computes the binary32 spacing at the
 value's exponent, with a minimum spacing of 2^-149, and rounds the
 scaled magnitude before restoring the sign. This covers subnormals and

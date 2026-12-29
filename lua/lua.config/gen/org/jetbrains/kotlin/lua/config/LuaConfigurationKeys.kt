@@ -26,6 +26,15 @@ object LuaConfigurationKeys {
     @JvmField
     val INTEGER_DIVISION_CHECK = CompilerConfigurationKey.create<Boolean>("INTEGER_DIVISION_CHECK")
 
+    @JvmField
+    val LUA_INTEGER_WIDTH = CompilerConfigurationKey.create<Int>("LUA_INTEGER_WIDTH")
+
+    @JvmField
+    val LUA_LONG_AS_NUMBER = CompilerConfigurationKey.create<Boolean>("LUA_LONG_AS_NUMBER")
+
+    @JvmField
+    val LUA_STRONG_NUMBER_CHECK = CompilerConfigurationKey.create<Boolean>("LUA_STRONG_NUMBER_CHECK")
+
     // Lua script output path
     @JvmField
     val OUTPUT_FILE = CompilerConfigurationKey.create<String>("OUTPUT_FILE")
@@ -46,6 +55,18 @@ var CompilerConfiguration.luaEnableArrayRangeChecks: Boolean
 var CompilerConfiguration.integerDivisionCheck: Boolean
     get() = getBoolean(LuaConfigurationKeys.INTEGER_DIVISION_CHECK)
     set(value) { put(LuaConfigurationKeys.INTEGER_DIVISION_CHECK, value) }
+
+var CompilerConfiguration.luaIntegerWidth: Int?
+    get() = get(LuaConfigurationKeys.LUA_INTEGER_WIDTH)
+    set(value) { put(LuaConfigurationKeys.LUA_INTEGER_WIDTH, requireNotNull(value) { "nullable values are not allowed" }) }
+
+var CompilerConfiguration.luaLongAsNumber: Boolean
+    get() = getBoolean(LuaConfigurationKeys.LUA_LONG_AS_NUMBER)
+    set(value) { put(LuaConfigurationKeys.LUA_LONG_AS_NUMBER, value) }
+
+var CompilerConfiguration.luaStrongNumberCheck: Boolean
+    get() = getBoolean(LuaConfigurationKeys.LUA_STRONG_NUMBER_CHECK)
+    set(value) { put(LuaConfigurationKeys.LUA_STRONG_NUMBER_CHECK, value) }
 
 var CompilerConfiguration.outputFile: String?
     get() = get(LuaConfigurationKeys.OUTPUT_FILE)

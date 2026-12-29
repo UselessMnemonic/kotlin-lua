@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
-import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.lua.ast.*
 
 /**
@@ -39,6 +38,4 @@ internal class LuaArgumentBuffer(private val arrays: LuaArrayRuntime, private va
 
     fun appendResults(helper: LuaName, value: LuaExpression): LuaAssignment =
         LuaAssignment(size, LuaCall(helper, listOf(values, size, value)))
-
-    fun unpack(): LuaCall = LuaCall(LuaBuiltIns.unpack, listOf(values, LuaIntegerLiteral(1), size))
 }

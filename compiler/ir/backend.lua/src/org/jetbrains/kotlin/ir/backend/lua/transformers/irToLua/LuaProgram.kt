@@ -77,13 +77,22 @@ class LuaProgram internal constructor(
     private val statements: List<LuaStatement>,
     private val modules: List<LuaModule>,
     private val entry: LuaBlock,
+    private val integerWidth: Int?,
+    private val luaLongAsNumber: Boolean,
+    private val luaStrongNumberCheck: Boolean,
 ) {
+    private fun output(name: String, code: String): LuaOutput {
+        if (integerWidth == null) return LuaOutput(name, code)
+        val header = "-- Kotlin/Lua integer-width=$integerWidth long-as-number=$luaLongAsNumber strong-number-check=$luaStrongNumberCheck"
+        return LuaOutput(name, "$header\n$code")
+    }
+
     fun generate(granularity: JsGenerationGranularity): List<LuaOutput> {
         val artifacts = LuaArtifactProducer.generateArtifacts(modules, granularity)
         val block = LuaBlock(setup + statements)
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
             val program = LuaBlock(block.statements + entry.statements, entry.returnStatement)
-            return listOf(LuaOutput(artifacts.last().name, LuaPrinter(target).print(program)))
+            return listOf(output(artifacts.last().name, LuaPrinter(target).print(program)))
         }
 
         val names = block.statements.mapNotNull { it.localName }
@@ -98,6 +107,19 @@ class LuaProgram internal constructor(
 
         return artifacts.mapIndexed { index, artifact ->
             val body = buildList {
+                if (integerWidth != null) {
+                    // A split program has one private chunk table. Check the calling
+                    // convention before loading definitions from another artifact.
+                    val key = LuaIndex(LuaName("chunk"), LuaStringLiteral("Kotlin/Lua numeric ABI".encodeToByteArray()))
+                    val abi = LuaStringLiteral("$integerWidth:$luaLongAsNumber".encodeToByteArray())
+                    if (index == 0) {
+                        add(LuaIndexAssignment(key, abi))
+                    } else {
+                        val message = LuaStringLiteral("Incompatible Kotlin/Lua numeric ABI.".encodeToByteArray())
+                        val error = LuaCallStatement(LuaCall(LuaName("error"), listOf(message)))
+                        add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.NEQ, key, abi), LuaBlock(listOf(error))))
+                    }
+                }
                 if (index == 0) addAll(setup)
                 for (file in artifact.files) addAll(file.definitions)
                 if (index == artifacts.lastIndex) {
@@ -107,7 +129,7 @@ class LuaProgram internal constructor(
             }
             val result = if (index == artifacts.lastIndex) entry.returnStatement else null
             val code = printer.print(LuaBlock(body, result)).trimEnd().prependIndent("    ")
-            LuaOutput(artifact.name, "return function(chunk)\n$code\nend\n")
+            output(artifact.name, "return function(chunk)\n$code\nend\n")
         }
     }
 }

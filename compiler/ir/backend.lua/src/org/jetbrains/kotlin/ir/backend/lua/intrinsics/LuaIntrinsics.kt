@@ -89,6 +89,9 @@ internal class LuaIntrinsics(
     private fun codeUnit(value: LuaExpression): LuaExpression =
         LuaBinaryOperation(MOD, value, LuaIntegerLiteral(1L shl Char.SIZE_BITS))
 
+    fun toFloatingPoint(value: LuaExpression): LuaExpression =
+        if (target == LuaTarget.LUA_5_3) LuaBinaryOperation(MUL, value, LuaNumberLiteral(1.0)) else value
+
     fun translate(call: IrCall, arguments: List<LuaExpression>): LuaExpression? {
         val symbol = call.symbol
         comparisons[symbol]?.let { return LuaBinaryOperation(it, arguments[0], arguments[1]) }
@@ -103,7 +106,7 @@ internal class LuaIntrinsics(
                 return if (call.type.classOrNull == symbols.builtIns.charClass) codeUnit(difference) else difference
             }
         }
-        if (symbol in symbols.toFloatingPoint) return arguments.single()
+        if (symbol in symbols.toFloatingPoint) return toFloatingPoint(arguments.single())
         symbols.integerConversions[symbol]?.let { [sourceWidth, width] ->
             val value = arguments.single()
             return if (width >= sourceWidth) value else normalizeInt(value, width)
@@ -227,8 +230,14 @@ internal class LuaIntrinsics(
         factor in -limit..limit
     }
 
-    fun directProduct(left: LuaExpression, right: LuaExpression): LuaExpression =
-        normalizeInt(LuaBinaryOperation(MUL, left, right))
+    fun directProduct(left: LuaExpression, right: LuaExpression): LuaExpression {
+        // Permissive casts can supply integral floats. Force integer arithmetic
+        // before multiplication so large operands never lose low bits.
+        return normalizeInt(LuaBinaryOperation(MUL, integerSubtype(left), integerSubtype(right)))
+    }
+
+    private fun integerSubtype(value: LuaExpression): LuaExpression =
+        if (target == LuaTarget.LUA_5_3) LuaCall(LuaName("tointeger"), listOf(value), qualifier = LuaName("math")) else value
 
     // Drop the high-by-high term, a multiple of 2^32. Each retained
     // product is at most 2^47 in magnitude, so their sum is exact in binary64.
@@ -246,6 +255,9 @@ internal class LuaIntrinsics(
     fun normalizeInt(value: LuaExpression, width: Int = 32): LuaExpression {
         val bias = LuaIntegerLiteral(1L shl (width - 1))
         val shifted = LuaBinaryOperation(ADD, value, bias)
-        return LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl width)), bias)
+        val normalized = LuaBinaryOperation(SUB, LuaBinaryOperation(MOD, shifted, LuaIntegerLiteral(1L shl width)), bias)
+        // The modulus is a float on Lua builds with 32-bit integers. Restore
+        // the integer subtype after reducing the result to a signed Kotlin Int.
+        return integerSubtype(normalized)
     }
 }

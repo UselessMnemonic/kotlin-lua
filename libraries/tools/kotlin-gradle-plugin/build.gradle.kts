@@ -647,7 +647,7 @@ testing {
                     // Both dev and CI use the same path — no maven.repo.local involved.
                     dependsOnKotlinGradlePluginPublishToBuildRepo()
                     providers.gradleProperty("luaTestTools").orNull?.let { directory ->
-                        for (tool in listOf("lua5.1", "luau")) {
+                        for (tool in listOf("lua5.1", "lua5.3", "luau")) {
                             addFileProperty(File(directory, tool), "lua.test.$tool")
                         }
                     }

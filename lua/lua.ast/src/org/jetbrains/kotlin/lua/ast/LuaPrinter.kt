@@ -184,7 +184,7 @@ class LuaPrinter @JvmOverloads constructor(private val target: LuaTarget, privat
             is LuaIntegerLiteral -> append(expression.value)
             is LuaBinaryOperation -> {
                 val op = expression.operator
-                require(op != LuaBinaryOperator.FLOOR_DIV || target == LuaTarget.LUAU) { "Floor division requires Luau" }
+                require(op != LuaBinaryOperator.FLOOR_DIV || target != LuaTarget.LUA_5_1) { "Floor division requires Luau or Lua 5.3" }
                 val wrap = op.precedence < minimum
                 if (wrap) append('(')
                 appendExpression(expression.left, op.precedence + if (op.rightAssociative) 1 else 0)

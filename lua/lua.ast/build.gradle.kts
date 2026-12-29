@@ -14,7 +14,7 @@ dependencies {
 projectTests {
     testTask {
         providers.gradleProperty("luaTestTools").orNull?.let { directory ->
-            for (tool in listOf("lua5.1", "luac5.1", "luau", "luau-compile")) {
+            for (tool in listOf("lua5.1", "lua5.3", "luac5.1", "luau", "luau-compile")) {
                 addFileProperty(File(directory, tool), "lua.test.$tool")
             }
         }

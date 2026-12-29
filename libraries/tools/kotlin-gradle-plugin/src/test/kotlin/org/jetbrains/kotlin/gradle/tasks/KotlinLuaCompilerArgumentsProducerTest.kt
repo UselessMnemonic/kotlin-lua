@@ -41,7 +41,7 @@ class KotlinLuaCompilerArgumentsProducerTest {
     fun namedCompilationsRoundTripThroughCli() {
         val project = ProjectBuilder.builder().build()
         val metadata = project.file("common metadata")
-        for ((name, target) in listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1)) {
+        for ((name, target) in listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1, "modern" to LuaTarget.LUA_5_3)) {
             for (suffix in listOf("Main", "Test")) {
                 val common = "common$suffix"
                 val leaf = "$name$suffix"
@@ -60,6 +60,9 @@ class KotlinLuaCompilerArgumentsProducerTest {
                 structure.refinesEdges.add(K2MultiplatformStructure.RefinesEdge(leaf, common))
                 val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
                 options.luaTarget.set(target)
+                if (target == LuaTarget.LUA_5_3) {
+                    options.freeCompilerArgs.addAll("-Xlua-integer-width=64", "-Xlua-long-as-number", "-Xlua-strong-number-check")
+                }
                 val script = project.file("build/lua output/$leaf.lua")
                 val producer = KotlinLuaCompilerArgumentsProducer(
                     options, structure, project.files(shared, actual).asFileTree, project.files(metadata), script
@@ -67,6 +70,9 @@ class KotlinLuaCompilerArgumentsProducerTest {
                 val arguments = producer.createCompilerArguments().toArgumentStrings()
                 val cli = parseCommandLineArguments<K2LuaCompilerArguments>(arguments)
                 assertEquals(target.target, cli.luaTarget)
+                assertEquals(if (target == LuaTarget.LUA_5_3) "64" else null, cli.luaIntegerWidth)
+                assertEquals(target == LuaTarget.LUA_5_3, cli.luaStrongNumberCheck)
+                assertEquals(target == LuaTarget.LUA_5_3, cli.luaLongAsNumber)
                 assertEquals(script.absolutePath, cli.outputFile)
                 assertEquals(true, cli.multiPlatform)
                 assertEquals(metadata.absolutePath, cli.libraries)

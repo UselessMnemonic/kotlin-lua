@@ -32,6 +32,37 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
         }
 
     @Argument(
+        value = "-Xlua-integer-width",
+        valueDescription = "<32|64>",
+        description = "Set the minimum Lua 5.3 integer width in bits (default: 32).",
+    )
+    var luaIntegerWidth: String? = null
+        set(value) {
+            checkFrozen()
+            field = if (value.isNullOrEmpty()) null else value
+        }
+
+    @Argument(
+        value = "-Xlua-long-as-number",
+        description = "Erase Long to a native Lua number. Requires Lua 5.3 with -Xlua-integer-width=64.",
+    )
+    var luaLongAsNumber: Boolean = false
+        set(value) {
+            checkFrozen()
+            field = value
+        }
+
+    @Argument(
+        value = "-Xlua-strong-number-check",
+        description = "Distinguish integer and floating-point values in Lua 5.3 type checks and casts.",
+    )
+    var luaStrongNumberCheck: Boolean = false
+        set(value) {
+            checkFrozen()
+            field = value
+        }
+
+    @Argument(
         value = "-libraries",
         valueDescription = "<path>",
         description = "Paths to common metadata and Kotlin/Lua libraries, separated by the system path separator.",
@@ -45,7 +76,7 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
     @Argument(
         value = "-lua-target",
         valueDescription = "<dialect>",
-        description = "Select the Lua language dialect (luau or 5.1). Required for compilation.",
+        description = "Select the Lua language dialect (luau, 5.1, or 5.3). Required for compilation.",
     )
     var luaTarget: String? = null
         set(value) {

@@ -160,9 +160,10 @@ class LuaPrinterTest {
     }
 
     @Test
-    fun floorDivisionIsLuauOnly() {
+    fun floorDivisionRequiresLuauOrLua53() {
         val division = LuaBinaryOperation(FLOOR_DIV, b, c)
         assertEquals("7 // 2", LuaPrinter(LuaTarget.LUAU).print(division))
+        assertEquals("7 // 2", LuaPrinter(LuaTarget.LUA_5_3).print(division))
         assertFailsWith<IllegalArgumentException> { LuaPrinter(LuaTarget.LUA_5_1).print(division) }
     }
 
