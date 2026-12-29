@@ -10,17 +10,18 @@ import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.internal.attributes.LuaAttributes
 import org.jetbrains.kotlin.gradle.plugin.*
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinCompilationFactory
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTargetPreset
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinTargetWithBinaries
+import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import org.jetbrains.kotlin.gradle.utils.projectStoredProperty
 import javax.inject.Inject
 
 internal abstract class KotlinLuaTarget @Inject constructor(
     project: Project,
-) : KotlinOnlyTarget<KotlinLuaCompilation>(project, KotlinPlatformType.lua),
-    HasConfigurableKotlinCompilerOptions<KotlinLuaCompilerOptions> {
-    val binaries = KotlinLuaBinaryContainer(this)
+) : KotlinTargetWithBinaries<KotlinLuaCompilation, KotlinLuaBinaryContainer>(project, KotlinPlatformType.lua),
+    KotlinLuaTargetDsl {
+    override val binaries = KotlinLuaBinaryContainer(this)
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
     override val publishable: Boolean get() = false
     override val kotlinComponents: Set<KotlinTargetComponent> get() = emptySet()
@@ -51,5 +52,9 @@ private val Project.luaPresets by projectStoredProperty {
     KotlinLuaTargetType.values().associateWith { KotlinLuaTargetPreset(this, it) }
 }
 
-internal fun Project.registerLuaTarget(name: String, type: KotlinLuaTargetType): KotlinLuaTarget =
-    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this)
+internal fun Project.registerLuaTarget(
+    name: String,
+    type: KotlinLuaTargetType,
+    configure: KotlinLuaTargetDsl.() -> Unit = {},
+): KotlinLuaTarget =
+    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this, configure)

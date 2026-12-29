@@ -28,7 +28,7 @@ internal class KotlinLuaCompilationFactory(
 
     override fun create(name: String): KotlinLuaCompilation {
         val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
-        options.luaTarget.set(target.compilerOptions.luaTarget)
+        KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)
         options.luaTarget.finalizeValue()
         val factory = KotlinCompilationImplFactory(compilerOptionsFactory = { _, _ ->
             @Suppress("TYPEALIAS_EXPANSION_DEPRECATION_ERROR")

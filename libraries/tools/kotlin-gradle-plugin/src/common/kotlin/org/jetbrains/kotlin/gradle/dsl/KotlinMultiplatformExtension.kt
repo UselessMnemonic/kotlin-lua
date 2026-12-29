@@ -33,6 +33,9 @@ import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTargetDsl
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinWasmJsTargetDsl
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinWasmWasiTargetDsl
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinWasmTargetPreset
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
+import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
+import org.jetbrains.kotlin.gradle.targets.lua.registerLuaTarget
 import org.jetbrains.kotlin.gradle.utils.KotlinCommonCompilerOptionsDefault
 import org.jetbrains.kotlin.gradle.utils.addConfigurationMetrics
 import org.jetbrains.kotlin.gradle.utils.newInstance
@@ -66,6 +69,7 @@ internal constructor(
     KotlinTargetContainerWithPresetFunctions by presetFunctions,
     KotlinTargetContainerWithJsPresetFunctions,
     KotlinTargetContainerWithWasmPresetFunctions,
+    KotlinTargetContainerWithLuaPresetFunctions,
     KotlinHierarchyDsl,
     KotlinPublishingDsl,
     HasConfigurableKotlinCompilerOptions<KotlinCommonCompilerOptions>,
@@ -103,6 +107,14 @@ internal constructor(
             configure
         )
     }
+
+    @ExperimentalKotlinGradlePluginApi
+    override fun lua(name: String, configure: KotlinLuaTargetDsl.() -> Unit): KotlinLuaTargetDsl =
+        project.registerLuaTarget(name, KotlinLuaTargetType.LUA, configure)
+
+    @ExperimentalKotlinGradlePluginApi
+    override fun luau(name: String, configure: KotlinLuaTargetDsl.() -> Unit): KotlinLuaTargetDsl =
+        project.registerLuaTarget(name, KotlinLuaTargetType.LUAU, configure)
 
     override fun wasmJs(
         name: String,

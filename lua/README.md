@@ -38,7 +38,7 @@ Implemented in this fork:
 
 - `KotlinPlatformType.lua` identifies the family in Gradle. The default
   hierarchy includes a Lua group under common for main and test compilations.
-  The Lua presets are internal. KGP selects the stdlib through Gradle module metadata.
+  The experimental `lua()` and `luau()` DSLs register the targets. KGP selects the stdlib through Gradle module metadata.
   The external target API rejects Lua compilation.
 - `KotlinMetadataCompilationTargetPlatformConfiguration` maps Lua compilations
   to `Lua` for `KotlinCompileCommon`. The metadata CLI and generated Build
@@ -221,7 +221,36 @@ and deserializes dependencies on demand. The normal lowering and code
 generation phases operate on that entry module. No source files are needed
 at link time. Backend options apply independently to each output.
 
-### Internal KMP script compilation
+### Kotlin Multiplatform executables
+
+Use the Kotlin Multiplatform plugin and standard libraries from the same
+fork build. With the plugin applied, declare the executable names in
+`build.gradle.kts`. Each binary inherits target compiler options.
+
+```kotlin
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
+
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+kotlin {
+    lua {
+        binaries {
+            executable("legacy")
+            executable("modern") {
+                compilerOptions { luaTarget.set(LuaTarget.LUA_5_3) }
+            }
+        }
+    }
+    luau {
+        binaries { executable("game") }
+    }
+}
+```
+
+Run `./gradlew assemble` for all declared executables or select one
+link task such as `linkModernLua`. The `new-mpp-lua` integration test
+project demonstrates shared code, platform actuals and binary-specific
+compiler arguments. Publishing user libraries remains unsupported.
 
 `registerLuaTarget` creates a non-publishable `KotlinLuaTarget` through
 `KotlinOnlyTargetPreset`. Following Kotlin/Wasm, `KotlinLuaTargetType` defines
@@ -242,8 +271,8 @@ Custom target names change the leaf names only. Test compilations associate
 with main. The existing internal script task uses the target's default
 compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
 
-**Named binaries (KL-051).** Registering an executable on the internal
-`KotlinLuaTarget.binaries` container switches the main compilation to
+**Named binaries (KL-051).** Registering an executable on the
+`KotlinLuaTargetDsl.binaries` container switches the main compilation to
 `main.klib`. Each `KotlinLuaLink` task consumes that KLIB via `-Xinclude`
 and shares the compilation's libraries. It writes to
 `build/bin/<target>/<name>/<name>.lua` with its own backend options.
@@ -266,7 +295,7 @@ invokes each task action. It checks an incompatible actual before compiling
 the valid sources and running each script when interpreter paths are supplied.
 
 Run `./gradlew :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'`.
-Target registration is internal. The Lua compile task takes its libraries
+The Lua compile task takes its libraries
 from the compilation's `compileDependencyFiles`. In the functional test,
 `commonMain` supplies common metadata, `luaCommonMain` contributes a shared
 library and each leaf supplies its own platform stdlib. Named links reuse
