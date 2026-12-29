@@ -1963,7 +1963,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
-        for ((width, unboxed) in listOf(32 to false, 64 to false, 64 to true)) {
+        for ([width, unboxed] in listOf(32 to false, 64 to false, 64 to true)) {
             for (strong in listOf(false, true)) {
                 val output = directory.resolve("numbers.lua")
                 val options = buildList {
