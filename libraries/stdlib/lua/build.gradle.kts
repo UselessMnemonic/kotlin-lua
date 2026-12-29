@@ -23,42 +23,48 @@ dependencies {
     commonMetadata(project(":kotlin-stdlib", configuration = "commonMainMetadataElements"))
 }
 
-val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-lua.klib")
+// Each target compiles the common sources directly. No stdlib KLIB depends on another.
+fun registerStdlib(name: String, compilerTarget: String) {
+    val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${name.lowercase()}.klib")
+    val compileStdlib = tasks.register<JavaExec>("compile${name}Stdlib") {
+        classpath(compilerClasspath)
+        mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
-val compileStdlib = tasks.register<JavaExec>("compileStdlib") {
-    classpath(compilerClasspath)
-    mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
+        val metadata = commonMetadata.incoming.files
+        val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
+            .partition { it.startsWith("src/") }
+        val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
+        val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
+        inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
+        val output = outputKlib
+        inputs.files(metadata).withPathSensitivity(PathSensitivity.NONE)
+        inputs.files(commonSources).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
+        if (compilerTarget == "luau") inputs.dir("luau").withPathSensitivity(PathSensitivity.RELATIVE)
+        outputs.file(output)
 
-    val metadata = commonMetadata.incoming.files
-    val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
-        .partition { it.startsWith("src/") }
-    val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
-    val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
-    inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
-    val output = outputKlib
-    inputs.files(metadata).withPathSensitivity(PathSensitivity.NONE)
-    inputs.files(commonSources).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.file(output)
+        args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
+        args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
+        args(commonSources)
+        args(platformSources)
+        if (compilerTarget == "luau") args("luau")
+        argumentProviders.add {
+            listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
+        }
+    }
 
-    // Compile shared IR against the baseline dialect without the Luau-only declarations.
-    args("-lua-target", "5.1", "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
-    args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
-    args(commonSources)
-    args(platformSources)
-    argumentProviders.add {
-        listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
+    tasks.assemble {
+        dependsOn(compileStdlib)
+    }
+
+    configurations.consumable("dist${name}Klib") {
+        outgoing.artifact(outputKlib) {
+            builtBy(compileStdlib)
+        }
     }
 }
 
-tasks.assemble {
-    dependsOn(compileStdlib)
-}
-
-configurations.consumable("distLuaKlib") {
-    outgoing.artifact(outputKlib) {
-        builtBy(compileStdlib)
-    }
-}
+registerStdlib("Lua", "5.1")
+registerStdlib("Luau", "luau")

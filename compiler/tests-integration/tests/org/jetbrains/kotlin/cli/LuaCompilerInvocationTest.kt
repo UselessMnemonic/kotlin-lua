@@ -1687,35 +1687,38 @@ class LuaCompilerInvocationTest {
             assert(rawequal(same, b) and not pcall(api.bufferValue, v))
             buffer.writeu8(same, 0, 42)
             assert(buffer.readu8(b, 0) == 42 and api.LuauBuffer == nil and api.LuauVector == nil)
-        """, targets = listOf(LuaTarget.LUAU), dependencies = listOf(compileStandardLibrary(directory, "luau")))
+        """, targets = listOf(LuaTarget.LUAU), runtime = compileDialectStdlib(directory, LuaTarget.LUAU))
     }
 
     @Test
     fun exportNativeLibraryCompatibility(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val luau = compileStandardLibrary(directory, "luau")
+        val lua = compileDialectStdlib(directory, LuaTarget.LUA_5_1)
+        val luau = compileDialectStdlib(directory, LuaTarget.LUAU)
         fun compile(name: String, target: String, text: String, dependency: File?, error: String = ""): File {
             val source = directory.resolve("$name.kt").apply { writeText(text) }
             val output = directory.resolve("$name.klib")
             checkInvocation(
                 if (error.isEmpty()) ExitCode.OK else ExitCode.COMPILATION_ERROR, error,
                 "-lua-target", target, "-Xrender-internal-diagnostic-names",
-                "-libraries", listOfNotNull(metadata, dependency).joinToString(File.pathSeparator),
+                "-libraries", listOfNotNull(metadata, if (target == "luau") luau else lua, dependency).joinToString(File.pathSeparator),
                 "-output", output.path, source.path,
             )
             assertEquals(error.isEmpty(), output.exists())
             return output
         }
 
-        val portable = compile("plain", "luau", "fun plain() = 1", luau)
-        compile("reuse", "5.1", "fun reuse() = plain()", portable)
+        val portable = compile("plain", "luau", "fun plain() = 1", null)
         val signature = "fun vector(x: kotlin.lua.LuauVector) = x"
-        compile("absent", "5.1", signature, null, "UNRESOLVED_REFERENCE")
-        compile("fake", "luau", "class Fake : kotlin.lua.LuauBuffer", luau, "Inheriting LuauBuffer")
-        val api = compile("api", "luau", signature, luau)
-        val body = compile("body", "luau", "private fun bytes(x: Any?) = x is kotlin.lua.LuauBuffer", luau)
-        for (library in listOf(luau, api, body)) {
-            compile("reject", "5.1", "fun plain() = 1", library, "unsupported native Lua types")
+        compile("fake", "luau", "class Fake : kotlin.lua.LuauBuffer", null, "Inheriting LuauBuffer")
+        val api = compile("api", "luau", signature, null)
+        val body = compile("body", "luau", "private fun bytes(x: Any?) = x is kotlin.lua.LuauBuffer", null)
+        for (target in listOf("5.1", "5.3")) {
+            compile("reuse", target, "fun reuse() = plain()", portable)
+            compile("absent", target, signature, null, "UNRESOLVED_REFERENCE")
+            for (library in listOf(luau, api, body)) {
+                compile("reject", target, "fun plain() = 1", library, "unsupported native Lua types")
+            }
         }
     }
 
@@ -1726,10 +1729,9 @@ class LuaCompilerInvocationTest {
         fileAnnotations: String = "",
         loader: String = "",
         targets: List<LuaTarget> = LuaTarget.entries,
-        dependencies: List<File> = emptyList(),
         runtime: File = compileRuntime(directory),
     ) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime) + dependencies
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime)
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
         for (target in targets) {
             val library = directory.resolve("api.lua")
@@ -1794,8 +1796,22 @@ class LuaCompilerInvocationTest {
 
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
 
-    private fun compileStandardLibrary(directory: File, source: String, vararg additionalSources: String, dependency: File? = null): File {
-        val library = directory.resolve("lua-$source.klib")
+    private fun compileDialectStdlib(directory: File, target: LuaTarget): File {
+        val sources = buildList {
+            add("libraries/stdlib/lua/generated")
+            if (target == LuaTarget.LUAU) add("libraries/stdlib/lua/luau")
+        }
+        return compileStandardLibrary(directory, "runtime", *sources.toTypedArray(), target = target)
+    }
+
+    private fun compileStandardLibrary(
+        directory: File,
+        source: String,
+        vararg additionalSources: String,
+        dependency: File? = null,
+        target: LuaTarget = LuaTarget.LUAU,
+    ): File {
+        val library = directory.resolve("lua-$source-${target.description}.klib")
         val builtins = if (source == "runtime") {
             val stdlib = File("libraries/stdlib")
             val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") }
@@ -1807,7 +1823,7 @@ class LuaCompilerInvocationTest {
             )
         } else emptyArray()
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "luau", "-Xallow-kotlin-package", "-Xverify-ir=error",
+            ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", listOfNotNull(ForTestCompileRuntime.stdlibCommonForTests(), dependency).joinToString(File.pathSeparator),
             "-output", library.path, "libraries/stdlib/lua/$source", *builtins, *additionalSources,
         )

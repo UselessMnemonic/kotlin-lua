@@ -170,7 +170,7 @@ private val defaultKotlinHierarchyTemplate = KotlinHierarchyTemplate {
             }
         }
 
-        group("lua") {
+        group("luaCommon") {
             withCompilations { it.platformType == KotlinPlatformType.lua }
         }
 

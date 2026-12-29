@@ -8,8 +8,8 @@ package org.jetbrains.kotlin.gradle.internal.attributes
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.gradle.testfixtures.ProjectBuilder
-import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -32,13 +32,13 @@ class LuaAttributesTest {
         configuration.attributes.attribute(LuaAttributes.dialect, dialect)
     }
 
-    private fun resolve(target: LuaTarget) =
+    private fun resolve(target: KotlinLuaTargetType) =
         consumer.configurations.detachedConfiguration(consumer.dependencies.project(mapOf("path" to producer.path))).run {
             LuaAttributes.forConsumer(attributes, target)
             incoming.resolutionResult.root.dependencies.single()
         }
 
-    private fun selectedDialect(target: LuaTarget): String? =
+    private fun selectedDialect(target: KotlinLuaTargetType): String? =
         assertIs<ResolvedDependencyResult>(resolve(target)).resolvedVariant.attributes.getAttribute(LuaAttributes.dialect)
 
     @Test
@@ -53,7 +53,7 @@ class LuaAttributesTest {
     @Test
     fun portableLibraryCanServeBothDialects() {
         variant("shared", LuaAttributes.PORTABLE)
-        for (target in LuaTarget.values()) {
+        for (target in KotlinLuaTargetType.values()) {
             assertEquals(LuaAttributes.PORTABLE, selectedDialect(target))
         }
     }
@@ -62,17 +62,14 @@ class LuaAttributesTest {
     fun exactDialectWinsOverPortableFallback() {
         variant("shared", LuaAttributes.PORTABLE)
         variant("game", "luau")
-        variant("legacy", "5.1")
-        variant("modern", "5.3")
-        assertEquals("luau", selectedDialect(LuaTarget.LUAU))
-        assertEquals("5.1", selectedDialect(LuaTarget.LUA_5_1))
-        assertEquals("5.3", selectedDialect(LuaTarget.LUA_5_3))
+        variant("puc", "lua")
+        assertEquals("luau", selectedDialect(KotlinLuaTargetType.LUAU))
+        assertEquals("lua", selectedDialect(KotlinLuaTargetType.LUA))
     }
 
     @Test
     fun pucLuaCannotConsumeLuauOnlyLibrary() {
         variant("luauOnly", "luau")
-        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_1))
-        assertIs<UnresolvedDependencyResult>(resolve(LuaTarget.LUA_5_3))
+        assertIs<UnresolvedDependencyResult>(resolve(KotlinLuaTargetType.LUA))
     }
 }
