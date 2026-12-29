@@ -5,24 +5,47 @@
 
 package org.jetbrains.kotlin.gradle.targets.lua
 
+import org.gradle.api.Action
+import org.gradle.api.DomainObjectSet
 import org.gradle.api.InvalidUserCodeException
+import org.gradle.api.Named
+import org.gradle.api.Task
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.language.base.plugins.LifecycleBasePlugin
+import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
+import org.jetbrains.kotlin.gradle.dsl.KotlinGradlePluginPublicDsl
+import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsDefault
+import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
 import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
 import org.jetbrains.kotlin.gradle.utils.newInstance
 
+/** Backend settings for one executable linked from the main KLIB. */
+@KotlinGradlePluginPublicDsl
+class KotlinLuaBinary internal constructor(
+    private val name: String,
+    override val compilerOptions: KotlinLuaCompilerOptions,
+    val linkTaskProvider: TaskProvider<out Task>,
+) : Named, HasConfigurableKotlinCompilerOptions<KotlinLuaCompilerOptions> {
+    override fun getName(): String = name
+}
+
 /** Named links share the main compilation and its resolved libraries (KL-051). */
-internal class KotlinLuaBinaryContainer(private val target: KotlinLuaTarget) {
-    fun executable(name: String, version: LuaTarget = target.compilerOptions.luaTarget.get()): TaskProvider<KotlinLuaLink> {
+@KotlinGradlePluginPublicDsl
+class KotlinLuaBinaryContainer internal constructor(
+    private val target: KotlinLuaTarget,
+) : DomainObjectSet<KotlinLuaBinary> by target.project.objects.domainObjectSet(KotlinLuaBinary::class.java) {
+    fun executable(name: String): KotlinLuaBinary = executable(name) {}
+
+    fun executable(name: String, configure: Action<KotlinLuaBinary>): KotlinLuaBinary =
+        executable(name) { configure.execute(this) }
+
+    fun executable(name: String, configure: KotlinLuaBinary.() -> Unit): KotlinLuaBinary {
         if (name.isBlank() || name == "." || name == ".." || '/' in name || '\\' in name) {
             throw InvalidUserCodeException("Invalid Lua binary name '$name'.")
-        }
-        val luau = target.compilerOptions.luaTarget.get() == LuaTarget.LUAU
-        if (luau != (version == LuaTarget.LUAU)) {
-            throw InvalidUserCodeException("Lua binary '$name' cannot change the target kind of '${target.name}'.")
         }
         val project = target.project
         val main = target.compilations.getByName("main")
@@ -30,11 +53,10 @@ internal class KotlinLuaBinaryContainer(private val target: KotlinLuaTarget) {
         compile.configure { it.outputFileName.set("main.klib") }
 
         val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
-        options.luaTarget.set(version)
-        options.luaTarget.finalizeValue()
+        KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)
         val taskName = lowerCamelCaseName("link", name, target.name)
         val output = project.layout.buildDirectory.dir("bin/${target.name}/$name")
-        return project.tasks.register(taskName, KotlinLuaLink::class.java, options).apply {
+        val link = project.tasks.register(taskName, KotlinLuaLink::class.java, options).apply {
             configure { task ->
                 task.entryModule.set(compile.flatMap { it.outputFile })
                 task.libraries.from(compile.map { it.libraries })
@@ -42,5 +64,14 @@ internal class KotlinLuaBinaryContainer(private val target: KotlinLuaTarget) {
                 task.outputFileName.convention("$name.lua")
             }
         }
+        val binary = KotlinLuaBinary(name, options, link).apply(configure)
+        options.luaTarget.finalizeValue()
+        val luau = target.compilerOptions.luaTarget.get() == LuaTarget.LUAU
+        if (luau != (options.luaTarget.get() == LuaTarget.LUAU)) {
+            throw InvalidUserCodeException("Lua binary '$name' cannot change the target kind of '${target.name}'.")
+        }
+        project.tasks.named(LifecycleBasePlugin.ASSEMBLE_TASK_NAME).configure { it.dependsOn(link) }
+        add(binary)
+        return binary
     }
 }

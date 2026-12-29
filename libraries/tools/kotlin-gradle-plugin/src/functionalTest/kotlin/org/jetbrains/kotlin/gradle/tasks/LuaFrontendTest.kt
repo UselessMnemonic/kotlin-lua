@@ -9,6 +9,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.InvalidUserCodeException
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.process.ExecOperations
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.kotlinBuildDeps
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRedirector
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -16,6 +17,7 @@ import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.KotlinTargetAlreadyDeclaredError
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaBinary
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
 import org.jetbrains.kotlin.gradle.targets.lua.registerLuaTarget
 import org.jetbrains.kotlin.gradle.util.assertContainsDiagnostic
@@ -33,7 +35,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
 class LuaFrontendTest {
+    private val KotlinLuaBinary.linkTask get() = linkTaskProvider.get() as KotlinLuaLink
+
     @Test
     fun duplicateTargetKindUsesStandardTargetDiagnostic() {
         for (type in KotlinLuaTargetType.values()) {
@@ -79,25 +84,26 @@ class LuaFrontendTest {
     @Test
     fun namedBinariesShareOnlyTheirTargetCompilation() {
         val project = buildProjectWithMPP()
-        val lua = project.registerLuaTarget("lua", KotlinLuaTargetType.LUA)
-        val luau = project.registerLuaTarget("luau", KotlinLuaTargetType.LUAU)
+        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+        val lua = kotlin.lua()
+        val luau = kotlin.luau()
         val legacy = lua.binaries.executable("legacy")
-        val modern = lua.binaries.executable("modern", LuaTarget.LUA_5_3)
+        val modern = lua.binaries.executable("modern") { compilerOptions.luaTarget.set(LuaTarget.LUA_5_3) }
         val game = luau.binaries.executable("modern")
-        assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("game", LuaTarget.LUAU) }
-        assertFailsWith<InvalidUserCodeException> { luau.binaries.executable("legacy", LuaTarget.LUA_5_1) }
+        assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("game") { compilerOptions.luaTarget.set(LuaTarget.LUAU) } }
+        assertFailsWith<InvalidUserCodeException> { luau.binaries.executable("legacy") { compilerOptions.luaTarget.set(LuaTarget.LUA_5_1) } }
         assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("../other") }
         project.evaluate()
 
         val entry = project.file("build/lua/lua/main/main.klib")
-        assertEquals(entry, legacy.get().entryModule.get().asFile)
-        assertEquals(entry, modern.get().entryModule.get().asFile)
-        assertEquals(project.file("build/lua/luau/main/main.klib"), game.get().entryModule.get().asFile)
-        assertEquals(project.file("build/bin/lua/modern/modern.lua"), modern.get().outputFile.get().asFile)
-        assertEquals(project.file("build/bin/luau/modern/modern.lua"), game.get().outputFile.get().asFile)
+        assertEquals(entry, legacy.linkTask.entryModule.get().asFile)
+        assertEquals(entry, modern.linkTask.entryModule.get().asFile)
+        assertEquals(project.file("build/lua/luau/main/main.klib"), game.linkTask.entryModule.get().asFile)
+        assertEquals(project.file("build/bin/lua/modern/modern.lua"), modern.linkTask.outputFile.get().asFile)
+        assertEquals(project.file("build/bin/luau/modern/modern.lua"), game.linkTask.outputFile.get().asFile)
         val main = lua.compilations.getByName("main")
         assertEquals(setOf("commonMain", "luaCommonMain", "luaMain"), main.allKotlinSourceSets.map { it.name }.toSet())
-        assertTrue(main.compileTaskProvider.get() in modern.get().taskDependencies.getDependencies(modern.get()))
+        assertTrue(main.compileTaskProvider.get() in modern.linkTask.taskDependencies.getDependencies(modern.linkTask))
     }
 
     @Test
@@ -118,7 +124,7 @@ class LuaFrontendTest {
             val module = "kotlin-stdlib-${type.targetName}"
             assertTrue(files.all { it.name.startsWith("$module-") && it.extension == "klib" })
             assertEquals(1, files.count { it.name.endsWith("-metadata.klib") })
-            assertEquals(files, links.getValue(type).get().libraries.files)
+            assertEquals(files, links.getValue(type).linkTask.libraries.files)
             val classpath = project.configurations.getByName(main.compileDependencyConfigurationName)
             val modules = classpath.incoming.resolutionResult.allComponents.map { it.id }.filterIsInstance<ModuleComponentIdentifier>()
             assertEquals(setOf(project.getKotlinPluginVersion()), modules.map { it.version }.toSet())
@@ -219,8 +225,12 @@ class LuaFrontendTest {
         val lua = app.registerLuaTarget("lua", KotlinLuaTargetType.LUA)
         lua.compilations.getByName("main").defaultSourceSet.dependencies { implementation(appLibraries) }
         val legacy = lua.binaries.executable("legacy")
-        val modern = lua.binaries.executable("modern", LuaTarget.LUA_5_3)
-        modern.configure { it.compilerOptions.freeCompilerArgs.add("-Xlua-integer-width=64") }
+        val modern = lua.binaries.executable("modern") {
+            compilerOptions {
+                luaTarget.set(LuaTarget.LUA_5_3)
+                freeCompilerArgs.add("-Xlua-integer-width=64")
+            }
+        }
         app.evaluate()
         val files = listOf("commonMain" to "fun answer() = 42", "luaMain" to "fun main() = println(answer())").map { (name, body) ->
             app.file("src/$name/kotlin/App.kt").apply {
@@ -231,7 +241,7 @@ class LuaFrontendTest {
         val compile = lua.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         compile.compile()
         files.forEach { assertTrue(it.delete()) }
-        for ((task, version) in listOf(legacy.get() to "5.1", modern.get() to "5.3")) {
+        for ((task, version) in listOf(legacy.linkTask to "5.1", modern.linkTask to "5.3")) {
             val args = task.createCompilerArguments()
             assertEquals(compile.outputFile.get().asFile.absolutePath, args.includes)
             assertEquals(version, args.luaTarget)
