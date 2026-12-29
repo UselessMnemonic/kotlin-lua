@@ -1002,6 +1002,18 @@ one through `n`. Primitive arrays share this layout and retain distinct
 metatables. FloatArray and DoubleArray constructors emit floating zero
 for uninitialized elements so an integer-aware VM preserves the category.
 
+### Sharing array storage (KL-013)
+
+`LuaTable.asArray(size)` adopts a mutable plain table in place. Without an
+explicit size it uses the packed `n` or counts consecutive non-nil keys
+from one. A missing slot within the fixed length represents null.
+`Array<*>.asLuaTable()` exposes the same storage. Native writes must preserve
+the array's element contract, metatable and length.
+
+Re-adopting a Kotlin array preserves its length. A conflicting size, foreign
+metatable, existing `size` field or invalid packed length prevents adoption.
+Frozen Luau tables cannot be adopted. These helpers apply to generic arrays.
+
 ### Array range checks (1C.38)
 
 Following the opt-in policy of KL-048, all supported array subscripts are
