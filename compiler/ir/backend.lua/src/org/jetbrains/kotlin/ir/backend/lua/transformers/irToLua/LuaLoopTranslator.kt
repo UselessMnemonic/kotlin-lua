@@ -7,11 +7,14 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.types.isInt
@@ -23,7 +26,12 @@ import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
 
 /** Shared structured loop translation for Lua 5.1 and Luau. */
-internal class LuaLoopTranslator(function: IrFunction, private val freshName: () -> LuaName) {
+internal class LuaLoopTranslator(
+    function: IrFunction,
+    private val freshName: () -> LuaName,
+    private val ipairsArrayOf: IrSimpleFunctionSymbol?,
+) {
+    private val denseArrayReads = mutableMapOf<IrValueSymbol, Int>()
     private val continued = mutableSetOf<IrLoop>()
     private val active = mutableListOf<Frame>()
     fun activeLoops(): Set<IrLoop> = active.mapTo(mutableSetOf()) { it.loop }
@@ -32,10 +40,40 @@ internal class LuaLoopTranslator(function: IrFunction, private val freshName: ()
         function.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
 
+            override fun visitVariable(declaration: IrVariable) {
+                if (ipairsArrayOf != null && !declaration.isVar && declaration.initializer.isDenseArrayLiteral()) {
+                    denseArrayReads[declaration.symbol] = 0
+                }
+                visitElement(declaration)
+            }
+
+            override fun visitGetValue(expression: IrGetValue) {
+                val count = denseArrayReads[expression.symbol] ?: return
+                denseArrayReads[expression.symbol] = count + 1
+            }
+
             override fun visitContinue(jump: IrContinue) {
                 continued += jump.loop
             }
         })
+    }
+
+    // A fresh literal has no keys past n. A single read by this loop rules out
+    // aliases, including captures and unchecked writes that could change its shape.
+    fun canUseIpairs(source: IrExpression): Boolean =
+        source.isDenseArrayLiteral() || source is IrGetValue && denseArrayReads[source.symbol] == 1
+
+    private fun IrExpression?.isDenseArrayLiteral(): Boolean {
+        if (this !is IrCall || symbol != ipairsArrayOf) return false
+        val elements = (arguments.single() as? IrVararg)?.elements ?: return false
+        // Prove the stored values, not just their declared types. In particular,
+        // a non-null value class can have a nullable underlying representation.
+        return elements.isNotEmpty() && elements.all { element ->
+            val value = if (element is IrComposite && element.origin == LuaStatementOrigin.BOX_SCALAR) {
+                element.statements.singleOrNull()
+            } else element
+            value is IrConst && value.value != null
+        }
     }
 
     private inner class Frame(val loop: IrLoop) {

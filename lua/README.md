@@ -1259,9 +1259,14 @@ milestone.
 
 ### Array traversal (1C.17)
 
-Direct generic array loops capture their receiver once and traverse physical
-slots 1 through `n` with a numeric loop. Each iteration reads the current
-element, including holes. Destructured `withIndex()` binds the Kotlin index
+Direct generic array loops capture their receiver once. Numeric traversal
+visits slots 1 through `n`, including holes. On Luau, a fresh `arrayOf`
+of non-null constants can use `ipairs`, either directly or through an
+immutable local whose only read is the loop source. The compiler checks
+the stored values because a non-null Kotlin type alone cannot prove
+density. Spreads, aliases and unknown values retain numeric traversal.
+
+Destructured `withIndex()` binds the Kotlin index
 as the slot minus one. No iterator or IndexedValue allocation is needed.
 Materializing the indexed result is still unsupported.
 

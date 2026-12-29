@@ -315,7 +315,9 @@ private class IrModuleToLuaTransformer(
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private var protectedRegion: ProtectedRegion? = null
         private val exceptions = LuaExceptionTranslator(::freshName)
-        private val loops = LuaLoopTranslator(function, ::freshName)
+        private val loops = LuaLoopTranslator(
+            function, ::freshName, symbols.builtIns.arrayOf.takeIf { target == LuaTarget.LUAU },
+        )
         private var nextId = 0
 
         // Nested parameters must never shadow a captured binding. Allocate names
@@ -583,11 +585,12 @@ private class IrModuleToLuaTransformer(
         ) {
             val array = receiver(source)
             val slot = freshName()
+            val item = if (loops.canUseIpairs(source)) freshName() else null
             val one = LuaIntegerLiteral(1)
             // The synthetic next() is bypassed for indexed traversal. Restore
             // the unboxing that an ordinary generic Array.get() would perform.
             fun read(type: IrType): LuaExpression {
-                val value = arrays.slot(array, slot)
+                val value = item ?: arrays.slot(array, slot)
                 if (source.type.arrayKind() != LuaArrayKind.GENERIC) return value
                 if (boxLong && type.classOrNull == symbols.builtIns.longClass) return unboxLong(value)
                 val unbox = if (type.classOrNull == symbols.builtIns.charClass) LuaRuntimeIntrinsic.UNBOX_CHAR else symbols.unsignedKinds[type.classOrNull]?.unbox
@@ -625,7 +628,12 @@ private class IrModuleToLuaTransformer(
             val body = statements.drop(start)
             val userStatements = body.singleOrNull()?.asBodyStatements() ?: body
             loops.translateFor(loop, this, { withValidIndex(proof) { block(userStatements) } }) {
-                LuaNumericFor(slot, one, arrays.length(array), null, it.copy(statements = bindings + it.statements))
+                val loopBody = it.copy(statements = bindings + it.statements)
+                if (item != null) {
+                    LuaGenericFor(listOf(slot, item), LuaCall(LuaName("ipairs"), listOf(array)), loopBody)
+                } else {
+                    LuaNumericFor(slot, one, arrays.length(array), null, loopBody)
+                }
             }
         }
 
