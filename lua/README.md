@@ -569,6 +569,11 @@ from FIR-to-IR. Only `hasNext()` decides whether to advance. A null or
 false result from `next()` is a Kotlin element. Direct array loops use
 the logical length and visit holes, including trailing nulls.
 
+Explicit `Array<T>.iterator()` calls use a stdlib iterator with an
+independent cursor. It checks the logical length even without implicit
+range checks and reads elements at advancement time. Link the factory
+only for explicit calls, keeping direct array traversal allocation-free.
+
 ### Dynamic writes (1C.10, 1C.67)
 
 Simple assignments such as `obj.name = value`, `obj.child.end = false`
@@ -1694,7 +1699,7 @@ The remaining files contribute platform declarations or implementations.
 As in Kotlin/JS, several built-ins are shared with the JVM source tree.
 The collection interfaces come from the Native/Wasm sources and the Lua
 `Iterable` declarations. Concrete collection implementations and
-materialized array iterators remain separate work.
+materialized primitive array iterators remain separate work.
 
 Like Kotlin/JS, Lua pairs the common `Nothing` declaration with
 `jvm/builtins/Nothing.kt`. Both platforms expose an upstream FIR issue

@@ -15,6 +15,8 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
@@ -103,11 +105,19 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.toMap()
     }
 
-    // Loading the box factory also links its class, metatable and methods.
-    // Keep those locals out of chunks with no character operations.
+    // Linking a factory also brings in its class, metatable and methods.
+    // Avoid these locals when the program does not need the corresponding object.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
         var needsChar = false
+        var needsArrayIterator = false
         val visitor = object : IrTypeVisitorVoid() {
+            override fun visitCall(expression: IrCall) {
+                if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR && expression.symbol == arrayIterator) {
+                    needsArrayIterator = true
+                }
+                super.visitCall(expression)
+            }
+
             override fun visitType(container: IrElement, type: IrType) {
                 if (type.classOrNull == builtIns.charClass) needsChar = true
             }
@@ -115,6 +125,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         modules.forEach { it.acceptChildrenVoid(visitor) }
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
+                LuaRuntimeIntrinsic.ARRAY_ITERATOR -> needsArrayIterator
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
@@ -283,6 +294,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }
     }
 
+    internal val arrayIterator by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("iterator")) }
     internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
     internal val arrayGets by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("get")) } }
     internal val arraySets by lazy { arrayKinds.keys.associateWith { requireNotNull(it.getSimpleFunction("set")) } }

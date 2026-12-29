@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 /** Runtime KLIB entry points used only after linking. */
 enum class LuaRuntimeIntrinsic(val functionName: String) {
+    ARRAY_ITERATOR("arrayIterator"),
     FROM_BITS("longFromBits"),
     EQUALS("longEquals"),
     COMPARE("longCompare"),
