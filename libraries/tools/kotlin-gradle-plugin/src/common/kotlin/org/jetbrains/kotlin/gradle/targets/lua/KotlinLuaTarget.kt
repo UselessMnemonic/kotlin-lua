@@ -21,6 +21,7 @@ internal abstract class KotlinLuaTarget @Inject constructor(
     project: Project,
 ) : KotlinOnlyTarget<KotlinLuaCompilation>(project, KotlinPlatformType.lua),
     HasConfigurableKotlinCompilerOptions<KotlinLuaCompilerOptions> {
+    val binaries = KotlinLuaBinaryContainer(this)
     val commonMetadata = project.files()
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
     override val publishable: Boolean get() = false
