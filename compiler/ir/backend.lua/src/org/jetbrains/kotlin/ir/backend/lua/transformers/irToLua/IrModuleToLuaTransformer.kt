@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.backend.common.ir.isPure
-import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
@@ -102,7 +101,6 @@ private class IrModuleToLuaTransformer(
     private val throwableClass = symbols.builtIns.throwableClass
     private val luaFunction = LuaNativeType.FUNCTION.classId
     private val luaTable = LuaNativeType.TABLE.classId
-    private val compilerAnnotations = setOf(luaStatic, luaExport, luaName, luaOverloads, luaModule, luaQualifier)
     private val imports = LuaImports()
     private val runtime = LuaRuntime(target)
     private val references = LuaCallableReferences(runtime)
@@ -135,8 +133,7 @@ private class IrModuleToLuaTransformer(
         }
         val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
         classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot {
-            it.isExternal || it.classId in compilerAnnotations || LuaNativeType.fromClassId(it.classId) != null ||
-                    it.kind == ClassKind.ANNOTATION_CLASS && it.classId?.packageFqName == StandardNames.KOTLIN_INTERNAL_FQ_NAME
+            it.isExternal || LuaNativeType.fromClassId(it.classId) != null
         })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
