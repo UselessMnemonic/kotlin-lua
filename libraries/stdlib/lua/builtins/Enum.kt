@@ -11,6 +11,7 @@ package kotlin
  * information on enum classes.
  */
 public actual abstract class Enum<E : Enum<E>>
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
 public actual constructor(
     /**
      * Returns the name of this enum constant, exactly as declared in its enum declaration.

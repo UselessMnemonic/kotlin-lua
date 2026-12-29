@@ -12,7 +12,7 @@ A mixed Lua and JS source set is common and cannot use the web-only pipeline.
 Like `JvmTarget`, each choice has an explicit spelling.
 Like JS `EcmaVersion`, the choice lives in compiler configuration independently
 of platform identity. The spellings `luau`, `5.1` and `5.3` identify Luau and the corresponding
-PUC-Lua dialects. Never compare enum
+PUC Lua output versions. Never compare enum
 ordinals to infer capabilities.
 
 `CompilerConfiguration.luaTarget` is unset until selected. There is no
@@ -50,8 +50,8 @@ Implemented in this fork:
   metadata. It does not check an `actual` implementation or emit Lua IR.
   A Lua artifact cannot substitute for common metadata.
 - The internal Gradle matching schema uses `org.jetbrains.kotlin.lua.dialect`
-  alongside the platform attribute. Consumers request the generated Gradle
-  `LuaTarget.target` spelling. An exact match takes precedence over an explicit
+  alongside the platform attribute. Consumers request `lua` or `luau` independently
+  of the output version. An exact match takes precedence over an explicit
   `portable` producer. A dialect-specific producer must match the consumer.
   These rules select **declared** variants. They do not prove KLIB safety.
 
@@ -202,11 +202,28 @@ an incompatible actual return type.
 ### Internal KMP script compilation
 
 `registerLuaTarget` creates a non-publishable `KotlinLuaTarget` through
-`KotlinOnlyTargetPreset`. Each named target fixes its dialect for both
-dependency attributes and compiler options. KGP creates main and test
-compilations and associates test with main. The default hierarchy connects
-named targets through `luaMain` and `luaTest`. These intermediate source sets
-also appear for a single named target such as `game`.
+`KotlinOnlyTargetPreset`. Following Kotlin/Wasm, `KotlinLuaTargetType` defines
+two target kinds, `lua` and `luau`. Each has one preset and one dependency
+graph. A second target of the same kind triggers the standard duplicate
+target diagnostic, even with a different name. As with Kotlin/JVM bytecode
+versions, PUC Lua versions are compiler options. They create no presets,
+source sets or dependency variants.
+
+The canonical target names produce this hierarchy.
+
+| Shared sources | PUC Lua leaf | Luau leaf |
+| --- | --- | --- |
+| `commonMain` → `luaCommonMain` | `luaMain` | `luauMain` |
+| `commonTest` → `luaCommonTest` | `luaTest` | `luauTest` |
+
+Custom target names change the leaf names only. Test compilations associate
+with main. The existing internal script task uses the target's default
+compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
+
+**Planned (KL-051).** Compile each target to a KLIB once. Each named binary
+will link that KLIB with the same dependencies and its own output name,
+runtime version and compatible backend options. This requires a link-only
+compiler invocation. The current script pipeline starts from source.
 
 `KotlinLuaCompilationFactory` delegates to `KotlinCompilationImplFactory`.
 Its standard K2 configurator supplies fragments and refinement edges to
@@ -217,8 +234,8 @@ Outputs use `build/lua/<target>/<compilation>/main.lua`. For example,
 Gradle tracks inputs and outputs for up-to-date checks. Build caching
 stays disabled until output relocatability is verified.
 
-`LuaFrontendTest` registers tasks for `gameMain` and `legacyMain` sharing
-`luaMain` and `commonMain`. It supplies common stdlib metadata from
+`LuaFrontendTest` registers tasks for `luaMain` and `luauMain` sharing
+`luaCommonMain` and `commonMain`. It supplies common stdlib metadata from
 `:kotlin-stdlib`, checks the embeddable compiler version against KGP and
 invokes each task action. It checks an incompatible actual before compiling
 the valid sources and running each script when interpreter paths are supplied.
@@ -549,8 +566,7 @@ to both library producers and final links.
 
 | Target | Artifact | Gradle configuration |
 | --- | --- | --- |
-| Lua 5.1 | `kotlin-stdlib-lua51.klib` | `distLua51Klib` |
-| Lua 5.3 | `kotlin-stdlib-lua53.klib` | `distLua53Klib` |
+| PUC Lua (5.1 and 5.3) | `kotlin-stdlib-lua.klib` | `distLuaKlib` |
 | Luau | `kotlin-stdlib-luau.klib` | `distLuauKlib` |
 
 Each target compiles the shared sources directly. No target library depends
@@ -1007,7 +1023,7 @@ regardless of input order. Runtime provisioning is still explicit.
 
 ```sh
 ./gradlew :kotlin-stdlib-lua:assemble
-runtime=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua51.klib
+runtime=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
 kotlinc-lua -lua-target 5.1 -libraries "$metadata:$runtime" -output main.lua Main.kt
 ```
 
@@ -1462,13 +1478,16 @@ in-tree compiler. From the repository root on Linux or macOS:
 ./gradlew :kotlin-stdlib-lua:assemble dist
 compiler=dist/kotlinc/bin/kotlinc-lua
 metadata=libraries/stdlib/build/classes/kotlin/metadata/commonMain
-stdlib=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua51.klib
+stdlib=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
 "$compiler" -lua-target 5.1 -libraries "$metadata:$stdlib" -output /tmp/main.lua Main.kt
 ```
 
-For Lua 5.3 or Luau, change both the target and the stdlib path as shown
-in the table above. The KMP functional fixture also compiles each dialect's
-stdlib from source and supplies one KLIB per target.
+For Lua 5.3 change only `-lua-target` to `5.3`. For Luau use `-lua-target luau`
+with `kotlin-stdlib-luau.klib`. The KMP fixture compiles both libraries in
+one project. It shares built-ins, runtime and generated sources through
+`luaCommonMain` and adds native vector and buffer declarations in `luauMain`.
+The standalone build mirrors this layout with the in-tree compiler because
+the bootstrap plugin has no Lua targets.
 Automatic distribution, publication and the full standard library remain open.
 
 Regenerate the subset after changing the template selection or upstream bodies:
@@ -1871,11 +1890,8 @@ interning strategy remain internal.
     with Gradle module metadata and verify transitive selection, incremental
     invalidation, compiler version compatibility and dialect matching.
 
-Luau and Lua 5.1 share `KotlinPlatformType.lua` and use distinct KGP presets
-(`luau` and `lua51`), following the Wasm targets. A project can declare one
-target per dialect. Reusing a name with the same preset configures the
-existing target. A second name for that preset triggers KGP’s standard
-duplicate-target diagnostic. Compiler spellings remain `luau` and `5.1`.
+Both target kinds share `KotlinPlatformType.lua`. Reusing a name with the
+same preset configures the existing target.
 UKLIB fragment identity still lacks Lua. Distinguish published variants by
 requirements, never by local target names alone.
 

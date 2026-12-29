@@ -29,20 +29,16 @@ internal abstract class KotlinLuaTarget @Inject constructor(
 
 private class KotlinLuaTargetPreset(
     project: Project,
-    private val dialect: LuaTarget,
+    private val type: KotlinLuaTargetType,
 ) : KotlinOnlyTargetPreset<KotlinLuaTarget, KotlinLuaCompilation>(project) {
-    override val name: String = when (dialect) {
-        LuaTarget.LUAU -> "luau"
-        LuaTarget.LUA_5_1 -> "lua51"
-        LuaTarget.LUA_5_3 -> "lua53"
-    }
+    override val name: String get() = type.targetName
     override val platformType: KotlinPlatformType get() = KotlinPlatformType.lua
 
     override fun instantiateTarget(name: String): KotlinLuaTarget =
         project.objects.newInstance<KotlinLuaTarget>(project).apply {
-            compilerOptions.luaTarget.set(dialect)
+            compilerOptions.luaTarget.set(type.defaultCompilerTarget)
             compilerOptions.luaTarget.finalizeValue()
-            LuaAttributes.forConsumer(attributes, dialect)
+            LuaAttributes.forConsumer(attributes, type)
         }
 
     override fun createCompilationFactory(forTarget: KotlinLuaTarget): KotlinCompilationFactory<KotlinLuaCompilation> =
@@ -53,10 +49,10 @@ private class KotlinLuaTargetPreset(
 }
 
 private val Project.luaPresets by projectStoredProperty {
-    LuaTarget.values().associateWith { KotlinLuaTargetPreset(this, it) }
+    KotlinLuaTargetType.values().associateWith { KotlinLuaTargetPreset(this, it) }
 }
 
-internal fun Project.registerLuaTarget(name: String, dialect: LuaTarget, metadata: FileCollection): KotlinLuaTarget =
-    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(dialect), this) {
+internal fun Project.registerLuaTarget(name: String, type: KotlinLuaTargetType, metadata: FileCollection): KotlinLuaTarget =
+    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this) {
         commonMetadata.from(metadata)
     }
