@@ -2692,6 +2692,33 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun primitiveArrayStorageAndDefaultNumericChecks(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport fun ints() = intArrayOf(Int.MIN_VALUE, 0, Int.MAX_VALUE)
+            @LuaExport fun doubles() = doubleArrayOf(1.0, -0.0)
+            @LuaExport fun read(a: IntArray, i: Int) = a[i]
+            @LuaExport fun write(a: IntArray, i: Int, value: Int) { a[i] = value }
+            @LuaExport fun isInts(x: Any?) = x is IntArray
+            @LuaExport fun isDoubles(x: Any?) = x is DoubleArray
+            @LuaExport fun integral(x: Any?) = x is Byte
+            @LuaExport fun floating(x: Any?) = x is Double
+        """, """
+            local a, b = api.ints(), api.doubles()
+            assert(api.isInts(a) and not api.isInts(b) and api.isDoubles(b) and not api.isDoubles(a))
+            assert(not api.isInts({n = 3, 1, 2, 3}))
+            assert(a.size == 3 and a.n == 3 and a[1] == -2147483648 and a[3] == 2147483647)
+            a[1] = 10
+            assert(api.read(a, 0) == 10)
+            api.write(a, 2, 20)
+            assert(a[3] == 20)
+            assert(b.n == 2 and b[1] == 1 and 1 / b[2] == -math.huge)
+            assert(api.integral(300) and api.floating(300))
+            assert(api.integral(0.5) and api.floating(0.5))
+            assert(not api.integral("1") and not api.floating(nil))
+        """)
+    }
+
+    @Test
     fun arrayStorageBoundary(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
