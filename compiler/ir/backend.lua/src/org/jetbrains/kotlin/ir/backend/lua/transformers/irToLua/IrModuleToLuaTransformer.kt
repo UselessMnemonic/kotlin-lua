@@ -1038,15 +1038,6 @@ private class IrModuleToLuaTransformer(
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
                 is IrComposite -> when (value.origin) {
-                    LuaStatementOrigin.UNSIGNED_TO_DYNAMIC -> {
-                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
-                        val bits = expression(value.statements.single() as IrExpression)
-                        if (value.type.isNullable()) {
-                            // Nil propagates through and. Zero is truthy in both dialects.
-                            val saved = temporary(bits)
-                            LuaBinaryOperation(LuaBinaryOperator.AND, saved, magnitude(saved, kind))
-                        } else magnitude(bits, kind)
-                    }
                     LuaStatementOrigin.BOX_SCALAR, LuaStatementOrigin.UNBOX_SCALAR -> {
                         val box = value.origin == LuaStatementOrigin.BOX_SCALAR
                         val conversion = if (value.type.classOrNull == symbols.builtIns.charClass) {
@@ -1213,10 +1204,16 @@ private class IrModuleToLuaTransformer(
             val value = ordinaryArgument(call.argument)
             val type = call.typeOperand
             val kind = symbols.unsignedKinds[type.classOrNull]
-            if (kind != null && kind != LuaUnsignedKind.ULong) {
-                if (!type.isNullable()) return intrinsics.normalizeInt(value, kind.width)
+            if (kind != null) {
                 val saved = temporary(value)
-                return LuaBinaryOperation(LuaBinaryOperator.AND, saved, intrinsics.normalizeInt(saved, kind.width))
+                val unboxed = runtimeCall(kind.unbox, listOf(saved))
+                if (kind == LuaUnsignedKind.ULong) return unboxed
+                // Implicit imports also accept a native magnitude. Checked casts
+                // use the nominal predicate and never take this path.
+                val tag = LuaCall(LuaBuiltIns.type, listOf(saved))
+                val number = LuaBinaryOperation(LuaBinaryOperator.EQ, tag, LuaStringLiteral("number".encodeToByteArray()))
+                val bits = LuaBinaryOperation(LuaBinaryOperator.AND, number, intrinsics.normalizeInt(saved, kind.width))
+                return LuaBinaryOperation(LuaBinaryOperator.OR, bits, unboxed)
             }
             if (!type.makeNotNull().isBoolean()) return value
             if (!type.isNullable()) return LuaUnaryOperation(LuaUnaryOperator.NOT, LuaUnaryOperation(LuaUnaryOperator.NOT, value))
