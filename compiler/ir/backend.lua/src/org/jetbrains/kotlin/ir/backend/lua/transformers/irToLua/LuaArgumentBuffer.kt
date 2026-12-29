@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
+import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.lua.ast.*
 
@@ -13,7 +14,7 @@ import org.jetbrains.kotlin.lua.ast.*
  * argument group in order and unpack once with an explicit upper bound.
  * select("#", ...) counts holes and trailing nils, including zero results.
  */
-internal class LuaArgumentBuffer(private val freshName: () -> LuaName) {
+internal class LuaArgumentBuffer(private val arrays: LuaArrayRuntime, private val freshName: () -> LuaName) {
     val values = freshName()
     val size = freshName()
 
@@ -29,11 +30,11 @@ internal class LuaArgumentBuffer(private val freshName: () -> LuaName) {
 
     fun appendArray(
         array: LuaName,
-        length: LuaExpression,
         transform: (LuaExpression) -> LuaExpression = { it },
     ): LuaNumericFor {
         val slot = freshName()
-        return LuaNumericFor(slot, LuaIntegerLiteral(1), length, null, LuaBlock(append(transform(LuaIndex(array, slot)))))
+        val element = transform(arrays.slot(array, slot))
+        return LuaNumericFor(slot, LuaIntegerLiteral(1), arrays.length(array), null, LuaBlock(append(element)))
     }
 
     fun appendResults(helper: LuaName, value: LuaExpression): LuaAssignment =

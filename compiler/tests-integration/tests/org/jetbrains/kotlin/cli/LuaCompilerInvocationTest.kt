@@ -2460,10 +2460,10 @@ class LuaCompilerInvocationTest {
                 assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
                 assert(not a:equals(u) and not u:equals(a))
                 local native = values[12]
-                assert(native[1] == minusOne and native[1] ~= max)
-                assert(native[2] == 4294967295 and native[3] == native[2])
-                assert(native[4] == nil and native[5] == 0)
-                assert(values[13] ~= native[2] and values[13] ~= values[14])
+                assert(native[1] ~= minusOne and native[1] == max)
+                assert(native[2] ~= 4294967295 and native[3] == native[2])
+                assert(native[4] == nil and tostring(native[5]) == "0")
+                assert(values[13] == native[2] and values[13] ~= values[14])
                 print("OK")
             """.trimIndent())
             checkScript(target, script, listOf("OK"))
@@ -2689,6 +2689,45 @@ class LuaCompilerInvocationTest {
                 assertEquals(1, checkCount() - runtimeChecks, body)
             }
         }
+    }
+
+    @Test
+    fun primitiveArrayStorageAndDefaultNumericChecks(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport fun ints() = intArrayOf(Int.MIN_VALUE, 0, Int.MAX_VALUE)
+            @LuaExport fun doubles() = doubleArrayOf(1.0, -0.0)
+            @LuaExport fun zeros() = DoubleArray(2)
+            @LuaExport fun rounded(value: Float): FloatArray {
+                val a = FloatArray(2)
+                a[1] = value
+                return a
+            }
+            @LuaExport fun read(a: IntArray, i: Int) = a[i]
+            @LuaExport fun write(a: IntArray, i: Int, value: Int) { a[i] = value }
+            @LuaExport fun isInts(x: Any?) = x is IntArray
+            @LuaExport fun isDoubles(x: Any?) = x is DoubleArray
+            @LuaExport fun integral(x: Any?) = x is Byte
+            @LuaExport fun floating(x: Any?) = x is Double
+        """, """
+            local a, b = api.ints(), api.doubles()
+            assert(api.isInts(a) and not api.isInts(b) and api.isDoubles(b) and not api.isDoubles(a))
+            assert(not api.isInts({n = 3, 1, 2, 3}))
+            assert(a.size == 3 and a.n == 3 and a[1] == -2147483648 and a[3] == 2147483647)
+            a[1] = 10
+            assert(api.read(a, 0) == 10)
+            api.write(a, 2, 20)
+            assert(a[3] == 20)
+            assert(b.n == 2 and b[1] == 1 and 1 / b[2] == -math.huge)
+            local d, f = api.zeros(), api.rounded(16777217)
+            assert(d[1] == 0 and d[2] == 0 and f[1] == 0 and f[2] == 16777216)
+            if math.type then
+                assert(math.type(d[1]) == "float" and math.type(f[1]) == "float")
+                assert(math.type(b[1]) == "float" and math.type(a[1]) == "integer")
+            end
+            assert(api.integral(300) and api.floating(300))
+            assert(api.integral(0.5) and api.floating(0.5))
+            assert(not api.integral("1") and not api.floating(nil))
+        """)
     }
 
     @Test
@@ -3010,7 +3049,9 @@ class LuaCompilerInvocationTest {
     fun dynamicWrites(@TempDir directory: File) {
         val source = directory.resolve("Main.kt").apply {
             writeText("""
-                fun mutate(t: dynamic) {
+                import kotlin.lua.LuaExport
+
+                @LuaExport fun mutate(t: dynamic) {
                     t.receiver()[t.key()] = t.value()
                     t.child.end = false
                     t[-1] = t[0]
@@ -3020,32 +3061,35 @@ class LuaCompilerInvocationTest {
                     t[key] = key++
                     t.child.after = key
                     val word: dynamic = UInt.MAX_VALUE
-                    t.child[UInt.MAX_VALUE] = UByte.MAX_VALUE
+                    t.child[word] = UByte.MAX_VALUE
                     t.child.word = word
-                    t.verify(UShort.MAX_VALUE, UInt.MAX_VALUE, t.child[UInt.MAX_VALUE])
+                    t.verify(UShort.MAX_VALUE, UInt.MAX_VALUE, t.child[word])
                 }
-                fun main() {}
             """.trimIndent())
         }
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         for (target in LuaTarget.entries) {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
-                "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+                "-libraries", libraries.joinToString(File.pathSeparator),
                 "-output", script.path, source.path,
             )
-            // Supply a native table to the only unary function without assuming its generated name.
-            val code = script.readText()
-            val mutate = Regex("""local function (f\d+)\(\w+\)""").findAll(code).single().groupValues[1]
             val runner = directory.resolve("$target-run.lua")
-            runner.writeText(code + """
+            runner.writeText("""
+                local api = (function()
+                ${script.readText()}
+                end)()
                 local t = { child = {} }
                 t.receiver = function() print("receiver") return t end
                 t.key = function() print("key") return 0 end
                 t.value = function() print("value") return 42, 99 end
                 t.verify = function(s, u, b)
-                    assert(s == 65535 and u == 4294967295 and b == 255)
-                    assert(t.child[u] == b and t.child[-1] == nil and t.child.word == u)
+                    assert(type(s) == "table" and type(u) == "table" and type(b) == "table")
+                    assert(tostring(s) == "65535" and tostring(u) == "4294967295" and tostring(b) == "255")
+                    -- Native table keys use identity even when two boxes compare equal.
+                    assert(t.child[t.child.word] == b and t.child[-1] == nil)
+                    assert(t.child.word == u and t.child[4294967295] == nil)
                 end
                 setmetatable(t, {
                     __index = function() error("unexpected read") end,
@@ -3054,7 +3098,7 @@ class LuaCompilerInvocationTest {
                         rawset(self, key, value)
                     end
                 })
-                $mutate(t)
+                api.mutate(t)
                 assert(t.child["end"] == false and t.child.after == 5 and t.name == 42)
                 assert(t[-1] == 42 and rawget(t, 0) == nil and t[4] == 4)
             """.trimIndent())

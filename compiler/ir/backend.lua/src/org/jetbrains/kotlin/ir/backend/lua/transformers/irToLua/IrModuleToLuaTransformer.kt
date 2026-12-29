@@ -551,7 +551,7 @@ private class IrModuleToLuaTransformer(
             // The synthetic next() is bypassed for indexed traversal. Restore
             // the unboxing that an ordinary generic Array.get() would perform.
             fun read(type: IrType): LuaExpression {
-                val value = LuaIndex(array, slot)
+                val value = arrays.slot(array, slot)
                 if (source.type.arrayKind() != LuaArrayKind.GENERIC) return value
                 val unbox = if (type.classOrNull == symbols.builtIns.charClass) LuaRuntimeIntrinsic.UNBOX_CHAR else symbols.unsignedKinds[type.classOrNull]?.unbox
                 return if (unbox == null) value else runtimeCall(unbox, listOf(value))
@@ -1038,15 +1038,6 @@ private class IrModuleToLuaTransformer(
             if (!value.type.isSupported()) unsupported("expression type ${value.type.classOrNull?.owner?.name ?: value.type}")
             return when (value) {
                 is IrComposite -> when (value.origin) {
-                    LuaStatementOrigin.UNSIGNED_TO_DYNAMIC -> {
-                        val kind = symbols.unsignedKinds.getValue(requireNotNull(value.type.classOrNull))
-                        val bits = expression(value.statements.single() as IrExpression)
-                        if (value.type.isNullable()) {
-                            // Nil propagates through and. Zero is truthy in both dialects.
-                            val saved = temporary(bits)
-                            LuaBinaryOperation(LuaBinaryOperator.AND, saved, magnitude(saved, kind))
-                        } else magnitude(bits, kind)
-                    }
                     LuaStatementOrigin.BOX_SCALAR, LuaStatementOrigin.UNBOX_SCALAR -> {
                         val box = value.origin == LuaStatementOrigin.BOX_SCALAR
                         val conversion = if (value.type.classOrNull == symbols.builtIns.charClass) {
@@ -1109,7 +1100,7 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, kind: LuaArrayKind): LuaName {
             if (elements.any { it is IrSpreadElement }) {
-                val buffer = LuaArgumentBuffer(::freshName)
+                val buffer = LuaArgumentBuffer(arrays, ::freshName)
                 buffer.declare(this)
                 for (element in elements) {
                     when (element) {
@@ -1125,7 +1116,7 @@ private class IrModuleToLuaTransformer(
             for ([index, element] in elements.withIndex()) {
                 if (element !is IrExpression) unsupported("array spread")
                 if (!element.isNullConst()) {
-                    val slot = LuaIndex(array, LuaIntegerLiteral(index + 1L))
+                    val slot = arrays.element(array, LuaIntegerLiteral(index.toLong()))
                     add(LuaIndexAssignment(slot, storedElement(kind, expression(element))))
                 }
             }
@@ -1155,7 +1146,7 @@ private class IrModuleToLuaTransformer(
                 statements += LuaLocalVariable(declare(current.symbol), LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one))
                 val value = statements.expression(requireNotNull(store.arguments[2]))
                 val kind = requireNotNull(store.dispatchReceiver).type.arrayKind()
-                statements += LuaIndexAssignment(LuaIndex(array, slot), storedElement(kind, value))
+                statements += LuaIndexAssignment(arrays.slot(array, slot), storedElement(kind, value))
                 LuaBlock(statements)
             }) { LuaNumericFor(slot, one, size, null, it) }
         }
@@ -1179,7 +1170,7 @@ private class IrModuleToLuaTransformer(
                     failIf(LuaUnaryOperation(LuaUnaryOperator.NOT, access.inBounds(arrays)), LuaExceptionClass.INDEX_OUT_OF_BOUNDS)
                 }
             }
-            val slot = LuaIndex(array, LuaBinaryOperation(LuaBinaryOperator.ADD, index, LuaIntegerLiteral(1)))
+            val slot = arrays.element(array, index)
             if (value != null) {
                 val kind = requireNotNull(call.dispatchReceiver).type.arrayKind()
                 add(LuaIndexAssignment(slot, storedElement(kind, value)))
@@ -1213,10 +1204,16 @@ private class IrModuleToLuaTransformer(
             val value = ordinaryArgument(call.argument)
             val type = call.typeOperand
             val kind = symbols.unsignedKinds[type.classOrNull]
-            if (kind != null && kind != LuaUnsignedKind.ULong) {
-                if (!type.isNullable()) return intrinsics.normalizeInt(value, kind.width)
+            if (kind != null) {
                 val saved = temporary(value)
-                return LuaBinaryOperation(LuaBinaryOperator.AND, saved, intrinsics.normalizeInt(saved, kind.width))
+                val unboxed = runtimeCall(kind.unbox, listOf(saved))
+                if (kind == LuaUnsignedKind.ULong) return unboxed
+                // Implicit imports also accept a native magnitude. Checked casts
+                // use the nominal predicate and never take this path.
+                val tag = LuaCall(LuaBuiltIns.type, listOf(saved))
+                val number = LuaBinaryOperation(LuaBinaryOperator.EQ, tag, LuaStringLiteral("number".encodeToByteArray()))
+                val bits = LuaBinaryOperation(LuaBinaryOperator.AND, number, intrinsics.normalizeInt(saved, kind.width))
+                return LuaBinaryOperation(LuaBinaryOperator.OR, bits, unboxed)
             }
             if (!type.makeNotNull().isBoolean()) return value
             if (!type.isNullable()) return LuaUnaryOperation(LuaUnaryOperator.NOT, LuaUnaryOperation(LuaUnaryOperator.NOT, value))
@@ -1372,7 +1369,7 @@ private class IrModuleToLuaTransformer(
             }
             // A spread producing zero arguments must not force trailing omissions
             // to become nil. Count the results before deciding whether to keep gaps.
-            val buffer = LuaArgumentBuffer(::freshName)
+            val buffer = LuaArgumentBuffer(arrays, ::freshName)
             buffer.declare(this)
             val gaps = LuaIntegerLiteral((fixed.size - supplied).toLong())
             add(LuaAssignment(buffer.size, gaps))
@@ -1651,7 +1648,7 @@ private class IrModuleToLuaTransformer(
                     val copy = temporary(LuaEmptyTable)
                     addAll(arrays.initialize(copy, size))
                     val slot = freshName()
-                    val store = LuaIndexAssignment(LuaIndex(copy, slot), LuaIndex(entries, slot))
+                    val store = LuaIndexAssignment(arrays.slot(copy, slot), LuaIndex(entries, slot))
                     add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
                     copy
                 }
@@ -1955,10 +1952,11 @@ private class IrModuleToLuaTransformer(
                     val slot = freshName()
                     val zero = when (kind) {
                         LuaArrayKind.BOOLEAN -> LuaBooleanLiteral(false)
+                        LuaArrayKind.FLOAT, LuaArrayKind.DOUBLE -> LuaNumberLiteral(0.0)
                         LuaArrayKind.LONG, LuaArrayKind.ULONG -> temporary(longConstant(0))
                         else -> LuaIntegerLiteral(0)
                     }
-                    val store = LuaIndexAssignment(LuaIndex(array, slot), zero)
+                    val store = LuaIndexAssignment(arrays.slot(array, slot), zero)
                     add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
                 }
                 return array
@@ -1981,7 +1979,7 @@ private class IrModuleToLuaTransformer(
             val array = receiver(call.arguments.single())
             val result = temporary(if (hash) LuaIntegerLiteral(0) else stringLiteral(LuaStringLiteral("null".encodeToByteArray()), false))
             val slot = freshName()
-            val element = LuaIndex(array, slot)
+            val element = arrays.slot(array, slot)
             val statements = mutableListOf<LuaStatement>()
             fun traverse(vararg body: LuaStatement) {
                 statements += LuaNumericFor(slot, LuaIntegerLiteral(1), arrays.length(array), null, LuaBlock(body.toList()))
@@ -2152,7 +2150,7 @@ private class IrModuleToLuaTransformer(
                     return LuaCall(callee, prefix + expression(producer))
                 }
             }
-            val buffer = LuaArgumentBuffer(::freshName)
+            val buffer = LuaArgumentBuffer(arrays, ::freshName)
             buffer.declare(this)
             for (argument in args) {
                 val spread = argument.spreadOperand()
@@ -2185,7 +2183,7 @@ private class IrModuleToLuaTransformer(
                     if (kind == LuaArrayKind.FLOAT) {
                         // Unlike an existing FloatArray, native results have not yet been rounded.
                         val results = temporary(packed)
-                        add(buffer.appendArray(results, arrays.length(results)) { element -> storedElement(kind, element) })
+                        add(buffer.appendArray(results) { element -> storedElement(kind, element) })
                     } else {
                         val helper = appendResults ?: unsupported("missing appendResults. Supply the Lua runtime KLIB with -libraries")
                         emit(helper.owner)
@@ -2195,7 +2193,7 @@ private class IrModuleToLuaTransformer(
                 }
                 symbols.isSupportedArray(value.type.classOrNull) -> {
                     val array = receiver(value)
-                    add(buffer.appendArray(array, arrays.length(array)))
+                    add(buffer.appendArray(array))
                 }
                 else -> unsupported("spread operand")
             }
