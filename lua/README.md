@@ -1538,6 +1538,15 @@ The `Elements` templates supply `getOrNull` and `getOrElse` for the same
 array families. Both check the logical bounds even when implicit checks
 are disabled. An in-bounds null or false value never calls the fallback.
 
+### Array copies and fills (1C.26)
+
+The Lua generator uses the common `ArrayOps` signatures and documentation
+for `copyInto`, `copyOf`, `copyOfRange` and `fill`. These operations validate
+logical ranges before writing, independently of implicit array checks.
+Copies preserve overlapping ranges and holes. The shared move helper uses
+one-based inclusive storage keys. The public ranges stay zero-based with
+an exclusive end.
+
 Build the dialect KLIBs from the runtime and generated sources using the
 in-tree compiler. From the repository root on Linux or macOS:
 

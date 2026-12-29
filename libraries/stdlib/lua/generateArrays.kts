@@ -30,5 +30,101 @@ val source = buildString {
             member.build(this)
         }
     }
+
+    appendLine("""
+        private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
+            if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
+            if (fromIndex > toIndex) throw IllegalArgumentException()
+        }
+
+        // All KArray kinds store elements at one-based keys, including holes for null.
+        private fun copyArrayRange(source: dynamic, destination: dynamic, destinationOffset: Int, startIndex: Int, endIndex: Int) {
+            if (startIndex == endIndex) return
+            moveArrayElements(source, startIndex + 1, endIndex, destinationOffset + 1, destination)
+        }
+
+        private fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
+            if (target > first) {
+                var i = last - first
+                while (i >= 0) {
+                    destination[target + i] = source[first + i]
+                    i--
+                }
+            } else {
+                var i = 0
+                while (i <= last - first) {
+                    destination[target + i] = source[first + i]
+                    i++
+                }
+            }
+        }
+    """.trimIndent())
+    appendLine()
+
+    with(ArrayOps) {
+        for (template in listOf(f_copyInto, f_fill, f_copyOf.last(), f_copyOf_newSize.last(), f_copyOfRange.last())) {
+            for (common in template.instantiate(listOf(KotlinTarget.Common))) {
+                // Use the common signature and documentation with a Lua implementation.
+                with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
+                    keyword = common.keyword
+                    signature = common.signature
+                    doc { common.doc!! }
+                    common.since?.let { since(it) }
+                    if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
+                    val objects = family == Family.InvariantArraysOfObjects
+                    val resize = template == f_copyOf_newSize.last()
+                    returns(when {
+                        template == f_fill -> "Unit"
+                        objects && resize -> "Array<T?>"
+                        else -> "SELF"
+                    })
+                    fun allocate(size: String): String {
+                        if (!objects) return "SELF($size)"
+                        suppress("UNCHECKED_CAST")
+                        return "arrayOfNulls<Any?>($size) as Array<${if (resize) "T?" else "T"}>"
+                    }
+                    when (template) {
+                        f_copyInto -> {
+                            if (objects) receiver("Array<out T>")
+                            annotation("@IgnorableReturnValue")
+                            body {
+                                """
+                                checkArrayRange(startIndex, endIndex, size)
+                                if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
+                                    throw IndexOutOfBoundsException()
+                                copyArrayRange(this, destination, destinationOffset, startIndex, endIndex)
+                                return destination
+                                """
+                            }
+                        }
+                        f_fill -> body {
+                            """
+                            checkArrayRange(fromIndex, toIndex, size)
+                            for (i in fromIndex until toIndex) this[i] = element
+                            """
+                        }
+                        f_copyOf.last() -> body { "return copyOfRange(0, size)" }
+                        f_copyOf_newSize.last() -> body {
+                            """
+                            if (newSize < 0) throw IllegalArgumentException()
+                            val result = ${allocate("newSize")}
+                            copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
+                            return result
+                            """
+                        }
+                        f_copyOfRange.last() -> body {
+                            """
+                            checkArrayRange(fromIndex, toIndex, size)
+                            val result = ${allocate("toIndex - fromIndex")}
+                            copyArrayRange(this, result, 0, fromIndex, toIndex)
+                            return result
+                            """
+                        }
+                    }
+                    build(this@buildString)
+                }
+            }
+        }
+    }
 }
 File(args.single()).writeText(source.trimEnd().lines().joinToString("\n", postfix = "\n") { it.trimEnd() })
