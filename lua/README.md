@@ -543,9 +543,19 @@ membership checks use a script-local helper.
 
 ### Linked runtime helpers (1C.19)
 
-Build the Lua standard library with `:kotlin-stdlib-lua:assemble` for CLI
-and KMP consumers. Supply that KLIB to both library producers and final links
-when they use the runtime. The runtime includes the exception hierarchy and the
+Build the Lua standard libraries with `:kotlin-stdlib-lua:assemble`. Supply
+common metadata and exactly one target KLIB from `libraries/stdlib/lua/build/libs`
+to both library producers and final links.
+
+| Target | Artifact | Gradle configuration |
+| --- | --- | --- |
+| Lua 5.1 | `kotlin-stdlib-lua51.klib` | `distLua51Klib` |
+| Lua 5.3 | `kotlin-stdlib-lua53.klib` | `distLua53Klib` |
+| Luau | `kotlin-stdlib-luau.klib` | `distLuauKlib` |
+
+Each target compiles the shared sources directly. No target library depends
+on another. Only the Luau build includes the `luau/` declarations.
+The runtime includes the exception hierarchy and the
 Kotlin implementation of `kotlin.lua.internal.appendResults`. The linker
 resolves that declaration by signature. Code generation emits it on use.
 
@@ -997,7 +1007,7 @@ regardless of input order. Runtime provisioning is still explicit.
 
 ```sh
 ./gradlew :kotlin-stdlib-lua:assemble
-runtime=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
+runtime=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua51.klib
 kotlinc-lua -lua-target 5.1 -libraries "$metadata:$runtime" -output main.lua Main.kt
 ```
 
@@ -1193,9 +1203,9 @@ For example, `array[0]` and `(array as Any as LuaTable)[1]` read the same
 element. A native table alone does not satisfy a Kotlin array type check.
 `LuaNumber` is a type alias for `Double`.
 
-The optional `libraries/stdlib/lua/luau` KLIB supplies `kotlin.lua.LuauVector`
-and `kotlin.lua.LuauBuffer`. Supply it alongside the runtime with `-libraries`
-or in the Luau compilation's dependencies. The compiler matches resolved
+The `kotlin-stdlib-luau.klib` standard library supplies `kotlin.lua.LuauVector`
+and `kotlin.lua.LuauBuffer`. Supply it with `-libraries` or in the Luau
+compilation's dependencies. The compiler matches resolved
 class IDs, so absent declarations need no stubs. Like `LuaFunction` (function),
 `LuaTable` (table) and `LuaThread` (thread), these classifiers test the native
 `type` tag (vector or buffer). A cast preserves the original value, including
@@ -1445,21 +1455,20 @@ They use the common `Aggregates` templates for object arrays. FIR reads
 common metadata and the Lua linker supplies executable inline bodies.
 The compiler has no special cases for these functions.
 
-Build the shared KLIB from the runtime and generated sources using the
+Build the dialect KLIBs from the runtime and generated sources using the
 in-tree compiler. From the repository root on Linux or macOS:
 
 ```sh
 ./gradlew :kotlin-stdlib-lua:assemble dist
 compiler=dist/kotlinc/bin/kotlinc-lua
 metadata=libraries/stdlib/build/classes/kotlin/metadata/commonMain
-stdlib=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua.klib
+stdlib=libraries/stdlib/lua/build/libs/kotlin-stdlib-lua51.klib
 "$compiler" -lua-target 5.1 -libraries "$metadata:$stdlib" -output /tmp/main.lua Main.kt
 ```
 
-Both dialects consume this artifact. Supply the Luau-only declarations
-separately when needed. The KMP functional fixture also exercises linking
-the runtime and generated sources as separate KLIBs. Supply either the
-combined artifact or the separate KLIBs to avoid duplicate declarations.
+For Lua 5.3 or Luau, change both the target and the stdlib path as shown
+in the table above. The KMP functional fixture also compiles each dialect's
+stdlib from source and supplies one KLIB per target.
 Automatic distribution, publication and the full standard library remain open.
 
 Regenerate the subset after changing the template selection or upstream bodies:
@@ -1612,7 +1621,7 @@ Kotlin bodies. A declaration alone does not enable a new lowering.
 
 ### String storage and construction (1D.7)
 
-The shared KLIB actualizes the common `String`, `CharSequence`, `Comparable`
+Each dialect KLIB actualizes the common `String`, `CharSequence`, `Comparable`
 and `Enum` declarations. See `libraries/stdlib/lua/builtins/String.kt`.
 The final Kotlin object owns an immutable Lua byte string and a width
 flag. ASCII text uses its bytes unchanged, including embedded zeros. Any

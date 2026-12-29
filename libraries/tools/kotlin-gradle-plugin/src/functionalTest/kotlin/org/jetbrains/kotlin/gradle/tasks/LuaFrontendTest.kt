@@ -130,41 +130,39 @@ class LuaFrontendTest {
         val luaSources = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { it.resolve("libraries/stdlib/lua") }.first { it.isDirectory }
 
-        fun compileLibrary(name: String, source: String, runtime: Kotlin2LuaCompile? = null): Kotlin2LuaCompile {
+        fun compileStdlib(dialect: LuaTarget): Kotlin2LuaCompile {
             val library = buildProjectWithMPP()
             library.repositories.kotlinBuildDeps()
             library.repositories.mavenCentralCacheRedirector()
-            val target = library.registerLuaTarget(name, LuaTarget.LUAU, library.files(metadata, runtime?.outputFile))
+            val name = if (dialect == LuaTarget.LUAU) "luau" else "lua${dialect.target.replace(".", "")}"
+            val target = library.registerLuaTarget(name, dialect, library.files(metadata))
             val main = target.compilations.getByName("main")
-            main.defaultSourceSet.kotlin.srcDir(luaSources.resolve(source))
-            if (source == "runtime") {
-                val commonMain = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
-                val (common, platform) = luaSources.resolve("sharedSources.txt").readLines().partition { it.startsWith("src/") }
-                commonMain.kotlin.srcDir(luaSources.parentFile).include(common)
-                main.defaultSourceSet.kotlin.srcDir(luaSources.resolve("builtins"))
-                val shared = library.objects.sourceDirectorySet("shared", "Shared Lua stdlib sources")
-                shared.srcDir(luaSources.parentFile).include(platform)
-                main.defaultSourceSet.kotlin.source(shared)
-            }
+            val sources = main.defaultSourceSet.kotlin
+            for (dir in listOf("builtins", "runtime", "generated")) sources.srcDir(luaSources.resolve(dir))
+            if (dialect == LuaTarget.LUAU) sources.srcDir(luaSources.resolve("luau"))
+            val commonMain = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
+            val (common, platform) = luaSources.resolve("sharedSources.txt").readLines().partition { it.startsWith("src/") }
+            commonMain.kotlin.srcDir(luaSources.parentFile).include(common)
+            val shared = library.objects.sourceDirectorySet("shared", "Shared Lua stdlib sources")
+            shared.srcDir(luaSources.parentFile).include(platform)
+            sources.source(shared)
             library.evaluate()
             val task = main.compileTaskProvider.get() as Kotlin2LuaCompile
-            task.compilerOptions.freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")
-            if (source == "runtime") {
-                task.compilerOptions.freeCompilerArgs.addAll("-Xstdlib-compilation", "-Xdont-warn-on-error-suppression")
-            }
-            task.outputFileName.set("kotlin-lua-$name.klib")
+            task.compilerOptions.freeCompilerArgs.addAll(
+                "-Xallow-kotlin-package", "-Xexpect-actual-classes", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression"
+            )
+            task.outputFileName.set("kotlin-stdlib-$name.klib")
             task.compile()
             return task
         }
 
-        val runtimeTask = compileLibrary("runtime", "runtime")
-        val stdlibTask = compileLibrary("stdlib", "generated", runtimeTask)
-        val luauTask = compileLibrary("luau", "luau", runtimeTask)
+        val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1, "modern" to LuaTarget.LUA_5_3)
+        val stdlibs = dialects.associate { (_, dialect) -> dialect to compileStdlib(dialect).outputFile }
 
         val producer = buildProjectWithMPP()
         producer.repositories.kotlinBuildDeps()
         producer.repositories.mavenCentralCacheRedirector()
-        val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, producer.files(metadata, runtimeTask.outputFile))
+        val libraryTarget = producer.registerLuaTarget("library", LuaTarget.LUAU, producer.files(metadata, stdlibs.getValue(LuaTarget.LUAU)))
         producer.evaluate()
         producer.file("src/commonMain/kotlin/Labels.kt").apply {
             parentFile.mkdirs()
@@ -316,10 +314,8 @@ class LuaFrontendTest {
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
-        val libraries = project.files(metadata, libraryTask.outputFile, runtimeTask.outputFile, stdlibTask.outputFile)
-        val dialects = listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1, "modern" to LuaTarget.LUA_5_3)
         val targets = dialects.associate { (name, dialect) ->
-            val dependencies = if (dialect == LuaTarget.LUAU) project.files(libraries, luauTask.outputFile) else libraries
+            val dependencies = project.files(metadata, libraryTask.outputFile, stdlibs.getValue(dialect))
             name to project.registerLuaTarget(name, dialect, dependencies)
         }
         project.evaluate()
