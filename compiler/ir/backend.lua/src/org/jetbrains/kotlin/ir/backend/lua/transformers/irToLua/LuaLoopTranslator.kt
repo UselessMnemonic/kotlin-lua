@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isLong
+import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -144,13 +145,18 @@ internal fun IrStatement?.asBodyStatements(): List<IrStatement> =
 
 // Match the synthetic header used by ForLoopsLowering. HeaderProcessor expects
 // an Iterator and an IrCall, but dynamic invocation has neither.
+@OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun IrContainerExpression.forLoopSource(): IrExpression? {
     if (origin != IrStatementOrigin.FOR_LOOP) return null
     val iterator = statements.firstOrNull() as? IrVariable ?: return null
     if (iterator.origin != IrDeclarationOrigin.FOR_LOOP_ITERATOR) return null
     val initializer = iterator.initializer
-    if (initializer is IrCall && initializer.origin == IrStatementOrigin.FOR_LOOP_ITERATOR) {
-        return initializer.arguments.singleOrNull()
+    if (initializer is IrCall) {
+        val source = initializer.arguments.singleOrNull() ?: return null
+        // The deserialized CharSequence extension call can have no origin.
+        if (source.type.isString()) return source.takeIf { initializer.symbol.owner.kotlinFqName.asString() == "kotlin.text.iterator" }
+        if (initializer.origin != IrStatementOrigin.FOR_LOOP_ITERATOR) return null
+        return source
     }
     val call = initializer as? IrDynamicOperatorExpression ?: return null
     if (call.operator != IrDynamicOperator.INVOKE) return null

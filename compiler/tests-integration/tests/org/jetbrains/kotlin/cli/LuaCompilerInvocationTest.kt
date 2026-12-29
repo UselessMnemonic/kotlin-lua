@@ -248,7 +248,9 @@ class LuaCompilerInvocationTest {
         val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
             "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
         ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
-        val surrogatePair = File("compiler/testData/codegen/box/strings/surrogatePair.kt")
+        val stringCases = listOf(
+            "strings/surrogatePair.kt", "jdk/noStringToCharArray.kt", "ranges/forInStringVarUpdatedInLoopBody.kt",
+        ).map { File("compiler/testData/codegen/box", it) }
         val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
@@ -263,13 +265,13 @@ class LuaCompilerInvocationTest {
         val runtime by lazy { compileRuntime(directory) }
         val stdlib by lazy { compileStandardLibrary(directory, "generated", dependency = runtime) }
         val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + surrogatePair + lateinitCase).flatMap { source ->
+        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + boxedChars + stringCases + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
                 in sealedCases -> "sealed/${source.name}"
                 lateinitCase -> "lateinit/${source.name}"
-                surrogatePair -> "strings/${source.name}"
+                in stringCases -> "strings/${source.name}"
                 boxedChars -> "binaryOp/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
