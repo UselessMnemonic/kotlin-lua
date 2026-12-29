@@ -1,13 +1,9 @@
-import plugins.configureDefaultPublishing
-import plugins.configureKotlinPomAttributes
-
 description = "Kotlin Standard Library for Lua"
 
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
     base
-    `maven-publish`
 }
 
 val compilerClasspath = configurations.create("compilerClasspath") {
@@ -29,8 +25,7 @@ dependencies {
 
 // Each target compiles the common sources directly. No stdlib KLIB depends on another.
 fun registerStdlib(name: String, compilerTarget: String) {
-    val module = "kotlin-stdlib-${name.lowercase()}"
-    val outputKlib = layout.buildDirectory.file("libs/$module.klib")
+    val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${name.lowercase()}.klib")
     val compileStdlib = tasks.register<JavaExec>("compile${name}Stdlib") {
         classpath(compilerClasspath)
         mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
@@ -64,19 +59,6 @@ fun registerStdlib(name: String, compilerTarget: String) {
         dependsOn(compileStdlib)
     }
 
-    publishing.publications.register<MavenPublication>(name.lowercase()) {
-        artifactId = module
-        configureKotlinPomAttributes(project, "Kotlin Standard Library for $name", packaging = "klib")
-        artifact(outputKlib) {
-            builtBy(compileStdlib)
-        }
-        // FIR also needs the common declarations. Keep them at the same version as the platform IR.
-        artifact(commonMetadata.singleFile) {
-            classifier = "metadata"
-            builtBy(commonMetadata)
-        }
-    }
-
     configurations.consumable("dist${name}Klib") {
         outgoing.artifact(outputKlib) {
             builtBy(compileStdlib)
@@ -86,5 +68,3 @@ fun registerStdlib(name: String, compilerTarget: String) {
 
 registerStdlib("Lua", "5.1")
 registerStdlib("Luau", "luau")
-
-configureDefaultPublishing()
