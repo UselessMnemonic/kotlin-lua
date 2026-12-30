@@ -5,6 +5,8 @@
 
 package kotlin.math
 
+import kotlin.lua.internal.rawPow
+
 // Like native-wasm, preserve the sign of zero in sign(). Subtract from positive zero
 // in abs() to normalize either signed zero to +0.0.
 
@@ -26,10 +28,28 @@ public actual fun min(a: Double, b: Double): Double = minOf(a, b)
 public actual fun max(a: Double, b: Double): Double = maxOf(a, b)
 
 @SinceKotlin("1.2")
+public actual fun Double.pow(x: Double): Double = when {
+    x == 0.0 -> 1.0
+    // Lua may return 1 for 1 ^ NaN and (+/-1) ^ (+/-infinity).
+    x.isNaN() || (x.isInfinite() && abs(this) == 1.0) -> Double.NaN
+    else -> rawPow(this, x)
+}
+
+@SinceKotlin("1.2")
+public actual fun Double.pow(n: Int): Double = pow(n.toDouble())
+
+@SinceKotlin("1.2")
 public actual val Double.absoluteValue: Double get() = abs(this)
 
 @SinceKotlin("1.2")
 public actual val Double.sign: Double get() = sign(this)
+
+@SinceKotlin("1.2")
+public actual fun Double.withSign(sign: Double): Double =
+    if (sign.compareTo(0.0) < 0) -abs(this) else abs(this)
+
+@SinceKotlin("1.2")
+public actual fun Double.withSign(sign: Int): Double = withSign(sign.toDouble())
 
 @SinceKotlin("1.2")
 public actual fun abs(x: Float): Float = if (x <= 0.0f) 0.0f - x else x
@@ -49,10 +69,22 @@ public actual fun min(a: Float, b: Float): Float = minOf(a, b)
 public actual fun max(a: Float, b: Float): Float = maxOf(a, b)
 
 @SinceKotlin("1.2")
+public actual fun Float.pow(x: Float): Float = toDouble().pow(x.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun Float.pow(n: Int): Float = toDouble().pow(n).toFloat()
+
+@SinceKotlin("1.2")
 public actual val Float.absoluteValue: Float get() = abs(this)
 
 @SinceKotlin("1.2")
 public actual val Float.sign: Float get() = sign(this)
+
+@SinceKotlin("1.2")
+public actual fun Float.withSign(sign: Float): Float = toDouble().withSign(sign.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun Float.withSign(sign: Int): Float = toDouble().withSign(sign).toFloat()
 
 @SinceKotlin("1.2")
 public actual fun abs(n: Int): Int = if (n < 0) -n else n
