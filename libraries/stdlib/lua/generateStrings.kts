@@ -42,7 +42,7 @@ val templates = with(Elements) {
         f_reduce, f_reduceIndexed, f_reduceIndexedOrNull, f_reduceOrNull,
         f_reduceRight, f_reduceRightIndexed, f_reduceRightIndexedOrNull, f_reduceRightOrNull,
         f_runningFold, f_runningFoldIndexed, f_runningReduce, f_runningReduceIndexed, f_scan, f_scanIndexed,
-    )
+    ) + f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
 } + with(Generators) {
     listOf(f_zip_charSequence, f_zip_charSequence_transform, f_zipWithNext, f_zipWithNext_transform)
 }
