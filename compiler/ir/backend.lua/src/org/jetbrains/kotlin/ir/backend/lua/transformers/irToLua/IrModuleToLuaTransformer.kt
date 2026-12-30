@@ -2094,6 +2094,8 @@ private class IrModuleToLuaTransformer(
             symbols.unsignedConstants[call.symbol]?.let {
                 return if (call.type.isULong()) longConstant(it.toLong()) else integerConstant(it)
             }
+            // Unsigned values already use the signed storage of their corresponding width.
+            if (call.symbol in symbols.unsignedDataGetters) return expression(requireNotNull(call.dispatchReceiver))
             if (call.symbol in symbols.unsignedConversions) return unsignedConversion(call)
             symbols.unsignedOperators[call.symbol]?.let { operator ->
                 val kind = symbols.unsignedKinds.getValue(requireNotNull(call.symbol.owner.dispatchReceiverParameter?.type?.classOrNull))
