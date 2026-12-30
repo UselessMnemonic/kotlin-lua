@@ -792,3 +792,253 @@ public expect fun atan(x: Float): Float
  */
 @SinceKotlin("1.2")
 public expect fun atan2(y: Float, x: Float): Float
+
+/**
+ * Computes `sqrt(x^2 + y^2)` without intermediate overflow or underflow.
+ *
+ * Special cases:
+ *   - returns `+Inf` if any of arguments is infinite
+ *   - returns `NaN` if any of arguments is `NaN` and the other is not infinite
+ *
+ * @sample samples.math.MathSamples.Doubles.hypot
+ */
+@SinceKotlin("1.2")
+public expect fun hypot(x: Double, y: Double): Double
+
+/**
+ * Computes the positive square root of the value [x].
+ *
+ * Special cases:
+ *   - `sqrt(NaN)` is `NaN`
+ *   - `sqrt(-0.0)` is `-0.0`
+ *   - `sqrt(x)` is `NaN` when `x < 0`
+ *
+ * @sample samples.math.MathSamples.Doubles.sqrt
+ */
+@SinceKotlin("1.2")
+public expect fun sqrt(x: Double): Double
+
+/**
+ * Computes Euler's number `e` raised to the power of the value [x].
+ *
+ * Special cases:
+ *   - `exp(NaN)` is `NaN`
+ *   - `exp(+Inf)` is `+Inf`
+ *   - `exp(-Inf)` is `0.0`
+ *
+ * @sample samples.math.MathSamples.Doubles.exp
+ */
+@SinceKotlin("1.2")
+public expect fun exp(x: Double): Double
+
+/**
+ * Computes `exp(x) - 1`.
+ *
+ * This function can be implemented to produce more precise result for [x] near zero.
+ *
+ * Special cases:
+ *   - `expm1(NaN)` is `NaN`
+ *   - `expm1(+Inf)` is `+Inf`
+ *   - `expm1(-Inf)` is `-1.0`
+ *
+ * @see [exp] function.
+ * @see [ln1p] function.
+ * @sample samples.math.MathSamples.Doubles.expm1
+ */
+@SinceKotlin("1.2")
+public expect fun expm1(x: Double): Double
+
+/**
+ * Computes the logarithm of the value [x] to the given [base].
+ *
+ * Special cases:
+ *   - `log(x, b)` is `NaN` if either `x` or `b` are `NaN`
+ *   - `log(x, b)` is `NaN` when `x < 0` or `b <= 0` or `b == 1.0`
+ *   - `log(+Inf, +Inf)` is `NaN`
+ *   - `log(+Inf, b)` is `+Inf` for `b > 1` and `-Inf` for `b < 1`
+ *   - `log(0.0, b)` is `-Inf` for `b > 1` and `+Inf` for `b < 1`
+ *
+ * See also logarithm functions for common fixed bases: [ln], [log10] and [log2].
+ *
+ * @sample samples.math.MathSamples.Doubles.logarithm
+ */
+@SinceKotlin("1.2")
+public expect fun log(x: Double, base: Double): Double
+
+/**
+ * Computes the natural logarithm (base `E`) of the value [x].
+ *
+ * Special cases:
+ *   - `ln(NaN)` is `NaN`
+ *   - `ln(x)` is `NaN` when `x < 0.0`
+ *   - `ln(+Inf)` is `+Inf`
+ *   - `ln(0.0)` is `-Inf`
+ *
+ * @sample samples.math.MathSamples.Doubles.naturalLogarithm
+ */
+@SinceKotlin("1.2")
+public expect fun ln(x: Double): Double
+
+/**
+ * Computes the common logarithm (base 10) of the value [x].
+ *
+ * @see [ln] function for special cases.
+ *
+ * @sample samples.math.MathSamples.Doubles.logBase10
+ */
+@SinceKotlin("1.2")
+public expect fun log10(x: Double): Double
+
+/**
+ * Computes the binary logarithm (base 2) of the value [x].
+ *
+ * @see [ln] function for special cases.
+ *
+ * @sample samples.math.MathSamples.Doubles.logBase2
+ */
+@SinceKotlin("1.2")
+public expect fun log2(x: Double): Double
+
+/**
+ * Computes `ln(x + 1)`.
+ *
+ * This function can be implemented to produce more precise result for [x] near zero.
+ *
+ * Special cases:
+ *   - `ln1p(NaN)` is `NaN`
+ *   - `ln1p(x)` is `NaN` where `x < -1.0`
+ *   - `ln1p(-1.0)` is `-Inf`
+ *   - `ln1p(+Inf)` is `+Inf`
+ *
+ * @see [ln] function
+ * @see [expm1] function
+ *
+ * @sample samples.math.MathSamples.Doubles.naturalLogarithmPlusOne
+ */
+@SinceKotlin("1.2")
+public expect fun ln1p(x: Double): Double
+
+/**
+ * Computes `sqrt(x^2 + y^2)` without intermediate overflow or underflow.
+ *
+ * Special cases:
+ *   - returns `+Inf` if any of arguments is infinite
+ *   - returns `NaN` if any of arguments is `NaN` and the other is not infinite
+ *
+ * @sample samples.math.MathSamples.Floats.hypot
+ */
+@SinceKotlin("1.2")
+public expect fun hypot(x: Float, y: Float): Float
+
+/**
+ * Computes the positive square root of the value [x].
+ *
+ * Special cases:
+ *   - `sqrt(NaN)` is `NaN`
+ *   - `sqrt(-0.0)` is `-0.0`
+ *   - `sqrt(x)` is `NaN` when `x < 0`
+ *
+ * @sample samples.math.MathSamples.Floats.sqrt
+ */
+@SinceKotlin("1.2")
+public expect fun sqrt(x: Float): Float
+
+/**
+ * Computes Euler's number `e` raised to the power of the value [x].
+ *
+ * Special cases:
+ *   - `exp(NaN)` is `NaN`
+ *   - `exp(+Inf)` is `+Inf`
+ *   - `exp(-Inf)` is `0.0`
+ *
+ * @sample samples.math.MathSamples.Floats.exp
+ */
+@SinceKotlin("1.2")
+public expect fun exp(x: Float): Float
+
+/**
+ * Computes `exp(x) - 1`.
+ *
+ * This function can be implemented to produce a more precise result for [x] near zero.
+ *
+ * Special cases:
+ *   - `expm1(NaN)` is `NaN`
+ *   - `expm1(+Inf)` is `+Inf`
+ *   - `expm1(-Inf)` is `-1.0`
+ *
+ * @see [exp] function.
+ * @see [ln1p] function.
+ * @sample samples.math.MathSamples.Floats.expm1
+ */
+@SinceKotlin("1.2")
+public expect fun expm1(x: Float): Float
+
+/**
+ * Computes the logarithm of the value [x] to the given [base].
+ *
+ * Special cases:
+ *   - `log(x, b)` is `NaN` if either `x` or `b` are `NaN`
+ *   - `log(x, b)` is `NaN` when `x < 0` or `b <= 0` or `b == 1.0`
+ *   - `log(+Inf, +Inf)` is `NaN`
+ *   - `log(+Inf, b)` is `+Inf` for `b > 1` and `-Inf` for `b < 1`
+ *   - `log(0.0, b)` is `-Inf` for `b > 1` and `+Inf` for `b < 1`
+ *
+ * See also logarithm functions for common fixed bases: [ln], [log10] and [log2].
+ *
+ * @sample samples.math.MathSamples.Floats.logarithm
+ */
+@SinceKotlin("1.2")
+public expect fun log(x: Float, base: Float): Float
+
+/**
+ * Computes the natural logarithm (base `E`) of the value [x].
+ *
+ * Special cases:
+ *   - `ln(NaN)` is `NaN`
+ *   - `ln(x)` is `NaN` when `x < 0.0`
+ *   - `ln(+Inf)` is `+Inf`
+ *   - `ln(0.0)` is `-Inf`
+ *
+ * @sample samples.math.MathSamples.Floats.naturalLogarithm
+ */
+@SinceKotlin("1.2")
+public expect fun ln(x: Float): Float
+
+/**
+ * Computes the common logarithm (base 10) of the value [x].
+ *
+ * @see [ln] function for special cases.
+ *
+ * @sample samples.math.MathSamples.Floats.logBase10
+ */
+@SinceKotlin("1.2")
+public expect fun log10(x: Float): Float
+
+/**
+ * Computes the binary logarithm (base 2) of the value [x].
+ *
+ * @see [ln] function for special cases.
+ *
+ * @sample samples.math.MathSamples.Floats.logBase2
+ */
+@SinceKotlin("1.2")
+public expect fun log2(x: Float): Float
+
+/**
+ * Computes `ln(x + 1)`.
+ *
+ * This function can be implemented to produce more precise result for [x] near zero.
+ *
+ * Special cases:
+ *   - `ln1p(NaN)` is `NaN`
+ *   - `ln1p(x)` is `NaN` where `x < -1.0`
+ *   - `ln1p(-1.0)` is `-Inf`
+ *   - `ln1p(+Inf)` is `+Inf`
+ *
+ * @see [ln] function
+ * @see [expm1] function
+ *
+ * @sample samples.math.MathSamples.Floats.naturalLogarithmPlusOne
+ */
+@SinceKotlin("1.2")
+public expect fun ln1p(x: Float): Float
