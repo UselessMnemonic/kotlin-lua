@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
+import org.jetbrains.kotlin.ir.expressions.IrGetClass
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -118,6 +119,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
                 super.visitSimpleFunction(declaration)
+            }
+
+            override fun visitGetClass(expression: IrGetClass) {
+                needsClassReferences = true
+                super.visitGetClass(expression)
             }
 
             override fun visitClassReference(expression: IrClassReference) {
