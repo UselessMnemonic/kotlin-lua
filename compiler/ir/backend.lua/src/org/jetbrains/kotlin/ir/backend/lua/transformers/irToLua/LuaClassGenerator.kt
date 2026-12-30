@@ -159,7 +159,7 @@ internal class LuaClassGenerator(
 
     // Like K/JS, initialize all entries in declaration order on first use. The
     // holder uses the object guard independently of the enum instance constructor.
-    private val enumCompare by lazy { Method(freshKey("compareTo")) }
+    val compareMethod by lazy { Method(freshKey("compareTo")) }
     private val enumText = LuaName("enumToString")
     private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
@@ -300,7 +300,7 @@ internal class LuaClassGenerator(
         for (companion in companions) {
             inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
         }
-        if (hasOverrides(equalsMethod) || hasOverrides(stringMethod)) declareObjectMethod()
+        if (hasOverrides(equalsMethod) || hasOverrides(stringMethod) || hasOverrides(compareMethod)) declareObjectMethod()
     }
 
     // KL-039. An unrelated lookup must not enter the companion initialization guard.
@@ -397,8 +397,8 @@ internal class LuaClassGenerator(
         if (klass.isEnumClass) declareEnum(klass)
         if (klass.isEnumClass || klass.isEnumEntry) {
             val owner = if (klass.isEnumClass) klass else klass.superTypes.first().classOrNull?.owner
-            if (owner != null && owner in exportedEnums) bindOrdering(owner, enumCompare, mt)
-            declarations += LuaIndexAssignment(LuaIndex(mt, enumCompare.key), enumOrder)
+            if (owner != null && owner in exportedEnums) bindOrdering(owner, compareMethod, mt)
+            declarations += LuaIndexAssignment(LuaIndex(mt, compareMethod.key), enumOrder)
             declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), enumText)
             declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
         }
@@ -408,9 +408,14 @@ internal class LuaClassGenerator(
             // Keep all inherited dispatch operations, including those joined by a fake override.
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
+            if ((target.parent as? IrClass)?.classId == StandardClassIds.Comparable && target.name == OperatorNameConventions.COMPARE_TO) {
+                dispatchSlots[function.symbol] = listOf(compareMethod)
+                overriddenMethods += compareMethod
+                return
+            }
             if ((target.parent as? IrClass)?.classId == StandardClassIds.Enum) {
                 when {
-                    target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(enumCompare)
+                    target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(compareMethod)
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
                     target.isHashCode() -> dispatchSlots[function.symbol] = listOf(hashMethod)
                     target.isToString() -> dispatchSlots[function.symbol] = listOf(stringMethod)

@@ -1472,6 +1472,10 @@ private class IrModuleToLuaTransformer(
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() && stringClass != null -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, stringClass)
                 type.isString() -> nativeType("string")
+                target.owner.classId == StandardClassIds.Comparable -> LuaBinaryOperation(
+                    LuaBinaryOperator.OR, runtimeCall(LuaRuntimeIntrinsic.ERASED_COMPARABLE, listOf(value)),
+                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
+                )
                 target.owner.classId == StandardClassIds.CharSequence && stringClass == null -> LuaBinaryOperation(
                     LuaBinaryOperator.OR, nativeType("string"),
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
@@ -2257,6 +2261,13 @@ private class IrModuleToLuaTransformer(
                 val target = classes.implementation(call.symbol)
                 val callee = if (target is LuaName) target else temporary(target)
                 return LuaCall(callee, listOf(self) + args)
+            }
+            // Comparable receivers can also be native numbers and booleans, or erased primitive boxes.
+            if ((call.symbol.owner.parent as? IrClass)?.classId == StandardClassIds.Comparable && method == classes.compareMethod) {
+                val operands = listOf(self) + args
+                val fallback = runtimeCall(LuaRuntimeIntrinsic.ERASED_COMPARE_TO, operands)
+                val target = temporary(classes.lookup(self, method, fallback.callee))
+                return LuaCall(target, operands)
             }
             if (method.name != null) return LuaCall(self, args, method.name)
             // Non-identifiers and Lua keywords cannot appear after a colon.
