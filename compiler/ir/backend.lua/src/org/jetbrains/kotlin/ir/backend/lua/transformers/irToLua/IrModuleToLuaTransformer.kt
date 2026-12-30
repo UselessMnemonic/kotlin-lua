@@ -914,6 +914,11 @@ private class IrModuleToLuaTransformer(
                         add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
                         return
                     }
+                    if (statement.symbol == symbols.nullableToString || statement.symbol.owner.isToString()) {
+                        // Inlining can leave a discarded conversion with an observable receiver or override.
+                        temporary(call(statement))
+                        return
+                    }
                     if (statement.isFunctionInvoke()) {
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
