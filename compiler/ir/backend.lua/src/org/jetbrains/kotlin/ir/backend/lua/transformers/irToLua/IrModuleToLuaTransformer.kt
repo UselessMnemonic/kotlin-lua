@@ -2375,15 +2375,18 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.initialize(klass: IrClass) {
             val self = locals.getValue(requireNotNull(klass.thisReceiver).symbol)
             for (member in klass.declarations) {
-                when (member) {
-                    is IrProperty -> {
-                        val field = member.backingField ?: continue
-                        val initializer = field.initializer ?: continue
-                        add(LuaIndexAssignment(LuaIndex(self, classes.field(field.symbol)), expression(initializer.expression)))
+                val field = when (member) {
+                    is IrProperty -> member.backingField ?: continue
+                    is IrField -> member // Includes interface delegation storage.
+                    is IrAnonymousInitializer -> {
+                        addAll(block(member.body.statements).statements)
+                        continue
                     }
-                    is IrAnonymousInitializer -> addAll(block(member.body.statements).statements)
-                    else -> Unit
+                    else -> continue
                 }
+                if (field.isStatic) continue
+                val initializer = field.initializer ?: continue
+                add(LuaIndexAssignment(LuaIndex(self, classes.field(field.symbol)), expression(initializer.expression)))
             }
         }
 
