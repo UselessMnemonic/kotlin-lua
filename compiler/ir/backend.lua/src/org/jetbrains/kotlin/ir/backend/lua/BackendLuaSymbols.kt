@@ -414,7 +414,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val arrayFactories by lazy { builtinArrayFactories + unsignedArrayFunctions(factory = true) }
 
     val intrinsicFunctions: Set<IrSimpleFunctionSymbol> by lazy {
-        arrayFactories + unsignedArrayInitializers + listOfNotNull(builtIns.arrayOfNulls, extensionStringPlus, nullableToString)
+        arrayFactories + unsignedArrayInitializers + unsignedConversions + listOfNotNull(builtIns.arrayOfNulls, extensionStringPlus, nullableToString)
     }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)
