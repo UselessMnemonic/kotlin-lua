@@ -292,8 +292,7 @@ class LuaCompilerInvocationTest {
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
-        val stdlib by lazy { compileStandardLibrary(directory, "generated", dependency = runtime) }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings")
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings", "coroutines")
         return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars + stringCases + lateinitCase).flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
@@ -319,7 +318,7 @@ class LuaCompilerInvocationTest {
                     DynamicTest.dynamicTest("$name [${target.description}$mode]") {
                         val script = directory.resolve("$name.$target$mode.lua")
                         val libraries = when (name.substringBefore('/')) {
-                            "stdlib" -> listOf(metadata, runtime, stdlib)
+                            "stdlib" -> listOf(metadata, runtime)
                             in runtimeSuites -> listOf(metadata, runtime)
                             else -> listOf(metadata)
                         }
@@ -1626,7 +1625,7 @@ class LuaCompilerInvocationTest {
             fun payload(text: String) = text.bytes
             fun isWide(text: String) = text.wide
         """.trimIndent())
-        val runtime = compileStandardLibrary(directory, "runtime", probe.path)
+        val runtime = compileStandardLibrary(directory, probe.path)
         checkLuaLibrary(directory, """
             @LuaExport fun bytes(text: String) = payload(text)
             @LuaExport fun wide(text: String) = isWide(text)
@@ -1795,39 +1794,34 @@ class LuaCompilerInvocationTest {
         reject("@LuaExport @get:LuaName(\"read\") val n = 1", "name the exported field")
     }
 
-    private fun compileRuntime(directory: File): File = compileStandardLibrary(directory, "runtime")
+    private fun compileRuntime(directory: File): File = compileStandardLibrary(directory)
 
     private fun compileDialectStdlib(directory: File, target: LuaTarget): File {
         val sources = buildList {
-            add("libraries/stdlib/lua/generated")
             if (target == LuaTarget.LUAU) add("libraries/stdlib/lua/luau")
         }
-        return compileStandardLibrary(directory, "runtime", *sources.toTypedArray(), target = target)
+        return compileStandardLibrary(directory, *sources.toTypedArray(), target = target)
     }
 
     private fun compileStandardLibrary(
         directory: File,
-        source: String,
         vararg additionalSources: String,
-        dependency: File? = null,
         target: LuaTarget = LuaTarget.LUAU,
     ): File {
-        val library = directory.resolve("lua-$source-${target.description}.klib")
-        val builtins = if (source == "runtime") {
-            val stdlib = File("libraries/stdlib")
-            val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") || it.startsWith("lua/common/") }
-            val sources = common.map { stdlib.resolve(it).path }
-            arrayOf(
-                "-Xstdlib-compilation",
-                "-opt-in=kotlin.contracts.ExperimentalContracts", "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
-                "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(), "libraries/stdlib/lua/builtins",
-                *platform.map { stdlib.resolve(it).path }.toTypedArray(),
-            )
-        } else emptyArray()
+        val library = directory.resolve("lua-runtime-${target.description}.klib")
+        val stdlib = File("libraries/stdlib")
+        val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
+            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+        val sources = common.map { stdlib.resolve(it).path }
         checkInvocation(
             ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",
-            "-libraries", listOfNotNull(ForTestCompileRuntime.stdlibCommonForTests(), dependency).joinToString(File.pathSeparator),
-            "-output", library.path, "libraries/stdlib/lua/$source", *builtins, *additionalSources,
+            "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
+            "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts",
+            "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
+            "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(),
+            *platform.map { stdlib.resolve(it).path }.toTypedArray(),
+            "-output", library.path, "libraries/stdlib/lua/builtins", "libraries/stdlib/lua/runtime",
+            "libraries/stdlib/lua/generated", *additionalSources,
         )
         return library
     }

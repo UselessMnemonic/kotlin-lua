@@ -33,7 +33,10 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
             return
         }
         if (LuaNativeType.fromClassId(declaration.symbol.classId) != null) return
-        if (declaration.superConeTypes.any { it.fullyExpandedType().classId == StandardClassIds.Function }) {
+        // The stdlib KFunction marker itself must extend Function for callable references.
+        if (declaration.symbol.classId != StandardClassIds.KFunction &&
+            declaration.superConeTypes.any { it.fullyExpandedType().classId == StandardClassIds.Function }
+        ) {
             reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting the Function marker directly is prohibited in Kotlin/Lua.")
             return
         }

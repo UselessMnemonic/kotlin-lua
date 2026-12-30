@@ -756,7 +756,7 @@ private class IrModuleToLuaTransformer(
                         if (value is LuaCall) add(LuaCallStatement(value))
                     }
                 }
-                is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
+                is IrConst, is IrGetValue -> Unit // Discard pure reads and constants used as statements.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))
                 is IrTry -> protectedCall(statement, discard = true)
                 is IrLoop -> loops.translate(statement, this, ::block) { expression(it) }
