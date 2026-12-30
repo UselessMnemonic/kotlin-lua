@@ -58,6 +58,8 @@ src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt
+src/kotlin/text/HexExtensions.kt
+src/kotlin/text/HexFormat.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
@@ -85,6 +87,7 @@ lua/common/collections/Collections.kt
 lua/common/collections/Maps.kt
 lua/common/collections/Sets.kt
 lua/common/collections/Sequence.kt
+lua/common/generated/_Strings.kt
 js/src/kotlin/GroupingJs.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
 jvm/builtins/Annotation.kt
