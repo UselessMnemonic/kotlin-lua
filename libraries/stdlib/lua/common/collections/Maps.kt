@@ -180,3 +180,42 @@ internal expect fun mapCapacity(expectedSize: Int): Int
 
 internal expect fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V>
 internal expect fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>
+
+/**
+ * Returns the value for the given [key] if the value is present and not `null`.
+ * Otherwise, calls the [defaultValue] function,
+ * puts its result into the map under the given key, and returns the call result.
+ *
+ * Note: it's not recommended to use this function if the map is expected to contain `null` values.
+ * Use either [getOrPutIfNull], or [getOrPutIfMissing] instead to express the intent
+ * what to do when the key is mapped to `null` value more clearly.
+ *
+ * When the given [key] is not in this map or is mapped to a `null`, the result of [defaultValue],
+ * even if `null`, is put into the map under the key.
+ * If [defaultValue] throws an exception, the exception is rethrown.
+ *
+ * Note that the operation is not guaranteed to be atomic if the map is being modified concurrently.
+ *
+ * @throws NullPointerException if the specified [key] or the result of [defaultValue] is `null`,
+ *   and this map does not support `null` keys or values.
+ *
+ * @sample samples.collections.Maps.Usage.getOrPut
+ */
+public inline fun <K, V> MutableMap<K, V>.getOrPut(key: K, defaultValue: () -> V): V {
+    val value = get(key)
+    return if (value == null) {
+        val answer = defaultValue()
+        put(key, answer)
+        answer
+    } else {
+        value
+    }
+}
+
+/**
+ * Appends or replaces the given [pair] in this mutable map.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <K, V> MutableMap<in K, in V>.plusAssign(pair: Pair<K, V>) {
+    put(pair.first, pair.second)
+}
