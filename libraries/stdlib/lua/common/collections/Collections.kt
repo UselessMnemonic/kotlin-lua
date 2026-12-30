@@ -1,0 +1,31 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package kotlin.collections
+
+@PublishedApi
+internal fun checkIndexOverflow(index: Int): Int {
+    if (index < 0) throw ArithmeticException("Index overflow has happened.")
+    return index
+}
+
+internal fun collectionToArray(collection: Collection<*>): Array<Any?> =
+    collectionToArray(collection, arrayOfNulls<Any?>(collection.size))
+
+@Suppress("UNCHECKED_CAST")
+internal fun <T> collectionToArray(collection: Collection<*>, array: Array<T>): Array<T> {
+    val result = if (array.size < collection.size) arrayOfNulls<Any?>(collection.size) as Array<T> else array
+    var index = 0
+    for (element in collection) result[index++] = element as T
+    return result
+}
+
+/**
+ * Returns the index of the last item in the list or -1 if the list is empty.
+ *
+ * @sample samples.collections.Collections.Lists.lastIndexOfList
+ */
+public val <T> List<T>.lastIndex: Int
+    get() = this.size - 1

@@ -167,9 +167,9 @@ class LuaCompilerInvocationTest {
         }
         for (target in LuaTarget.entries) {
             val program = linkProgram(target, listOf(metadata, library, runtime), listOf(main))
-            // Emission must succeed even if a VM cannot load the entire script in one scope.
             val whole = program.generate(JsGenerationGranularity.WHOLE_PROGRAM).single()
-            assertTrue(whole.code.isNotBlank())
+            val wholeScript = directory.resolve("$target-whole.lua").apply { writeText(whole.code) }
+            checkScript(target, wholeScript, listOf("125250", "init", "500", "true", "false"))
             for (mode in listOf(JsGenerationGranularity.PER_MODULE, JsGenerationGranularity.PER_FILE)) {
                 val output = program.generate(mode)
                 val expected = if (mode == JsGenerationGranularity.PER_MODULE) {
