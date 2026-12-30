@@ -27,6 +27,7 @@ src/kotlin/collections/AbstractList.kt
 src/kotlin/collections/AbstractMap.kt
 src/kotlin/collections/AbstractSet.kt
 src/kotlin/collections/PrimitiveIterators.kt
+src/kotlin/collections/SequenceBuilder.kt
 src/kotlin/coroutines/Continuation.kt
 src/kotlin/coroutines/ContinuationInterceptor.kt
 src/kotlin/coroutines/CoroutineContext.kt
