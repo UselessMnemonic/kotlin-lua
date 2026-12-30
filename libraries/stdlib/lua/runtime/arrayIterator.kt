@@ -74,3 +74,19 @@ internal fun longArrayIterator(array: LongArray): LongIterator = object : LongIt
     override fun hasNext() = index != array.size
     override fun nextLong(): Long = if (index != array.size) array[index++] else throw NoSuchElementException("$index")
 }
+
+@OptIn(ExperimentalUnsignedTypes::class)
+@PublishedApi
+internal fun uByteArrayIterator(array: UByteArray): Iterator<UByte> = array.asList().iterator()
+
+@OptIn(ExperimentalUnsignedTypes::class)
+@PublishedApi
+internal fun uShortArrayIterator(array: UShortArray): Iterator<UShort> = array.asList().iterator()
+
+@OptIn(ExperimentalUnsignedTypes::class)
+@PublishedApi
+internal fun uIntArrayIterator(array: UIntArray): Iterator<UInt> = array.asList().iterator()
+
+@OptIn(ExperimentalUnsignedTypes::class)
+@PublishedApi
+internal fun uLongArrayIterator(array: ULongArray): Iterator<ULong> = array.asList().iterator()
