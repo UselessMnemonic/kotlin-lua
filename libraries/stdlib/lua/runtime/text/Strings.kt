@@ -16,6 +16,17 @@ public fun String.substring(startIndex: Int, endIndex: Int): String =
 public fun CharSequence.substring(startIndex: Int, endIndex: Int = length): String =
     subSequence(startIndex, endIndex).toString()
 
+/**
+ * Iterator for characters of the given char sequence.
+ */
+public operator fun CharSequence.iterator(): CharIterator = object : CharIterator() {
+    private var index = 0
+
+    public override fun nextChar(): Char = get(index++)
+
+    public override fun hasNext(): Boolean = index < length
+}
+
 public val CharSequence.lastIndex: Int get() = length - 1
 
 public fun CharSequence.isEmpty(): Boolean = length == 0
