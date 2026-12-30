@@ -22,7 +22,15 @@ src/kotlin/Primitives.kt
 src/kotlin/String.kt
 src/kotlin/Throwable.kt
 src/kotlin/Unit.kt
+src/kotlin/annotations/NativeAnnotations.kt
+src/kotlin/annotations/NativeConcurrentAnnotations.kt
+src/kotlin/annotations/Throws.kt
 src/kotlin/annotations/WasExperimental.kt
+src/kotlin/concurrent/Volatile.kt
+src/kotlin/experimental/ExperimentalNativeApi.kt
+src/kotlin/experimental/ExperimentalObjCEnum.kt
+src/kotlin/experimental/ExperimentalObjCName.kt
+src/kotlin/experimental/ExperimentalObjCRefinement.kt
 src/kotlin/Annotations.kt
 src/kotlin/annotation/Annotations.kt
 src/kotlin/annotations/ConsistentCopyVisibility.kt
@@ -143,6 +151,7 @@ unsigned/src/kotlin/UMath.kt
 common/src/kotlin/MathH.kt
 common/src/kotlin/Comparator.kt
 common/src/kotlin/JsAnnotationsH.kt
+common/src/kotlin/JvmAnnotationsH.kt
 common/src/kotlin/SequencesH.kt
 common/src/kotlin/collections/AbstractMutableCollection.kt
 common/src/kotlin/collections/AbstractMutableList.kt
