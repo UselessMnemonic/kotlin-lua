@@ -170,7 +170,8 @@ val source = buildString {
             }
             val commonQuery = member.family == Family.ArraysOfObjects &&
                     (template == ArrayOps.f_isEmpty || template == ArrayOps.f_lastIndex || template == ArrayOps.f_indices || template in arraySums)
-            member.build(if (commonQuery) headers else this)
+            val byteJoin = member.primitive == PrimitiveType.Byte && (template == StringJoinOps.f_joinTo || template == StringJoinOps.f_joinToString)
+            member.build(if (commonQuery || byteJoin) headers else this)
         }
     }
 
