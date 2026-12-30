@@ -27,6 +27,12 @@ public operator fun CharSequence.iterator(): CharIterator = object : CharIterato
     public override fun hasNext(): Boolean = index < length
 }
 
+/**
+ * Returns the range of valid character indices for this char sequence.
+ */
+public val CharSequence.indices: IntRange
+    get() = 0..length - 1
+
 public val CharSequence.lastIndex: Int get() = length - 1
 
 public fun CharSequence.isEmpty(): Boolean = length == 0

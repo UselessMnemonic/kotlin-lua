@@ -12,7 +12,7 @@ val templates = with(Aggregates) {
 }
 val queries = with(Elements) {
     listOf(
-        ArrayOps.f_isEmpty, ArrayOps.f_isNotEmpty, ArrayOps.f_lastIndex,
+        ArrayOps.f_isEmpty, ArrayOps.f_isNotEmpty, ArrayOps.f_indices, ArrayOps.f_lastIndex,
         Aggregates.f_any, Aggregates.f_none, Aggregates.f_none_predicate, Aggregates.f_count,
         f_contains, f_indexOf, f_lastIndexOf, f_indexOfFirst, f_indexOfLast,
         f_elementAt, f_elementAtOrElse, f_elementAtOrNull,
@@ -53,7 +53,7 @@ val transformations = with(Aggregates) {
 // for operations that delegate to the signed storage field on other platforms.
 val indexedQueries = setOf(
     Filtering.f_sliceArray, Filtering.f_sliceArrayRange,
-    ArrayOps.f_lastIndex, Aggregates.f_any, Elements.f_indexOf, Elements.f_lastIndexOf,
+    ArrayOps.f_indices, ArrayOps.f_lastIndex, Aggregates.f_any, Elements.f_indexOf, Elements.f_lastIndexOf,
     Elements.f_indexOfFirst, Elements.f_indexOfLast, Elements.f_first, Elements.f_last, Elements.f_single,
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
@@ -115,6 +115,8 @@ val source = buildString {
                         it.family == Family.ArraysOfPrimitives && it.primitive?.name == member.primitive!!.name.removePrefix("U")
                     }
                     member.body { requireNotNull(signed.body) }
+                    // Preserve the getter call for the same loop recognition as signed arrays.
+                    if (template == ArrayOps.f_indices) member.inline(Inline.No)
                 }
                 in queries, in transformations, Elements.f_getOrNull, Filtering.f_slice_range -> Unit
                 else -> member.inline()
@@ -133,7 +135,7 @@ val source = buildString {
                 val body = requireNotNull(member.body).replace("isEmpty()", "(size == 0)")
                 member.body { body }
             }
-            // Lua lowers direct indices loops, but cannot materialize an intermediate IntRange.
+            // Keep reverse searches independent of reversed() on a KLIB-local indices getter.
             if (template in setOf(Elements.f_lastIndexOf, Elements.f_indexOfLast, Elements.f_last_predicate, Elements.f_lastOrNull_predicate)) {
                 val body = requireNotNull(member.body).replace("indices.reversed()", "lastIndex downTo 0")
                 member.body { body }

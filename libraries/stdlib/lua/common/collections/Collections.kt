@@ -23,6 +23,13 @@ internal fun <T> collectionToArray(collection: Collection<*>, array: Array<T>): 
 }
 
 /**
+ * Returns an [IntRange] of the valid indices for this collection.
+ * @sample samples.collections.Collections.Collections.indicesOfCollection
+ */
+public val Collection<*>.indices: IntRange
+    get() = 0..size - 1
+
+/**
  * Returns the index of the last item in the list or -1 if the list is empty.
  *
  * @sample samples.collections.Collections.Lists.lastIndexOfList
