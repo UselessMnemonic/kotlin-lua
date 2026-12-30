@@ -213,6 +213,7 @@ class LuaFrontendTest {
             val task = target.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
             task.compilerOptions.freeCompilerArgs.addAll(
                 "-Xallow-kotlin-package", "-Xexpect-actual-classes", "-Xstdlib-compilation",
+                "-Xcompanion-blocks", "-Xcollection-literals",
                 "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform", "-Xdont-warn-on-error-suppression"
             )
             task.outputFileName.set("kotlin-stdlib-${type.targetName}.klib")

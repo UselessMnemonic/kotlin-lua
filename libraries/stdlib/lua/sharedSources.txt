@@ -94,7 +94,8 @@ lua/common/Serializable.kt
 lua/common/collections/Collections.kt
 lua/common/collections/Maps.kt
 lua/common/collections/Sets.kt
-lua/common/collections/Sequence.kt
+src/kotlin/collections/Sequence.kt
+src/kotlin/collections/Sequences.kt
 lua/common/generated/_Arrays.kt
 js/src/kotlin/GroupingJs.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt

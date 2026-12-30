@@ -1928,6 +1928,7 @@ class LuaCompilerInvocationTest {
             ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
             "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform",
+            "-Xcompanion-blocks", "-Xcollection-literals",
             "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
             "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(),
             *platform.map { stdlib.resolve(it).path }.toTypedArray(),
