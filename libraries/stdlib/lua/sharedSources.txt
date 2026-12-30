@@ -42,8 +42,13 @@ src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/serializationUtil.kt
 src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KClass.kt
+src/kotlin/reflect/KClasses.kt
 src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
+src/kotlin/reflect/KType.kt
+src/kotlin/reflect/KTypeParameter.kt
+src/kotlin/reflect/KTypeProjection.kt
+src/kotlin/reflect/KVariance.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt
 src/kotlin/util/Preconditions.kt
@@ -93,5 +98,7 @@ native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/reflect/KCallable.kt
+wasm/src/kotlin/reflect/KClasses.kt
+wasm/src/kotlin/reflect/KType.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
