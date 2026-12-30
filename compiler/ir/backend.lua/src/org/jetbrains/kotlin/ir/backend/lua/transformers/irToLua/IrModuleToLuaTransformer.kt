@@ -307,7 +307,7 @@ private class IrModuleToLuaTransformer(
         if (classOrNull?.owner?.classId in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isUnit() || type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
+        return type.isUnit() || type.isAny() || type.isNumber() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -561,8 +561,14 @@ private class IrModuleToLuaTransformer(
         private fun IrExpression.hasSpecializedLoop(): Boolean =
             type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
                     type.classOrNull?.owner?.classId in symbols.wordProgressions ||
-                    this is IrCall && (isArrayExtension("withIndex") || isArrayExtension("<get-indices>") ||
-                            isTextIndices() || progressionOperation(long = false) != null)
+                    this is IrCall && (isArrayExtension("withIndex") || isDirectIntProgression())
+
+        // A step or reversal of a stored progression must use its actual first, last and step.
+        private fun IrCall.isDirectIntProgression(): Boolean = when (progressionOperation(long = false)) {
+            ProgressionOperation.STEP, ProgressionOperation.REVERSED -> (arguments[0] as? IrCall)?.isDirectIntProgression() == true
+            null -> isArrayExtension("<get-indices>") || isTextIndices()
+            else -> true
+        }
 
         private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
