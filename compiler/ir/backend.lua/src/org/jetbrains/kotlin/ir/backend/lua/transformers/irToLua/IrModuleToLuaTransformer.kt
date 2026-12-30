@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.backend.common.ir.isPure
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
@@ -52,6 +53,7 @@ import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
+import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -121,6 +123,7 @@ private class IrModuleToLuaTransformer(
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val fileInitializers = LuaFileInitializers()
     private val classCache = LuaName("classReferences")
+    private val classFactories = mutableSetOf<IrClassSymbol>()
     private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
@@ -1263,7 +1266,10 @@ private class IrModuleToLuaTransformer(
                     val entry = value.symbol.owner
                     LuaIndex(temporary(classes.enumValues(entry.parent as IrClass)), classes.entryIndex(entry))
                 }
-                is IrClassReference -> classReference(value)
+                is IrClassReference -> classReference(
+                    value.symbol as? IrClassSymbol ?: unsupported("non-reified class reference"), value.classType
+                )
+                is IrGetClass -> getClass(value)
                 is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> fieldAccess(value)
@@ -1474,8 +1480,28 @@ private class IrModuleToLuaTransformer(
 
         // KL-041: a classifier owns one lazy KClass across the linked program. The
         // predicate shares the ordinary type test, even when two classifiers overlap.
-        private fun MutableList<LuaStatement>.classReference(reference: IrClassReference): LuaExpression {
-            val target = reference.symbol as? IrClassSymbol ?: unsupported("non-reified class reference")
+        private fun MutableList<LuaStatement>.getClass(reference: IrGetClass): LuaExpression {
+            val type = reference.argument.type.classOrNull
+            if (type == null || type !in classes.symbols || type.owner.kind != ClassKind.CLASS) {
+                unsupported("runtime class reference outside the Kotlin class hierarchy")
+            }
+            // getmetatable on a Kotlin instance returns the protected class descriptor.
+            // Index the same lazy cache as T::class, using descriptors for factories and integers for values.
+            for (candidate in classes.symbols) {
+                val klass = candidate.owner
+                if (klass.modality == Modality.ABSTRACT || klass.modality == Modality.SEALED || !klass.isSubclassOf(type.owner)) continue
+                if (!classFactories.add(candidate)) continue
+                val body = mutableListOf<LuaStatement>()
+                val slot = body.classReference(candidate, candidate.defaultType, inFactory = true)
+                statements += LuaFunctionAssignment(
+                    LuaIndex(classCache, classes.classValue(klass)), emptyList(), LuaBlock(body, LuaReturn(slot))
+                )
+            }
+            val descriptor = LuaCall(LuaBuiltIns.getmetatable, listOf(expression(reference.argument)))
+            return LuaCall(temporary(LuaIndex(classCache, descriptor)), emptyList())
+        }
+
+        private fun MutableList<LuaStatement>.classReference(target: IrClassSymbol, type: IrType, inFactory: Boolean = false): LuaExpression {
             val klass = target.owner
             if (klass.isExternal && klass.kind == ClassKind.INTERFACE) unsupported("external interface class reference")
             val slot = classReferences.getOrPut(target) {
@@ -1484,7 +1510,9 @@ private class IrModuleToLuaTransformer(
             val value = freshName()
             val predicate = freshName()
             val body = mutableListOf<LuaStatement>()
-            val check = body.typeCheckNonNull(value, reference.classType.makeNotNull())
+            // Descriptor factories are top-level and cannot capture a function-local runtime helper.
+            val check = if (inFactory) classes.instanceCheck(runtime.isInstance, value, target)
+            else body.typeCheckNonNull(value, type.makeNotNull())
             val name = if (klass.name.isSpecial) LuaNilLiteral else stringFromBytes(LuaStringLiteral(klass.name.asString().encodeToByteArray()))
             val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate))
             add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(listOf(
