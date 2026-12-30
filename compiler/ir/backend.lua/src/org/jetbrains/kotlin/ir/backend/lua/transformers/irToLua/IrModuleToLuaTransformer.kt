@@ -739,8 +739,14 @@ private class IrModuleToLuaTransformer(
                 is IrSetField -> add(LuaIndexAssignment(fieldAccess(statement), expression(statement.value)))
                 is IrSetValue -> add(LuaAssignment(valueName(statement.symbol), expression(statement.value)))
                 is IrTypeOperatorCall -> {
-                    if (statement.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) statement(statement.argument)
-                    else typeOperator(statement)
+                    if (statement.operator == IrTypeOperator.IMPLICIT_COERCION_TO_UNIT) {
+                        statement(statement.argument)
+                    } else {
+                        // An inlined expression may leave a call behind an implicit cast.
+                        // Discard its result without discarding the call itself.
+                        val value = typeOperator(statement)
+                        if (value is LuaCall) add(LuaCallStatement(value))
+                    }
                 }
                 is IrGetValue -> Unit // Discard the final read of a lowered increment used as a statement.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))

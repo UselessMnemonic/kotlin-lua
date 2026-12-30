@@ -23,6 +23,8 @@ src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/util/Preconditions.kt
+src/kotlin/util/Result.kt
+lua/common/Serializable.kt
 jvm/builtins/Annotation.kt
 jvm/builtins/Any.kt
 jvm/builtins/Library.kt
@@ -35,3 +37,4 @@ native-wasm/src/kotlin/collections/Iterator.kt
 native-wasm/src/kotlin/collections/List.kt
 native-wasm/src/kotlin/collections/Map.kt
 native-wasm/src/kotlin/collections/Set.kt
+wasm/src/kotlin/Serializable.kt

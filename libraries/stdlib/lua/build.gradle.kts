@@ -32,7 +32,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
 
         val metadata = commonMetadata.incoming.files
         val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
-            .partition { it.startsWith("src/") }
+            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
         val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
         val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
         inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
