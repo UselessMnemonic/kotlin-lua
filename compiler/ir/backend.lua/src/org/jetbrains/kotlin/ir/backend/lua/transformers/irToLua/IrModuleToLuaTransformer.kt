@@ -965,6 +965,10 @@ private class IrModuleToLuaTransformer(
                         return
                     }
                     when (statement.symbol) {
+                        in symbols.arrayIterators -> {
+                            add(LuaCallStatement(arrayIterator(statement)))
+                            return
+                        }
                         in symbols.arraySets.values, in symbols.arrayGets -> {
                             arrayAccess(statement)
                             return
@@ -1405,6 +1409,9 @@ private class IrModuleToLuaTransformer(
             if (!range.isArrayExtension("<get-indices>") || call.arguments[1]?.type?.isInt() != true) return null
             return ArrayIndex(receiver(range.arguments.single()), receiver(call.arguments[1]))
         }
+
+        private fun MutableList<LuaStatement>.arrayIterator(call: IrCall): LuaCall =
+            runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
 
         private fun MutableList<LuaStatement>.arrayAccess(call: IrCall): LuaIndex {
             // A set call evaluates its value before checking the index, even on failure.
@@ -2301,7 +2308,7 @@ private class IrModuleToLuaTransformer(
                 in symbols.unsignedArrayStorage -> return arrayView(requireNotNull(call.dispatchReceiver), call.type.arrayKind())
                 in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
                 in symbols.arrayGets -> return arrayAccess(call)
-                in symbols.arrayIterators -> return runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
+                in symbols.arrayIterators -> return arrayIterator(call)
                 symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
             }
             if (symbols.isUnsignedArrayMember(call.symbol.owner)) {
