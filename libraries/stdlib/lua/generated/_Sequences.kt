@@ -760,6 +760,248 @@ public fun <T> Sequence<T>.takeWhile(predicate: (T) -> Boolean): Sequence<T> {
 }
 
 /**
+ * Returns `true` if each element in the sequence is less than or equal
+ * to the following element according to their natural sort order.
+ *
+ * Returns `true` if the sequence has fewer than two elements.
+ *
+ * The elements are compared sequentially using [Comparable.compareTo],
+ * and the sequence is considered sorted if for each pair of adjacent elements
+ * the preceding element is not greater than the following one.
+ *
+ * Note that the result depends on the iteration order of the sequence.
+ * The iteration order of some [Sequence] implementations may be unstable
+ * (change from one invocation to the next),
+ * in which case this function may return inconsistent results.
+ *
+ * For elements of floating-point types (`Double`, `Float`), `NaN` is considered greater
+ * than any other value (including positive infinity), and `-0.0` is considered less than `0.0`,
+ * consistent with [Double.compareTo] and [Float.compareTo].
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.generated.issorted.IsSortedSequencesSamples.isSorted
+ */
+@SinceKotlin("2.4")
+public fun <T : Comparable<T>> Sequence<T>.isSorted(): Boolean {
+    return isSortedWith(naturalOrder())
+}
+
+/**
+ * Returns `true` if each element in the sequence yields a [selector] value
+ * that is less than or equal to the [selector] value of the following element
+ * according to the natural sort order of the selector values.
+ *
+ * Returns `true` if the sequence has fewer than two elements.
+ *
+ * The [selector] values of adjacent elements are compared sequentially using [compareValues],
+ * and the sequence is considered sorted if for each pair of adjacent elements
+ * the [selector] value of the preceding element is not greater than that of the following one.
+ *
+ * If the [selector] returns `null` for an element, the `null` value is treated as less than any non-null value.
+ *
+ * Note that the result depends on the iteration order of the sequence.
+ * The iteration order of some [Sequence] implementations may be unstable
+ * (change from one invocation to the next),
+ * in which case this function may return inconsistent results.
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.generated.issorted.IsSortedSequencesSamples.isSortedBy
+ */
+@SinceKotlin("2.4")
+public inline fun <T, R : Comparable<R>> Sequence<T>.isSortedBy(selector: (T) -> R?): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    var element = iterator.next()
+    if (!iterator.hasNext()) return true
+    var previousValue: R? = null
+    while (true) {
+        val currentValue = selector(element)
+        if (compareValues(previousValue, currentValue) > 0) return false
+        previousValue = currentValue
+        if (!iterator.hasNext()) break
+        element = iterator.next()
+    }
+    return true
+}
+
+/**
+ * Returns `true` if each element in the sequence yields a [selector] value
+ * that is greater than or equal to the [selector] value of the following element
+ * according to the natural sort order of the selector values.
+ *
+ * Returns `true` if the sequence has fewer than two elements.
+ *
+ * The [selector] values of adjacent elements are compared sequentially using [compareValues],
+ * and the sequence is considered sorted in descending order if for each pair
+ * of adjacent elements the [selector] value of the preceding element is not less
+ * than that of the following one.
+ *
+ * If the [selector] returns `null` for an element, the `null` value is treated as less than any non-null value.
+ *
+ * Note that the result depends on the iteration order of the sequence.
+ * The iteration order of some [Sequence] implementations may be unstable
+ * (change from one invocation to the next),
+ * in which case this function may return inconsistent results.
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.generated.issorted.IsSortedSequencesSamples.isSortedByDescending
+ */
+@SinceKotlin("2.4")
+public inline fun <T, R : Comparable<R>> Sequence<T>.isSortedByDescending(selector: (T) -> R?): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    var element = iterator.next()
+    if (!iterator.hasNext()) return true
+    var previousValue: R? = null
+    var isFirst = true
+    while (true) {
+        val currentValue = selector(element)
+        if (!isFirst && compareValues(previousValue, currentValue) < 0) return false
+        previousValue = currentValue
+        isFirst = false
+        if (!iterator.hasNext()) break
+        element = iterator.next()
+    }
+    return true
+}
+
+/**
+ * Returns `true` if each element in the sequence is greater than or equal
+ * to the following element according to their natural sort order.
+ *
+ * Returns `true` if the sequence has fewer than two elements.
+ *
+ * The elements are compared sequentially using [Comparable.compareTo],
+ * and the sequence is considered sorted in descending order if for each
+ * pair of adjacent elements the preceding element is not less than the following one.
+ *
+ * Note that the result depends on the iteration order of the sequence.
+ * The iteration order of some [Sequence] implementations may be unstable
+ * (change from one invocation to the next),
+ * in which case this function may return inconsistent results.
+ *
+ * For elements of floating-point types (`Double`, `Float`), `NaN` is considered greater
+ * than any other value (including positive infinity), and `-0.0` is considered less than `0.0`,
+ * consistent with [Double.compareTo] and [Float.compareTo].
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.generated.issorted.IsSortedSequencesSamples.isSortedDescending
+ */
+@SinceKotlin("2.4")
+public fun <T : Comparable<T>> Sequence<T>.isSortedDescending(): Boolean {
+    return isSortedWith(reverseOrder())
+}
+
+/**
+ * Returns `true` if each element in the sequence is less than or equal
+ * to the following element according to the specified [comparator].
+ *
+ * Returns `true` if the sequence has fewer than two elements.
+ *
+ * The elements are compared sequentially using [Comparator.compare],
+ * and the sequence is considered sorted if for each pair of adjacent elements
+ * the preceding element is not greater than the following one.
+ *
+ * Note that the result depends on the iteration order of the sequence.
+ * The iteration order of some [Sequence] implementations may be unstable
+ * (change from one invocation to the next),
+ * in which case this function may return inconsistent results.
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.generated.issorted.IsSortedSequencesSamples.isSortedWith
+ */
+@SinceKotlin("2.4")
+public fun <T> Sequence<T>.isSortedWith(comparator: Comparator<in T>): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    var current = iterator.next()
+    while (iterator.hasNext()) {
+        val next = iterator.next()
+        if (comparator.compare(current, next) > 0) return false
+        current = next
+    }
+    return true
+}
+
+/**
+ * Returns a sequence that yields elements of this sequence sorted according to their natural sort order.
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+public fun <T : Comparable<T>> Sequence<T>.sorted(): Sequence<T> {
+    return object : Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            val sortedList = this@sorted.toMutableList()
+            sortedList.sort()
+            return sortedList.iterator()
+        }
+    }
+}
+
+/**
+ * Returns a sequence that yields elements of this sequence sorted according to natural sort order of the value returned by specified [selector] function.
+ *
+ * The sort is _stable_. It means that elements for which [selector] returned equal values preserve their order
+ * relative to each other after sorting.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ *
+ * @sample samples.collections.Sequences.Sorting.sortedBy
+ */
+public inline fun <T, R : Comparable<R>> Sequence<T>.sortedBy(crossinline selector: (T) -> R?): Sequence<T> {
+    return sortedWith(compareBy(selector))
+}
+
+/**
+ * Returns a sequence that yields elements of this sequence sorted descending according to natural sort order of the value returned by specified [selector] function.
+ *
+ * The sort is _stable_. It means that elements for which [selector] returned equal values preserve their order
+ * relative to each other after sorting.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ *
+ * @sample samples.collections.Sequences.Sorting.sortedByDescending
+ */
+public inline fun <T, R : Comparable<R>> Sequence<T>.sortedByDescending(crossinline selector: (T) -> R?): Sequence<T> {
+    return sortedWith(compareByDescending(selector))
+}
+
+/**
+ * Returns a sequence that yields elements of this sequence sorted descending according to their natural sort order.
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+public fun <T : Comparable<T>> Sequence<T>.sortedDescending(): Sequence<T> {
+    return sortedWith(reverseOrder())
+}
+
+/**
+ * Returns a sequence that yields elements of this sequence sorted according to the specified [comparator].
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+public fun <T> Sequence<T>.sortedWith(comparator: Comparator<in T>): Sequence<T> {
+    return object : Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            val sortedList = this@sortedWith.toMutableList()
+            sortedList.sortWith(comparator)
+            return sortedList.iterator()
+        }
+    }
+}
+
+/**
  * Returns a [Map] containing key-value pairs provided by [transform] function
  * applied to elements of the given sequence.
  *
