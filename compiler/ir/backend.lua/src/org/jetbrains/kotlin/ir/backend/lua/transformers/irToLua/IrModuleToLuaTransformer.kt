@@ -204,7 +204,7 @@ private class IrModuleToLuaTransformer(
             statements += references.methods(classes, equals, hash)
         }
         classes.iterableIteratorKey()?.let { key ->
-            for ((kind, intrinsic) in symbols.unsignedArrayIterators) {
+            for ([kind, intrinsic] in symbols.unsignedArrayIterators) {
                 val factory = runtimeFunctions[intrinsic] ?: continue
                 emit(factory.owner)
                 statements += arrays.bindIterator(kind, key, names.getValue(factory))

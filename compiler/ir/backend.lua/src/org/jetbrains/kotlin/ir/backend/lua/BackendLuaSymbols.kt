@@ -367,7 +367,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             builtIns.longArray.iteratorSymbol() to LuaRuntimeIntrinsic.LONG_ARRAY_ITERATOR,
             builtIns.floatArray.iteratorSymbol() to LuaRuntimeIntrinsic.FLOAT_ARRAY_ITERATOR,
             builtIns.doubleArray.iteratorSymbol() to LuaRuntimeIntrinsic.DOUBLE_ARRAY_ITERATOR,
-        ) + arrayKinds.mapNotNull { (array, kind) -> unsignedArrayIterators[kind]?.let { array.iteratorSymbol() to it } }
+        ) + arrayKinds.mapNotNull { [array, kind] -> unsignedArrayIterators[kind]?.let { array.iteratorSymbol() to it } }
     }
 
     internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
