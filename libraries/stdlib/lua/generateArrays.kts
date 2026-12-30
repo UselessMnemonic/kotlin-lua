@@ -63,7 +63,7 @@ val indexedQueries = setOf(
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
 val invariantOperations = setOf(Ordering.f_shuffle, Ordering.f_shuffleRandom, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
-// Common sources such as Base64 must resolve fill to the same declaration as Lua callers.
+// Base64 and SlidingWindow must resolve fill and copyOf to the same declarations as Lua callers.
 val headers = StringBuilder().apply {
     appendLine(COPYRIGHT_NOTICE)
     appendLine("package kotlin.collections")
@@ -331,14 +331,14 @@ val source = buildString {
                     signature = common.signature
                     doc { common.doc!! }
                     common.since?.let { since(it) }
-                    if (template == f_fill && common.hasPlatformSpecializations) {
-                        common.build(headers)
-                        explicitActual()
-                        suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
-                    }
                     if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
                     val objects = family == Family.InvariantArraysOfObjects
                     val resize = template == f_copyOf_newSize.last()
+                    if (common.hasPlatformSpecializations && (template == f_fill || (objects && resize))) {
+                        common.build(headers)
+                        explicitActual()
+                        if (template == f_fill) suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+                    }
                     returns(when {
                         template == f_fill -> "Unit"
                         objects && resize -> "Array<T?>"

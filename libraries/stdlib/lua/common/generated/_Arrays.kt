@@ -117,3 +117,14 @@ public expect fun BooleanArray.fill(element: Boolean, fromIndex: Int = 0, toInde
  */
 @SinceKotlin("1.3")
 public expect fun CharArray.fill(element: Char, fromIndex: Int = 0, toIndex: Int = size): Unit
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with `null` values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `null` values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizingCopyOf
+ */
+public expect fun <T> Array<T>.copyOf(newSize: Int): Array<T?>
