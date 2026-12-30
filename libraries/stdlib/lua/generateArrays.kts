@@ -24,14 +24,21 @@ val queries = with(Elements) {
 }
 val transformations = with(Aggregates) {
     listOf(
+        Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
+        Snapshots.f_associate, Snapshots.f_associateBy_key, Snapshots.f_associateBy_key_value,
+        Snapshots.f_associateByTo_key, Snapshots.f_associateByTo_key_value, Snapshots.f_associateTo,
+        Snapshots.f_associateWith, Snapshots.f_associateWithTo,
         Snapshots.f_toCollection, Snapshots.f_toHashSet, Snapshots.f_toList, Snapshots.f_toMutableList, Snapshots.f_toSet,
         SetOps.f_distinct, SetOps.f_distinctBy, SetOps.f_intersect, SetOps.f_subtract, SetOps.f_toMutableSet, SetOps.f_union,
+        Mapping.f_groupBy_key, Mapping.f_groupBy_key_value, Mapping.f_groupByTo_key, Mapping.f_groupByTo_key_value,
         Mapping.f_groupingBy,
         Mapping.f_map, Mapping.f_mapTo, Mapping.f_mapIndexed, Mapping.f_mapIndexedTo,
         Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapIndexedNotNull, Mapping.f_mapIndexedNotNullTo,
         Mapping.f_withIndex,
+        Generators.f_partition, Generators.f_zip, Generators.f_zip_transform, Generators.f_zip_array,
+        Generators.f_zip_array_transform, Generators.f_zip_sameArray, Generators.f_zip_sameArray_transform,
         f_foldIndexed, f_foldRight, f_foldRightIndexed,
         f_reduce, f_reduceSuper, f_reduceOrNull, f_reduceOrNullSuper,
         f_reduceIndexed, f_reduceIndexedSuper, f_reduceIndexedOrNull, f_reduceIndexedOrNullSuper,
@@ -101,6 +108,11 @@ val source = buildString {
             if (template in setOf(Elements.f_lastIndexOf, Elements.f_indexOfLast, Elements.f_last_predicate, Elements.f_lastOrNull_predicate)) {
                 val body = requireNotNull(member.body).replace("indices.reversed()", "lastIndex downTo 0")
                 member.body { body }
+            }
+            if (template == Numeric.f_sum && member.family == Family.ArraysOfUnsigned) {
+                // Lua unsigned arrays do not expose signed storage.
+                val selector = if (member.primitive!!.name == member.returns) "it" else "it.toUInt()"
+                member.body { "return sumOf { $selector }" }
             }
             member.build(this)
         }
@@ -202,4 +214,8 @@ val source = buildString {
         }
     }
 }
-File(args.single()).writeText(source.trimEnd().lines().joinToString("\n", postfix = "\n") { it.trimEnd() })
+// Numeric templates emit JVM overload names even for the common target.
+// Optional JVM expectations are unavailable in Lua platform sources.
+File(args.single()).writeText(source.trimEnd().lines()
+    .filterNot { it.startsWith("@kotlin.jvm.JvmName(") }
+    .joinToString("\n", postfix = "\n") { it.trimEnd() })

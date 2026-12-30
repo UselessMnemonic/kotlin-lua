@@ -20,6 +20,7 @@ val templates = mapOf(
         Aggregates.f_reduceRightIndexedSuper, Aggregates.f_reduceRightIndexedOrNullSuper,
     ) + Elements.f_components,
     Family.Iterables to listOf(
+        Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Elements.f_contains, Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_find, Elements.f_findLast, Elements.f_first, Elements.f_first_predicate,
         Elements.f_firstNotNullOf, Elements.f_firstNotNullOfOrNull, Elements.f_firstOrNull, Elements.f_firstOrNull_predicate,
@@ -43,6 +44,12 @@ val templates = mapOf(
         Aggregates.f_fold, Aggregates.f_foldIndexed, Aggregates.f_forEach, Aggregates.f_forEachIndexed,
         Aggregates.f_reduceSuper, Aggregates.f_reduceOrNullSuper,
         Aggregates.f_reduceIndexedSuper, Aggregates.f_reduceIndexedOrNullSuper,
+        Aggregates.f_runningFold, Aggregates.f_runningFoldIndexed, Aggregates.f_scan, Aggregates.f_scanIndexed,
+        Aggregates.f_runningReduceSuper, Aggregates.f_runningReduceIndexedSuper,
+        Generators.f_partition, Generators.f_zip, Generators.f_zip_transform, Generators.f_zip_array,
+        Generators.f_zip_array_transform, Generators.f_zipWithNext, Generators.f_zipWithNext_transform,
+        Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
+        *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         SequenceOps.f_asSequence,
     ),
@@ -58,9 +65,14 @@ val source = buildString {
     for ((family, functions) in templates) {
         for (template in functions) {
             for (member in template.instantiate(listOf(KotlinTarget.Common))) {
-                if (member.family == family) member.build(this)
+                if (member.family != family) continue
+                member.build(this)
             }
         }
     }
 }
-File(args.single()).writeText(source.trimEnd().lines().joinToString("\n", postfix = "\n") { it.trimEnd() })
+// Numeric templates emit JVM overload names even for the common target.
+// Optional JVM expectations are unavailable in Lua platform sources.
+File(args.single()).writeText(source.trimEnd().lines()
+    .filterNot { it.startsWith("@kotlin.jvm.JvmName(") }
+    .joinToString("\n", postfix = "\n") { it.trimEnd() })
