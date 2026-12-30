@@ -20,7 +20,7 @@ internal class LuaLauncherSourceProvider(testServices: TestServices) : AbstractL
             fun main() {
                 val result = $boxFqName()
                 if (result != "$expectedResult") throw AssertionError(result)
-                println("OK")
+                kotlin.io.println("OK")
             }
         """.trimIndent()
 }
