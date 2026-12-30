@@ -36,6 +36,9 @@ src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/collections/ReversedViews.kt
 src/kotlin/comparisons/Comparisons.kt
 src/kotlin/comparisons/compareTo.kt
+src/kotlin/concurrent/atomics/ExperimentalAtomicApi.kt
+src/kotlin/concurrent/atomics/Atomics.common.kt
+src/kotlin/concurrent/atomics/AtomicArrays.common.kt
 src/kotlin/coroutines/Continuation.kt
 src/kotlin/coroutines/ContinuationInterceptor.kt
 src/kotlin/coroutines/CoroutineContext.kt
@@ -185,6 +188,8 @@ wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/generated/_CollectionsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/time/DurationUnit.kt
+wasm/src/kotlin/concurrent/atomics/Atomics.wasm.kt
+wasm/src/kotlin/concurrent/atomics/AtomicArrays.wasm.kt
 wasm/src/kotlin/reflect/KCallable.kt
 common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
 wasm/src/kotlin/collections/ArraysWasm.kt
