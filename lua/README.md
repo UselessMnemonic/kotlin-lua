@@ -692,6 +692,12 @@ class together with its dispatch table, including inherited aliases and
 metamethods. Property accessors share the lifetime of their backing storage.
 A reachable file initialization guard retains the initializer and its effects.
 
+A second pass traces generated Lua names from the entry block and observable
+setup. This removes runtime helpers and metatables pulled in by conservative
+IR roots. It runs before partitioning so whole-program and split output use
+the same definitions. It does not split functions or guarantee that a large
+live program fits the Lua VM's limit on active locals.
+
 ### Output granularity (1C.110)
 
 The backend uses Kotlin/JS's `JsGenerationGranularity`, `JsArtifactProducer`

@@ -217,14 +217,18 @@ private class IrModuleToLuaTransformer(
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
             }
         }
+        val setup = runtimeDeclarations + classes.declarations
+        val live = if (dce) reachableStatements(setup + statements, entry) else null
+        fun List<LuaStatement>.retained(): List<LuaStatement> = if (live == null) this else filter { it in live }
+
         val modules = (dependencies + module).map { fragment ->
             LuaModule(fragment.name.asString().removeSurrounding("<", ">"), fragment.files.map { file ->
                 val name = file.fileEntry.name.substringAfterLast('/').substringAfterLast('\\')
-                LuaFile(file.packageFqName.asString(), name, definitions[file].orEmpty())
+                LuaFile(file.packageFqName.asString(), name, definitions[file].orEmpty().retained())
             })
         }
         return LuaProgram(
-            target, runtimeDeclarations + classes.declarations, statements, modules, entry, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
+            target, setup.retained(), statements.retained(), modules, entry, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
         )
     }
 

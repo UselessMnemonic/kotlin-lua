@@ -188,18 +188,44 @@ class LuaCompilerInvocationTest {
         }
     }
 
+    @Test
+    fun deadRuntimeDeclarationsAcrossArtifacts(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                interface Message { fun text(): String }
+                class Greeting : Message { override fun text() = "OK" }
+                fun show(message: Message) = println(message.text())
+                fun main() = show(Greeting())
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val original = linkProgram(target, libraries, listOf(main))
+            val optimized = linkProgram(target, libraries, listOf(main), dce = true)
+            for (mode in JsGenerationGranularity.entries) {
+                val output = optimized.generate(mode)
+                assertTrue(output.sumOf { it.code.length } < original.generate(mode).sumOf { it.code.length })
+                val script = directory.resolve("$target-$mode.lua")
+                script.writeText(if (mode == JsGenerationGranularity.WHOLE_PROGRAM) output.single().code else loadArtifacts(output))
+                checkScript(target, script, listOf("OK"))
+            }
+        }
+    }
+
     private fun linkProgram(
         target: LuaTarget,
         dependencies: List<File>,
         files: List<File>,
         integerWidth: String? = null,
         longAsNumber: Boolean = false,
+        dce: Boolean = false,
     ): LuaProgram {
         val compiler = K2LuaCompiler()
         val arguments = compiler.createArguments().apply {
             luaTarget = target.description
             luaIntegerWidth = integerWidth
             luaLongAsNumber = longAsNumber
+            irDce = dce
             libraries = dependencies.joinToString(File.pathSeparator)
             freeArgs = files.map { it.path }
         }
