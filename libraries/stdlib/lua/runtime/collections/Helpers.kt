@@ -23,7 +23,7 @@ internal fun <E> Array<E>.resetRange(fromIndex: Int, toIndex: Int) {
     for (index in fromIndex until toIndex) resetAt(index)
 }
 
-internal fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T> = array
+internal actual fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T> = array
 
 @kotlin.internal.InlineOnly
 @PublishedApi
