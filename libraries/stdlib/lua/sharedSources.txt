@@ -20,6 +20,9 @@ src/kotlin/String.kt
 src/kotlin/Throwable.kt
 src/kotlin/Unit.kt
 src/kotlin/annotations/WasExperimental.kt
+src/kotlin/contextParameters/ExperimentalContextParameters.kt
+src/kotlin/contextParameters/Context.kt
+src/kotlin/contextParameters/ContextOf.kt
 src/kotlin/collections/AbstractIterator.kt
 src/kotlin/collections/Grouping.kt
 src/kotlin/collections/IndexedValue.kt
