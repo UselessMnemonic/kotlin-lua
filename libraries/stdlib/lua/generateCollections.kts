@@ -43,6 +43,12 @@ val templates = mapOf(
         Aggregates.f_fold, Aggregates.f_foldIndexed, Aggregates.f_forEach, Aggregates.f_forEachIndexed,
         Aggregates.f_reduceSuper, Aggregates.f_reduceOrNullSuper,
         Aggregates.f_reduceIndexedSuper, Aggregates.f_reduceIndexedOrNullSuper,
+        Aggregates.f_runningFold, Aggregates.f_runningFoldIndexed, Aggregates.f_scan, Aggregates.f_scanIndexed,
+        Aggregates.f_runningReduceSuper, Aggregates.f_runningReduceIndexedSuper,
+        Generators.f_partition, Generators.f_zip, Generators.f_zip_transform, Generators.f_zip_array,
+        Generators.f_zip_array_transform, Generators.f_zipWithNext, Generators.f_zipWithNext_transform,
+        Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
+        *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         SequenceOps.f_asSequence,
     ),
@@ -58,7 +64,10 @@ val source = buildString {
     for ((family, functions) in templates) {
         for (template in functions) {
             for (member in template.instantiate(listOf(KotlinTarget.Common))) {
-                if (member.family == family) member.build(this)
+                if (member.family != family) continue
+                // JVM overload names are optional expectations unavailable in Lua platform sources.
+                member.annotations.removeAll { it.startsWith("@kotlin.jvm.JvmName(") }
+                member.build(this)
             }
         }
     }
