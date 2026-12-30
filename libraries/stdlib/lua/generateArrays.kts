@@ -27,6 +27,7 @@ val transformations = with(Aggregates) {
     listOf(
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
+        Ordering.f_reverse, Ordering.f_reverse_range, Ordering.f_reversed, Ordering.f_reversedArray,
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         Filtering.f_drop, Filtering.f_dropLast, Filtering.f_dropWhile, Filtering.f_dropLastWhile,
         Filtering.f_take, Filtering.f_takeLast, Filtering.f_takeWhile, Filtering.f_takeLastWhile,
@@ -62,12 +63,16 @@ val transformations = with(Aggregates) {
 // Kotlin/Lua unsigned arrays have their own storage. Use the indexed primitive bodies
 // for operations that delegate to the signed storage field on other platforms.
 val indexedQueries = setOf(
+    Ordering.f_reverse, Ordering.f_reverse_range, Ordering.f_reversedArray,
     Filtering.f_sliceArray, Filtering.f_sliceArrayRange,
     ArrayOps.f_indices, ArrayOps.f_lastIndex, Aggregates.f_any, Elements.f_indexOf, Elements.f_lastIndexOf,
     Elements.f_indexOfFirst, Elements.f_indexOfLast, Elements.f_first, Elements.f_last, Elements.f_single,
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
-val invariantOperations = setOf(Ordering.f_shuffle, Ordering.f_shuffleRandom, Filtering.f_sliceArray, Filtering.f_sliceArrayRange, Guards.f_requireNoNulls)
+val invariantOperations = setOf(
+    Ordering.f_shuffle, Ordering.f_shuffleRandom, Ordering.f_reverse, Ordering.f_reverse_range, Ordering.f_reversedArray,
+    Filtering.f_sliceArray, Filtering.f_sliceArrayRange, Guards.f_requireNoNulls,
+)
 // Base64, SlidingWindow and ArrayDeque must resolve array operations in the common source set.
 val headers = StringBuilder().apply {
     appendLine(COPYRIGHT_NOTICE)
@@ -125,6 +130,8 @@ val source = buildString {
                         it.family == Family.ArraysOfPrimitives && it.primitive?.name == member.primitive!!.name.removePrefix("U")
                     }
                     member.body { requireNotNull(signed.body) }
+                    // The indexed range body calls the internal range validator.
+                    if (template == Ordering.f_reverse_range) member.inline(Inline.No)
                     // Preserve the getter call for the same loop recognition as signed arrays.
                     if (template == ArrayOps.f_indices) member.inline(Inline.No)
                 }
