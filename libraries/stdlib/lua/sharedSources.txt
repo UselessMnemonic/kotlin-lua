@@ -151,7 +151,6 @@ wasm/src/kotlin/Sequences.kt
 wasm/src/generated/_StringsWasm.kt
 wasm/src/kotlin/reflect/KFunction.kt
 lua/common/RegexH.kt
-src/kotlin/experimental/ExperimentalNativeApi.kt
 src/kotlin/text/regex/MatchResult.kt
 src/kotlin/text/regex/RegexExtensions.kt
 native-wasm/src/kotlin/text/PatternSyntaxException.kt
