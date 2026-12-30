@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.backend.common.ir.isPure
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
@@ -53,6 +54,8 @@ import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
+import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.lua.config.LuaTarget
@@ -319,6 +322,7 @@ private class IrModuleToLuaTransformer(
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private var protectedRegion: ProtectedRegion? = null
         private val exceptions = LuaExceptionTranslator(::freshName)
+        private val coroutineRegions = LuaCoroutineRegions(::freshName)
         private val loops = LuaLoopTranslator(
             function, ::freshName, symbols.builtIns.arrayOf.takeIf { target == LuaTarget.LUAU },
         )
@@ -335,13 +339,20 @@ private class IrModuleToLuaTransformer(
         private fun lowerSuspensions(body: LuaBlock): LuaBlock {
             val caller = completion ?: return body
             val result = body.returnStatement ?: LuaReturn(unitValue())
-            if (points.isEmpty()) return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements, result)
+            if (points.isEmpty() && coroutineRegions.isEmpty()) return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements, result)
             // The caller already owns completion when a suspend call is returned directly.
             val last = body.statements.lastOrNull() as? LuaLocalVariable
-            if (last != null && points.singleOrNull() === last && result.value == last.name) {
+            if (last != null && coroutineRegions.isEmpty() && points.singleOrNull() === last && result.value == last.name) {
                 return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements.dropLast(1), LuaReturn(last.initializer))
             }
-            unsupported("non-tail suspension in ${function.name}")
+            val helpers = object : LuaCoroutineHelpers {
+                override fun frame(resume: LuaName) = runtimeCall(LuaRuntimeIntrinsic.COROUTINE_FRAME, listOf(caller, resume))
+                override fun suspended() = runtimeCall(LuaRuntimeIntrinsic.SUSPENDED, emptyList())
+                override fun result(value: LuaName) = runtimeCall(LuaRuntimeIntrinsic.COROUTINE_RESULT, listOf(value))
+                override fun start(frame: LuaName, resume: LuaName) = runtimeCall(LuaRuntimeIntrinsic.START_FRAME, listOf(frame, resume))
+                override fun unit() = unitValue()
+            }
+            return LuaCoroutineStateMachine(frame, points, helpers, coroutineRegions).lower(body.copy(returnStatement = result))
         }
 
         private fun MutableList<LuaStatement>.suspendCall(call: IrCall): LuaName {
@@ -1073,26 +1084,41 @@ private class IrModuleToLuaTransformer(
         private fun unpackResults(values: LuaName): LuaCall =
             runtime.unpack(values, arrays.length(values))
 
+        private fun IrTry.containsSuspension(): Boolean {
+            var found = false
+            acceptChildrenVoid(object : IrVisitorVoid() {
+                override fun visitElement(element: IrElement) {
+                    if (!found && element !is IrFunction) element.acceptChildrenVoid(this)
+                }
+
+                override fun visitCall(expression: IrCall) {
+                    if (expression.symbol.owner.isSuspend) found = true else visitElement(expression)
+                }
+            })
+            return found
+        }
+
         private fun MutableList<LuaStatement>.protectedCall(value: IrTry, discard: Boolean): LuaExpression {
             val parent = protectedRegion
             val region = ProtectedRegion()
             protectedRegion = region
             val declarations = size
-            val call = exceptions.translate(
-                value, this,
-                bindCatch = { handler, error ->
-                    val parameter = handler.catchParameter
-                    locals[parameter.symbol] = error
-                    if (parameter.type is IrDynamicType) null else classes.instanceCheck(
-                        (localRuntime ?: runtime).isInstance, error, parameter.type.classOrNull ?: unsupported("catch type")
-                    )
-                },
-                body = { branch ->
-                    if (discard || branch.type.isUnit()) block(branch.asBodyStatements())
-                    else mutableListOf<LuaStatement>().consumeResults(branch) { LuaReturn(it) }
-                },
-                cleanup = { block(it.asBodyStatements()) },
-            )
+            fun bindCatch(handler: IrCatch, error: LuaName): LuaExpression? {
+                val parameter = handler.catchParameter
+                locals[parameter.symbol] = error
+                return if (parameter.type is IrDynamicType) null else classes.instanceCheck(
+                    (localRuntime ?: runtime).isInstance, error, parameter.type.classOrNull ?: unsupported("catch type")
+                )
+            }
+            fun body(branch: IrExpression): LuaBlock =
+                if (discard || branch.type.isUnit()) block(branch.asBodyStatements())
+                else mutableListOf<LuaStatement>().consumeResults(branch) { LuaReturn(it) }
+            fun cleanup(branch: IrExpression) = block(branch.asBodyStatements())
+            val call = if (completion != null && value.containsSuspension()) {
+                coroutineRegions.translate(value, this, ::bindCatch, ::body, ::cleanup)
+            } else {
+                exceptions.translate(value, this, ::bindCatch, ::body, ::cleanup)
+            }
             protectedRegion = parent
             if (region.exits.isEmpty() && !discard) return call
             if (region.exits.isNotEmpty()) {
@@ -1101,7 +1127,7 @@ private class IrModuleToLuaTransformer(
             }
             val normal = when {
                 discard -> {
-                    add(LuaCallStatement(call))
+                    if (call is LuaCall) add(LuaCallStatement(call))
                     LuaNilLiteral
                 }
                 value.type is IrDynamicType -> unpackResults(temporary(arrays.packResults(call)))
