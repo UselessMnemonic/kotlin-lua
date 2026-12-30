@@ -79,6 +79,9 @@ src/kotlin/time/TimeSources.kt
 lua/common/time/PlatformTimeSource.kt
 src/kotlin/time/longSaturatedMath.kt
 src/kotlin/time/measureTime.kt
+src/kotlin/time/Instant.kt
+src/kotlin/time/Clock.kt
+src/kotlin/time/Clocks.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/FloorDivMod.kt
 src/kotlin/util/HashCode.kt
