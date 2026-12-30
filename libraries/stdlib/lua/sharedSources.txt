@@ -32,9 +32,11 @@ src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/serializationUtil.kt
 src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
+src/kotlin/util/Lazy.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/Result.kt
 src/kotlin/util/Standard.kt
+lua/common/Lazy.kt
 lua/common/Serializable.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
 jvm/builtins/Annotation.kt
@@ -50,6 +52,7 @@ native-wasm/src/kotlin/collections/List.kt
 native-wasm/src/kotlin/collections/Map.kt
 native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
+wasm/src/kotlin/Lazy.kt
 wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/reflect/KCallable.kt
 wasm/src/kotlin/reflect/KFunction.kt
