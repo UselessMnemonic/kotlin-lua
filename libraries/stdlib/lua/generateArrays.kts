@@ -32,6 +32,9 @@ val transformations = with(Aggregates) {
         Filtering.f_take, Filtering.f_takeLast, Filtering.f_takeWhile, Filtering.f_takeLastWhile,
         Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
+        Filtering.f_filterIsInstance, Filtering.f_filterIsInstanceTo, Guards.f_requireNoNulls, SequenceOps.f_asIterable,
+        Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
+        *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
         Snapshots.f_associate, Snapshots.f_associateBy_key, Snapshots.f_associateBy_key_value,
         Snapshots.f_associateByTo_key, Snapshots.f_associateByTo_key_value, Snapshots.f_associateTo,
         Snapshots.f_associateWith, Snapshots.f_associateWithTo,
@@ -64,7 +67,7 @@ val indexedQueries = setOf(
     Elements.f_indexOfFirst, Elements.f_indexOfLast, Elements.f_first, Elements.f_last, Elements.f_single,
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
-val invariantOperations = setOf(Ordering.f_shuffle, Ordering.f_shuffleRandom, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
+val invariantOperations = setOf(Ordering.f_shuffle, Ordering.f_shuffleRandom, Filtering.f_sliceArray, Filtering.f_sliceArrayRange, Guards.f_requireNoNulls)
 // Base64, SlidingWindow and ArrayDeque must resolve array operations in the common source set.
 val headers = StringBuilder().apply {
     appendLine(COPYRIGHT_NOTICE)
