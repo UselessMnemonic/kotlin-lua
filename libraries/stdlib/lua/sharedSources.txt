@@ -68,6 +68,9 @@ src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/CharacterCodingException.kt
 src/kotlin/text/StringBuilder.kt
+src/kotlin/time/ExperimentalTime.kt
+src/kotlin/time/DurationUnit.kt
+lua/common/time/Duration.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
@@ -134,6 +137,7 @@ wasm/src/kotlin/text/CharacterCodingExceptionWasm.kt
 wasm/src/kotlin/text/utf8Encoding.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
+wasm/src/kotlin/time/DurationUnit.kt
 wasm/src/kotlin/reflect/KCallable.kt
 common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
 wasm/src/kotlin/collections/ArraysWasm.kt
