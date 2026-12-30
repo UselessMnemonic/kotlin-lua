@@ -81,6 +81,10 @@ class LuaProgram internal constructor(
     private val luaLongAsNumber: Boolean,
     private val luaStrongNumberCheck: Boolean,
 ) {
+    private companion object {
+        const val MAX_LOCALS = 200
+    }
+
     private fun output(name: String, code: String): LuaOutput {
         if (integerWidth == null) return LuaOutput(name, code)
         val header = "-- Kotlin/Lua integer-width=$integerWidth long-as-number=$luaLongAsNumber strong-number-check=$luaStrongNumberCheck"
@@ -90,13 +94,21 @@ class LuaProgram internal constructor(
     fun generate(granularity: JsGenerationGranularity): List<LuaOutput> {
         val artifacts = LuaArtifactProducer.generateArtifacts(modules, granularity)
         val block = LuaBlock(setup + statements)
-        if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
+        val names = block.statements.mapNotNull { it.localName }
+        if (granularity == JsGenerationGranularity.WHOLE_PROGRAM && names.size <= MAX_LOCALS) {
             val program = LuaBlock(block.statements + entry.statements, entry.returnStatement)
             return listOf(output(artifacts.last().name, LuaPrinter(target).print(program)))
         }
 
-        val names = block.statements.mapNotNull { it.localName }
-        val printer = LuaPrinter(target, LuaBindings(LuaName("chunk"), names))
+        val chunk = LuaName("chunk")
+        val printer = LuaPrinter(target, LuaBindings(chunk, names))
+        if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
+            // Keep the original initialization order and one output file. As for split output,
+            // a single private table can hold the bindings that would exhaust the VM's locals.
+            val body = listOf(LuaLocalVariable(chunk, LuaEmptyTable)) + block.statements + entry.statements
+            return listOf(output(artifacts.last().name, printer.print(LuaBlock(body, entry.returnStatement))))
+        }
+
         val definitions = Collections.newSetFromMap(IdentityHashMap<LuaStatement, Boolean>())
         for (artifact in artifacts) {
             for (file in artifact.files) definitions.addAll(file.definitions)
