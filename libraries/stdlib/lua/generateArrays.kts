@@ -258,6 +258,10 @@ val source = buildString {
     appendLine()
 
     with(ArrayOps) {
+        for (member in f_copyOfWithInitializer.instantiate(listOf(KotlinTarget.Common))) {
+            member.build(this@buildString)
+        }
+
         for (member in f_toPrimitiveArray.instantiate(listOf(KotlinTarget.Common))) {
             if (member.family == Family.ArraysOfObjects && member.primitive!!.isUnsigned()) {
                 // Unsigned array initializer factories are unavailable on Lua.
