@@ -31,9 +31,6 @@ public fun <T> emptySet(): Set<T> = EmptySet
 @kotlin.internal.InlineOnly
 public inline fun <T> setOf(): Set<T> = emptySet()
 
-@SinceKotlin("1.9")
-public fun <T> setOf(element: T): Set<T> = hashSetOf(element)
-
 public fun <T> setOf(vararg elements: T): Set<T> = when (elements.size) {
     0 -> emptySet()
     1 -> setOf(elements[0])
