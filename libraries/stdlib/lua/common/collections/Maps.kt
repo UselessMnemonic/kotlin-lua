@@ -219,3 +219,9 @@ public inline fun <K, V> MutableMap<K, V>.getOrPut(key: K, defaultValue: () -> V
 public inline operator fun <K, V> MutableMap<in K, in V>.plusAssign(pair: Pair<K, V>) {
     put(pair.first, pair.second)
 }
+
+/**
+ * Converts this map entry to a [Pair] with its key being the first component and its value being the second.
+ */
+@kotlin.internal.InlineOnly
+public inline fun <K, V> Map.Entry<K, V>.toPair(): Pair<K, V> = Pair(key, value)

@@ -10,6 +10,17 @@ import java.io.File
 val plusOperations = with(Generators) { listOf(f_plus, f_plus_array, f_plus_iterable, f_plus_sequence, f_plusElement) }
 val minusOperations = with(Generators) { listOf(f_minus, f_minus_array, f_minus_iterable, f_minus_sequence, f_minusElement) }
 val templates = mapOf(
+    Family.Maps to listOf(
+        Elements.f_firstNotNullOf, Elements.f_firstNotNullOfOrNull, Snapshots.f_toList,
+        Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
+        Mapping.f_map, Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapTo,
+        Aggregates.f_all, Aggregates.f_any, Aggregates.f_any_predicate,
+        Aggregates.f_count, Aggregates.f_count_predicate, Aggregates.f_forEach,
+        Aggregates.f_none, Aggregates.f_none_predicate, Aggregates.f_onEach, Aggregates.f_onEachIndexed,
+        SequenceOps.f_asIterable, SequenceOps.f_asSequence,
+    ) + with(Aggregates) {
+        f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
+    },
     Family.Sets to plusOperations + minusOperations,
     Family.Collections to listOf(
         Snapshots.f_toMutableList, Aggregates.f_count,
