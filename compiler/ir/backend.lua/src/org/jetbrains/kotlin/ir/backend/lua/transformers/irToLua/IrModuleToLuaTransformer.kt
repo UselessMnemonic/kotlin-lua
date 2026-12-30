@@ -959,10 +959,13 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.blockResult(value: IrBlock): IrExpression {
-            val prefix = block(value.statements.dropLast(1))
-            if (prefix.returnStatement != null) unsupported("return before block result")
-            addAll(prefix.statements)
-            return value.statements.lastOrNull() as? IrExpression ?: unsupported("empty block")
+            // An inlined lambda can jump before its syntactic result. Translate
+            // the jump as the terminal expression and skip the unreachable tail.
+            val jump = value.statements.indexOfFirst { it is IrReturn || it is IrBreakContinue }
+            val end = if (jump < 0) value.statements.lastIndex else jump
+            val result = value.statements.getOrNull(end) as? IrExpression ?: unsupported("empty block")
+            addAll(block(value.statements.take(end)).statements)
+            return result
         }
 
         private fun MutableList<LuaStatement>.throwCall(value: IrThrow): LuaCall {
