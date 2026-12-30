@@ -13,9 +13,6 @@ public actual fun String.substring(startIndex: Int): String = substring(startInd
 public actual fun String.substring(startIndex: Int, endIndex: Int): String =
     slice(startIndex, endIndex)
 
-public fun CharSequence.substring(startIndex: Int, endIndex: Int = length): String =
-    subSequence(startIndex, endIndex).toString()
-
 /**
  * Iterator for characters of the given char sequence.
  */
