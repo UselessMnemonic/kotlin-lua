@@ -1785,6 +1785,8 @@ private class IrModuleToLuaTransformer(
             return runtimeCall(LuaRuntimeIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
         }
 
+        private fun IrCall.isStringPlus(): Boolean = symbol == symbols.memberStringPlus || symbol == symbols.extensionStringPlus
+
         private fun MutableList<LuaStatement>.concatenate(arguments: List<IrExpression>): LuaExpression {
             // Each nested Kotlin string concatenation keeps its callee and arguments live.
             // Accumulate longer templates in one register, rendering interpolations in source order.
@@ -2051,8 +2053,17 @@ private class IrModuleToLuaTransformer(
                 val [base, exponent] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.POW, base, exponent)
             }
-            if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
-                return concatenate(call.arguments.map { requireNotNull(it) })
+            if (call.isStringPlus()) {
+                // Follow only the left spine. A parenthesized right operand must finish
+                // evaluating before the enclosing plus converts it to text.
+                val reversed = mutableListOf<IrExpression>()
+                var left: IrExpression = call
+                while (left is IrCall && left.isStringPlus()) {
+                    reversed += requireNotNull(left.arguments[1])
+                    left = requireNotNull(left.arguments[0])
+                }
+                reversed += left
+                return concatenate(reversed.asReversed())
             }
             if (symbols.isCallableName(call.symbol)) {
                 val callable = receiver(call.dispatchReceiver)
