@@ -18,6 +18,7 @@ val templates = with(Elements) {
     )
 } + with(Filtering) {
     listOf(
+        f_slice, f_slice_range,
         f_dropWhile, f_dropLastWhile, f_takeWhile, f_takeLastWhile,
         f_filter, f_filterIndexed, f_filterIndexedTo, f_filterNot, f_filterNotTo, f_filterTo,
         Ordering.f_reversed,
@@ -44,7 +45,11 @@ val templates = with(Elements) {
         f_runningFold, f_runningFoldIndexed, f_runningReduce, f_runningReduceIndexed, f_scan, f_scanIndexed,
     ) + f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
 } + with(Generators) {
-    listOf(f_zip_charSequence, f_zip_charSequence_transform, f_zipWithNext, f_zipWithNext_transform)
+    listOf(
+        f_zip_charSequence, f_zip_charSequence_transform, f_zipWithNext, f_zipWithNext_transform,
+        f_chunked, f_chunked_transform, f_chunkedSequence, f_chunkedSequence_transform,
+        f_windowed, f_windowed_transform, f_windowedSequence, f_windowedSequence_transform,
+    )
 }
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
