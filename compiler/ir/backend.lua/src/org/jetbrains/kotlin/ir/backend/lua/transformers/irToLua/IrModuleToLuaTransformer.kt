@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.file
+import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isEnumClass
@@ -108,6 +109,7 @@ private class IrModuleToLuaTransformer(
     private val nativeLong = integerWidth == 64
     private val boxLong = nativeLong && !luaLongAsNumber
     private val stringClass = runtimeFunctions[LuaRuntimeIntrinsic.STRING_LITERAL]?.owner?.returnType?.classOrNull
+    private val runtimeStringPlus by lazy { stringClass?.getSimpleFunction("plus") }
     private val throwableClass = symbols.builtIns.throwableClass
     private val luaFunction = LuaNativeType.FUNCTION.classId
     private val luaTable = LuaNativeType.TABLE.classId
@@ -1808,7 +1810,21 @@ private class IrModuleToLuaTransformer(
             return runtimeCall(LuaRuntimeIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
         }
 
+        private fun IrCall.isStringPlus(): Boolean =
+            symbol == symbols.memberStringPlus || symbol == symbols.extensionStringPlus || symbol == runtimeStringPlus
+
         private fun MutableList<LuaStatement>.concatenate(arguments: List<IrExpression>): LuaExpression {
+            // Each nested Kotlin string concatenation keeps its callee and arguments live.
+            // Accumulate longer templates in one register, rendering interpolations in source order.
+            if (stringClass != null && arguments.size > 2) {
+                fun render(argument: IrExpression) = renderText(ordinaryArgument(argument), argument.type)
+                val result = temporary(render(arguments.first()))
+                for (index in 1 until arguments.size) {
+                    val next = render(arguments[index])
+                    add(LuaAssignment(result, runtimeCall(LuaRuntimeIntrinsic.STRING_CONCAT, listOf(result, next))))
+                }
+                return result
+            }
             val parts = arguments.map { argument ->
                 // An override may mutate state read by the next interpolation.
                 val part = renderText(ordinaryArgument(argument), argument.type)
@@ -2093,8 +2109,21 @@ private class IrModuleToLuaTransformer(
                 val [base, exponent] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.POW, base, exponent)
             }
-            if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
-                return concatenate(call.arguments.map { requireNotNull(it) })
+            if (call.isStringPlus()) {
+                // Follow only the left spine. A parenthesized right operand must finish
+                // evaluating before the enclosing plus converts it to text.
+                val reversed = mutableListOf<IrExpression>()
+                var left: IrExpression = call
+                while (left is IrCall && left.isStringPlus()) {
+                    // String.plus takes Any?, but renderText consumes the typed scalar directly.
+                    val right = requireNotNull(left.arguments[1])
+                    reversed += if (right is IrComposite && right.origin == LuaStatementOrigin.BOX_SCALAR) {
+                        right.statements.single() as IrExpression
+                    } else right
+                    left = requireNotNull(left.arguments[0])
+                }
+                reversed += left
+                return concatenate(reversed.asReversed())
             }
             if (symbols.isCallableName(call.symbol)) {
                 val callable = receiver(call.dispatchReceiver)
@@ -2714,7 +2743,13 @@ private class IrModuleToLuaTransformer(
             if (null in arguments) {
                 // FIR has already reordered named arguments with temporaries. Freeze
                 // all supplied values before evaluating defaults in parameter order.
-                val values = arguments.map { it?.let { temporary(ordinaryArgument(it)) } }
+                // Scalar literals need no provider or local, even when a later default reads them.
+                // Keep allocating constants (String and boxed Long) evaluated exactly once.
+                fun scalar(argument: IrExpression?): LuaExpression? {
+                    if (argument !is IrConst || argument.value is String || argument.value is Long) return null
+                    return constant(argument)
+                }
+                val values = arguments.map { it?.let { scalar(it) ?: temporary(ordinaryArgument(it)) } }
                 val resolved = mutableListOf<LuaExpression>()
                 for ((index, value) in values.withIndex()) {
                     if (value != null) {
@@ -2726,8 +2761,8 @@ private class IrModuleToLuaTransformer(
                     resolved += when {
                         source == null && parameter.varargElementType != null -> packVararg(emptyList(), parameter.type.arrayKind())
                         source == null -> unsupported("omitted argument")
-                        source.defaultValue?.expression?.isNullConst() == true -> LuaNilLiteral
-                        else -> temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
+                        else -> scalar(source.defaultValue?.expression)
+                            ?: temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
                     }
                 }
                 return resolved
