@@ -5,6 +5,7 @@ src/kotlin/ArrayIntrinsics.kt
 src/kotlin/Arrays.kt
 src/kotlin/Boolean.kt
 src/kotlin/Char.kt
+src/kotlin/CharCode.kt
 src/kotlin/CharSequence.kt
 src/kotlin/Collections.kt
 src/kotlin/Comparable.kt
@@ -137,6 +138,7 @@ native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
+wasm/src/kotlin/CharCode.kt
 wasm/src/kotlin/Serializable.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
