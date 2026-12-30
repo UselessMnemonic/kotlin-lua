@@ -35,27 +35,3 @@ internal fun arrayView(source: dynamic, target: dynamic): dynamic {
     source[target] = view
     return setmetatable(view, metatable)
 }
-
-@PublishedApi
-internal val byteArrayMetatable = getmetatable(ByteArray(0))
-
-@PublishedApi
-internal val uByteArrayMetatable = getmetatable(UByteArray(0))
-
-@PublishedApi
-internal val shortArrayMetatable = getmetatable(ShortArray(0))
-
-@PublishedApi
-internal val uShortArrayMetatable = getmetatable(UShortArray(0))
-
-@PublishedApi
-internal val intArrayMetatable = getmetatable(IntArray(0))
-
-@PublishedApi
-internal val uIntArrayMetatable = getmetatable(UIntArray(0))
-
-@PublishedApi
-internal val longArrayMetatable = getmetatable(LongArray(0))
-
-@PublishedApi
-internal val uLongArrayMetatable = getmetatable(ULongArray(0))

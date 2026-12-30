@@ -25,6 +25,86 @@ public val <T> Array<out T>.lastIndex: Int
     get() = size - 1
 
 /**
+ * Returns an array of type [IntArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.asIntArray(): IntArray {
+    return storage
+}
+
+/**
+ * Returns an array of type [LongArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.asLongArray(): LongArray {
+    return storage
+}
+
+/**
+ * Returns an array of type [ByteArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.asByteArray(): ByteArray {
+    return storage
+}
+
+/**
+ * Returns an array of type [ShortArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.asShortArray(): ShortArray {
+    return storage
+}
+
+/**
+ * Returns an array of type [UIntArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun IntArray.asUIntArray(): UIntArray {
+    return UIntArray(this)
+}
+
+/**
+ * Returns an array of type [ULongArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun LongArray.asULongArray(): ULongArray {
+    return ULongArray(this)
+}
+
+/**
+ * Returns an array of type [UByteArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ByteArray.asUByteArray(): UByteArray {
+    return UByteArray(this)
+}
+
+/**
+ * Returns an array of type [UShortArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ShortArray.asUShortArray(): UShortArray {
+    return UShortArray(this)
+}
+
+/**
  * Copies this array or its subrange into the [destination] array and returns that array.
  *
  * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.

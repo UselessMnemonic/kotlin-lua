@@ -290,12 +290,8 @@ val source = buildString {
 
         for (template in listOf(f_asSignedArray, f_asUnsignedArray)) {
             for (member in template.instantiate(listOf(KotlinTarget.Common))) {
-                val unsigned = member.primitive!!.name
-                val target = if (template == f_asSignedArray) unsigned.removePrefix("U") else unsigned
-                val metatable = target.replaceFirstChar { it.lowercaseChar() } + "ArrayMetatable"
                 member.annotation("@ExperimentalUnsignedTypes")
-                member.body { "return arrayView(this, $metatable)" }
-                member.build(this@buildString)
+                member.build(headers)
             }
         }
 
