@@ -7,11 +7,14 @@ import templates.*
 import java.io.File
 
 // Use the common implementations until Lua can compile all of _Collections.kt.
+val plusOperations = with(Generators) { listOf(f_plus, f_plus_array, f_plus_iterable, f_plus_sequence, f_plusElement) }
+val minusOperations = with(Generators) { listOf(f_minus, f_minus_array, f_minus_iterable, f_minus_sequence, f_minusElement) }
 val templates = mapOf(
+    Family.Sets to plusOperations + minusOperations,
     Family.Collections to listOf(
         Snapshots.f_toMutableList, Aggregates.f_count,
         Elements.f_random, Elements.f_random_random, Elements.f_randomOrNull, Elements.f_randomOrNull_random,
-    ),
+    ) + plusOperations,
     Family.Lists to listOf(
         Ordering.f_shuffleRandom,
         Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
@@ -56,7 +59,7 @@ val templates = mapOf(
         *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         SequenceOps.f_asSequence,
-    ) + with(Aggregates) {
+    ) + plusOperations + minusOperations + with(Aggregates) {
         f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
     },
 )
