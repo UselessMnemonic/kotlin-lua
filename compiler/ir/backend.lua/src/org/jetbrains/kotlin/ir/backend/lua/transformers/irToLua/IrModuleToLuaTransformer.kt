@@ -863,6 +863,7 @@ private class IrModuleToLuaTransformer(
                         if (value is LuaCall) add(LuaCallStatement(value))
                     }
                 }
+                is IrStringConcatenation -> temporary(expression(statement))
                 is IrConst, is IrGetValue -> Unit // Discard pure reads and constants used as statements.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))
                 is IrTry -> protectedCall(statement, discard = true)
@@ -954,6 +955,8 @@ private class IrModuleToLuaTransformer(
                         return
                     }
                     when (symbols.integerOperators[statement.symbol] ?: symbols.longOperators[statement.symbol] ?: symbols.unsignedOperators[statement.symbol]) {
+                        // Even a discarded arithmetic result may contain a throwing operand.
+                        OperatorNameConventions.PLUS, OperatorNameConventions.MINUS, OperatorNameConventions.TIMES,
                         OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                             temporary(call(statement))
                             return
@@ -1000,7 +1003,12 @@ private class IrModuleToLuaTransformer(
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
-                            ?: unsupported("statement call to ${statement.symbol.owner.name}")
+                        if (callee == null) {
+                            // Inlining can leave a value intrinsic (e.g. Long.toInt) in statement
+                            // position. Preserve evaluation of its operands and any exceptions.
+                            temporary(call(statement))
+                            return
+                        }
                         val argument = statement.arguments.singleOrNull()
                         val values = arguments(statement.arguments)
                         if (argument == null || argument.type is IrDynamicType) LuaCall(callee, values)

@@ -1708,8 +1708,8 @@ test task and link against the corresponding Lua or Luau standard library.
 The shared compiler test infrastructure splits files and modules, preprocesses
 sources and finds the package of `box()`. The Lua facade compiles regular
 dependencies to KLIBs and the module containing `box()` to a script with
-IR verification. Like Wasm, the shared suite enables array range checks to
-exercise the Kotlin bounds contract. The CLI default stays unchecked.
+IR verification. The shared suite enables array range checks and integer division checks to
+exercise Kotlin exception behavior. The CLI defaults stay unchecked.
 The runner executes the script with a ten-second timeout.
 Friend and dependsOn modules still require additional wiring.
 
