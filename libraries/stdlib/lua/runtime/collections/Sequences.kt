@@ -39,7 +39,7 @@ public inline fun <T> sequenceOf(): Sequence<T> = emptySequence()
 public fun <T> emptySequence(): Sequence<T> = EmptySequence
 
 private object EmptySequence : Sequence<Nothing>, DropTakeSequence<Nothing> {
-    override fun iterator(): Iterator<Nothing> = emptyList<Nothing>().iterator()
+    override fun iterator(): Iterator<Nothing> = EmptyIterator
     override fun drop(n: Int) = EmptySequence
     override fun take(n: Int) = EmptySequence
 }

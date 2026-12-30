@@ -67,6 +67,7 @@ internal class ArrayAsList<T>(
     override fun listIterator(): ListIterator<T> = listIterator(0)
     override fun listIterator(index: Int): ListIterator<T> {
         if (index < 0 || index > size) throw IndexOutOfBoundsException("index: $index, size: $size")
+        if (size == 0) return EmptyIterator
         return ArrayListIterator(this, index)
     }
 
