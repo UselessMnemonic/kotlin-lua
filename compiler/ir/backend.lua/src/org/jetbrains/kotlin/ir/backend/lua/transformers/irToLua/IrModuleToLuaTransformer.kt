@@ -972,6 +972,10 @@ private class IrModuleToLuaTransformer(
                             arrayAccess(statement)
                             return
                         }
+                        in intrinsics.comparisons, in intrinsics.longComparisons -> {
+                            temporary(call(statement))
+                            return
+                        }
                         in symbols.arrayFactories, symbols.builtIns.arrayOfNulls, in symbols.arraySizes -> {
                             call(statement)
                             return
