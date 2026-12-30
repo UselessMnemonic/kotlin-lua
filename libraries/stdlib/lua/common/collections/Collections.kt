@@ -56,6 +56,8 @@ internal fun checkIndexOverflow(index: Int): Int {
 }
 
 internal expect fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T>
+internal expect fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V>
+internal expect fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>
 
 internal fun collectionToArray(collection: Collection<*>): Array<Any?> =
     collectionToArray(collection, arrayOfNulls<Any?>(collection.size))
