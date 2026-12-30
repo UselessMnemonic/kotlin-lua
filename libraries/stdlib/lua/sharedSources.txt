@@ -42,6 +42,9 @@ src/kotlin/coroutines/CoroutineContext.kt
 src/kotlin/coroutines/CoroutineContextImpl.kt
 src/kotlin/coroutines/CoroutinesH.kt
 src/kotlin/coroutines/CoroutinesIntrinsicsH.kt
+src/kotlin/coroutines/ExperimentalStdlibCoroutineSupportApi.kt
+src/kotlin/coroutines/cancellation/CancellationExceptionH.kt
+src/kotlin/coroutines/debug/StackTraceRecoverable.kt
 src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
