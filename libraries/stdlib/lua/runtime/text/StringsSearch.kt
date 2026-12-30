@@ -76,14 +76,6 @@ public fun CharSequence.startsWith(prefix: CharSequence, startIndex: Int, ignore
 public fun CharSequence.endsWith(suffix: CharSequence, ignoreCase: Boolean = false): Boolean =
     regionMatchesImpl(length - suffix.length, suffix, 0, suffix.length, ignoreCase)
 
-public fun CharSequence.indexOf(char: Char, startIndex: Int = 0, ignoreCase: Boolean = false): Int {
-    val first = if (startIndex < 0) 0 else startIndex
-    for (i in first until length) {
-        if (this[i].equals(char, ignoreCase)) return i
-    }
-    return -1
-}
-
 public fun CharSequence.lastIndexOf(char: Char, startIndex: Int = lastIndex, ignoreCase: Boolean = false): Int {
     val first = if (startIndex >= length) lastIndex else startIndex
     for (i in first downTo 0) {
@@ -182,16 +174,6 @@ internal fun CharSequence?.contentEqualsImpl(other: CharSequence?): Boolean {
 @Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
 public operator fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean = false): Boolean =
     findText(other, 0, ignoreCase, false) >= 0
-
-/**
- * Returns `true` if this char sequence contains the specified character [char].
- *
- * @param ignoreCase `true` to ignore character case when comparing characters. By default `false`.
- * @sample samples.text.Strings.containsChar
- */
-@Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
-public operator fun CharSequence.contains(char: Char, ignoreCase: Boolean = false): Boolean =
-    indexOf(char, 0, ignoreCase) >= 0
 
 private val STRING_CASE_INSENSITIVE_ORDER = Comparator<String> { a, b -> a.compareTo(b, ignoreCase = true) }
 

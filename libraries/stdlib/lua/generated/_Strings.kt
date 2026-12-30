@@ -1092,25 +1092,6 @@ public inline fun CharSequence.all(predicate: (Char) -> Boolean): Boolean {
 }
 
 /**
- * Returns `true` if char sequence has at least one character.
- *
- * @sample samples.text.Strings.any
- */
-public fun CharSequence.any(): Boolean {
-    return !isEmpty()
-}
-
-/**
- * Returns `true` if at least one character matches the given [predicate].
- *
- * @sample samples.text.Strings.anyWithPredicate
- */
-public inline fun CharSequence.any(predicate: (Char) -> Boolean): Boolean {
-    for (element in this) if (predicate(element)) return true
-    return false
-}
-
-/**
  * Returns `true` if the char sequence has no characters.
  *
  * @sample samples.text.Strings.none

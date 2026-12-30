@@ -37,14 +37,20 @@ public actual fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = 
     return String(concat(parts, "".bytes, 1, count), wide)
 }
 
-public fun String.toCharArray(): CharArray = toCharArray(0, length)
+@SinceKotlin("1.4")
+public actual fun String.toCharArray(): CharArray = toCharArray(0, length)
 
-public fun String.toCharArray(startIndex: Int = 0, endIndex: Int = length): CharArray {
+@SinceKotlin("1.4")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun String.toCharArray(startIndex: Int = 0, endIndex: Int = length): CharArray {
     checkBounds(startIndex, endIndex, length)
     return toCharArray(CharArray(endIndex - startIndex), 0, startIndex, endIndex)
 }
 
-public fun String.toCharArray(
+@SinceKotlin("2.0")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+@IgnorableReturnValue
+public actual fun String.toCharArray(
     destination: CharArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = length,
 ): CharArray {
     checkBounds(startIndex, endIndex, length)

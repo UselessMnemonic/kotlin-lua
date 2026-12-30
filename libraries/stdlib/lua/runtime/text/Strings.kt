@@ -13,23 +13,6 @@ public actual fun String.substring(startIndex: Int): String = substring(startInd
 public actual fun String.substring(startIndex: Int, endIndex: Int): String =
     slice(startIndex, endIndex)
 
-/**
- * Iterator for characters of the given char sequence.
- */
-public operator fun CharSequence.iterator(): CharIterator = object : CharIterator() {
-    private var index = 0
-
-    public override fun nextChar(): Char = get(index++)
-
-    public override fun hasNext(): Boolean = index < length
-}
-
-/**
- * Returns the range of valid character indices for this char sequence.
- */
-public val CharSequence.indices: IntRange
-    get() = 0..length - 1
-
 public fun CharSequence.isNotEmpty(): Boolean = length > 0
 
 public fun CharSequence.getOrNull(index: Int): Char? =

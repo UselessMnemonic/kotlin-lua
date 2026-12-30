@@ -5,7 +5,7 @@
 
 package kotlin.text
 
-// Common String operations used by kotlin.time.Duration.
+// Common string operations used by Duration and hexadecimal formatting.
 /**
  * Returns a char sequence with content of this char sequence padded at the beginning
  * to the specified [length] with the specified character or space.
@@ -80,3 +80,38 @@ internal inline fun String.skipWhile(startIndex: Int, predicate: (Char) -> Boole
  */
 @kotlin.internal.InlineOnly
 public inline fun CharSequence.substring(startIndex: Int, endIndex: Int = length): String = subSequence(startIndex, endIndex).toString()
+
+/**
+ * Iterator for characters of the given char sequence.
+ */
+public operator fun CharSequence.iterator(): CharIterator = object : CharIterator() {
+    private var index = 0
+
+    public override fun nextChar(): Char = get(index++)
+
+    public override fun hasNext(): Boolean = index < length
+}
+
+/**
+ * Returns the range of valid character indices for this char sequence.
+ */
+public val CharSequence.indices: IntRange
+    get() = 0..length - 1
+
+public fun CharSequence.indexOf(char: Char, startIndex: Int = 0, ignoreCase: Boolean = false): Int {
+    val first = if (startIndex < 0) 0 else startIndex
+    for (i in first until length) {
+        if (this[i].equals(char, ignoreCase)) return i
+    }
+    return -1
+}
+
+/**
+ * Returns `true` if this char sequence contains the specified character [char].
+ *
+ * @param ignoreCase `true` to ignore character case when comparing characters. By default `false`.
+ * @sample samples.text.Strings.containsChar
+ */
+@Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
+public operator fun CharSequence.contains(char: Char, ignoreCase: Boolean = false): Boolean =
+    indexOf(char, 0, ignoreCase) >= 0

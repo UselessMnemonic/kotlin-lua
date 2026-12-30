@@ -78,6 +78,8 @@ src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/CharacterCodingException.kt
 src/kotlin/text/StringBuilder.kt
+src/kotlin/text/HexExtensions.kt
+src/kotlin/text/HexFormat.kt
 src/kotlin/time/ExperimentalTime.kt
 src/kotlin/time/DurationUnit.kt
 src/kotlin/time/Duration.kt
@@ -123,6 +125,7 @@ lua/common/collections/Sets.kt
 src/kotlin/collections/Sequence.kt
 src/kotlin/collections/Sequences.kt
 lua/common/generated/_Arrays.kt
+lua/common/generated/_Strings.kt
 js/src/kotlin/GroupingJs.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
 jvm/builtins/Annotation.kt
