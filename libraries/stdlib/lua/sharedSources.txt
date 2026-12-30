@@ -92,6 +92,7 @@ jvm/builtins/Any.kt
 jvm/builtins/Library.kt
 jvm/builtins/Nothing.kt
 jvm/builtins/Number.kt
+src/kotlin/text/Typography.kt
 src/kotlin/text/Char.kt
 common/src/generated/_OneToManyTitlecaseMappings.kt
 src/kotlin/text/CharCategory.kt
@@ -143,4 +144,5 @@ wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
 wasm/src/kotlin/Sequences.kt
+wasm/src/generated/_StringsWasm.kt
 wasm/src/kotlin/reflect/KFunction.kt
