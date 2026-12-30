@@ -3,6 +3,7 @@ src/kotlin/Any.kt
 src/kotlin/Array.kt
 src/kotlin/ArrayIntrinsics.kt
 src/kotlin/Arrays.kt
+src/kotlin/AutoCloseable.kt
 src/kotlin/Boolean.kt
 src/kotlin/Char.kt
 src/kotlin/CharCode.kt
@@ -137,6 +138,7 @@ common/src/kotlin/collections/HashSet.kt
 common/src/kotlin/collections/LinkedHashMap.kt
 common/src/kotlin/collections/LinkedHashSet.kt
 common/src/kotlin/collections/UByteValueSet.kt
+lua/common/ExceptionsH.kt
 lua/common/Serializable.kt
 src/kotlin/collections/ArrayDeque.kt
 lua/common/collections/Collections.kt
@@ -204,6 +206,7 @@ native-wasm/src/kotlin/collections/MutableCollections.kt
 native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/enums/EnumEntriesSerializationProxy.kt
+native-wasm/src/kotlin/AutoCloseable.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/io/encoding/Base64.kt
 native-wasm/src/kotlin/text/Appendable.kt

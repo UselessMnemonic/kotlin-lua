@@ -10,6 +10,8 @@ public actual open class Throwable public actual constructor(
     public actual open val message: String?,
     public actual open val cause: Throwable?,
 ) {
+    internal var suppressedExceptionsList: MutableList<Throwable>? = null
+
     public actual constructor(message: String?) : this(message, null)
     public actual constructor(cause: Throwable?) : this(cause?.toString(), cause)
     public actual constructor() : this(null, null)
