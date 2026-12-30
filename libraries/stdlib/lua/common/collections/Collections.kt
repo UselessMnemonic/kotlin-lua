@@ -31,6 +31,13 @@ public val <T> List<T>.lastIndex: Int
     get() = this.size - 1
 
 /**
+ * Returns `true` if the collection is not empty.
+ * @sample samples.collections.Collections.Collections.collectionIsNotEmpty
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>.isNotEmpty(): Boolean = !isEmpty()
+
+/**
  * Checks if all elements in the specified collection are contained in this collection.
  *
  * Allows to overcome type-safety restriction of `containsAll` that requires to pass a collection of type `Collection<E>`.
