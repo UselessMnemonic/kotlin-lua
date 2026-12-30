@@ -35,9 +35,6 @@ public fun <K, V> emptyMap(): Map<K, V> = @Suppress("UNCHECKED_CAST") (EmptyMap 
 @kotlin.internal.InlineOnly
 public inline fun <K, V> mapOf(): Map<K, V> = emptyMap()
 
-@SinceKotlin("1.9")
-public fun <K, V> mapOf(pair: Pair<K, V>): Map<K, V> = hashMapOf(pair)
-
 /**
  * Returns a new read-only map with the specified contents, given as a list of pairs
  * where the first value is the key and the second is the value.
@@ -135,17 +132,6 @@ public fun <K, V> MutableMap<in K, in V>.putAll(pairs: Iterable<Pair<K, V>>): Un
 @IgnorableReturnValue
 public fun <K, V, M : MutableMap<in K, in V>> Array<out Pair<K, V>>.toMap(destination: M): M =
     destination.apply { putAll(this@toMap) }
-
-@PublishedApi
-internal fun mapCapacity(expectedSize: Int): Int = expectedSize
-
-// creates a singleton copy of map, if there is specialization available in target platform, otherwise returns itself
-@Suppress("NOTHING_TO_INLINE")
-internal inline fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V> = toSingletonMap()
-
-// creates a singleton copy of map
-internal fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>
-        = with(entries.iterator().next()) { mutableMapOf(key to value) }
 
 /**
  * Puts all the elements of the given sequence into this [MutableMap] with the first component in the pair being the key and the second the value.
