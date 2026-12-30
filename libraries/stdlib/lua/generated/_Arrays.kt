@@ -1160,6 +1160,86 @@ public fun <T> Array<out T>.asSequence(): Sequence<T> {
     return Sequence { this.iterator() }
 }
 
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun ByteArray.asSequence(): Sequence<Byte> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun ShortArray.asSequence(): Sequence<Short> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun IntArray.asSequence(): Sequence<Int> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun LongArray.asSequence(): Sequence<Long> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun FloatArray.asSequence(): Sequence<Float> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun DoubleArray.asSequence(): Sequence<Double> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun BooleanArray.asSequence(): Sequence<Boolean> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun CharArray.asSequence(): Sequence<Char> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
 private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
     if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
     if (fromIndex > toIndex) throw IllegalArgumentException()

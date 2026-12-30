@@ -21,8 +21,7 @@ val source = buildString {
     appendLine()
     for (template in templates) {
         for (member in template.instantiate(listOf(KotlinTarget.Common))) {
-            // Explicit iterator() currently has a runtime implementation only for generic arrays.
-            if (template == SequenceOps.f_asSequence && member.family != Family.ArraysOfObjects) continue
+            if (template == SequenceOps.f_asSequence && member.family == Family.ArraysOfUnsigned) continue
             when (member.family) {
                 Family.ArraysOfObjects, Family.ArraysOfPrimitives -> Unit
                 Family.ArraysOfUnsigned -> member.annotation("@ExperimentalUnsignedTypes")

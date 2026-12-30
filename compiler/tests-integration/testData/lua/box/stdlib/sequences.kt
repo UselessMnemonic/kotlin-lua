@@ -29,6 +29,7 @@ fun box(): String {
     val view = source.asSequence()
     source[0] = 3
     if (consume(view) != "3;2;" || view.asSequence() !== view) return "array view"
+    if (consume(intArrayOf(1, 2).asSequence()) != "1;2;") return "primitive array"
     if (!singlePass(listOf(1, 2).iterator().asSequence())) return "iterator"
     val values = listOf(1, 2).asSequence()
     if (!singlePass(values.constrainOnce()) || consume(values) != "1;2;") return "constrained"
