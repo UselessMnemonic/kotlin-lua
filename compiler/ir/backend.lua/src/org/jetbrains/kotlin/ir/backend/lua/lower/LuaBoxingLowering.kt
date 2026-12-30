@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.allOverridden
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isNullConst
+import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -109,20 +110,33 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         val body = declaration.body as? IrBlockBody ?: return result
         if (declaration.overriddenSymbols.isEmpty()) return result
         val parameter = declaration.parameters.singleOrNull { it.kind == IrParameterKind.Regular } ?: return result
-        if (!parameter.needsErasedArgument()) return result
-
-        // Like the special bridges in K/JS, reject incompatible elements before entering the
-        // implementation. Insert the guard after visiting the body so its read stays boxed.
-        val contract = when (declaration.name.asString()) {
+        // Match the single-argument contracts in SpecialBridgeMethods. The guard also applies
+        // to unboxed parameters and type parameters with a checkable upper bound.
+        val name = declaration.name.asString()
+        val contract = when (name) {
             "contains" -> StandardClassIds.Collection
             "remove" -> StandardClassIds.MutableCollection
             "indexOf", "lastIndexOf" -> StandardClassIds.List
+            "containsKey", "containsValue", "get" -> StandardClassIds.Map
             else -> return result
         }
-        if (declaration.allOverridden().none { it.parentAsClass.classId == contract }) return result
+        val type = parameter.type
+        if (type.isNullableAny()) return result
+        val typeParameter = type.classifierOrNull as? IrTypeParameterSymbol
+        if (typeParameter != null && type.isNullable() && typeParameter.owner.superTypes.all { it.isNullableAny() }) return result
+
+        val overridden = declaration.allOverridden()
+        val mapRemove = name == "remove" && overridden.any { it.parentAsClass.classId == StandardClassIds.MutableMap }
+        if (!mapRemove && overridden.none { it.parentAsClass.classId == contract }) return result
+
+        // Insert after visiting the body so the argument stays boxed for the type check.
         with(DeclarationIrBuilder(IrGeneratorContextBase(irBuiltIns), declaration.symbol)) {
             val argument = irImplicitCast(irGet(parameter), irBuiltIns.anyNType)
-            val fallback = if (contract == StandardClassIds.List) irInt(-1) else irFalse()
+            val fallback = when {
+                contract == StandardClassIds.List -> irInt(-1)
+                name == "get" || mapRemove -> irNull()
+                else -> irFalse()
+            }
             body.statements.add(0, irIfThen(irBuiltIns.unitType, irNotIs(argument, parameter.type), irReturn(fallback)))
         }
         return result
