@@ -258,15 +258,16 @@ internal class LuaClassGenerator(
                 primaryConstructor?.isCallablePrimary() == true
 
     fun declareAll(declarations: List<IrClass>) {
-        if (declarations.isEmpty()) return
-        declareSharedDispatch()
         val available = mutableSetOf<IrClass>()
         fun collect(klass: IrClass) {
-            available += klass
+            // Annotation metadata needs no class table. Nested ordinary classes still do.
+            if (klass.kind != ClassKind.ANNOTATION_CLASS) available += klass
             klass.declarations.filterIsInstance<IrClass>().forEach(::collect)
             klass.declarations.filterIsInstance<IrEnumEntry>().forEach { it.correspondingClass?.let(::collect) }
         }
         declarations.forEach(::collect)
+        if (available.isEmpty()) return
+        declareSharedDispatch()
         // Protect stable keys before assigning any internal names, including those of dependencies.
         for (klass in available) exports.collect(klass, reserved)
         for (klass in available) {

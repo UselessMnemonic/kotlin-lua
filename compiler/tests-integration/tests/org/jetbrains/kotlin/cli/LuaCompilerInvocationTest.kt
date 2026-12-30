@@ -2365,6 +2365,51 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun annotationClassesAreMetadata(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val producer = directory.resolve("Library.kt").apply {
+            writeText("""
+                package lib
+
+                @Retention(AnnotationRetention.BINARY)
+                annotation class Marker(val code: Int)
+
+                @Marker(1)
+                fun answer() = 42
+            """.trimIndent())
+        }
+        val library = directory.resolve("lib.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error",
+            "-libraries", metadata.path, "-output", library.path, producer.path,
+        )
+        val source = directory.resolve("Main.kt").apply {
+            writeText("""
+                annotation class Local {
+                    class Container {
+                        annotation class Nested
+
+                        @Nested @lib.Marker(2)
+                        fun read() = lib.answer()
+                    }
+                }
+
+                @Local
+                fun main() = println(Local.Container().read())
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("42"))
+        }
+    }
+
+    @Test
     fun linksClassMembersAcrossDialects(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val source = directory.resolve("Meter.kt").apply {
