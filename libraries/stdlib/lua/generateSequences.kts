@@ -42,6 +42,8 @@ val templates = with(Filtering) {
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         SequenceOps.f_asSequence,
     )
+} + with(Aggregates) {
+    f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
 }
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
