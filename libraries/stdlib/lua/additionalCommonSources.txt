@@ -1,1 +1,4 @@
 common-non-jvm/src/kotlin/text/UnicodeProperties.kt
+native-wasm/src/kotlin/native/BitSet.kt
+native-wasm/src/kotlin/native/ObsoleteNativeApi.kt
+native-wasm/src/kotlin/text/regex/DecompositionHelpers.kt
