@@ -41,6 +41,8 @@ src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/serializationUtil.kt
 src/kotlin/reflect/KCallable.kt
+src/kotlin/reflect/KClass.kt
+src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt

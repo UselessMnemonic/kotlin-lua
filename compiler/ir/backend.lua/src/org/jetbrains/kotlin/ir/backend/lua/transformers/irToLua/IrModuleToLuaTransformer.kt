@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.customNameInReflection
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrLocalDelegatedPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
@@ -119,6 +120,8 @@ private class IrModuleToLuaTransformer(
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val fileInitializers = LuaFileInitializers()
+    private val classCache = LuaName("classReferences")
+    private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
     private val scriptProperties = LuaName("scriptProperties")
@@ -212,6 +215,7 @@ private class IrModuleToLuaTransformer(
             addAll(arrays.declarations())
             addAll(runtime.declarations)
             addAll(fileInitializers.declarations())
+            if (classReferences.isNotEmpty()) add(LuaLocalVariable(classCache, LuaEmptyTable))
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (scriptTokens.isNotEmpty()) {
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
@@ -1227,6 +1231,7 @@ private class IrModuleToLuaTransformer(
                     val entry = value.symbol.owner
                     LuaIndex(temporary(classes.enumValues(entry.parent as IrClass)), classes.entryIndex(entry))
                 }
+                is IrClassReference -> classReference(value)
                 is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> fieldAccess(value)
@@ -1433,6 +1438,28 @@ private class IrModuleToLuaTransformer(
             if (!mutable) return result
             val writable = LuaBinaryOperation(LuaBinaryOperator.NEQ, LuaIndex(value, LuaIntegerLiteral(2)), LuaNilLiteral)
             return LuaBinaryOperation(LuaBinaryOperator.AND, result, writable)
+        }
+
+        // KL-041: a classifier owns one lazy KClass across the linked program. The
+        // predicate shares the ordinary type test, even when two classifiers overlap.
+        private fun MutableList<LuaStatement>.classReference(reference: IrClassReference): LuaExpression {
+            val target = reference.symbol as? IrClassSymbol ?: unsupported("non-reified class reference")
+            val klass = target.owner
+            if (klass.isExternal && klass.kind == ClassKind.INTERFACE) unsupported("external interface class reference")
+            val slot = classReferences.getOrPut(target) {
+                LuaIndex(classCache, LuaIntegerLiteral(classReferences.size + 1L))
+            }
+            val value = freshName()
+            val predicate = freshName()
+            val body = mutableListOf<LuaStatement>()
+            val check = body.typeCheckNonNull(value, reference.classType.makeNotNull())
+            val name = if (klass.name.isSpecial) LuaNilLiteral else stringFromBytes(LuaStringLiteral(klass.name.asString().encodeToByteArray()))
+            val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate))
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(listOf(
+                LuaLocalFunction(predicate, listOf(value), LuaBlock(body, LuaReturn(check))),
+                LuaIndexAssignment(slot, create),
+            ))))
+            return slot
         }
 
         private fun MutableList<LuaStatement>.typeCheckNonNull(value: LuaName, type: IrType, typedChar: Boolean = false): LuaExpression {

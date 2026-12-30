@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -111,11 +112,17 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
         var needsCoroutines = false
         var needsChar = false
+        var needsClassReferences = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
                 super.visitSimpleFunction(declaration)
+            }
+
+            override fun visitClassReference(expression: IrClassReference) {
+                needsClassReferences = true
+                super.visitClassReference(expression)
             }
 
             override fun visitCall(expression: IrCall) {
@@ -137,6 +144,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
+                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences
                 in arrayIterators.values -> intrinsic in requiredIterators
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true

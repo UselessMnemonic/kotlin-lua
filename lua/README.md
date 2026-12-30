@@ -1598,8 +1598,16 @@ categories for Boolean, String, Int and functions. Int checks use the number
 category under KL-022/032, with no attempt to recover a boxed numeric type.
 Nullable targets admit nil. Unchecked casts to a non-reified type
 parameter evaluate the argument once and check its upper bounds, as in
-Kotlin/JS. Nested type arguments remain erased. Class
-literals, reflection and general runtime type tokens remain unsupported.
+Kotlin/JS. Nested type arguments remain erased.
+
+Class literals such as `Parent::class` and inlined `T::class` resolve lazily
+to one `KClass` per classifier in the linked program (KL-041). The class
+reference is separate from the native descriptor. Its `isInstance` method
+rejects null and reuses ordinary type checks. Classifiers remain distinct
+even when their numeric predicates overlap. The runtime retains simple
+names and returns null for `qualifiedName`. Expression references such as
+`value::class`, native descriptor access and general reflection remain
+outside this implementation.
 
 ### Default arguments (1C.29)
 
