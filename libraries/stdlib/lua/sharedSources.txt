@@ -9,6 +9,7 @@ src/kotlin/CharSequence.kt
 src/kotlin/Collections.kt
 src/kotlin/Comparable.kt
 src/kotlin/Enum.kt
+src/kotlin/experimental/bitwiseOperations.kt
 src/kotlin/Function.kt
 src/kotlin/Iterator.kt
 src/kotlin/Library.kt
