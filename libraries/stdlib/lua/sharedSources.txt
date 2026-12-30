@@ -98,6 +98,7 @@ src/kotlin/reflect/KClass.kt
 src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
+lua/common/ByteEncoding.kt
 src/kotlin/text/CharacterCodingException.kt
 src/kotlin/text/StringBuilder.kt
 src/kotlin/text/HexExtensions.kt
@@ -125,6 +126,8 @@ src/kotlin/util/Boolean.kt
 src/kotlin/util/Suspend.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
+src/kotlin/uuid/ExperimentalUuidApi.kt
+lua/common/uuid/Uuid.kt
 common/src/generated/_Comparisons.kt
 common/src/generated/_UComparisons.kt
 unsigned/src/kotlin/UMath.kt
@@ -214,6 +217,7 @@ native-wasm/src/kotlin/AutoCloseable.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/io/encoding/Base64.kt
 native-wasm/src/kotlin/text/Appendable.kt
+native-wasm/src/kotlin/uuid/UuidNativeWasm.kt
 wasm/src/kotlin/CharCode.kt
 wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/text/CharacterCodingExceptionWasm.kt
