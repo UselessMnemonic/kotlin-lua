@@ -116,6 +116,8 @@ src/kotlin/util/Result.kt
 src/kotlin/util/DeepRecursive.kt
 src/kotlin/util/Numbers.kt
 src/kotlin/util/KotlinVersion.kt
+src/kotlin/util/Boolean.kt
+src/kotlin/util/Suspend.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
 common/src/generated/_Comparisons.kt
