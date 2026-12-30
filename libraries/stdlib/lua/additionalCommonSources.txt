@@ -1,2 +1,3 @@
 common-non-jvm/src/kotlin/text/UnicodeProperties.kt
 unsigned/src/kotlin/UNumbers.kt
+unsigned/src/kotlin/UStrings.kt
