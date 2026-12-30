@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.backend.common.ir.PreSerializationSymbols
 import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTypeFactory
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
@@ -39,6 +40,7 @@ import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.ir.util.isKFunction
+import org.jetbrains.kotlin.ir.util.isTypeOfIntrinsic
 import org.jetbrains.kotlin.ir.visitors.IrTypeVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
@@ -134,6 +136,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsChar = false
         var needsArrayView = false
         var needsClassReferences = false
+        var needsTypeOf = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         var erasedIteration = false
@@ -160,6 +163,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             }
 
             override fun visitCall(expression: IrCall) {
+                if (expression.symbol.isTypeOfIntrinsic()) needsTypeOf = true
                 if (expression.symbol in unsignedArrayStorage) needsArrayView = true
                 if (expression.symbol.isBound) {
                     val callee = expression.symbol.owner
@@ -195,14 +199,14 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         val needsMembership = LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS in requiredMembers ||
                 LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS_ALL in requiredMembers
         if (erasedIteration || needsMembership) requiredIterators += unsignedIterators
-        return runtimeFunctions.filterKeys { intrinsic ->
+        val required = runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.ENUM_ENTRIES, LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC -> needsEnumEntries
                 LuaRuntimeIntrinsic.COROUTINE_FRAME, LuaRuntimeIntrinsic.START_FRAME,
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
-                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences
+                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView
                 in arrayIterators.values -> intrinsic in requiredIterators
@@ -210,6 +214,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 else -> true
             }
         }.values
+        if (!needsTypeOf) return required
+        return required + LuaTypeFactory.entries.mapNotNull { finder.findFunctions(luaInternal(it.functionName)).singleOrNull() }
     }
 
     internal val longProgressions by lazy {

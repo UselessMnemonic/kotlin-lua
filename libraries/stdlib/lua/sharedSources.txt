@@ -104,6 +104,7 @@ src/kotlin/reflect/KType.kt
 src/kotlin/reflect/KTypeParameter.kt
 src/kotlin/reflect/KTypeProjection.kt
 src/kotlin/reflect/KVariance.kt
+src/kotlin/reflect/typeOf.kt
 src/kotlin/text/Appendable.kt
 lua/common/ByteEncoding.kt
 src/kotlin/text/CharacterCodingException.kt
@@ -242,6 +243,8 @@ wasm/src/kotlin/collections/ArraysWasm.kt
 wasm/src/kotlin/enums/EnumEntriesWasm.kt
 wasm/src/kotlin/reflect/KClasses.kt
 wasm/src/kotlin/reflect/KType.kt
+common-non-jvm/src/kotlin/reflect/KTypeImpl.kt
+common-non-jvm/src/kotlin/reflect/KTypeParameterBase.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/generated/_StringsWasm.kt
 wasm/src/kotlin/reflect/KFunction.kt

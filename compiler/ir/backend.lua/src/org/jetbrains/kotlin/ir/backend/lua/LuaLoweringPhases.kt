@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSingleAbstractMethodLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTypeOfLowering
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -72,6 +73,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaPropertyLazyInitLowering(this),
         LuaArrayConstructorLowering(this),
         LuaFunctionInlining(this, modules),
+        LuaTypeOfLowering(this, modules),
         LuaReturnableBlockLowering(this),
         LuaSharedVariablesLowering(this),
         LocalDeclarationsLowering(this),

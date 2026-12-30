@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
@@ -343,6 +344,11 @@ class LuaIrLinker(
             override fun visitProperty(declaration: IrProperty) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
                 declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitClassReference(expression: IrClassReference) {
+                // remapTypes updates classType but not the independent class literal symbol.
+                expression.symbol = classes[expression.symbol] ?: expression.symbol
             }
 
             override fun visitGetEnumValue(expression: IrGetEnumValue) {
