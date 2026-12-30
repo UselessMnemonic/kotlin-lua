@@ -1449,6 +1449,142 @@ public inline fun <S, T : S> Sequence<T>.reduceIndexedOrNull(operation: (index: 
 }
 
 /**
+ * Returns a sequence containing all elements of the original sequence without the first occurrence of the given [element].
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public operator fun <T> Sequence<T>.minus(element: T): Sequence<T> {
+    return object: Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            var removed = false
+            return this@minus.filter { if (!removed && it == element) { removed = true; false } else true }.iterator()
+        }
+    }
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence except the elements contained in the given [elements] array.
+ *
+ * Note that the source sequence and the array being subtracted are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+public operator fun <T> Sequence<T>.minus(elements: Array<out T>): Sequence<T> {
+    if (elements.isEmpty()) return this
+    return object: Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            return this@minus.filterNot { it in elements }.iterator()
+        }
+    }
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence except the elements contained in the given [elements] collection.
+ *
+ * Note that the source sequence and the collection being subtracted are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+public operator fun <T> Sequence<T>.minus(elements: Iterable<T>): Sequence<T> {
+    return object: Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            val other = elements.convertToListIfNotCollection()
+            if (other.isEmpty())
+                return this@minus.iterator()
+            else
+                return this@minus.filterNot { it in other }.iterator()
+        }
+    }
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence except the elements contained in the given [elements] sequence.
+ *
+ * Note that the source sequence and the sequence being subtracted are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ for this sequence and _terminal_ and _stateful_ for the [elements] sequence.
+ */
+public operator fun <T> Sequence<T>.minus(elements: Sequence<T>): Sequence<T> {
+    return object: Sequence<T> {
+        override fun iterator(): Iterator<T> {
+            val other = elements.toList()
+            if (other.isEmpty())
+                return this@minus.iterator()
+            else
+                return this@minus.filterNot { it in other }.iterator()
+        }
+    }
+}
+
+/**
+ * Returns a sequence containing all elements of the original sequence without the first occurrence of the given [element].
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.minusElement(element: T): Sequence<T> {
+    return minus(element)
+}
+
+/**
+ * Returns a sequence containing all elements of the original sequence and then the given [element].
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public operator fun <T> Sequence<T>.plus(element: T): Sequence<T> {
+    return sequenceOf(this, sequenceOf(element)).flatten()
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence and then all elements of the given [elements] array.
+ *
+ * Note that the source sequence and the array being added are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public operator fun <T> Sequence<T>.plus(elements: Array<out T>): Sequence<T> {
+    return this.plus(elements.asList())
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence and then all elements of the given [elements] collection.
+ *
+ * Note that the source sequence and the collection being added are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public operator fun <T> Sequence<T>.plus(elements: Iterable<T>): Sequence<T> {
+    return sequenceOf(this, elements.asSequence()).flatten()
+}
+
+/**
+ * Returns a sequence containing all elements of original sequence and then all elements of the given [elements] sequence.
+ *
+ * Note that the source sequence and the sequence being added are iterated only when an `iterator` is requested from
+ * the resulting sequence. Changing any of them between successive calls to `iterator` may affect the result.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public operator fun <T> Sequence<T>.plus(elements: Sequence<T>): Sequence<T> {
+    return sequenceOf(this, elements).flatten()
+}
+
+/**
+ * Returns a sequence containing all elements of the original sequence and then the given [element].
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.plusElement(element: T): Sequence<T> {
+    return plus(element)
+}
+
+/**
  * Splits the original sequence into a pair of lists,
  * where *first* list contains elements for which [predicate] yielded `true`,
  * while *second* list contains elements for which [predicate] yielded `false`.
@@ -1576,6 +1712,13 @@ public fun <T, A : Appendable> Sequence<T>.joinTo(buffer: A, separator: CharSequ
  */
 public fun <T> Sequence<T>.joinToString(separator: CharSequence = ", ", prefix: CharSequence = "", postfix: CharSequence = "", limit: Int = -1, truncated: CharSequence = "...", transform: ((T) -> CharSequence)? = null): String {
     return joinTo(StringBuilder(), separator, prefix, postfix, limit, truncated, transform).toString()
+}
+
+/**
+ * Creates an [Iterable] instance that wraps the original sequence returning its elements when being iterated.
+ */
+public fun <T> Sequence<T>.asIterable(): Iterable<T> {
+    return Iterable { this.iterator() }
 }
 
 /**

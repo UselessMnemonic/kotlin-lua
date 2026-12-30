@@ -36,11 +36,13 @@ val templates = with(Filtering) {
         Aggregates.f_fold, Aggregates.f_foldIndexed, Aggregates.f_forEach, Aggregates.f_forEachIndexed,
         Aggregates.f_reduceSuper, Aggregates.f_reduceOrNullSuper,
         Aggregates.f_reduceIndexedSuper, Aggregates.f_reduceIndexedOrNullSuper,
+        Generators.f_minus, Generators.f_minus_array, Generators.f_minus_iterable, Generators.f_minus_sequence, Generators.f_minusElement,
+        Generators.f_plus, Generators.f_plus_array, Generators.f_plus_iterable, Generators.f_plus_sequence, Generators.f_plusElement,
         Generators.f_partition,
         Generators.f_zip_sequence, Generators.f_zip_sequence_transform,
         Generators.f_zipWithNext, Generators.f_zipWithNext_transform,
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
-        SequenceOps.f_asSequence,
+        SequenceOps.f_asIterable, SequenceOps.f_asSequence,
     )
 } + with(Aggregates) {
     f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
