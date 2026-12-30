@@ -42,6 +42,8 @@ src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/progressionUtil.kt
+src/kotlin/random/Random.kt
+src/kotlin/random/XorWowRandom.kt
 src/kotlin/ranges/Range.kt
 src/kotlin/ranges/Ranges.kt
 src/kotlin/ranges/Progressions.kt
