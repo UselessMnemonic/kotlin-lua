@@ -74,6 +74,8 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     private fun IrValueParameter.needsErasedArgument(): Boolean {
         if (kind != IrParameterKind.Regular || !type.requiresBox()) return false
         val function = parent as? IrSimpleFunction ?: return false
+        // Scalar built-ins implement Comparable but their typed operators are intrinsics.
+        if (function.dispatchReceiverParameter?.type?.requiresBox() == true) return false
         return function.overriddenSymbols.any {
             val inherited = it.owner.parameters[indexInParameters]
             inherited.type.erased() || inherited.needsErasedArgument()

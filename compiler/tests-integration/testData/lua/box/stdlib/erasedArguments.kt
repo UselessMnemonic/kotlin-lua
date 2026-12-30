@@ -15,6 +15,8 @@ private class Nullable : Selector<Char?> {
 }
 
 fun box(): String {
+    check('a'.compareTo('b') < 0 && 'c' > 'b')
+    check(2u.compareTo(1u) > 0 && 1L.compareTo(2L) < 0)
     val codes = Subclass()
     val erased: Selector<Char> = codes
     check(codes.select('a') == 98 && erased.select('b') == 99)
