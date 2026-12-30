@@ -39995,7 +39995,7 @@ public fun UShortArray.copyOf(): UShortArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun ByteArray.copyOf(newSize: Int): ByteArray {
+public actual fun ByteArray.copyOf(newSize: Int): ByteArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = ByteArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40009,7 +40009,7 @@ public fun ByteArray.copyOf(newSize: Int): ByteArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun ShortArray.copyOf(newSize: Int): ShortArray {
+public actual fun ShortArray.copyOf(newSize: Int): ShortArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = ShortArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40023,7 +40023,7 @@ public fun ShortArray.copyOf(newSize: Int): ShortArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun IntArray.copyOf(newSize: Int): IntArray {
+public actual fun IntArray.copyOf(newSize: Int): IntArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = IntArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40037,7 +40037,7 @@ public fun IntArray.copyOf(newSize: Int): IntArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun LongArray.copyOf(newSize: Int): LongArray {
+public actual fun LongArray.copyOf(newSize: Int): LongArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = LongArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40051,7 +40051,7 @@ public fun LongArray.copyOf(newSize: Int): LongArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun FloatArray.copyOf(newSize: Int): FloatArray {
+public actual fun FloatArray.copyOf(newSize: Int): FloatArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = FloatArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40065,7 +40065,7 @@ public fun FloatArray.copyOf(newSize: Int): FloatArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
  */
-public fun DoubleArray.copyOf(newSize: Int): DoubleArray {
+public actual fun DoubleArray.copyOf(newSize: Int): DoubleArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = DoubleArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40079,7 +40079,7 @@ public fun DoubleArray.copyOf(newSize: Int): DoubleArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `false` values.
  */
-public fun BooleanArray.copyOf(newSize: Int): BooleanArray {
+public actual fun BooleanArray.copyOf(newSize: Int): BooleanArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = BooleanArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
@@ -40093,7 +40093,7 @@ public fun BooleanArray.copyOf(newSize: Int): BooleanArray {
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with null char (`\u0000`) values.
  */
-public fun CharArray.copyOf(newSize: Int): CharArray {
+public actual fun CharArray.copyOf(newSize: Int): CharArray {
     if (newSize < 0) throw IllegalArgumentException()
     val result = CharArray(newSize)
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)

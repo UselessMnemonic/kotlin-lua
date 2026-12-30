@@ -234,6 +234,94 @@ public expect fun CharArray.fill(element: Char, fromIndex: Int = 0, toIndex: Int
 
 /**
  * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun ByteArray.copyOf(newSize: Int): ByteArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun ShortArray.copyOf(newSize: Int): ShortArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun IntArray.copyOf(newSize: Int): IntArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun LongArray.copyOf(newSize: Int): LongArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun FloatArray.copyOf(newSize: Int): FloatArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with zero values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with zero values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun DoubleArray.copyOf(newSize: Int): DoubleArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with `false` values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `false` values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun BooleanArray.copyOf(newSize: Int): BooleanArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
+ * The copy is either truncated or padded at the end with null char (`\u0000`) values if necessary.
+ *
+ * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].
+ * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with null char (`\u0000`) values.
+ *
+ * @sample samples.collections.Arrays.CopyOfOperations.resizedPrimitiveCopyOf
+ */
+public expect fun CharArray.copyOf(newSize: Int): CharArray
+
+/**
+ * Returns new array which is a copy of the original array, resized to the given [newSize].
  * The copy is either truncated or padded at the end with `null` values if necessary.
  *
  * - If [newSize] is less than the size of the original array, the copy array is truncated to the [newSize].

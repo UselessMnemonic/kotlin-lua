@@ -358,7 +358,7 @@ val source = buildString {
                     val objects = family == Family.InvariantArraysOfObjects
                     val resize = template == f_copyOf_newSize.last()
                     val copyInto = objects && template == f_copyInto
-                    if (common.hasPlatformSpecializations && (template == f_fill || copyInto || (objects && resize))) {
+                    if (common.hasPlatformSpecializations && (template == f_fill || copyInto || resize)) {
                         common.build(headers)
                         explicitActual()
                         if (template == f_fill || copyInto) suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
