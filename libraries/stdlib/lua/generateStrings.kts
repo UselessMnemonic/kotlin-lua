@@ -28,7 +28,7 @@ val templates = with(Elements) {
     )
 } + with(Mapping) {
     listOf(
-        f_groupBy_key, f_groupBy_key_value, f_groupByTo_key, f_groupByTo_key_value,
+        f_groupBy_key, f_groupBy_key_value, f_groupByTo_key, f_groupByTo_key_value, f_groupingBy,
         f_map, f_mapIndexed, f_mapIndexedNotNull, f_mapIndexedNotNullTo,
         f_mapIndexedTo, f_mapNotNull, f_mapNotNullTo, f_mapTo, Generators.f_partition, SequenceOps.f_asSequence,
     )
