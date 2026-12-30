@@ -65,3 +65,6 @@ wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
 wasm/src/kotlin/reflect/KFunction.kt
+src/kotlin/util/Lazy.kt
+lua/common/Lazy.kt
+wasm/src/kotlin/Lazy.kt
