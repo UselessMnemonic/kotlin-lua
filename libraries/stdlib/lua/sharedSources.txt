@@ -144,7 +144,7 @@ src/kotlin/util/Suspend.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
 src/kotlin/uuid/ExperimentalUuidApi.kt
-lua/common/uuid/Uuid.kt
+src/kotlin/uuid/Uuid.kt
 common/src/generated/_Comparisons.kt
 common/src/generated/_UComparisons.kt
 unsigned/src/kotlin/UMath.kt
