@@ -245,6 +245,10 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.toMap()
     }
 
+    internal val unsignedDataGetters by lazy {
+        unsignedKinds.keys.mapNotNullTo(mutableSetOf()) { it.getPropertyGetter("data") }
+    }
+
     internal val unsignedOperators by lazy {
         unsignedKinds.keys.flatMap { it.functions.toList() }.associateWith { it.owner.name }
     }
