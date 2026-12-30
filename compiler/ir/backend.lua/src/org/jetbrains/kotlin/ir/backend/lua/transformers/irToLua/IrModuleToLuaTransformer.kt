@@ -486,10 +486,9 @@ private class IrModuleToLuaTransformer(
             return LuaBlock(localRuntime?.declarations.orEmpty() + body)
         }
 
-        // FunctionN.invoke has an erased result. A generic caller may observe Unit
-        // even when the original callable uses a bare return.
-        private val returnsErasedUnit = parent != null && function.returnType.isUnit() &&
-                LuaRuntimeIntrinsic.UNIT_VALUE in runtimeFunctions
+        // A caller through FunctionN.invoke or a wider overridden return type can observe Unit.
+        private val returnsErasedUnit = function.returnType.isUnit() && LuaRuntimeIntrinsic.UNIT_VALUE in runtimeFunctions &&
+                (parent != null || function is IrSimpleFunction && function.allOverridden().any { !it.returnType.isUnit() })
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
