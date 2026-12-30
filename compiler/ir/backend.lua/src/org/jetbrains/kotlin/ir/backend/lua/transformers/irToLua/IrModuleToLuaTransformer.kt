@@ -2398,6 +2398,7 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
+            if (constructor.constructedClass.symbol == symbols.builtIns.anyClass) return classes.newAny()
             val kind = symbols.arrayKinds[constructor.constructedClass.symbol]
             if (kind != null && kind != LuaArrayKind.GENERIC) {
                 if (symbols.isUnsignedArrayView(call)) return arrayView(requireNotNull(call.arguments.single()), kind)

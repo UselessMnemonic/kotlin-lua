@@ -371,24 +371,23 @@ internal class LuaClassGenerator(
         return candidate
     }
 
-    private fun declare(klass: IrClass) {
-        when (klass.kind) {
-            ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
-            else -> unsupported("class ${klass.name}")
-        }
-        if (klass.isExternal || klass.isFullValueClass) unsupported("class ${klass.name}")
-        if (klass.isInner) outerFields[klass] = LuaStringLiteral(freshKey("_outer").encodeToByteArray())
-        val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED
-        val name = LuaName("c${classes.size}")
+    // Any is a built-in without an emitted initializer. Its instances still use
+    // the same protected metatable and identity methods as ordinary objects.
+    private val anyMetatable by lazy {
+        if (classes.isEmpty()) declareSharedDispatch()
+        declareTables(LuaName("anyClass"), concrete = true, callable = false)
+    }
+
+    fun newAny(): LuaCall = LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, anyMetatable))
+
+    private fun declareTables(name: LuaName, concrete: Boolean, callable: Boolean): LuaName {
         val mt = LuaName("${name.identifier}MT")
-        classes[klass.symbol] = name
-        val classValue = if (klass.hasCallableConstructor()) {
+        val classValue = if (callable) {
             LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, classMT))
         } else LuaEmptyTable
         declarations += LuaLocalVariable(name, classValue)
         declarations += LuaLocalVariable(mt, LuaEmptyTable)
         if (concrete) {
-            instanceMetatables[klass.symbol] = mt
             declarations += LuaIndexAssignment(LuaIndex(name, metatableKey), mt)
         }
         declarations += LuaIndexAssignment(mt.member("__index"), mt)
@@ -399,6 +398,21 @@ internal class LuaClassGenerator(
         declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.objectToString)
         declarations += LuaIndexAssignment(mt.member("__eq"), runtime.equalsDispatcher)
+        return mt
+    }
+
+    private fun declare(klass: IrClass) {
+        when (klass.kind) {
+            ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
+            else -> unsupported("class ${klass.name}")
+        }
+        if (klass.isExternal || klass.isFullValueClass) unsupported("class ${klass.name}")
+        if (klass.isInner) outerFields[klass] = LuaStringLiteral(freshKey("_outer").encodeToByteArray())
+        val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED
+        val name = LuaName("c${classes.size}")
+        classes[klass.symbol] = name
+        val mt = declareTables(name, concrete, klass.hasCallableConstructor())
+        if (concrete) instanceMetatables[klass.symbol] = mt
 
         if (klass.isEnumClass) declareEnum(klass)
         if (klass.isEnumClass || klass.isEnumEntry) {
