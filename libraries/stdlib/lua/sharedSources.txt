@@ -78,6 +78,6 @@ native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
-wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KCallable.kt
+wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
