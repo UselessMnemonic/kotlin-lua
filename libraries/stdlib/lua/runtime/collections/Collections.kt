@@ -23,6 +23,8 @@ public inline fun <T> listOf(): List<T> = emptyList()
 
 public fun <T> Array<out T>.asList(): List<T> = ArrayAsList(this, 0, size)
 
+internal fun <T> Array<out T>.asCollection(): Collection<T> = asList()
+
 // A view of Kotlin array storage. All indices here are logical, zero-based indices.
 internal class ArrayAsList<T>(
     private val array: Array<out T>,
