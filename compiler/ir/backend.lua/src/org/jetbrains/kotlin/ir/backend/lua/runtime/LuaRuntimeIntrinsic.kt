@@ -15,6 +15,8 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     RETURN_IF_SUSPENDED("returnIfSuspended"),
     SUSPEND_UNINTERCEPTED("suspendCoroutineUninterceptedOrReturn"),
     COROUTINE_CONTEXT("getCoroutineContext"),
+    ENUM_ENTRIES("enumEntries"),
+    ENUM_ENTRIES_INTRINSIC("enumEntriesIntrinsic"),
     UNIT_VALUE("unitValue"),
     ARRAY_ITERATOR("arrayIterator"),
     BOOLEAN_ARRAY_ITERATOR("booleanArrayIterator"),
