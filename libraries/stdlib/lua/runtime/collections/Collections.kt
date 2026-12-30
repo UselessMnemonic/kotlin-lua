@@ -107,3 +107,45 @@ internal class ArrayListIterator<T>(private val list: List<T>, private var index
         return list[--index]
     }
 }
+
+@kotlin.internal.InlineOnly
+public inline fun <T> mutableListOf(): MutableList<T> = ArrayList()
+
+public fun <T> mutableListOf(vararg elements: T): MutableList<T> =
+    if (elements.size > 0) ArrayList(elements.asList()) else ArrayList()
+
+@kotlin.internal.InlineOnly
+public inline fun <T> arrayListOf(): ArrayList<T> = ArrayList()
+
+public fun <T> arrayListOf(vararg elements: T): ArrayList<T> =
+    if (elements.size > 0) ArrayList(elements.asList()) else ArrayList()
+
+/**
+ * Creates a new read-only list with the specified [size], where each element is calculated by calling the specified
+ * [init] function.
+ *
+ * The function [init] is called for each list element sequentially starting from the first one.
+ * It should return the value for a list element given its index.
+ *
+ * @sample samples.collections.Collections.Lists.readOnlyListFromInitializer
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.InlineOnly
+public inline fun <T> List(size: Int, init: (index: Int) -> T): List<T> = MutableList(size, init)
+
+/**
+ * Creates a new mutable list with the specified [size], where each element is calculated by calling the specified
+ * [init] function.
+ *
+ * The function [init] is called for each list element sequentially starting from the first one.
+ * It should return the value for a list element given its index.
+ *
+ * @sample samples.collections.Collections.Lists.mutableListFromInitializer
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.InlineOnly
+public inline fun <T> MutableList(size: Int, init: (index: Int) -> T): MutableList<T> {
+    val list = ArrayList<T>(size)
+    repeat(size) { index -> list.add(init(index)) }
+    return list
+}

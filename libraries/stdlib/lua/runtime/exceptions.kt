@@ -78,3 +78,13 @@ public open class UnsupportedOperationException(message: String?, cause: Throwab
     public constructor(message: String?) : this(message, null)
     public constructor(cause: Throwable?) : this(cause?.toString(), cause)
 }
+
+public open class OutOfMemoryError(message: String?) : Error(message) {
+    public constructor() : this(null)
+}
+
+public open class ConcurrentModificationException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}

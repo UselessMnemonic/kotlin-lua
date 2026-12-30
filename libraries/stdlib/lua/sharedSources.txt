@@ -22,6 +22,8 @@ src/kotlin/annotations/WasExperimental.kt
 src/kotlin/collections/AbstractIterator.kt
 src/kotlin/collections/IndexedValue.kt
 src/kotlin/collections/Iterators.kt
+src/kotlin/collections/AbstractCollection.kt
+src/kotlin/collections/AbstractList.kt
 src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/coroutines/Continuation.kt
 src/kotlin/coroutines/ContinuationInterceptor.kt
@@ -38,10 +40,14 @@ src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt
 src/kotlin/util/Preconditions.kt
+src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
 common/src/kotlin/JsAnnotationsH.kt
+common/src/kotlin/collections/AbstractMutableCollection.kt
+common/src/kotlin/collections/AbstractMutableList.kt
+common/src/kotlin/collections/ArrayList.kt
 lua/common/Serializable.kt
 lua/common/collections/Collections.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
@@ -52,6 +58,9 @@ jvm/builtins/Nothing.kt
 jvm/builtins/Number.kt
 native-wasm/src/generated/_LowercaseMappings.kt
 native-wasm/src/generated/_UppercaseMappings.kt
+native-wasm/src/kotlin/collections/AbstractMutableCollection.kt
+native-wasm/src/kotlin/collections/AbstractMutableList.kt
+native-wasm/src/kotlin/collections/ArrayList.kt
 native-wasm/src/kotlin/collections/Collection.kt
 native-wasm/src/kotlin/collections/Iterator.kt
 native-wasm/src/kotlin/collections/List.kt
