@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaCodegenExcept
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.generateLuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
+import org.jetbrains.kotlin.lua.config.dce
 import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.luaEnableArrayRangeChecks
 import org.jetbrains.kotlin.lua.config.luaIntegerWidth
@@ -47,6 +48,7 @@ internal class LuaCodegenPipelinePhase(
             val program = generateLuaProgram(
                 input.mainModule, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
                 runtimeFunctions = input.runtimeFunctions,
+                dce = configuration.dce,
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,
                 integerDivisionCheck = configuration.integerDivisionCheck,
                 integerWidth = configuration.luaIntegerWidth,

@@ -57,6 +57,17 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
     }
 
     compilerArgument {
+        name = "Xir-dce"
+        description = "Perform experimental dead code elimination.".asReleaseDependent()
+        valueType = BooleanType.defaultFalse
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+        restrictedToCompilerPhase = KotlinCompilerPhase.BACKEND_COMPILATION
+    }
+
+    compilerArgument {
         name = "Xlua-integer-width"
         description = "Set the minimum Lua 5.3 integer width in bits (default: 32).".asReleaseDependent()
         valueType = StringType.defaultNull

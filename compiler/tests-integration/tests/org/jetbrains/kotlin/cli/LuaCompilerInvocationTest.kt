@@ -350,6 +350,84 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun deadCodeElimination(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val declarations = directory.resolve("Values.kt").apply {
+            writeText("""
+                private fun initialize(): Int {
+                    println("init")
+                    return 40
+                }
+                private val value = initialize()
+                private fun add(n: Int) = value + n
+                fun answer() = add(2)
+                private fun unused() = "unused function"
+                class Unused { fun read() = "unused class" }
+                val ignored get() = "unused property"
+            """.trimIndent())
+        }
+        val main = directory.resolve("Main.kt").apply {
+            writeText("""
+                fun main() {
+                    println("main")
+                    println(answer())
+                    println(answer())
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            fun compile(vararg options: String): String {
+                val script = directory.resolve("$target.lua")
+                checkInvocation(
+                    ExitCode.OK, "", "-lua-target", target.description, "-libraries", metadata.path, "-Xverify-ir=error",
+                    *options, "-output", script.path, declarations.path, main.path,
+                )
+                checkScript(target, script, listOf("main", "init", "42", "42"))
+                return script.readText()
+            }
+            val original = compile()
+            val optimized = compile("-Xir-dce")
+            for (marker in listOf("unused function", "unused class", "unused property")) {
+                assertTrue(marker in original, marker)
+                assertFalse(marker in optimized, marker)
+            }
+        }
+    }
+
+    @Test
+    fun deadCodeEliminationKeepsExports(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val source = directory.resolve("Api.kt").apply {
+            writeText("""
+                import kotlin.lua.LuaExport
+                private fun offset() = 2
+                @LuaExport fun answer(n: Int = 40) = n + offset()
+                fun ordinary() = "unexported function"
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
+                "-Xir-dce", "-Xverify-ir=error", "-output", script.path, source.path,
+            )
+            val code = script.readText()
+            assertFalse("unexported function" in code)
+            val runner = directory.resolve("consumer.lua")
+            runner.writeText("""
+                local function load()
+                $code
+                end
+                local api = load()
+                assert(api.ordinary == nil)
+                print(api.answer())
+                print(api.answer(7))
+            """.trimIndent())
+            checkScript(target, runner, listOf("42", "9"))
+        }
+    }
+
+    @Test
     fun lazyFileInitialization(@TempDir directory: File) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
         for (target in LuaTarget.entries) {

@@ -21,6 +21,9 @@ object LuaConfigurationKeys {
     val LUA_TARGET = CompilerConfigurationKey.create<LuaTarget>("LUA_TARGET")
 
     @JvmField
+    val DCE = CompilerConfigurationKey.create<Boolean>("DCE")
+
+    @JvmField
     val LUA_ENABLE_ARRAY_RANGE_CHECKS = CompilerConfigurationKey.create<Boolean>("LUA_ENABLE_ARRAY_RANGE_CHECKS")
 
     @JvmField
@@ -51,6 +54,10 @@ object LuaConfigurationKeys {
 var CompilerConfiguration.luaTarget: LuaTarget?
     get() = get(LuaConfigurationKeys.LUA_TARGET)
     set(value) { put(LuaConfigurationKeys.LUA_TARGET, requireNotNull(value) { "nullable values are not allowed" }) }
+
+var CompilerConfiguration.dce: Boolean
+    get() = getBoolean(LuaConfigurationKeys.DCE)
+    set(value) { put(LuaConfigurationKeys.DCE, value) }
 
 var CompilerConfiguration.luaEnableArrayRangeChecks: Boolean
     get() = getBoolean(LuaConfigurationKeys.LUA_ENABLE_ARRAY_RANGE_CHECKS)
