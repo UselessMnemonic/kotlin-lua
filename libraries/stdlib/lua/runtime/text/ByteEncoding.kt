@@ -11,7 +11,7 @@ package kotlin.text
  * Malformed byte sequences are replaced by the replacement char `\uFFFD`.
  */
 @SinceKotlin("1.4")
-public fun ByteArray.decodeToString(): String {
+public actual fun ByteArray.decodeToString(): String {
     return decodeUtf8(this, 0, size, false)
 }
 
