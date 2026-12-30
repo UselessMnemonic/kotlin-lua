@@ -124,3 +124,15 @@ public operator fun CharSequence.contains(char: Char): Boolean = contains(char, 
 
 public fun CharSequence.contains(char: Char, ignoreCase: Boolean): Boolean =
     indexOf(char, 0, ignoreCase) >= 0
+
+private val STRING_CASE_INSENSITIVE_ORDER = Comparator<String> { a, b -> a.compareTo(b, ignoreCase = true) }
+
+/**
+ * A Comparator that orders strings ignoring character case.
+ *
+ * Note that this Comparator does not take locale into account,
+ * and will result in an unsatisfactory ordering for certain locales.
+ */
+@SinceKotlin("1.2")
+public actual val String.Companion.CASE_INSENSITIVE_ORDER: Comparator<String>
+    get() = STRING_CASE_INSENSITIVE_ORDER

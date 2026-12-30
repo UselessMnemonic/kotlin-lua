@@ -52,3 +52,12 @@ public expect fun Int.toString(radix: Int): String
  */
 @SinceKotlin("1.2")
 public expect fun Long.toString(radix: Int): String
+
+/**
+ * A Comparator that orders strings ignoring character case.
+ *
+ * Note that this Comparator does not take locale into account,
+ * and will result in an unsatisfactory ordering for certain locales.
+ */
+@SinceKotlin("1.2")
+public expect val String.Companion.CASE_INSENSITIVE_ORDER: Comparator<String>
