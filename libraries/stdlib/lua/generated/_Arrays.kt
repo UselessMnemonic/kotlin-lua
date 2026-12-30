@@ -26968,6 +26968,293 @@ public fun UShortArray.sliceArray(indices: IntRange): UShortArray {
     return copyOfRange(indices.start, indices.endInclusive + 1)
 }
 
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * For floating point numbers, this means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * If the arrays contain nested arrays, use [contentDeepEquals] to recursively compare their elements.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.arrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun <T> Array<out T>?.contentEquals(other: Array<out T>?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun ByteArray?.contentEquals(other: ByteArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun ShortArray?.contentEquals(other: ShortArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun IntArray?.contentEquals(other: IntArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun LongArray?.contentEquals(other: LongArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * This means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun FloatArray?.contentEquals(other: FloatArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (!this[i].equals(other[i])) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * This means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun DoubleArray?.contentEquals(other: DoubleArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (!this[i].equals(other[i])) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.booleanArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun BooleanArray?.contentEquals(other: BooleanArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.charArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun CharArray?.contentEquals(other: CharArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UIntArray?.contentEquals(other: UIntArray?): Boolean {
+    return this?.asIntArray().contentEquals(other?.asIntArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun ULongArray?.contentEquals(other: ULongArray?): Boolean {
+    return this?.asLongArray().contentEquals(other?.asLongArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UByteArray?.contentEquals(other: UByteArray?): Boolean {
+    return this?.asByteArray().contentEquals(other?.asByteArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UShortArray?.contentEquals(other: UShortArray?): Boolean {
+    return this?.asShortArray().contentEquals(other?.asShortArray())
+}
+
 private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
     if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
     if (fromIndex > toIndex) throw IllegalArgumentException()

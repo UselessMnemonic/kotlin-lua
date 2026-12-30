@@ -158,6 +158,31 @@ val source = buildString {
         }
     }
 
+    // Use the Native/Wasm element comparison, including equals for floating-point values.
+    val contentEquals = ArrayOps.f_contentEquals_nullable
+    val implementations = contentEquals.instantiate(listOf(KotlinTarget.WASM)).associateBy { it.primitive }
+    for (common in contentEquals.instantiate(listOf(KotlinTarget.Common))) {
+        with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
+            keyword = common.keyword
+            signature = common.signature
+            doc { common.doc!! }
+            samples = common.samples
+            common.since?.let { since(it) }
+            infix()
+            receiver("SELF?")
+            returns("Boolean")
+            if (family == Family.ArraysOfUnsigned) {
+                annotation("@ExperimentalUnsignedTypes")
+                // Lua exposes the same storage through a signed view.
+                val signed = primitive!!.name.removePrefix("U")
+                body { requireNotNull(common.body).replace(".storage", ".as${signed}Array()") }
+            } else {
+                body { requireNotNull(implementations.getValue(primitive).body) }
+            }
+            build(this@buildString)
+        }
+    }
+
     appendLine("""
         private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
             if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
