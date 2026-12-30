@@ -31,6 +31,7 @@ src/kotlin/collections/AbstractMap.kt
 src/kotlin/collections/AbstractSet.kt
 src/kotlin/collections/Iterables.kt
 src/kotlin/collections/PrimitiveIterators.kt
+src/kotlin/collections/ReversedViews.kt
 src/kotlin/comparisons/Comparisons.kt
 src/kotlin/comparisons/compareTo.kt
 src/kotlin/coroutines/Continuation.kt
@@ -137,6 +138,7 @@ wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/text/CharacterCodingExceptionWasm.kt
 wasm/src/kotlin/text/utf8Encoding.kt
 wasm/src/generated/_ComparisonsWasm.kt
+wasm/src/generated/_CollectionsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/time/DurationUnit.kt
 wasm/src/kotlin/reflect/KCallable.kt

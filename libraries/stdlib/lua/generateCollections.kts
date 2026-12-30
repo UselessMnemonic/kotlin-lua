@@ -44,6 +44,7 @@ val templates = mapOf(
         Aggregates.f_allDistinct, Aggregates.f_allDistinctBy, Aggregates.f_allEqual, Aggregates.f_allEqualBy,
         Ordering.f_isSorted, Ordering.f_isSortedBy, Ordering.f_isSortedByDescending, Ordering.f_isSortedDescending, Ordering.f_isSortedWith,
         Ordering.f_sorted, Ordering.f_sortedDescending, Ordering.f_sortedWith, Ordering.f_sortedBy, Ordering.f_sortedByDescending,
+        Ordering.f_reversed,
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Elements.f_contains, Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_find, Elements.f_findLast, Elements.f_first, Elements.f_first_predicate,
