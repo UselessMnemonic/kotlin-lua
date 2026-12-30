@@ -180,3 +180,176 @@ public actual fun <T> Iterable<T>.shuffled(): List<T> = toMutableList().apply { 
  */
 @SinceKotlin("1.3")
 public fun <T> Iterable<T>.shuffled(random: Random): List<T> = toMutableList().apply { shuffle(random) }
+
+/**
+ * Searches this list or its range for the provided [element] using the binary search algorithm.
+ * The list is expected to be sorted in ascending order according to the Comparable natural ordering of its elements;
+ * otherwise, the result is undefined.
+ *
+ * If the list contains multiple elements equal to [element], there is no guarantee which one will be found.
+ *
+ * If you need to find the first or the last occurrence of an element,
+ * refer to the [binarySearch] with a custom comparison function.
+ *
+ * `null` value is considered to be less than any non-null value.
+ *
+ * @return the index of the element, if it is contained in the list within the specified range;
+ * otherwise, the inverted insertion index `(-insertion index - 1)`.
+ * The insertion index is defined as the index at which the element should be inserted,
+ * so that the list (or the specified subrange of the list) still remains sorted.
+ * Thus, if the returned index is `>= 0`, then the element is present at this index;
+ * otherwise, the element could be inserted at `index.inv()` to maintain the sorted order.
+ * @sample samples.collections.Collections.Lists.binarySearchFoundNotFound
+ * @sample samples.collections.Collections.Lists.binarySearchFindOrInsert
+ * @sample samples.collections.Collections.Lists.binarySearchOnComparable
+ * @sample samples.collections.Collections.Lists.binarySearchRepeatingElements
+ * @sample samples.collections.Collections.Lists.binarySearchWithBoundaries
+ */
+public fun <T : Comparable<T>> List<T?>.binarySearch(element: T?, fromIndex: Int = 0, toIndex: Int = size): Int {
+    rangeCheck(size, fromIndex, toIndex)
+
+    var low = fromIndex
+    var high = toIndex - 1
+
+    while (low <= high) {
+        val mid = (low + high).ushr(1) // safe from overflows
+        val midVal = get(mid)
+        val cmp = compareValues(midVal, element)
+
+        if (cmp < 0)
+            low = mid + 1
+        else if (cmp > 0)
+            high = mid - 1
+        else
+            return mid // key found
+    }
+    return -(low + 1)  // key not found
+}
+
+/**
+ * Searches this list or its range for the provided [element] using the binary search algorithm.
+ * The list is expected to be sorted in ascending order according to the specified [comparator];
+ * otherwise, the result is undefined.
+ *
+ * If the list contains multiple elements equal to the specified [element], there is no guarantee which one will be found.
+ *
+ * If you need to find the first or the last occurrence of an element,
+ * refer to the [binarySearch] with a custom comparison function.
+ *
+ * `null` value is considered to be less than any non-null value.
+ *
+ * @return the index of the element, if it is contained in the list within the specified range;
+ * otherwise, the inverted insertion index `(-insertion index - 1)`.
+ * The insertion index is defined as the index at which the element should be inserted,
+ * so that the list (or the specified subrange of the list) still remains sorted according to the specified [comparator].
+ * Thus, if the returned index is `>= 0`, then the element is present at this index;
+ * otherwise, the element could be inserted at `index.inv()` to maintain the sorted order.
+ * @sample samples.collections.Collections.Lists.binarySearchWithComparator
+ */
+public fun <T> List<T>.binarySearch(element: T, comparator: Comparator<in T>, fromIndex: Int = 0, toIndex: Int = size): Int {
+    rangeCheck(size, fromIndex, toIndex)
+
+    var low = fromIndex
+    var high = toIndex - 1
+
+    while (low <= high) {
+        val mid = (low + high).ushr(1) // safe from overflows
+        val midVal = get(mid)
+        val cmp = comparator.compare(midVal, element)
+
+        if (cmp < 0)
+            low = mid + 1
+        else if (cmp > 0)
+            high = mid - 1
+        else
+            return mid // key found
+    }
+    return -(low + 1)  // key not found
+}
+
+/**
+ * Searches this list or its range for an element having the key returned by the specified [selector] function
+ * equal to the provided [key] value using the binary search algorithm.
+ * The list is expected to be sorted into ascending order according to the Comparable natural ordering of keys of its elements;
+ * otherwise, the result is undefined.
+ *
+ * If the list contains multiple elements with the specified [key], there is no guarantee which one will be found.
+ *
+ * If you need to find the first or the last occurrence of an element,
+ * refer to the [binarySearch] with a custom comparison function.
+ *
+ * `null` value is considered to be less than any non-null value.
+ *
+ * @return the index of the element with the specified [key], if it is contained in the list within the specified range;
+ * otherwise, the inverted insertion index `(-insertion index - 1)`.
+ * The insertion index is defined as the index at which the element should be inserted,
+ * so that the list (or the specified subrange of the list) still remains sorted.
+ * Thus, if the returned index is `>= 0`, then the element is present at this index;
+ * otherwise, the element could be inserted at `index.inv()` to maintain the sorted order.
+ * @sample samples.collections.Collections.Lists.binarySearchByKey
+ */
+public inline fun <T, K : Comparable<K>> List<T>.binarySearchBy(
+    key: K?,
+    fromIndex: Int = 0,
+    toIndex: Int = size,
+    crossinline selector: (T) -> K?
+): Int =
+    binarySearch(fromIndex, toIndex) { compareValues(selector(it), key) }
+
+/**
+ * Searches this list or its range for an element for which the given [comparison] function returns zero using the binary search algorithm.
+ *
+ * The list is expected to be sorted so that the signs of the [comparison] function's return values ascend on the list elements,
+ * i.e. negative values come before zero and zeroes come before positive values.
+ * Otherwise, the result is undefined.
+ *
+ * If the list contains multiple elements for which [comparison] returns zero, there is no guarantee which one will be found.
+ *
+ * If you need to find the first or the last occurrence of an element,
+ * use this [binarySearch] with a custom comparison function. See sample for an example.
+ *
+ * @param comparison function that returns zero when called on the list element being searched.
+ * On the elements coming before the target element, the function must return negative values;
+ * on the elements coming after the target element, the function must return positive values.
+ *
+ * @return the index of the found element, if it is contained in the list within the specified range;
+ * otherwise, the inverted insertion index `(-insertion index - 1)`.
+ * The insertion index is defined as the index at which the element should be inserted,
+ * so that the list (or the specified subrange of list) still remains sorted.
+ * Thus, if the returned index is `>= 0`, then the element is present at this index;
+ * otherwise, the element could be inserted at `index.inv()` to maintain the sorted order.
+ * @sample samples.collections.Collections.Lists.binarySearchWithComparisonFunction
+ * @sample samples.collections.Collections.Lists.binarySearchWithComparisonFunctionLowerBoundUpperBound
+ */
+public fun <T> List<T>.binarySearch(fromIndex: Int = 0, toIndex: Int = size, comparison: (T) -> Int): Int {
+    rangeCheck(size, fromIndex, toIndex)
+
+    var low = fromIndex
+    var high = toIndex - 1
+
+    while (low <= high) {
+        val mid = (low + high).ushr(1) // safe from overflows
+        val midVal = get(mid)
+        val cmp = comparison(midVal)
+
+        if (cmp < 0)
+            low = mid + 1
+        else if (cmp > 0)
+            high = mid - 1
+        else
+            return mid // key found
+    }
+    return -(low + 1)  // key not found
+}
+
+/**
+ * Checks that `from` and `to` are in
+ * the range of [0..size] and throws an appropriate exception, if they aren't.
+ */
+private fun rangeCheck(size: Int, fromIndex: Int, toIndex: Int) {
+    when {
+        fromIndex > toIndex -> throw IllegalArgumentException("fromIndex ($fromIndex) is greater than toIndex ($toIndex).")
+        fromIndex < 0 -> throw IndexOutOfBoundsException("fromIndex ($fromIndex) is less than zero.")
+        toIndex > size -> throw IndexOutOfBoundsException("toIndex ($toIndex) is greater than size ($size).")
+    }
+}
