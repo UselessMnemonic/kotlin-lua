@@ -457,7 +457,10 @@ the condition even when the body needs the inner block.
 Calls evaluate supplied arguments in written order, including reordered
 named arguments. A standalone call discards its results. A typed `Unit`
 return evaluates its operand for effects and emits a bare Lua return.
-Materializing the `Unit` singleton remains outside this subset (KL-030).
+When a Kotlin expression needs the value, the caller evaluates its effects
+and supplies the non-null stdlib singleton (KL-030). With the runtime
+linked, function adapters also return that singleton through erased
+`FunctionN.invoke` results. Materialization requires the runtime KLIB.
 
 Dynamic parameters, locals and results use native Lua values. As in K/JS,
 the backend distinguishes IR member reads, indexed reads and invocations.
@@ -1523,7 +1526,7 @@ caller and lets inline lambdas use the caller's locals and return target.
 Like the common `ReturnableBlockTransformer`, lower a final block return
 to its value. An earlier local return uses a single-pass loop and a break,
 with a result variable only for value-producing blocks. Lua uses
-`LoweringContext` and has no boxed Unit value. A Kotlin return that exits
+`LoweringContext` and needs no result slot for `Unit`. A Kotlin return that exits
 an enclosing function stays a return. In expression positions, emit exits
 at their evaluation point inside a Lua block. Only branches that complete
 normally supply the expression result. Metadata alone supplies no executable
