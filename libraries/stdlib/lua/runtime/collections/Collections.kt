@@ -361,3 +361,27 @@ private fun rangeCheck(size: Int, fromIndex: Int, toIndex: Int) {
         toIndex > size -> throw IndexOutOfBoundsException("toIndex ($toIndex) is greater than size ($size).")
     }
 }
+
+/**
+ * Returns a new read-only list either of single given element, if it is not null, or empty list if the element is null. The returned list is serializable (JVM).
+ * @sample samples.collections.Collections.Lists.listOfNotNull
+ */
+public fun <T : Any> listOfNotNull(element: T?): List<T> = if (element != null) listOf(element) else emptyList()
+
+/**
+ * Returns a new read-only list only of those given elements, that are not null.  The returned list is serializable (JVM).
+ * @sample samples.collections.Collections.Lists.listOfNotNull
+ */
+public fun <T : Any> listOfNotNull(vararg elements: T?): List<T> = elements.filterNotNull()
+
+/**
+ * Fills the list with the provided [value].
+ *
+ * Each element in the list gets replaced with the [value].
+ */
+@SinceKotlin("1.2")
+public actual fun <T> MutableList<T>.fill(value: T): Unit {
+    for (index in 0..lastIndex) {
+        this[index] = value
+    }
+}

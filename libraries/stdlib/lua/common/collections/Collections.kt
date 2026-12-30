@@ -219,3 +219,54 @@ public expect fun <T : Comparable<T>> MutableList<T>.sort(): Unit
  * @sample samples.collections.Collections.Sorting.sortMutableListWith
  */
 public expect fun <T> MutableList<T>.sortWith(comparator: Comparator<in T>): Unit
+
+/**
+ * Returns `true` if this nullable collection is either null or empty.
+ * @sample samples.collections.Collections.Collections.collectionIsNullOrEmpty
+ */
+@SinceKotlin("1.3")
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>?.isNullOrEmpty(): Boolean {
+    contract {
+        returns(false) implies (this@isNullOrEmpty != null)
+    }
+
+    return this == null || this.isEmpty()
+}
+
+/**
+ * Returns this Collection if it's not `null` and the empty list otherwise.
+ * @sample samples.collections.Collections.Collections.collectionOrEmpty
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>?.orEmpty(): Collection<T> = this ?: emptyList()
+
+/**
+ * Returns this List if it's not `null` and the empty list otherwise.
+ * @sample samples.collections.Collections.Lists.listOrEmpty
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> List<T>?.orEmpty(): List<T> = this ?: emptyList()
+
+/**
+ * Returns this collection if it's not empty
+ * or the result of calling [defaultValue] function if the collection is empty.
+ *
+ * @sample samples.collections.Collections.Collections.collectionIfEmpty
+ */
+@SinceKotlin("1.3")
+@kotlin.internal.InlineOnly
+public inline fun <C, R> C.ifEmpty(defaultValue: () -> R): R where C : Collection<*>, C : R {
+    contract {
+        callsInPlace(defaultValue, InvocationKind.AT_MOST_ONCE)
+    }
+    return if (isEmpty()) defaultValue() else this
+}
+
+/**
+ * Fills the list with the provided [value].
+ *
+ * Each element in the list gets replaced with the [value].
+ */
+@SinceKotlin("1.2")
+public expect fun <T> MutableList<T>.fill(value: T): Unit
