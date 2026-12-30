@@ -135,6 +135,49 @@ constructor(private val sequence: Sequence<T>, private val transformer: (T) -> R
 }
 
 /**
+ * A sequence which combines values from the underlying [sequence] with their indices and returns them as
+ * [IndexedValue] objects.
+ */
+internal class IndexingSequence<T>
+constructor(private val sequence: Sequence<T>) : Sequence<IndexedValue<T>> {
+    override fun iterator(): Iterator<IndexedValue<T>> = object : Iterator<IndexedValue<T>> {
+        val iterator = sequence.iterator()
+        var index = 0
+        override fun next(): IndexedValue<T> {
+            return IndexedValue(checkIndexOverflow(index++), iterator.next())
+        }
+
+        override fun hasNext(): Boolean {
+            return iterator.hasNext()
+        }
+    }
+}
+
+/**
+ * A sequence which takes the values from two parallel underlying sequences, passes them to the given
+ * [transform] function and returns the values returned by that function. The sequence stops returning
+ * values as soon as one of the underlying sequences stops returning values.
+ */
+internal class MergingSequence<T1, T2, V>
+constructor(
+    private val sequence1: Sequence<T1>,
+    private val sequence2: Sequence<T2>,
+    private val transform: (T1, T2) -> V
+) : Sequence<V> {
+    override fun iterator(): Iterator<V> = object : Iterator<V> {
+        val iterator1 = sequence1.iterator()
+        val iterator2 = sequence2.iterator()
+        override fun next(): V {
+            return transform(iterator1.next(), iterator2.next())
+        }
+
+        override fun hasNext(): Boolean {
+            return iterator1.hasNext() && iterator2.hasNext()
+        }
+    }
+}
+
+/**
  * A sequence that supports drop(n) and take(n) operations
  */
 internal interface DropTakeSequence<T> : Sequence<T> {
