@@ -100,6 +100,7 @@ native-wasm/src/generated/_UppercaseMappings.kt
 native-wasm/src/kotlin/collections/AbstractMutableCollection.kt
 native-wasm/src/kotlin/collections/AbstractMutableList.kt
 native-wasm/src/kotlin/collections/ArrayList.kt
+native-wasm/src/kotlin/collections/ArraySorting.kt
 native-wasm/src/kotlin/collections/AbstractMutableMap.kt
 native-wasm/src/kotlin/collections/AbstractMutableSet.kt
 native-wasm/src/kotlin/collections/HashMap.kt
@@ -108,6 +109,7 @@ native-wasm/src/kotlin/collections/Iterator.kt
 native-wasm/src/kotlin/collections/List.kt
 native-wasm/src/kotlin/collections/Map.kt
 native-wasm/src/kotlin/collections/Maps.kt
+native-wasm/src/kotlin/collections/MutableCollections.kt
 native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
@@ -116,5 +118,7 @@ wasm/src/kotlin/Serializable.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
+common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
+wasm/src/kotlin/collections/ArraysWasm.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt

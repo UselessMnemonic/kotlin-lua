@@ -5,6 +5,8 @@
 
 package kotlin.collections
 
+import kotlin.random.Random
+
 public interface RandomAccess
 
 internal val EmptyList = ArrayAsList(emptyArray<Any?>(), 0, 0)
@@ -157,3 +159,24 @@ internal fun <T> List<T>.optimizeReadOnlyList() = when (size) {
     1 -> listOf(this[0])
     else -> this
 }
+
+/**
+ * Randomly shuffles elements in this list in-place.
+ *
+ * See: [A modern version of Fisher-Yates shuffle algorithm](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle#The_modern_algorithm).
+ */
+@SinceKotlin("1.2")
+public actual fun <T> MutableList<T>.shuffle(): Unit = shuffle(Random)
+
+/**
+ * Returns a new list with the elements of this collection randomly shuffled.
+ */
+@SinceKotlin("1.2")
+public actual fun <T> Iterable<T>.shuffled(): List<T> = toMutableList().apply { shuffle() }
+
+/**
+ * Returns a new list with the elements of this list randomly shuffled
+ * using the specified [random] instance as the source of randomness.
+ */
+@SinceKotlin("1.3")
+public fun <T> Iterable<T>.shuffled(random: Random): List<T> = toMutableList().apply { shuffle(random) }
