@@ -23,6 +23,9 @@ internal fun <E> Array<E>.resetRange(fromIndex: Int, toIndex: Int) {
     for (index in fromIndex until toIndex) resetAt(index)
 }
 
+@Suppress("UNCHECKED_CAST")
+internal actual fun <T> arrayOfNulls(reference: Array<T>, size: Int): Array<T> = arrayOfNulls<Any>(size) as Array<T>
+
 internal actual fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T> = array
 
 @kotlin.internal.InlineOnly

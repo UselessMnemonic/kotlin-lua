@@ -77,6 +77,7 @@ common/src/kotlin/collections/HashSet.kt
 common/src/kotlin/collections/LinkedHashMap.kt
 common/src/kotlin/collections/LinkedHashSet.kt
 lua/common/Serializable.kt
+src/kotlin/collections/ArrayDeque.kt
 lua/common/collections/Collections.kt
 src/kotlin/collections/Maps.kt
 src/kotlin/collections/MapWithDefault.kt
