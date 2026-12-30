@@ -5880,6 +5880,871 @@ public fun UShortArray.randomOrNull(random: Random): UShort? {
 }
 
 /**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> Array<out T>.component1(): T {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ByteArray.component1(): Byte {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ShortArray.component1(): Short {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun IntArray.component1(): Int {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun LongArray.component1(): Long {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun FloatArray.component1(): Float {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun DoubleArray.component1(): Double {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun BooleanArray.component1(): Boolean {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharArray.component1(): Char {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UIntArray.component1(): UInt {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun ULongArray.component1(): ULong {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UByteArray.component1(): UByte {
+    return elementAt(0)
+}
+
+/**
+ * Returns 1st *element* from the array.
+ *
+ * If the size of this array is less than 1, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UShortArray.component1(): UShort {
+    return elementAt(0)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> Array<out T>.component2(): T {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ByteArray.component2(): Byte {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ShortArray.component2(): Short {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun IntArray.component2(): Int {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun LongArray.component2(): Long {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun FloatArray.component2(): Float {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun DoubleArray.component2(): Double {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun BooleanArray.component2(): Boolean {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharArray.component2(): Char {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UIntArray.component2(): UInt {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun ULongArray.component2(): ULong {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UByteArray.component2(): UByte {
+    return elementAt(1)
+}
+
+/**
+ * Returns 2nd *element* from the array.
+ *
+ * If the size of this array is less than 2, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UShortArray.component2(): UShort {
+    return elementAt(1)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> Array<out T>.component3(): T {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ByteArray.component3(): Byte {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ShortArray.component3(): Short {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun IntArray.component3(): Int {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun LongArray.component3(): Long {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun FloatArray.component3(): Float {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun DoubleArray.component3(): Double {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun BooleanArray.component3(): Boolean {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharArray.component3(): Char {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UIntArray.component3(): UInt {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun ULongArray.component3(): ULong {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UByteArray.component3(): UByte {
+    return elementAt(2)
+}
+
+/**
+ * Returns 3rd *element* from the array.
+ *
+ * If the size of this array is less than 3, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UShortArray.component3(): UShort {
+    return elementAt(2)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> Array<out T>.component4(): T {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ByteArray.component4(): Byte {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ShortArray.component4(): Short {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun IntArray.component4(): Int {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun LongArray.component4(): Long {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun FloatArray.component4(): Float {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun DoubleArray.component4(): Double {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun BooleanArray.component4(): Boolean {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharArray.component4(): Char {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UIntArray.component4(): UInt {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun ULongArray.component4(): ULong {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UByteArray.component4(): UByte {
+    return elementAt(3)
+}
+
+/**
+ * Returns 4th *element* from the array.
+ *
+ * If the size of this array is less than 4, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UShortArray.component4(): UShort {
+    return elementAt(3)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> Array<out T>.component5(): T {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ByteArray.component5(): Byte {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun ShortArray.component5(): Short {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun IntArray.component5(): Int {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun LongArray.component5(): Long {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun FloatArray.component5(): Float {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun DoubleArray.component5(): Double {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun BooleanArray.component5(): Boolean {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharArray.component5(): Char {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UIntArray.component5(): UInt {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun ULongArray.component5(): ULong {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UByteArray.component5(): UByte {
+    return elementAt(4)
+}
+
+/**
+ * Returns 5th *element* from the array.
+ *
+ * If the size of this array is less than 5, throws an [IndexOutOfBoundsException] except in Kotlin/JS
+ * where the behavior is unspecified, and in Kotlin/Wasm where
+ * a [trap](https://webassembly.github.io/spec/core/intro/overview.html#trap) will be raised instead,
+ * unless `-Xwasm-enable-array-range-checks` compiler flag was specified when linking an executable.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline operator fun UShortArray.component5(): UShort {
+    return elementAt(4)
+}
+
+/**
  * Returns the sum of all elements in the array.
  */
 public fun Array<out Byte>.sum(): Int {
@@ -25515,6 +26380,592 @@ public inline fun <R> UShortArray.maxOfWithOrNull(comparator: Comparator<in R>, 
         }
     }
     return maxValue
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun <T> Array<out T>.slice(indices: Iterable<Int>): List<T> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<T>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun ByteArray.slice(indices: Iterable<Int>): List<Byte> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Byte>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun ShortArray.slice(indices: Iterable<Int>): List<Short> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Short>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun IntArray.slice(indices: Iterable<Int>): List<Int> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Int>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun LongArray.slice(indices: Iterable<Int>): List<Long> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Long>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun FloatArray.slice(indices: Iterable<Int>): List<Float> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Float>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun DoubleArray.slice(indices: Iterable<Int>): List<Double> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Double>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun BooleanArray.slice(indices: Iterable<Int>): List<Boolean> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Boolean>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun CharArray.slice(indices: Iterable<Int>): List<Char> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<Char>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.slice(indices: Iterable<Int>): List<UInt> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<UInt>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.slice(indices: Iterable<Int>): List<ULong> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<ULong>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.slice(indices: Iterable<Int>): List<UByte> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<UByte>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.slice(indices: Iterable<Int>): List<UShort> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<UShort>(size)
+    for (index in indices) {
+        list.add(elementAt(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun <T> Array<out T>.slice(indices: IntRange): List<T> {
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun ByteArray.slice(indices: IntRange): List<Byte> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun ShortArray.slice(indices: IntRange): List<Short> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun IntArray.slice(indices: IntRange): List<Int> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun LongArray.slice(indices: IntRange): List<Long> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun FloatArray.slice(indices: IntRange): List<Float> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun DoubleArray.slice(indices: IntRange): List<Double> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun BooleanArray.slice(indices: IntRange): List<Boolean> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun CharArray.slice(indices: IntRange): List<Char> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.slice(indices: IntRange): List<UInt> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.slice(indices: IntRange): List<ULong> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.slice(indices: IntRange): List<UByte> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.slice(indices: IntRange): List<UShort> {
+    if (indices.isEmpty()) return emptyList()
+    val start = indices.first
+    val end = indices.last + 1
+    checkArrayRange(start, end, size)
+    return List(end - start) { get(start + it) }
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+@Suppress("UNCHECKED_CAST")
+public fun <T> Array<T>.sliceArray(indices: Collection<Int>): Array<T> {
+    val result = arrayOfNulls<Any?>(indices.size) as Array<T>
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun ByteArray.sliceArray(indices: Collection<Int>): ByteArray {
+    val result = ByteArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun ShortArray.sliceArray(indices: Collection<Int>): ShortArray {
+    val result = ShortArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun IntArray.sliceArray(indices: Collection<Int>): IntArray {
+    val result = IntArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun LongArray.sliceArray(indices: Collection<Int>): LongArray {
+    val result = LongArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun FloatArray.sliceArray(indices: Collection<Int>): FloatArray {
+    val result = FloatArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun DoubleArray.sliceArray(indices: Collection<Int>): DoubleArray {
+    val result = DoubleArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun BooleanArray.sliceArray(indices: Collection<Int>): BooleanArray {
+    val result = BooleanArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+public fun CharArray.sliceArray(indices: Collection<Int>): CharArray {
+    val result = CharArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.sliceArray(indices: Collection<Int>): UIntArray {
+    val result = UIntArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.sliceArray(indices: Collection<Int>): ULongArray {
+    val result = ULongArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.sliceArray(indices: Collection<Int>): UByteArray {
+    val result = UByteArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements of this array at specified [indices].
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.sliceArray(indices: Collection<Int>): UShortArray {
+    val result = UShortArray(indices.size)
+    var targetIndex = 0
+    for (sourceIndex in indices) {
+        result[targetIndex++] = elementAt(sourceIndex)
+    }
+    return result
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun <T> Array<T>.sliceArray(indices: IntRange): Array<T> {
+    if (indices.isEmpty()) return copyOfRange(0, 0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun ByteArray.sliceArray(indices: IntRange): ByteArray {
+    if (indices.isEmpty()) return ByteArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun ShortArray.sliceArray(indices: IntRange): ShortArray {
+    if (indices.isEmpty()) return ShortArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun IntArray.sliceArray(indices: IntRange): IntArray {
+    if (indices.isEmpty()) return IntArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun LongArray.sliceArray(indices: IntRange): LongArray {
+    if (indices.isEmpty()) return LongArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun FloatArray.sliceArray(indices: IntRange): FloatArray {
+    if (indices.isEmpty()) return FloatArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun DoubleArray.sliceArray(indices: IntRange): DoubleArray {
+    if (indices.isEmpty()) return DoubleArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun BooleanArray.sliceArray(indices: IntRange): BooleanArray {
+    if (indices.isEmpty()) return BooleanArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+public fun CharArray.sliceArray(indices: IntRange): CharArray {
+    if (indices.isEmpty()) return CharArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.sliceArray(indices: IntRange): UIntArray {
+    if (indices.isEmpty()) return UIntArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.sliceArray(indices: IntRange): ULongArray {
+    if (indices.isEmpty()) return ULongArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.sliceArray(indices: IntRange): UByteArray {
+    if (indices.isEmpty()) return UByteArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns an array containing elements at indices in the specified [indices] range.
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.sliceArray(indices: IntRange): UShortArray {
+    if (indices.isEmpty()) return UShortArray(0)
+    return copyOfRange(indices.start, indices.endInclusive + 1)
 }
 
 private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
