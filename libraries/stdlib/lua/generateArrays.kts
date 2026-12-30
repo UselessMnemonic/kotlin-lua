@@ -65,7 +65,7 @@ val indexedQueries = setOf(
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
 val invariantOperations = setOf(Ordering.f_shuffle, Ordering.f_shuffleRandom, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
-// Base64 and SlidingWindow must resolve fill and copyOf to the same declarations as Lua callers.
+// Base64, SlidingWindow and ArrayDeque must resolve array operations in the common source set.
 val headers = StringBuilder().apply {
     appendLine(COPYRIGHT_NOTICE)
     appendLine("package kotlin.collections")
@@ -152,7 +152,8 @@ val source = buildString {
                 val selector = if (member.primitive!!.name == member.returns) "it" else "it.toUInt()"
                 member.body { "return sumOf { $selector }" }
             }
-            member.build(this)
+            val commonQuery = member.family == Family.ArraysOfObjects && (template == ArrayOps.f_isEmpty || template == ArrayOps.f_lastIndex)
+            member.build(if (commonQuery) headers else this)
         }
     }
 
@@ -336,10 +337,11 @@ val source = buildString {
                     if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
                     val objects = family == Family.InvariantArraysOfObjects
                     val resize = template == f_copyOf_newSize.last()
-                    if (common.hasPlatformSpecializations && (template == f_fill || (objects && resize))) {
+                    val copyInto = objects && template == f_copyInto
+                    if (common.hasPlatformSpecializations && (template == f_fill || copyInto || (objects && resize))) {
                         common.build(headers)
                         explicitActual()
-                        if (template == f_fill) suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+                        if (template == f_fill || copyInto) suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
                     }
                     returns(when {
                         template == f_fill -> "Unit"

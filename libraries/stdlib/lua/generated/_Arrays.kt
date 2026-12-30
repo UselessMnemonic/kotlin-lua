@@ -1245,14 +1245,6 @@ public fun CharArray.asSequence(): Sequence<Char> {
  * Returns `true` if the array is empty.
  */
 @kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.isEmpty(): Boolean {
-    return size == 0
-}
-
-/**
- * Returns `true` if the array is empty.
- */
-@kotlin.internal.InlineOnly
 public inline fun ByteArray.isEmpty(): Boolean {
     return size == 0
 }
@@ -1466,12 +1458,6 @@ public val UByteArray.indices: IntRange
 @ExperimentalUnsignedTypes
 public val UShortArray.indices: IntRange
     get() = IntRange(0, lastIndex)
-
-/**
- * Returns the last valid index for the array.
- */
-public val <T> Array<out T>.lastIndex: Int
-    get() = size - 1
 
 /**
  * Returns the last valid index for the array.
@@ -35526,7 +35512,8 @@ public fun <T> Array<out T>.sortWith(comparator: Comparator<in T>): Unit {
  */
 @SinceKotlin("1.3")
 @IgnorableReturnValue
-public fun <T> Array<out T>.copyInto(destination: Array<T>, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): Array<T> {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun <T> Array<out T>.copyInto(destination: Array<T>, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = size): Array<T> {
     checkArrayRange(startIndex, endIndex, size)
     if (destinationOffset < 0 || destinationOffset > destination.size - (endIndex - startIndex))
         throw IndexOutOfBoundsException()
