@@ -32,7 +32,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
 
         val metadata = commonMetadata.incoming.files
         val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
-            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+            .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
         val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
         val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
         inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -46,7 +46,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
         outputs.file(output)
 
         args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
-        args("-opt-in=kotlin.contracts.ExperimentalContracts")
+        args("-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform")
         args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
         args(commonSources)
         args(platformSources)
