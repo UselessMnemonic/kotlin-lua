@@ -87,3 +87,17 @@ public actual fun log2(x: Float): Float = log2(x.toDouble()).toFloat()
 
 @SinceKotlin("1.2")
 public actual fun ln1p(x: Float): Float = ln1p(x.toDouble()).toFloat()
+
+@SinceKotlin("1.8")
+public actual fun cbrt(x: Double): Double {
+    if (!x.isFinite() || x == 0.0) return x
+    val a = abs(x)
+    val t = a.pow(1.0 / 3.0)
+    // Refine the estimate as in Kotlin/Wasm's fdlibm cube root. Dividing
+    // by t² avoids forming t³ at either extreme of the floating-point range.
+    val r = a / (t * t)
+    return (t + t * ((r - t) / (2.0 * t + r))).withSign(x)
+}
+
+@SinceKotlin("1.8")
+public actual fun cbrt(x: Float): Float = cbrt(x.toDouble()).toFloat()
