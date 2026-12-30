@@ -44,7 +44,7 @@ val transformations = with(Aggregates) {
         f_reduceIndexed, f_reduceIndexedSuper, f_reduceIndexedOrNull, f_reduceIndexedOrNullSuper,
         f_reduceRight, f_reduceRightSuper, f_reduceRightOrNull, f_reduceRightOrNullSuper,
         f_reduceRightIndexed, f_reduceRightIndexedSuper, f_reduceRightIndexedOrNull, f_reduceRightIndexedOrNullSuper,
-    )
+    ) + f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
 }
 // Kotlin/Lua unsigned arrays have their own storage. Use the indexed primitive bodies
 // for operations that delegate to the signed storage field on other platforms.
