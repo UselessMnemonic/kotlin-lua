@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.cli.pipeline.ConfigurationUpdater
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.lua.config.dce
 import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.libraries
@@ -76,6 +77,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
             configuration.luaStrongNumberCheck = arguments.luaStrongNumberCheck
         }
         configuration.luaTarget = target
+        configuration.dce = arguments.irDce
         configuration.luaEnableArrayRangeChecks = arguments.luaEnableArrayRangeChecks
         configuration.integerDivisionCheck = arguments.integerDivisionCheck
         arguments.outputFile?.let { configuration.outputFile = it }

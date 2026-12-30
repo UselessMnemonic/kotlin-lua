@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.backend.lua.dce.eliminateDeadDeclarations
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_FILE_INITIALIZER
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
@@ -78,11 +79,12 @@ fun generateLuaProgram(
     integerWidth: Int?,
     luaLongAsNumber: Boolean,
     luaStrongNumberCheck: Boolean,
+    dce: Boolean,
 ): LuaProgram {
     val transformer = IrModuleToLuaTransformer(
         symbols, target, appendResults, runtimeFunctions, enableArrayRangeChecks, integerDivisionCheck, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
     )
-    return transformer.generate(module, dependencies)
+    return transformer.generate(module, dependencies, dce)
 }
 
 private const val MAX_LOCALS = 200
@@ -129,22 +131,25 @@ private class IrModuleToLuaTransformer(
         definitions.getOrPut(owner.file) { mutableListOf() }.add(definition)
     }
 
-    fun generate(module: IrModuleFragment, dependencies: List<IrModuleFragment>): LuaProgram {
+    fun generate(module: IrModuleFragment, dependencies: List<IrModuleFragment>, dce: Boolean): LuaProgram {
         val source = module.files.flatMap { file ->
             file.declarations.onEach {
                 if (it !is IrSimpleFunction && it !is IrClass && it !is IrProperty) unsupported("declaration in ${file.fileEntry.name}")
             }
         }
-        val declarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot {
-            it.isExternal || LuaNativeType.fromClassId(it.classId) != null
-        })
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
         val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
         val exports = if (mains.isEmpty()) collectLuaExports(source) else null
         if (mains.size != 1 && exports == null) {
             throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")
         }
+        val allDeclarations = source + dependencies.flatMap { module -> module.files.flatMap { it.declarations } }
+        val declarations = if (dce) {
+            eliminateDeadDeclarations(allDeclarations, source, mains, runtimeFunctions.values, appendResults)
+        } else allDeclarations
+        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot {
+            it.isExternal || LuaNativeType.fromClassId(it.classId) != null
+        })
         val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_FILE_INITIALIZER }
         initializers.forEach(fileInitializers::register)
         val functions = ordinary.toMutableList()

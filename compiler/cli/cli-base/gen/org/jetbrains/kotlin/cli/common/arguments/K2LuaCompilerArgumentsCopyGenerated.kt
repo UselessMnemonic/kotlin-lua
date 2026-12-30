@@ -12,6 +12,7 @@ fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerAr
 
     to.includes = from.includes
     to.integerDivisionCheck = from.integerDivisionCheck
+    to.irDce = from.irDce
     to.libraries = from.libraries
     to.luaEnableArrayRangeChecks = from.luaEnableArrayRangeChecks
     to.luaIntegerWidth = from.luaIntegerWidth

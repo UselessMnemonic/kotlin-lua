@@ -679,6 +679,19 @@ string operations and general library calls are outside this subset. The executa
 uses the arithmetic part of the seating example. Its `require` guard and
 export contract still need runtime and interop support.
 
+### Dead code elimination
+
+Pass `-Xir-dce` at the final executable or library link to omit unused
+declarations. Gradle binaries can pass it through `compilerOptions.freeCompilerArgs`.
+Development output is unchanged by default. KLIB serialization retains
+declarations for downstream consumers.
+
+After inlining, the Lua backend follows references and types from the main
+function, Lua exports and implicit runtime entry points. It keeps a reachable
+class together with its dispatch table, including inherited aliases and
+metamethods. Property accessors share the lifetime of their backing storage.
+A reachable file initialization guard retains the initializer and its effects.
+
 ### Output granularity (1C.110)
 
 The backend uses Kotlin/JS's `JsGenerationGranularity`, `JsArtifactProducer`

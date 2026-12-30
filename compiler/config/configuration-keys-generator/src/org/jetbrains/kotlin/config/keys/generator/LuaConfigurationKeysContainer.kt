@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.lua.config.LuaTarget
 @Suppress("unused")
 object LuaConfigurationKeysContainer : KeysContainer("org.jetbrains.kotlin.lua.config", "LuaConfigurationKeys") {
     val LUA_TARGET by key<LuaTarget>("Lua output dialect")
+    val DCE by key<Boolean>()
     val LUA_ENABLE_ARRAY_RANGE_CHECKS by key<Boolean>()
     val INTEGER_DIVISION_CHECK by key<Boolean>()
     val LUA_INTEGER_WIDTH by key<Int>()
