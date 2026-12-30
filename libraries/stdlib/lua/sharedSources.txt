@@ -30,6 +30,10 @@ src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/serializationUtil.kt
+src/kotlin/properties/Delegates.kt
+src/kotlin/properties/Interfaces.kt
+src/kotlin/properties/ObservableProperty.kt
+src/kotlin/properties/PropertyReferenceDelegates.kt
 src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Preconditions.kt
