@@ -136,5 +136,5 @@ wasm/src/kotlin/collections/ArraysWasm.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Lazy.kt
-lua/common/Lazy.kt
+common/src/kotlin/KotlinH.kt
 wasm/src/kotlin/Lazy.kt
