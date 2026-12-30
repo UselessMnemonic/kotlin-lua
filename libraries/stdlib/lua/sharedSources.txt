@@ -37,12 +37,12 @@ src/kotlin/coroutines/CoroutinesIntrinsicsH.kt
 src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
-src/kotlin/internal/serializationUtil.kt
 src/kotlin/internal/progressionUtil.kt
 src/kotlin/ranges/Range.kt
 src/kotlin/ranges/Progressions.kt
 src/kotlin/ranges/ProgressionIterators.kt
 src/kotlin/ranges/PrimitiveRanges.kt
+src/kotlin/internal/serializationUtil.kt
 src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
