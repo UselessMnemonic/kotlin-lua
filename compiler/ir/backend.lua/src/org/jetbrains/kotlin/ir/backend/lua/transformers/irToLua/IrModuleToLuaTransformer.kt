@@ -1919,6 +1919,36 @@ private class IrModuleToLuaTransformer(
             return intrinsics.normalizeInt(result, width)
         }
 
+        private fun numberConversion(value: LuaName, target: IrClassSymbol): LuaExpression {
+            val toLong = target == symbols.builtIns.longClass
+            val floating = target in symbols.floatingClasses
+            val scalar = when {
+                toLong -> runtimeCall(LuaRuntimeIntrinsic.FROM_NUMBER, listOf(value))
+                floating -> intrinsics.toFloatingPoint(value)
+                else -> LuaCall((localRuntime ?: runtime).numberToInt, listOf(value))
+            }
+            // A Number holds either a native number or a KLong. In long-as-number mode
+            // distinguish native integers before truncating a float or narrowing a Long.
+            val integral = if (luaLongAsNumber) {
+                if (floating) return scalar
+                if (toLong) value else intrinsics.normalizeInt(value)
+            } else if (toLong) {
+                if (nativeLong) unboxLong(value) else value
+            } else {
+                // The erased receiver already has the carrier expected by the runtime.
+                val intrinsic = if (floating) LuaRuntimeIntrinsic.TO_NUMBER else LuaRuntimeIntrinsic.TO_INT
+                LuaCall(runtimeFunction(intrinsic), listOf(value))
+            }
+            val kind = if (luaLongAsNumber) "integer" else "table"
+            val type = if (luaLongAsNumber) LuaCall(LuaBuiltIns.type, listOf(value), qualifier = LuaName("math"))
+                       else LuaCall(LuaBuiltIns.type, listOf(value))
+            val isLong = LuaBinaryOperation(LuaBinaryOperator.EQ, type, LuaStringLiteral(kind.encodeToByteArray()))
+            // Both results are numeric or boxed, so even zero is truthy in Lua.
+            val converted = LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.AND, isLong, integral), scalar)
+            val width = symbols.integerWidths[target]
+            return if (width != null && width < Int.SIZE_BITS) intrinsics.normalizeInt(converted, width) else converted
+        }
+
         private fun MutableList<LuaStatement>.longOperation(call: IrCall, operator: Name, unsigned: Boolean = false): LuaExpression {
             if (operator == OperatorNameConventions.UNARY_MINUS) {
                 val literal = (call.arguments.single() as? IrConst)?.value as? Long
@@ -2270,6 +2300,7 @@ private class IrModuleToLuaTransformer(
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, runtimeCall(LuaRuntimeIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
             }
+            symbols.numberConversions[call.symbol]?.let { return numberConversion(receiver(call.dispatchReceiver), it) }
             symbols.longOperators[call.symbol]?.let { return longOperation(call, it) }
             symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
             symbols.floatingPredicates[call.symbol]?.let { predicate ->
@@ -2707,16 +2738,21 @@ private class IrModuleToLuaTransformer(
 
     private fun unitValue(): LuaCall = runtimeCall(LuaRuntimeIntrinsic.UNIT_VALUE, emptyList())
 
-    private fun runtimeCall(intrinsic: LuaRuntimeIntrinsic, arguments: List<LuaExpression>): LuaCall {
+    private fun runtimeFunction(intrinsic: LuaRuntimeIntrinsic): LuaName {
         val symbol = runtimeFunctions[intrinsic]
             ?: unsupported("missing ${intrinsic.functionName}. Supply the Lua runtime KLIB with -libraries")
         emit(symbol.owner)
-        val callee = names.getValue(symbol)
+        return names.getValue(symbol)
+    }
+
+    private fun runtimeCall(intrinsic: LuaRuntimeIntrinsic, arguments: List<LuaExpression>): LuaCall {
+        val callee = runtimeFunction(intrinsic)
         if (!nativeLong) return LuaCall(callee, arguments)
         // The shared KLIB keeps explicit KLong parameters for the portable
         // algorithms. Adapt only those parameters and results at the call.
         val carrier = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
             ?: return LuaCall(callee, arguments)
+        val symbol = runtimeFunctions.getValue(intrinsic)
         val adapted = arguments.mapIndexed { index, argument ->
             if (symbol.owner.parameters[index].type.classOrNull == carrier) boxLong(argument) else argument
         }
