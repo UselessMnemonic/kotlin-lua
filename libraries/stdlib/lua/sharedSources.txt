@@ -54,5 +54,5 @@ wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/reflect/KCallable.kt
 wasm/src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Lazy.kt
-lua/common/Lazy.kt
+common/src/kotlin/KotlinH.kt
 wasm/src/kotlin/Lazy.kt

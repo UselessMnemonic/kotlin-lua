@@ -132,6 +132,12 @@ to split and recombine signed words when crossing the KLong boundary.
 Addition, subtraction, negation and multiplication use native integers.
 Other operations can reuse the shared two-word algorithms.
 
+Floating-point `toBits()` canonicalizes NaN. For `toRawBits()` and
+`fromBits()`, Lua 5.3 and Luau reinterpret bytes using `string.pack` and
+`string.unpack`. Stock Lua 5.1 uses arithmetic conversion, preserving
+finite values, signed zero and infinities. It cannot recover NaN payloads
+and returns canonical NaN bits instead.
+
 `-Xlua-strong-number-check` independently opts in to `math.type` checks.
 Byte, Short and Int accept integer values without a range check. Float
 and Double accept floats. With native Long erasure, Long follows Int.
