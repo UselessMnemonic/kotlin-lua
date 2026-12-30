@@ -15,6 +15,30 @@ public expect fun String.toInt(radix: Int): Int
 public expect fun String.toLong(): Long
 public expect fun String.toLong(radix: Int): Long
 
+/**
+ * Parses the string as a [Double] number and returns the result.
+ * @throws NumberFormatException if the string is not a valid representation of a number.
+ */
+public expect fun String.toDouble(): Double
+
+/**
+ * Parses the string as a [Float] number and returns the result.
+ * @throws NumberFormatException if the string is not a valid representation of a number.
+ */
+public expect fun String.toFloat(): Float
+
+/**
+ * Parses the string as a [Double] number and returns the result
+ * or `null` if the string is not a valid representation of a number.
+ */
+public expect fun String.toDoubleOrNull(): Double?
+
+/**
+ * Parses the string as a [Float] number and returns the result
+ * or `null` if the string is not a valid representation of a number.
+ */
+public expect fun String.toFloatOrNull(): Float?
+
 @PublishedApi
 @IgnorableReturnValue
 internal expect fun checkRadix(radix: Int): Int
