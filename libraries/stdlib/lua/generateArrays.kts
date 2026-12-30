@@ -209,6 +209,19 @@ val source = buildString {
             }
         }
 
+        // Use the stable object array sort shared by Native and Wasm.
+        for (template in listOf(f_sort, f_sortWith)) {
+            val native = template.instantiate(listOf(KotlinTarget.Native)).single { it.family == Family.ArraysOfObjects }
+            with(MemberBuilder(native.allowedPlatforms, KotlinTarget.Common, native.family)) {
+                keyword = native.keyword
+                signature = native.signature
+                doc { requireNotNull(native.doc) }
+                typeParams += native.typeParams
+                returns(requireNotNull(native.returns))
+                body { requireNotNull(native.body) }
+                build(this@buildString)
+            }
+        }
         for (template in listOf(f_copyInto, f_fill, f_copyOf.last(), f_copyOf_newSize.last(), f_copyOfRange.last())) {
             for (common in template.instantiate(listOf(KotlinTarget.Common))) {
                 // Use the common signature and documentation with a Lua implementation.

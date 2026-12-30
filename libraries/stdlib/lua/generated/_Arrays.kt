@@ -27172,6 +27172,24 @@ public inline fun ShortArray.toUShortArray(): UShortArray {
 }
 
 /**
+ * Sorts the array in-place according to the natural order of its elements.
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ */
+public fun <T : Comparable<T>> Array<out T>.sort(): Unit {
+    if (size > 1) sortArray(this, 0, size)
+}
+
+/**
+ * Sorts the array in-place according to the order specified by the given [comparator].
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ */
+public fun <T> Array<out T>.sortWith(comparator: Comparator<in T>): Unit {
+    if (size > 1) sortArrayWith(this, 0, size, comparator)
+}
+
+/**
  * Copies this array or its subrange into the [destination] array and returns that array.
  *
  * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.

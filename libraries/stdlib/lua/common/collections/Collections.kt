@@ -85,3 +85,21 @@ public expect fun <T> MutableList<T>.shuffle(): Unit
  */
 @SinceKotlin("1.2")
 public expect fun <T> Iterable<T>.shuffled(): List<T>
+
+/**
+ * Sorts elements in the list in-place according to their natural sort order.
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ *
+ * @sample samples.collections.Collections.Sorting.sortMutableList
+ */
+public expect fun <T : Comparable<T>> MutableList<T>.sort(): Unit
+
+/**
+ * Sorts elements in the list in-place according to the order specified with [comparator].
+ *
+ * The sort is _stable_. It means that equal elements preserve their order relative to each other after sorting.
+ *
+ * @sample samples.collections.Collections.Sorting.sortMutableListWith
+ */
+public expect fun <T> MutableList<T>.sortWith(comparator: Comparator<in T>): Unit

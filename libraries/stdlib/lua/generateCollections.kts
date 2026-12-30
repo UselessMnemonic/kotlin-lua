@@ -16,6 +16,7 @@ val templates = mapOf(
         Elements.f_random, Elements.f_random_random, Elements.f_randomOrNull, Elements.f_randomOrNull_random,
     ) + plusOperations,
     Family.Lists to listOf(
+        Ordering.f_sortBy, Ordering.f_sortByDescending, Ordering.f_sortDescending,
         Ordering.f_shuffleRandom,
         Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_findLast, Elements.f_first, Elements.f_firstOrNull, Elements.f_getOrElse, Elements.f_getOrNull,
@@ -27,6 +28,7 @@ val templates = mapOf(
         Aggregates.f_reduceRightIndexedSuper, Aggregates.f_reduceRightIndexedOrNullSuper,
     ) + Elements.f_components,
     Family.Iterables to listOf(
+        Ordering.f_sorted, Ordering.f_sortedDescending, Ordering.f_sortedWith, Ordering.f_sortedBy, Ordering.f_sortedByDescending,
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Elements.f_contains, Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_find, Elements.f_findLast, Elements.f_first, Elements.f_first_predicate,
