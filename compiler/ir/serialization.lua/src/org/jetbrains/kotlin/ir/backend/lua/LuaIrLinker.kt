@@ -36,6 +36,7 @@ import org.jetbrains.kotlin.ir.util.IdSignature
 import org.jetbrains.kotlin.ir.util.SimpleTypeRemapper
 import org.jetbrains.kotlin.ir.util.SymbolRemapper
 import org.jetbrains.kotlin.ir.util.SymbolTable
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.remapTypes
@@ -210,6 +211,7 @@ class LuaIrLinker(
             val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
             if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
         }
+        linkPrimitiveCompanions(dependencies + main)
         deserializeAllReachableTopLevels()
         postProcess(builtIns, inOrAfterLinkageStep = true)
         // Nested declarations share the enclosing class's top-level KLIB record.
@@ -225,6 +227,35 @@ class LuaIrLinker(
         }
         bindClassMembers(module, dependencies, classes)
         return LinkedModules(main, dependencies)
+    }
+
+    // As in JS PrimitiveCompanionLowering, the compiler-owned primitive and its
+    // companion value have different implementations. Remap only the companion
+    // in both source and reachable library bodies, keeping intrinsic accessors intact.
+    private fun linkPrimitiveCompanions(modules: List<IrModuleFragment>) {
+        val companions = mutableMapOf<IrClassSymbol, IrClassSymbol>()
+        val remapper = SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+            override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
+                if (!symbol.owner.isCompanion) return symbol
+                val primitive = (symbol.owner.parent as? IrClass)?.classId ?: return symbol
+                if (primitive != StandardClassIds.Float && primitive != StandardClassIds.Double) return symbol
+                return companions.getOrPut(symbol) {
+                    val name = Name.identifier(primitive.shortClassName.asString() + "CompanionObject")
+                    val id = ClassId(FqName("kotlin.lua.internal"), name)
+                    getSymbolAndPutIntoQueue(id.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL) as? IrClassSymbol ?: symbol
+                }
+            }
+        })
+        for (module in modules) module.remapTypes(remapper)
+        if (companions.isEmpty()) return
+        val visitor = object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitGetObjectValue(expression: IrGetObjectValue) {
+                expression.symbol = companions[expression.symbol] ?: expression.symbol
+            }
+        }
+        for (module in modules) module.acceptChildrenVoid(visitor)
     }
 
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
