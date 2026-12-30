@@ -1812,9 +1812,17 @@ partial lines for its line-oriented `print` function. Since stock Luau has
 no standard input function, `readln()` and `readlnOrNull()` throw
 `UnsupportedOperationException`.
 
-The UUID implementation supports parsing, formatting and conversion to
-and from bytes and integer pairs. Random UUID generation still needs a
-secure source of random bytes.
+A library can expose its own line reader backed by a callback or a stream
+of decoded text chunks. For event-driven input, a suspending reader can
+wait for the next line. This requires a source of input from the embedding
+application. It does not change the behavior of `kotlin.io.readln()`.
+
+Both libraries use the common `kotlin.uuid.Uuid` implementation. Parsing,
+formatting and conversions work without a random source. Stock PUC-Lua
+and Luau lack a portable source of cryptographically secure random bytes.
+Consequently, `Uuid.random()`, `generateV4()`, `generateV7()` and
+`generateV7NonMonotonicAt()` throw `UnsupportedOperationException`.
+The failure occurs in `secureRandomBytes` in `lua/runtime/uuid/UuidLua.kt`.
 
 Like Kotlin/JS, Lua pairs the common `Nothing` declaration with
 `jvm/builtins/Nothing.kt`. Both platforms expose an upstream FIR issue
