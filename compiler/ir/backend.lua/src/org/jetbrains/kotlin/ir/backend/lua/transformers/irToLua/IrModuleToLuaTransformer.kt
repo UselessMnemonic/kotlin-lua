@@ -1756,7 +1756,8 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull == symbols.builtIns.longClass -> runtimeCall(LuaRuntimeIntrinsic.TO_STRING, listOf(value))
                 type.isString() -> value
                 type.isPrimitiveType() -> {
-                    val bytes = LuaCall(LuaName("tostring"), listOf(value))
+                    val render = if (type.classOrNull in symbols.floatingClasses) runtime.floatingToString else LuaName("tostring")
+                    val bytes = LuaCall(render, listOf(value))
                     return if (forPrint) bytes else stringLiteral(bytes, false)
                 }
                 forPrint -> return LuaCall(runtime.nullableToString, listOf(value))
