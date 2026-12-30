@@ -37,6 +37,8 @@ src/kotlin/annotations/VersionOverloads.kt
 src/kotlin/annotations/WillBecomeValue.kt
 src/kotlin/experimental/ExpectRefinement.kt
 src/kotlin/experimental/inferenceMarker.kt
+src/kotlin/contracts/ContractBuilder.kt
+src/kotlin/contracts/Effect.kt
 src/kotlin/collections/AbstractIterator.kt
 src/kotlin/collections/Grouping.kt
 src/kotlin/collections/IndexedValue.kt
