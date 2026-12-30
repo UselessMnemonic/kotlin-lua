@@ -131,7 +131,7 @@ val source = buildString {
         // All KArray kinds store elements at one-based keys, including holes for null.
         private fun copyArrayRange(source: dynamic, destination: dynamic, destinationOffset: Int, startIndex: Int, endIndex: Int) {
             if (startIndex == endIndex) return
-            moveArrayElements(source, startIndex + 1, endIndex, destinationOffset + 1, destination)
+            moveArrayElements(arrayStorage(source), startIndex + 1, endIndex, destinationOffset + 1, arrayStorage(destination))
         }
 
         internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
@@ -153,6 +153,17 @@ val source = buildString {
     appendLine()
 
     with(ArrayOps) {
+        for (template in listOf(f_asSignedArray, f_asUnsignedArray)) {
+            for (member in template.instantiate(listOf(KotlinTarget.Common))) {
+                val unsigned = member.primitive!!.name
+                val target = if (template == f_asSignedArray) unsigned.removePrefix("U") else unsigned
+                val metatable = target.replaceFirstChar { it.lowercaseChar() } + "ArrayMetatable"
+                member.annotation("@ExperimentalUnsignedTypes")
+                member.body { "return arrayView(this, $metatable)" }
+                member.build(this@buildString)
+            }
+        }
+
         for (template in listOf(f_copyInto, f_fill, f_copyOf.last(), f_copyOf_newSize.last(), f_copyOfRange.last())) {
             for (common in template.instantiate(listOf(KotlinTarget.Common))) {
                 // Use the common signature and documentation with a Lua implementation.

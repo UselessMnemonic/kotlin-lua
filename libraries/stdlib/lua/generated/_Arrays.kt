@@ -25525,7 +25525,7 @@ private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
 // All KArray kinds store elements at one-based keys, including holes for null.
 private fun copyArrayRange(source: dynamic, destination: dynamic, destinationOffset: Int, startIndex: Int, endIndex: Int) {
     if (startIndex == endIndex) return
-    moveArrayElements(source, startIndex + 1, endIndex, destinationOffset + 1, destination)
+    moveArrayElements(arrayStorage(source), startIndex + 1, endIndex, destinationOffset + 1, arrayStorage(destination))
 }
 
 internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: Int, destination: dynamic) {
@@ -25542,6 +25542,86 @@ internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: I
             i++
         }
     }
+}
+
+/**
+ * Returns an array of type [IntArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.asIntArray(): IntArray {
+    return arrayView(this, intArrayMetatable)
+}
+
+/**
+ * Returns an array of type [LongArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.asLongArray(): LongArray {
+    return arrayView(this, longArrayMetatable)
+}
+
+/**
+ * Returns an array of type [ByteArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.asByteArray(): ByteArray {
+    return arrayView(this, byteArrayMetatable)
+}
+
+/**
+ * Returns an array of type [ShortArray], which is a view of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.asShortArray(): ShortArray {
+    return arrayView(this, shortArrayMetatable)
+}
+
+/**
+ * Returns an array of type [UIntArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun IntArray.asUIntArray(): UIntArray {
+    return arrayView(this, uIntArrayMetatable)
+}
+
+/**
+ * Returns an array of type [ULongArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun LongArray.asULongArray(): ULongArray {
+    return arrayView(this, uLongArrayMetatable)
+}
+
+/**
+ * Returns an array of type [UByteArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ByteArray.asUByteArray(): UByteArray {
+    return arrayView(this, uByteArrayMetatable)
+}
+
+/**
+ * Returns an array of type [UShortArray], which is a view of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ShortArray.asUShortArray(): UShortArray {
+    return arrayView(this, uShortArrayMetatable)
 }
 
 /**
