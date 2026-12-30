@@ -26960,88 +26960,64 @@ public fun <T> Array<out T>.slice(indices: IntRange): List<T> {
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun ByteArray.slice(indices: IntRange): List<Byte> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun ShortArray.slice(indices: IntRange): List<Short> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun IntArray.slice(indices: IntRange): List<Int> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun LongArray.slice(indices: IntRange): List<Long> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun FloatArray.slice(indices: IntRange): List<Float> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun DoubleArray.slice(indices: IntRange): List<Double> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun BooleanArray.slice(indices: IntRange): List<Boolean> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
  * Returns a list containing elements at indices in the specified [indices] range.
  */
 public fun CharArray.slice(indices: IntRange): List<Char> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
@@ -27049,11 +27025,8 @@ public fun CharArray.slice(indices: IntRange): List<Char> {
  */
 @ExperimentalUnsignedTypes
 public fun UIntArray.slice(indices: IntRange): List<UInt> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
@@ -27061,11 +27034,8 @@ public fun UIntArray.slice(indices: IntRange): List<UInt> {
  */
 @ExperimentalUnsignedTypes
 public fun ULongArray.slice(indices: IntRange): List<ULong> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
@@ -27073,11 +27043,8 @@ public fun ULongArray.slice(indices: IntRange): List<ULong> {
  */
 @ExperimentalUnsignedTypes
 public fun UByteArray.slice(indices: IntRange): List<UByte> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
@@ -27085,11 +27052,8 @@ public fun UByteArray.slice(indices: IntRange): List<UByte> {
  */
 @ExperimentalUnsignedTypes
 public fun UShortArray.slice(indices: IntRange): List<UShort> {
-    if (indices.isEmpty()) return emptyList()
-    val start = indices.first
-    val end = indices.last + 1
-    checkArrayRange(start, end, size)
-    return List(end - start) { get(start + it) }
+    if (indices.isEmpty()) return listOf()
+    return copyOfRange(indices.start, indices.endInclusive + 1).asList()
 }
 
 /**
@@ -27359,6 +27323,130 @@ public fun UByteArray.sliceArray(indices: IntRange): UByteArray {
 public fun UShortArray.sliceArray(indices: IntRange): UShortArray {
     if (indices.isEmpty()) return UShortArray(0)
     return copyOfRange(indices.start, indices.endInclusive + 1)
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun ByteArray.asList(): List<Byte> {
+    return object : AbstractList<Byte>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Byte = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun ShortArray.asList(): List<Short> {
+    return object : AbstractList<Short>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Short = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun IntArray.asList(): List<Int> {
+    return object : AbstractList<Int>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Int = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun LongArray.asList(): List<Long> {
+    return object : AbstractList<Long>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Long = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun FloatArray.asList(): List<Float> {
+    return object : AbstractList<Float>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Float = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun DoubleArray.asList(): List<Double> {
+    return object : AbstractList<Double>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Double = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun BooleanArray.asList(): List<Boolean> {
+    return object : AbstractList<Boolean>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Boolean = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+public fun CharArray.asList(): List<Char> {
+    return object : AbstractList<Char>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): Char = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.asList(): List<UInt> {
+    return object : AbstractList<UInt>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): UInt = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.asList(): List<ULong> {
+    return object : AbstractList<ULong>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): ULong = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.asList(): List<UByte> {
+    return object : AbstractList<UByte>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): UByte = this@asList.elementAt(index)
+    }
+}
+
+/**
+ * Returns a [List] that wraps the original array.
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.asList(): List<UShort> {
+    return object : AbstractList<UShort>(), RandomAccess {
+        override val size: Int get() = this@asList.size
+        override fun get(index: Int): UShort = this@asList.elementAt(index)
+    }
 }
 
 /**
