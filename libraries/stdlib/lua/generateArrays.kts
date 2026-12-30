@@ -27,6 +27,7 @@ val transformations = with(Aggregates) {
     listOf(
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
+        StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
         Snapshots.f_associate, Snapshots.f_associateBy_key, Snapshots.f_associateBy_key_value,
@@ -158,28 +159,37 @@ val source = buildString {
         }
     }
 
-    // Use the Native/Wasm element comparison, including equals for floating-point values.
-    val contentEquals = ArrayOps.f_contentEquals_nullable
-    val implementations = contentEquals.instantiate(listOf(KotlinTarget.WASM)).associateBy { it.primitive }
-    for (common in contentEquals.instantiate(listOf(KotlinTarget.Common))) {
-        with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
-            keyword = common.keyword
-            signature = common.signature
-            doc { common.doc!! }
-            samples = common.samples
-            common.since?.let { since(it) }
-            infix()
-            receiver("SELF?")
-            returns("Boolean")
-            if (family == Family.ArraysOfUnsigned) {
-                annotation("@ExperimentalUnsignedTypes")
-                // Lua exposes the same storage through a signed view.
-                val signed = primitive!!.name.removePrefix("U")
-                body { requireNotNull(common.body).replace(".storage", ".as${signed}Array()") }
-            } else {
-                body { requireNotNull(implementations.getValue(primitive).body) }
+    // Reuse the Native/Wasm shallow content operations and nullable signatures.
+    val contentOperations = with(ArrayOps) { listOf(f_contentEquals_nullable, f_contentHashCode_nullable, f_contentToString_nullable) }
+    for (template in contentOperations) {
+        val implementations = template.instantiate(listOf(KotlinTarget.WASM)).associateBy { it.primitive }
+        for (common in template.instantiate(listOf(KotlinTarget.Common))) {
+            with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
+                keyword = common.keyword
+                signature = common.signature
+                doc { requireNotNull(common.doc) }
+                samples = common.samples
+                common.since?.let { since(it) }
+                infix(common.infix)
+                receiver("SELF?")
+                returns(requireNotNull(common.returns))
+                if (family == Family.ArraysOfUnsigned) {
+                    annotation("@ExperimentalUnsignedTypes")
+                    // Lua exposes signed storage through a view. Only display uses unsigned values.
+                    val unsigned = primitive!!.name
+                    val signed = unsigned.removePrefix("U")
+                    body {
+                        if (template == ArrayOps.f_contentToString_nullable) {
+                            """return this?.as${signed}Array()?.joinToString(", ", "[", "]") { it.to$unsigned().toString() } ?: "null""""
+                        } else {
+                            requireNotNull(common.body).replace(".storage", ".as${signed}Array()")
+                        }
+                    }
+                } else {
+                    body { requireNotNull(implementations.getValue(primitive).body) }
+                }
+                build(this@buildString)
             }
-            build(this@buildString)
         }
     }
 
