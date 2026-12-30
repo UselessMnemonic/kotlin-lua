@@ -58,6 +58,9 @@ src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt
+src/kotlin/time/ExperimentalTime.kt
+src/kotlin/time/DurationUnit.kt
+lua/common/time/Duration.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
@@ -110,6 +113,7 @@ native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
+wasm/src/kotlin/time/DurationUnit.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
