@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.test.runners.AbstractKotlinCompilerWithTargetBackend
 import org.jetbrains.kotlin.test.runners.UnspecifiedTargetBackend
 import org.jetbrains.kotlin.test.services.CompilationStage
 import org.jetbrains.kotlin.test.services.TestPhase
+import org.jetbrains.kotlin.test.services.sourceProviders.AdditionalDiagnosticsSourceFilesProvider
 import org.jetbrains.kotlin.test.services.sourceProviders.CoroutineHelpersSourceFilesProvider
 
 @OptIn(UnspecifiedTargetBackend::class)
@@ -28,7 +29,11 @@ abstract class AbstractFirLuaBoxTest(private val target: LuaTarget) : AbstractKo
                 artifactKind = LuaArtifact.Kind
                 dependencyKind = DependencyKind.Binary
             }
-            useAdditionalSourceProviders(::CoroutineHelpersSourceFilesProvider, ::LuaLauncherSourceProvider)
+            useAdditionalSourceProviders(
+                ::AdditionalDiagnosticsSourceFilesProvider,
+                ::CoroutineHelpersSourceFilesProvider,
+                ::LuaLauncherSourceProvider,
+            )
             useFailureSuppressors(::BlackBoxCodegenSuppressor)
             facadeStep { LuaCliFacade(it, target) }
             handlersStep(LuaArtifact.Kind, CompilationStage.FIRST, TestPhase.CODEGEN) {
