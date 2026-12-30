@@ -6,6 +6,70 @@
 package kotlin.collections
 
 /**
+ * Adds the specified [element] to this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.plusAssign(element: T) {
+    this.add(element)
+}
+
+/**
+ * Adds all elements of the given [elements] collection to this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.plusAssign(elements: Iterable<T>) {
+    this.addAll(elements)
+}
+
+/**
+ * Adds all elements of the given [elements] array to this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.plusAssign(elements: Array<T>) {
+    this.addAll(elements)
+}
+
+/**
+ * Adds all elements of the given [elements] sequence to this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.plusAssign(elements: Sequence<T>) {
+    this.addAll(elements)
+}
+
+/**
+ * Removes a single instance of the specified [element] from this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.minusAssign(element: T) {
+    this.remove(element)
+}
+
+/**
+ * Removes all elements contained in the given [elements] collection from this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.minusAssign(elements: Iterable<T>) {
+    this.removeAll(elements)
+}
+
+/**
+ * Removes all elements contained in the given [elements] array from this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.minusAssign(elements: Array<T>) {
+    this.removeAll(elements)
+}
+
+/**
+ * Removes all elements contained in the given [elements] sequence from this mutable collection.
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun <T> MutableCollection<in T>.minusAssign(elements: Sequence<T>) {
+    this.removeAll(elements)
+}
+
+/**
  * Removes all elements from this [MutableIterable] that match the given [predicate].
  *
  * @return `true` if any element was removed from this collection, or `false` when no elements were removed and collection was not modified.
@@ -179,3 +243,31 @@ private fun MutableCollection<*>.retainNothing(): Boolean {
     clear()
     return result
 }
+
+/**
+ * Removes the first element from this mutable list and returns that removed element, or throws [NoSuchElementException] if this list is empty.
+ */
+@SinceKotlin("1.4")
+@IgnorableReturnValue
+public fun <T> MutableList<T>.removeFirst(): T = if (isEmpty()) throw NoSuchElementException("List is empty.") else removeAt(0)
+
+/**
+ * Removes the first element from this mutable list and returns that removed element, or returns `null` if this list is empty.
+ */
+@SinceKotlin("1.4")
+@IgnorableReturnValue
+public fun <T> MutableList<T>.removeFirstOrNull(): T? = if (isEmpty()) null else removeAt(0)
+
+/**
+ * Removes the last element from this mutable list and returns that removed element, or throws [NoSuchElementException] if this list is empty.
+ */
+@SinceKotlin("1.4")
+@IgnorableReturnValue
+public fun <T> MutableList<T>.removeLast(): T = if (isEmpty()) throw NoSuchElementException("List is empty.") else removeAt(lastIndex)
+
+/**
+ * Removes the last element from this mutable list and returns that removed element, or returns `null` if this list is empty.
+ */
+@SinceKotlin("1.4")
+@IgnorableReturnValue
+public fun <T> MutableList<T>.removeLastOrNull(): T? = if (isEmpty()) null else removeAt(lastIndex)

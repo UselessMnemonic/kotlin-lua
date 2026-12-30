@@ -5,6 +5,8 @@
 
 package kotlin.sequences
 
+import kotlin.random.Random
+
 // Factory, transformation and generator subset of common Sequences.kt.
 @kotlin.internal.InlineOnly
 public inline fun <T> Sequence(crossinline iterator: () -> Iterator<T>): Sequence<T> = object : Sequence<T> {
@@ -569,3 +571,32 @@ public fun <T : Any> generateSequence(seed: T?, nextFunction: (T) -> T?): Sequen
 
 public fun <T : Any> generateSequence(seedFunction: () -> T?, nextFunction: (T) -> T?): Sequence<T> =
     GeneratorSequence(seedFunction, nextFunction)
+
+/**
+ * Returns a sequence that yields elements of this sequence randomly shuffled.
+ *
+ * Note that every iteration of the sequence returns elements in a different order.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+@SinceKotlin("1.4")
+public fun <T> Sequence<T>.shuffled(): Sequence<T> = shuffled(Random)
+
+/**
+ * Returns a sequence that yields elements of this sequence randomly shuffled
+ * using the specified [random] instance as the source of randomness.
+ *
+ * Note that every iteration of the sequence returns elements in a different order.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ */
+@SinceKotlin("1.4")
+public fun <T> Sequence<T>.shuffled(random: Random): Sequence<T> = sequence<T> {
+    val buffer = toMutableList()
+    while (buffer.isNotEmpty()) {
+        val j = random.nextInt(buffer.size)
+        val last = buffer.removeLast()
+        val value = if (j < buffer.size) buffer.set(j, last) else last
+        yield(value)
+    }
+}
