@@ -46,6 +46,8 @@ val transformations = with(Aggregates) {
         f_runningFold, f_runningFoldIndexed, f_scan, f_scanIndexed,
         f_runningReduce, f_runningReduceIndexed, f_runningReduceSuper, f_runningReduceIndexedSuper,
         f_onEach, f_onEachIndexed,
+        f_allDistinct, f_allDistinctBy, f_allEqual, f_allEqualBy,
+        Ordering.f_isSorted, Ordering.f_isSortedBy, Ordering.f_isSortedByDescending, Ordering.f_isSortedDescending, Ordering.f_isSortedWith,
         f_reduce, f_reduceSuper, f_reduceOrNull, f_reduceOrNullSuper,
         f_reduceIndexed, f_reduceIndexedSuper, f_reduceIndexedOrNull, f_reduceIndexedOrNullSuper,
         f_reduceRight, f_reduceRightSuper, f_reduceRightOrNull, f_reduceRightOrNullSuper,
