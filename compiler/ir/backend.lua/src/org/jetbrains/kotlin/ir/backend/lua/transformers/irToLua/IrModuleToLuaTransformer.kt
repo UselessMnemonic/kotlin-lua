@@ -1522,6 +1522,16 @@ private class IrModuleToLuaTransformer(
                         ?: unsupported("missing K${target.owner.name}. Supply the Lua runtime KLIB with -libraries")
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
                 }
+                target == symbols.builtIns.numberClass -> {
+                    // Both integer and floating representations are Numbers, even under strong checks.
+                    val number = nativeType("number")
+                    val boxedLong = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
+                    if (luaLongAsNumber || boxedLong == null || boxedLong !in classes.symbols) number
+                    else LuaBinaryOperation(
+                        LuaBinaryOperator.OR, number,
+                        classes.instanceCheck((localRuntime ?: runtime).isInstance, value, boxedLong),
+                    )
+                }
                 type.isLong() && !luaLongAsNumber -> {
                     val klass = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
                         ?: unsupported("missing KLong. Supply the Lua runtime KLIB with -libraries")
