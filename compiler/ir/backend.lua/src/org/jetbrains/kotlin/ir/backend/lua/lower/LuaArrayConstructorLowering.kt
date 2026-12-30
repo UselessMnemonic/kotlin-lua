@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.ir.expressions.copyTypeArgumentsFrom
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.util.constructors
 
 /** Adapt ArrayConstructorLowering to evaluate both arguments before allocation and retain the native numeric loop. */
@@ -51,7 +52,14 @@ internal class LuaArrayConstructorLowering(private val backend: LuaBackendContex
             val builder = backend.createIrBuilder(currentScope!!.scope.scopeOwnerSymbol)
             return builder.irBlock(expression) {
                 val size = irTemporary(requireNotNull(expression.arguments[0]))
-                val initializer = requireNotNull(expression.arguments[1]).asInlinable(this)
+                val init = requireNotNull(expression.arguments[1])
+                if (init.type.isNothing()) {
+                    // As in ArrayConstructorLowering, there is no function to invoke.
+                    // Keep the size evaluation before the non-returning argument.
+                    +init
+                    return@irBlock
+                }
+                val initializer = init.asInlinable(this)
                 val allocation = if (arrayClass != builtIns.arrayClass) {
                     val ctor = arrayClass.constructors.single { it.owner.parameters.singleOrNull()?.type?.isInt() == true }
                     irCallConstructor(ctor, emptyList()).apply { origin = LuaStatementOrigin.ARRAY_INITIALIZATION }
