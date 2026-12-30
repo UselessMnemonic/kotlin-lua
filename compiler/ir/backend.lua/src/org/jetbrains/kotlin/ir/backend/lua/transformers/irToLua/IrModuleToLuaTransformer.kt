@@ -2164,8 +2164,8 @@ private class IrModuleToLuaTransformer(
             }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
-                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol ||
-                                it?.type?.isCallableType() == true
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull == symbols.builtIns.numberClass ||
+                                it?.type?.classifierOrNull is IrTypeParameterSymbol || it?.type?.isCallableType() == true
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
