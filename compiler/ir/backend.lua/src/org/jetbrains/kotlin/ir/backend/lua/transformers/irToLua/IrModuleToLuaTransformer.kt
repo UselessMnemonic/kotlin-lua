@@ -889,6 +889,9 @@ private class IrModuleToLuaTransformer(
                     addAll(nested.statements)
                 }
                 is IrRichFunctionReference, is IrRichPropertyReference -> temporary(expression(statement))
+                // A discarded class literal still evaluates its receiver.
+                is IrGetClass -> temporary(expression(statement.argument))
+                is IrClassReference -> Unit
                 is IrGetEnumValue -> add(LuaCallStatement(classes.enumValues(statement.symbol.owner.parent as IrClass)))
                 is IrGetObjectValue -> if (!statement.type.isUnit()) {
                     val value = objectValue(statement)
