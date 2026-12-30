@@ -31,6 +31,13 @@ public val <T> List<T>.lastIndex: Int
     get() = this.size - 1
 
 /**
+ * Returns `true` if the collection is not empty.
+ * @sample samples.collections.Collections.Collections.collectionIsNotEmpty
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>.isNotEmpty(): Boolean = !isEmpty()
+
+/**
  * Checks if all elements in the specified collection are contained in this collection.
  *
  * Allows to overcome type-safety restriction of `containsAll` that requires to pass a collection of type `Collection<E>`.
@@ -39,3 +46,9 @@ public val <T> List<T>.lastIndex: Int
 @Suppress("EXTENSION_SHADOWED_BY_MEMBER") // false warning, extension takes precedence in some cases
 @kotlin.internal.InlineOnly
 public inline fun <@kotlin.internal.OnlyInputTypes T> Collection<T>.containsAll(elements: Collection<T>): Boolean = this.containsAll(elements)
+
+@PublishedApi
+internal fun checkCountOverflow(count: Int): Int {
+    if (count < 0) throw ArithmeticException("Count overflow has happened.")
+    return count
+}
