@@ -19,6 +19,9 @@ src/kotlin/String.kt
 src/kotlin/Throwable.kt
 src/kotlin/Unit.kt
 src/kotlin/annotations/WasExperimental.kt
+src/kotlin/collections/AbstractIterator.kt
+src/kotlin/collections/IndexedValue.kt
+src/kotlin/collections/Iterators.kt
 src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/coroutines/Continuation.kt
 src/kotlin/coroutines/ContinuationInterceptor.kt
@@ -40,6 +43,7 @@ src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
 common/src/kotlin/JsAnnotationsH.kt
 lua/common/Serializable.kt
+lua/common/collections/Collections.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
 jvm/builtins/Annotation.kt
 jvm/builtins/Any.kt
