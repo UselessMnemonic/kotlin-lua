@@ -1150,6 +1150,16 @@ public fun UShortArray.getOrNull(index: Int): UShort? {
     return if (index in indices) get(index) else null
 }
 
+/**
+ * Creates a [Sequence] instance that wraps the original array returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromArray
+ */
+public fun <T> Array<out T>.asSequence(): Sequence<T> {
+    if (size == 0) return emptySequence()
+    return Sequence { this.iterator() }
+}
+
 private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
     if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
     if (fromIndex > toIndex) throw IllegalArgumentException()

@@ -8,7 +8,7 @@ import java.io.File
 
 // Use the common implementations until Lua can compile all of _Arrays.kt.
 val templates = with(Aggregates) {
-    listOf(f_all, f_any_predicate, f_count_predicate, f_fold, f_forEach, f_forEachIndexed, Elements.f_getOrElse, Elements.f_getOrNull)
+    listOf(f_all, f_any_predicate, f_count_predicate, f_fold, f_forEach, f_forEachIndexed, Elements.f_getOrElse, Elements.f_getOrNull, SequenceOps.f_asSequence)
 }
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
@@ -21,12 +21,23 @@ val source = buildString {
     appendLine()
     for (template in templates) {
         for (member in template.instantiate(listOf(KotlinTarget.Common))) {
+            // Explicit iterator() currently has a runtime implementation only for generic arrays.
+            if (template == SequenceOps.f_asSequence && member.family != Family.ArraysOfObjects) continue
             when (member.family) {
                 Family.ArraysOfObjects, Family.ArraysOfPrimitives -> Unit
                 Family.ArraysOfUnsigned -> member.annotation("@ExperimentalUnsignedTypes")
                 else -> continue
             }
-            if (template != Elements.f_getOrNull) member.inline()
+            when (template) {
+                SequenceOps.f_asSequence -> member.body {
+                    """
+                    if (size == 0) return emptySequence()
+                    return Sequence { this.iterator() }
+                    """
+                }
+                Elements.f_getOrNull -> Unit
+                else -> member.inline()
+            }
             member.build(this)
         }
     }
