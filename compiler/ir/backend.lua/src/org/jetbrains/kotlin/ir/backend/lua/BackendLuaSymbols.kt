@@ -511,6 +511,12 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             .associateWith { it.owner.name }
     }
 
+    internal val booleanOperators by lazy {
+        builtIns.booleanClass.functions.filter {
+            it.owner.name in setOf(OperatorNameConventions.AND, OperatorNameConventions.OR, OperatorNameConventions.XOR)
+        }.associateWith { it.owner.name }
+    }
+
     internal val booleanCompareTo: IrSimpleFunctionSymbol by lazy {
         builtIns.booleanClass.functions.single { it.owner.name == OperatorNameConventions.COMPARE_TO }
     }

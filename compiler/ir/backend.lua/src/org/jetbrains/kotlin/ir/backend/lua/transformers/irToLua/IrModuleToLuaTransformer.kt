@@ -2266,6 +2266,16 @@ private class IrModuleToLuaTransformer(
                 }
                 OperatorNameConventions.COMPARE_TO -> return intrinsics.compareIntegers(receiver(call.arguments[0]), receiver(call.arguments[1]))
             }
+            val booleanOperator = when (symbols.booleanOperators[call.symbol]) {
+                OperatorNameConventions.AND -> LuaBinaryOperator.AND
+                OperatorNameConventions.OR -> LuaBinaryOperator.OR
+                OperatorNameConventions.XOR -> LuaBinaryOperator.NEQ
+                else -> null
+            }
+            if (booleanOperator != null) {
+                // Kotlin's infix functions evaluate both operands before Lua can short-circuit.
+                return LuaBinaryOperation(booleanOperator, receiver(call.arguments[0]), receiver(call.arguments[1]))
+            }
             when (call.symbol) {
                 symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
                     val left = receiver(call.arguments[0])
