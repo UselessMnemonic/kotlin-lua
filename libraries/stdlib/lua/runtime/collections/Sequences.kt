@@ -47,6 +47,25 @@ private object EmptySequence : Sequence<Nothing>, DropTakeSequence<Nothing> {
 public inline fun <T> Sequence<T>?.orEmpty(): Sequence<T> = this ?: emptySequence()
 
 /**
+ * Returns a pair of lists, where
+ * *first* list is built from the first values of each pair from this sequence,
+ * *second* list is built from the second values of each pair from this sequence.
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.collections.Sequences.Transformations.unzip
+ */
+public fun <T, R> Sequence<Pair<T, R>>.unzip(): Pair<List<T>, List<R>> {
+    val listT = ArrayList<T>()
+    val listR = ArrayList<R>()
+    for (pair in this) {
+        listT.add(pair.first)
+        listR.add(pair.second)
+    }
+    return listT to listR
+}
+
+/**
  * A sequence that returns the values from the underlying [sequence] that either match or do not match
  * the specified [predicate].
  *

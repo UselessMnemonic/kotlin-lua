@@ -382,6 +382,32 @@ public fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T> {
 }
 
 /**
+ * Appends all elements matching the given [predicate] to the given [destination].
+ * @param [predicate] function that takes the index of an element and the element itself
+ * and returns the result of predicate evaluation on the element.
+ *
+ * @sample samples.collections.Collections.Filtering.filterIndexedTo
+ */
+@IgnorableReturnValue
+public inline fun <T, C : MutableCollection<in T>> Sequence<T>.filterIndexedTo(destination: C, predicate: (index: Int, T) -> Boolean): C {
+    forEachIndexed { index, element ->
+        if (predicate(index, element)) destination.add(element)
+    }
+    return destination
+}
+
+/**
+ * Appends all elements that are instances of specified type parameter R to the given [destination].
+ *
+ * @sample samples.collections.Collections.Filtering.filterIsInstanceTo
+ */
+@IgnorableReturnValue
+public inline fun <reified R, C : MutableCollection<in R>> Sequence<*>.filterIsInstanceTo(destination: C): C {
+    for (element in this) if (element is R) destination.add(element)
+    return destination
+}
+
+/**
  * Returns a sequence containing all elements not matching the given [predicate].
  *
  * @sample samples.collections.Collections.Filtering.filter
@@ -398,6 +424,39 @@ public fun <T> Sequence<T>.filterNot(predicate: (T) -> Boolean): Sequence<T> {
 public fun <T : Any> Sequence<T?>.filterNotNull(): Sequence<T> {
     @Suppress("UNCHECKED_CAST")
     return filterNot { it == null } as Sequence<T>
+}
+
+/**
+ * Appends all elements that are not `null` to the given [destination].
+ *
+ * @sample samples.collections.Collections.Filtering.filterNotNullTo
+ */
+@IgnorableReturnValue
+public fun <C : MutableCollection<in T>, T : Any> Sequence<T?>.filterNotNullTo(destination: C): C {
+    for (element in this) if (element != null) destination.add(element)
+    return destination
+}
+
+/**
+ * Appends all elements not matching the given [predicate] to the given [destination].
+ *
+ * @sample samples.collections.Collections.Filtering.filterTo
+ */
+@IgnorableReturnValue
+public inline fun <T, C : MutableCollection<in T>> Sequence<T>.filterNotTo(destination: C, predicate: (T) -> Boolean): C {
+    for (element in this) if (!predicate(element)) destination.add(element)
+    return destination
+}
+
+/**
+ * Appends all elements matching the given [predicate] to the given [destination].
+ *
+ * @sample samples.collections.Collections.Filtering.filterTo
+ */
+@IgnorableReturnValue
+public inline fun <T, C : MutableCollection<in T>> Sequence<T>.filterTo(destination: C, predicate: (T) -> Boolean): C {
+    for (element in this) if (predicate(element)) destination.add(element)
+    return destination
 }
 
 /**
@@ -470,6 +529,32 @@ public fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R> {
 }
 
 /**
+ * Applies the given [transform] function to each element and its index in the original sequence
+ * and appends only the non-null results to the given [destination].
+ * @param [transform] function that takes the index of an element and the element itself
+ * and returns the result of the transform applied to the element.
+ */
+@IgnorableReturnValue
+public inline fun <T, R : Any, C : MutableCollection<in R>> Sequence<T>.mapIndexedNotNullTo(destination: C, transform: (index: Int, T) -> R?): C {
+    forEachIndexed { index, element -> transform(index, element)?.let { destination.add(it) } }
+    return destination
+}
+
+/**
+ * Applies the given [transform] function to each element and its index in the original sequence
+ * and appends the results to the given [destination].
+ * @param [transform] function that takes the index of an element and the element itself
+ * and returns the result of the transform applied to the element.
+ */
+@IgnorableReturnValue
+public inline fun <T, R, C : MutableCollection<in R>> Sequence<T>.mapIndexedTo(destination: C, transform: (index: Int, T) -> R): C {
+    var index = 0
+    for (item in this)
+        destination.add(transform(checkIndexOverflow(index++), item))
+    return destination
+}
+
+/**
  * Returns a sequence containing only the non-null results of applying the given [transform] function
  * to each element in the original sequence.
  *
@@ -477,6 +562,27 @@ public fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R> {
  */
 public fun <T, R : Any> Sequence<T>.mapNotNull(transform: (T) -> R?): Sequence<R> {
     return TransformingSequence(this, transform).filterNotNull()
+}
+
+/**
+ * Applies the given [transform] function to each element in the original sequence
+ * and appends only the non-null results to the given [destination].
+ */
+@IgnorableReturnValue
+public inline fun <T, R : Any, C : MutableCollection<in R>> Sequence<T>.mapNotNullTo(destination: C, transform: (T) -> R?): C {
+    forEach { element -> transform(element)?.let { destination.add(it) } }
+    return destination
+}
+
+/**
+ * Applies the given [transform] function to each element of the original sequence
+ * and appends the results to the given [destination].
+ */
+@IgnorableReturnValue
+public inline fun <T, R, C : MutableCollection<in R>> Sequence<T>.mapTo(destination: C, transform: (T) -> R): C {
+    for (item in this)
+        destination.add(transform(item))
+    return destination
 }
 
 /**
@@ -684,6 +790,28 @@ public inline fun <S, T : S> Sequence<T>.reduceIndexedOrNull(operation: (index: 
         accumulator = operation(checkIndexOverflow(index++), accumulator, iterator.next())
     }
     return accumulator
+}
+
+/**
+ * Splits the original sequence into a pair of lists,
+ * where *first* list contains elements for which [predicate] yielded `true`,
+ * while *second* list contains elements for which [predicate] yielded `false`.
+ *
+ * The operation is _terminal_.
+ *
+ * @sample samples.collections.Sequences.Transformations.partition
+ */
+public inline fun <T> Sequence<T>.partition(predicate: (T) -> Boolean): Pair<List<T>, List<T>> {
+    val first = ArrayList<T>()
+    val second = ArrayList<T>()
+    for (element in this) {
+        if (predicate(element)) {
+            first.add(element)
+        } else {
+            second.add(element)
+        }
+    }
+    return Pair(first, second)
 }
 
 /**
