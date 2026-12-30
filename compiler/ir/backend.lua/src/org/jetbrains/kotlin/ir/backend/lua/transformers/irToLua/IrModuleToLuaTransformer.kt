@@ -304,7 +304,7 @@ private class IrModuleToLuaTransformer(
     private fun IrType.isSupported(): Boolean {
         if (classOrNull?.owner?.isNativeBinding() == true) return true
         if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || LuaNativeType.fromClassId(classOrNull?.owner?.classId) != null) return true
-        if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull?.owner?.classId in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isUnit() || type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
@@ -560,7 +560,7 @@ private class IrModuleToLuaTransformer(
         // In particular, a null result from next() is an ordinary Kotlin element.
         private fun IrExpression.hasSpecializedLoop(): Boolean =
             type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
-                    type.classOrNull in symbols.wordProgressions ||
+                    type.classOrNull?.owner?.classId in symbols.wordProgressions ||
                     this is IrCall && (isArrayExtension("withIndex") || isArrayExtension("<get-indices>") ||
                             isTextIndices() || progressionOperation(long = false) != null)
 
@@ -604,7 +604,7 @@ private class IrModuleToLuaTransformer(
                 return
             }
 
-            if (source.type.classOrNull in symbols.wordProgressions) {
+            if (source.type.classOrNull?.owner?.classId in symbols.wordProgressions) {
                 val range = receiver(source)
                 val current = temporary(runtimeCall(LuaRuntimeIntrinsic.START, listOf(range)))
                 val index = names.single()
@@ -1946,7 +1946,8 @@ private class IrModuleToLuaTransformer(
                     )
                 }
             }
-            if (call.type.classOrNull in symbols.wordProgressions) {
+            primitiveRange(call)?.let { return it }
+            if (call.type.classOrNull?.owner?.classId in symbols.wordProgressions) {
                 val kind = symbols.unsignedKinds[call.symbol.owner.parameters.firstOrNull()?.type?.classOrNull]
                 when (val operation = call.progressionOperation(long = true, unsigned = kind)) {
                     null -> Unit // A user function can return a range or progression.
@@ -2182,6 +2183,43 @@ private class IrModuleToLuaTransformer(
                     else -> Unit
                 }
             }
+        }
+
+        // Direct loops and membership consume the operands before this point.
+        // Escaping ranges use the same stdlib classes as explicit constructor calls.
+        private fun MutableList<LuaStatement>.primitiveRange(call: IrCall): LuaExpression? {
+            val callee = call.symbol.owner
+            val exclusive = when (callee.name) {
+                OperatorNameConventions.RANGE_TO -> false
+                OperatorNameConventions.RANGE_UNTIL -> true
+                else -> return null
+            }
+            when (callee.parent) {
+                symbols.builtIns.byteClass.owner, symbols.builtIns.shortClass.owner,
+                symbols.builtIns.intClass.owner, symbols.builtIns.charClass.owner -> Unit
+                else -> return null
+            }
+            val klass = call.type.classOrNull?.owner ?: return null
+            val minimum = when (klass.classId) {
+                StandardClassIds.CharRange -> 0
+                StandardClassIds.IntRange -> Int.MIN_VALUE
+                else -> return null
+            }
+            if (klass.symbol !in classes.symbols) return null
+            val first = receiver(call.arguments[0])
+            val bound = receiver(call.arguments[1])
+            val constructor = classes.classValue(klass)
+            if (!exclusive) return LuaCall(constructor, listOf(first, bound))
+
+            // The predecessor of MIN_VALUE cannot be represented.
+            val atMinimum = LuaBinaryOperation(LuaBinaryOperator.EQ, bound, integerConstant(minimum))
+            val empty = LuaCall(constructor, listOf(LuaIntegerLiteral(1), LuaIntegerLiteral(0)))
+            val last = LuaBinaryOperation(LuaBinaryOperator.SUB, bound, LuaIntegerLiteral(1))
+            return LuaBinaryOperation(
+                LuaBinaryOperator.OR,
+                LuaBinaryOperation(LuaBinaryOperator.AND, atMinimum, empty),
+                LuaCall(constructor, listOf(first, last)),
+            )
         }
 
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
