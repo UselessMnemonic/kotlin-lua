@@ -13,6 +13,269 @@ import kotlin.contracts.*
 //
 
 /**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Byte>.sum(): Int {
+    var sum: Int = 0
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Short>.sum(): Int {
+    var sum: Int = 0
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Int>.sum(): Int {
+    var sum: Int = 0
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Long>.sum(): Long {
+    var sum: Long = 0L
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Float>.sum(): Float {
+    var sum: Float = 0.0f
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+public fun Sequence<Double>.sum(): Double {
+    var sum: Double = 0.0
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+@SinceKotlin("1.5")
+public fun Sequence<UInt>.sum(): UInt {
+    var sum: UInt = 0u
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+@SinceKotlin("1.5")
+public fun Sequence<ULong>.sum(): ULong {
+    var sum: ULong = 0uL
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+@SinceKotlin("1.5")
+public fun Sequence<UByte>.sum(): UInt {
+    var sum: UInt = 0u
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all elements in the sequence.
+ */
+@SinceKotlin("1.5")
+public fun Sequence<UShort>.sum(): UInt {
+    var sum: UInt = 0u
+    for (element in this) {
+        sum += element
+    }
+    return sum
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Byte>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Short>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Int>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Long>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Float>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns an average value of elements in the sequence.
+ */
+public fun Sequence<Double>.average(): Double {
+    var sum: Double = 0.0
+    var count: Int = 0
+    for (element in this) {
+        sum += element
+        checkCountOverflow(++count)
+    }
+    return if (count == 0) Double.NaN else sum / count
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@SinceKotlin("1.4")
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.sumOf(selector: (T) -> Int): Int {
+    var sum: Int = 0.toInt()
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@SinceKotlin("1.4")
+@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
+@OverloadResolutionByLambdaReturnType
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.sumOf(selector: (T) -> Long): Long {
+    var sum: Long = 0.toLong()
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@SinceKotlin("1.5")
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.sumOf(selector: (T) -> UInt): UInt {
+    var sum: UInt = 0.toUInt()
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@SinceKotlin("1.5")
+@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
+@OverloadResolutionByLambdaReturnType
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.sumOf(selector: (T) -> ULong): ULong {
+    var sum: ULong = 0.toULong()
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@SinceKotlin("1.4")
+@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
+@OverloadResolutionByLambdaReturnType
+@kotlin.internal.InlineOnly
+public inline fun <T> Sequence<T>.sumOf(selector: (T) -> Double): Double {
+    var sum: Double = 0.toDouble()
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
  * Returns `true` if [element] is found in the sequence.
  */
 public operator fun <@kotlin.internal.OnlyInputTypes T> Sequence<T>.contains(element: T): Boolean {

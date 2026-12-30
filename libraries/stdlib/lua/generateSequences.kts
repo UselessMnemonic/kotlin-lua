@@ -9,6 +9,7 @@ import java.io.File
 // Use the common implementations until Lua can compile all of _Sequences.kt.
 val templates = with(Filtering) {
     listOf(
+        Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Elements.f_contains, Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_find, Elements.f_findLast, Elements.f_first, Elements.f_first_predicate,
         Elements.f_firstNotNullOf, Elements.f_firstNotNullOfOrNull, Elements.f_firstOrNull, Elements.f_firstOrNull_predicate,
@@ -53,4 +54,8 @@ val source = buildString {
         }
     }
 }
-File(args.single()).writeText(source.trimEnd().lines().joinToString("\n", postfix = "\n") { it.trimEnd() })
+// Numeric templates emit JVM overload names even for the common target.
+// Optional JVM expectations are unavailable in Lua platform sources.
+File(args.single()).writeText(source.trimEnd().lines()
+    .filterNot { it.startsWith("@kotlin.jvm.JvmName(") }
+    .joinToString("\n", postfix = "\n") { it.trimEnd() })

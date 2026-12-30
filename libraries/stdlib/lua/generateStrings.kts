@@ -9,6 +9,7 @@ import java.io.File
 // Use the common implementations until Lua can compile all of _Strings.kt.
 val templates = with(Elements) {
     listOf(
+        *Aggregates.f_sumOf().toTypedArray(),
         f_elementAtOrElse, f_elementAtOrNull, f_find, f_findLast,
         f_first, f_first_predicate, f_firstOrNull, f_firstOrNull_predicate,
         f_indexOfFirst, f_indexOfLast, f_last, f_last_predicate, f_lastOrNull, f_lastOrNull_predicate,
