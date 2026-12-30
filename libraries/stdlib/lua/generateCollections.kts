@@ -42,6 +42,7 @@ val templates = mapOf(
     ) + Elements.f_components,
     Family.Iterables to listOf(
         Ordering.f_sorted, Ordering.f_sortedDescending, Ordering.f_sortedWith, Ordering.f_sortedBy, Ordering.f_sortedByDescending,
+        Ordering.f_reversed,
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Elements.f_contains, Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
         Elements.f_find, Elements.f_findLast, Elements.f_first, Elements.f_first_predicate,

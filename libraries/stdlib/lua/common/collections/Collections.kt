@@ -35,6 +35,11 @@ public val <T> List<T>.lastIndex: Int
     get() = this.size - 1
 
 /**
+ * Reverses elements in the list in-place.
+ */
+public expect fun <T> MutableList<T>.reverse(): Unit
+
+/**
  * Returns `true` if the collection is not empty.
  * @sample samples.collections.Collections.Collections.collectionIsNotEmpty
  */
