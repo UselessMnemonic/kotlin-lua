@@ -7,13 +7,6 @@ package kotlin.collections
 
 import kotlin.random.Random
 
-public interface RandomAccess
-
-internal val EmptyList = ArrayAsList(emptyArray<Any?>(), 0, 0)
-
-@Suppress("UNCHECKED_CAST")
-public fun <T> emptyList(): List<T> = EmptyList as List<T>
-
 public fun <T> listOf(vararg elements: T): List<T> = if (elements.size > 0) elements.asList() else emptyList()
 
 @SinceKotlin("1.9")
