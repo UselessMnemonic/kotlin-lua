@@ -13,9 +13,12 @@ private fun checkBounds(startIndex: Int, endIndex: Int, size: Int) {
     if (startIndex > endIndex) throw IllegalArgumentException()
 }
 
-public fun CharArray.concatToString(): String = concatToString(0, size)
+@SinceKotlin("1.4")
+public actual fun CharArray.concatToString(): String = concatToString(0, size)
 
-public fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = size): String {
+@SinceKotlin("1.4")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = this.size): String {
     checkBounds(startIndex, endIndex, size)
     if (startIndex == endIndex) return ""
     var wide = false

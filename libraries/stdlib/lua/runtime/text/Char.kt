@@ -17,9 +17,9 @@ public fun Char.equals(other: Char, ignoreCase: Boolean = false): Boolean {
     return upper == otherUpper || upper.lowercaseChar() == otherUpper.lowercaseChar()
 }
 
-public fun Char.isHighSurrogate(): Boolean = code in 0xd800..0xdbff
+public actual fun Char.isHighSurrogate(): Boolean = code in 0xd800..0xdbff
 
-public fun Char.isLowSurrogate(): Boolean = code in 0xdc00..0xdfff
+public actual fun Char.isLowSurrogate(): Boolean = code in 0xdc00..0xdfff
 
 // Keep in sync with native-wasm/src/generated/_WhitespaceChars.kt.
 public fun Char.isWhitespace(): Boolean {

@@ -61,3 +61,31 @@ public expect fun Long.toString(radix: Int): String
  */
 @SinceKotlin("1.2")
 public expect val String.Companion.CASE_INSENSITIVE_ORDER: Comparator<String>
+
+/**
+ * Returns `true` if this character is a Unicode high-surrogate code unit (also known as leading-surrogate code unit).
+ */
+public expect fun Char.isHighSurrogate(): Boolean
+
+/**
+ * Returns `true` if this character is a Unicode low-surrogate code unit (also known as trailing-surrogate code unit).
+ */
+public expect fun Char.isLowSurrogate(): Boolean
+
+/**
+ * Concatenates characters in this [CharArray] into a String.
+ */
+@SinceKotlin("1.4")
+public expect fun CharArray.concatToString(): String
+
+/**
+ * Concatenates characters in this [CharArray] or its subrange into a String.
+ *
+ * @param startIndex the beginning (inclusive) of the subrange of characters, 0 by default.
+ * @param endIndex the end (exclusive) of the subrange of characters, size of this array by default.
+ *
+ * @throws IndexOutOfBoundsException if [startIndex] is less than zero or [endIndex] is greater than the size of this array.
+ * @throws IllegalArgumentException if [startIndex] is greater than [endIndex].
+ */
+@SinceKotlin("1.4")
+public expect fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = this.size): String
