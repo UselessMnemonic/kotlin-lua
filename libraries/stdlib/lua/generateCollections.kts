@@ -8,8 +8,28 @@ import java.io.File
 
 // Use the common implementations until Lua can compile all of _Collections.kt.
 val templates = mapOf(
-    Family.Lists to listOf(Elements.f_indexOfFirst, Elements.f_indexOfLast),
-    Family.Iterables to listOf(Elements.f_firstOrNull_predicate, Aggregates.f_all, Aggregates.f_any_predicate, StringJoinOps.f_joinTo, StringJoinOps.f_joinToString, SequenceOps.f_asSequence),
+    Family.Collections to listOf(Snapshots.f_toMutableList),
+    Family.Lists to listOf(
+        Elements.f_indexOfFirst, Elements.f_indexOfLast,
+        Aggregates.f_foldRight, Aggregates.f_foldRightIndexed,
+        Aggregates.f_reduceRightSuper, Aggregates.f_reduceRightOrNullSuper,
+        Aggregates.f_reduceRightIndexedSuper, Aggregates.f_reduceRightIndexedOrNullSuper,
+    ),
+    Family.Iterables to listOf(
+        Elements.f_firstOrNull_predicate,
+        Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
+        Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
+        Snapshots.f_toCollection, Snapshots.f_toList, Snapshots.f_toMutableList,
+        Mapping.f_map, Mapping.f_mapTo, Mapping.f_mapIndexed, Mapping.f_mapIndexedTo,
+        Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapIndexedNotNull, Mapping.f_mapIndexedNotNullTo,
+        Mapping.f_withIndex,
+        Aggregates.f_all, Aggregates.f_any_predicate,
+        Aggregates.f_fold, Aggregates.f_foldIndexed, Aggregates.f_forEach, Aggregates.f_forEachIndexed,
+        Aggregates.f_reduceSuper, Aggregates.f_reduceOrNullSuper,
+        Aggregates.f_reduceIndexedSuper, Aggregates.f_reduceIndexedOrNullSuper,
+        StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
+        SequenceOps.f_asSequence,
+    ),
 )
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
