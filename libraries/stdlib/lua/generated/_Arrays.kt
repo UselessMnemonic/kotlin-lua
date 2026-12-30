@@ -1380,12 +1380,6 @@ public inline fun CharArray.isNotEmpty(): Boolean {
 /**
  * Returns the range of valid indices for the array.
  */
-public val <T> Array<out T>.indices: IntRange
-    get() = IntRange(0, lastIndex)
-
-/**
- * Returns the range of valid indices for the array.
- */
 public val ByteArray.indices: IntRange
     get() = IntRange(0, lastIndex)
 
@@ -7189,19 +7183,6 @@ public fun DoubleArray.average(): Double {
  */
 @SinceKotlin("1.4")
 @kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.sumOf(selector: (T) -> Int): Int {
-    var sum: Int = 0.toInt()
-    for (element in this) {
-        sum += selector(element)
-    }
-    return sum
-}
-
-/**
- * Returns the sum of all values produced by [selector] function applied to each element in the array.
- */
-@SinceKotlin("1.4")
-@kotlin.internal.InlineOnly
 public inline fun ByteArray.sumOf(selector: (Byte) -> Int): Int {
     var sum: Int = 0.toInt()
     for (element in this) {
@@ -7355,21 +7336,6 @@ public inline fun UByteArray.sumOf(selector: (UByte) -> Int): Int {
 @kotlin.internal.InlineOnly
 public inline fun UShortArray.sumOf(selector: (UShort) -> Int): Int {
     var sum: Int = 0.toInt()
-    for (element in this) {
-        sum += selector(element)
-    }
-    return sum
-}
-
-/**
- * Returns the sum of all values produced by [selector] function applied to each element in the array.
- */
-@SinceKotlin("1.4")
-@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
-@OverloadResolutionByLambdaReturnType
-@kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.sumOf(selector: (T) -> Long): Long {
-    var sum: Long = 0.toLong()
     for (element in this) {
         sum += selector(element)
     }
@@ -7569,19 +7535,6 @@ public inline fun UShortArray.sumOf(selector: (UShort) -> Long): Long {
  */
 @SinceKotlin("1.5")
 @kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.sumOf(selector: (T) -> UInt): UInt {
-    var sum: UInt = 0.toUInt()
-    for (element in this) {
-        sum += selector(element)
-    }
-    return sum
-}
-
-/**
- * Returns the sum of all values produced by [selector] function applied to each element in the array.
- */
-@SinceKotlin("1.5")
-@kotlin.internal.InlineOnly
 public inline fun ByteArray.sumOf(selector: (Byte) -> UInt): UInt {
     var sum: UInt = 0.toUInt()
     for (element in this) {
@@ -7735,21 +7688,6 @@ public inline fun UByteArray.sumOf(selector: (UByte) -> UInt): UInt {
 @kotlin.internal.InlineOnly
 public inline fun UShortArray.sumOf(selector: (UShort) -> UInt): UInt {
     var sum: UInt = 0.toUInt()
-    for (element in this) {
-        sum += selector(element)
-    }
-    return sum
-}
-
-/**
- * Returns the sum of all values produced by [selector] function applied to each element in the array.
- */
-@SinceKotlin("1.5")
-@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
-@OverloadResolutionByLambdaReturnType
-@kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.sumOf(selector: (T) -> ULong): ULong {
-    var sum: ULong = 0.toULong()
     for (element in this) {
         sum += selector(element)
     }
@@ -7938,21 +7876,6 @@ public inline fun UByteArray.sumOf(selector: (UByte) -> ULong): ULong {
 @kotlin.internal.InlineOnly
 public inline fun UShortArray.sumOf(selector: (UShort) -> ULong): ULong {
     var sum: ULong = 0.toULong()
-    for (element in this) {
-        sum += selector(element)
-    }
-    return sum
-}
-
-/**
- * Returns the sum of all values produced by [selector] function applied to each element in the array.
- */
-@SinceKotlin("1.4")
-@OptIn(kotlin.experimental.ExperimentalTypeInference::class)
-@OverloadResolutionByLambdaReturnType
-@kotlin.internal.InlineOnly
-public inline fun <T> Array<out T>.sumOf(selector: (T) -> Double): Double {
-    var sum: Double = 0.toDouble()
     for (element in this) {
         sum += selector(element)
     }
@@ -37252,6 +37175,101 @@ public fun UShortArray.asList(): List<UShort> {
 }
 
 /**
+ * Checks if the two specified arrays are *deeply* equal to one another.
+ *
+ * Two arrays are considered deeply equal if they have the same size, and elements at corresponding indices are deeply equal.
+ * That is, if two corresponding elements are nested arrays, they are also compared deeply.
+ * Elements of other types are compared for equality using the [equals][Any.equals] function.
+ * For floating point numbers, this means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * If any of the arrays contain themselves at any nesting level, the behavior is undefined.
+ *
+ * @param other the array to compare deeply with this array.
+ * @return `true` if the two arrays are deeply equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.contentDeepEquals
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.LowPriorityInOverloadResolution
+public actual infix fun <T> Array<out T>.contentDeepEquals(other: Array<out T>): Boolean {
+    return this.contentDeepEquals(other)
+}
+
+/**
+ * Checks if the two specified arrays are *deeply* equal to one another.
+ *
+ * Two arrays are considered deeply equal if they have the same size, and elements at corresponding indices are deeply equal.
+ * That is, if two corresponding elements are nested arrays, they are also compared deeply.
+ * Elements of other types are compared for equality using the [equals][Any.equals] function.
+ * For floating point numbers, this means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered deeply equal if both are `null`.
+ *
+ * If any of the arrays contain themselves at any nesting level, the behavior is undefined.
+ *
+ * @param other the array to compare deeply with this array.
+ * @return `true` if the two arrays are deeply equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.contentDeepEquals
+ */
+@SinceKotlin("1.4")
+public actual infix fun <T> Array<out T>?.contentDeepEquals(other: Array<out T>?): Boolean {
+    return contentDeepEqualsImpl(other)
+}
+
+/**
+ * Returns a hash code based on the contents of this array as if it is [List].
+ * Nested arrays are treated as lists too.
+ *
+ * If any of arrays contains itself on any nesting level the behavior is undefined.
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.LowPriorityInOverloadResolution
+public actual fun <T> Array<out T>.contentDeepHashCode(): Int {
+    return this.contentDeepHashCode()
+}
+
+/**
+ * Returns a hash code based on the contents of this array as if it is [List].
+ * Nested arrays are treated as lists too.
+ *
+ * If any of arrays contains itself on any nesting level the behavior is undefined.
+ */
+@SinceKotlin("1.4")
+public actual fun <T> Array<out T>?.contentDeepHashCode(): Int {
+    return contentDeepHashCodeImpl()
+}
+
+/**
+ * Returns a string representation of the contents of this array as if it is a [List].
+ * Nested arrays are treated as lists too.
+ *
+ * If any of arrays contains itself on any nesting level that reference
+ * is rendered as `"[...]"` to prevent recursion.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.contentDeepToString
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.LowPriorityInOverloadResolution
+public actual fun <T> Array<out T>.contentDeepToString(): String {
+    return this.contentDeepToString()
+}
+
+/**
+ * Returns a string representation of the contents of this array as if it is a [List].
+ * Nested arrays are treated as lists too.
+ *
+ * If any of arrays contains itself on any nesting level that reference
+ * is rendered as `"[...]"` to prevent recursion.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.contentDeepToString
+ */
+@SinceKotlin("1.4")
+public actual fun <T> Array<out T>?.contentDeepToString(): String {
+    return contentDeepToStringImpl()
+}
+
+/**
  * Checks if the two specified arrays are *structurally* equal to one another.
  *
  * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
@@ -37268,7 +37286,7 @@ public fun UShortArray.asList(): List<UShort> {
  * @sample samples.collections.Arrays.ContentOperations.arrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun <T> Array<out T>?.contentEquals(other: Array<out T>?): Boolean {
+public actual infix fun <T> Array<out T>?.contentEquals(other: Array<out T>?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37291,7 +37309,7 @@ public infix fun <T> Array<out T>?.contentEquals(other: Array<out T>?): Boolean 
  * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun ByteArray?.contentEquals(other: ByteArray?): Boolean {
+public actual infix fun ByteArray?.contentEquals(other: ByteArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37314,7 +37332,7 @@ public infix fun ByteArray?.contentEquals(other: ByteArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun ShortArray?.contentEquals(other: ShortArray?): Boolean {
+public actual infix fun ShortArray?.contentEquals(other: ShortArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37337,7 +37355,7 @@ public infix fun ShortArray?.contentEquals(other: ShortArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun IntArray?.contentEquals(other: IntArray?): Boolean {
+public actual infix fun IntArray?.contentEquals(other: IntArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37360,7 +37378,7 @@ public infix fun IntArray?.contentEquals(other: IntArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun LongArray?.contentEquals(other: LongArray?): Boolean {
+public actual infix fun LongArray?.contentEquals(other: LongArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37385,7 +37403,7 @@ public infix fun LongArray?.contentEquals(other: LongArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun FloatArray?.contentEquals(other: FloatArray?): Boolean {
+public actual infix fun FloatArray?.contentEquals(other: FloatArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37410,7 +37428,7 @@ public infix fun FloatArray?.contentEquals(other: FloatArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun DoubleArray?.contentEquals(other: DoubleArray?): Boolean {
+public actual infix fun DoubleArray?.contentEquals(other: DoubleArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37433,7 +37451,7 @@ public infix fun DoubleArray?.contentEquals(other: DoubleArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.booleanArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun BooleanArray?.contentEquals(other: BooleanArray?): Boolean {
+public actual infix fun BooleanArray?.contentEquals(other: BooleanArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37456,7 +37474,7 @@ public infix fun BooleanArray?.contentEquals(other: BooleanArray?): Boolean {
  * @sample samples.collections.Arrays.ContentOperations.charArrayContentEquals
  */
 @SinceKotlin("1.4")
-public infix fun CharArray?.contentEquals(other: CharArray?): Boolean {
+public actual infix fun CharArray?.contentEquals(other: CharArray?): Boolean {
     if (this === other) return true
     if (this === null || other === null) return false
     if (size != other.size) return false
@@ -37480,7 +37498,7 @@ public infix fun CharArray?.contentEquals(other: CharArray?): Boolean {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public infix fun UIntArray?.contentEquals(other: UIntArray?): Boolean {
+public actual infix fun UIntArray?.contentEquals(other: UIntArray?): Boolean {
     return this?.asIntArray().contentEquals(other?.asIntArray())
 }
 
@@ -37498,7 +37516,7 @@ public infix fun UIntArray?.contentEquals(other: UIntArray?): Boolean {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public infix fun ULongArray?.contentEquals(other: ULongArray?): Boolean {
+public actual infix fun ULongArray?.contentEquals(other: ULongArray?): Boolean {
     return this?.asLongArray().contentEquals(other?.asLongArray())
 }
 
@@ -37516,7 +37534,7 @@ public infix fun ULongArray?.contentEquals(other: ULongArray?): Boolean {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public infix fun UByteArray?.contentEquals(other: UByteArray?): Boolean {
+public actual infix fun UByteArray?.contentEquals(other: UByteArray?): Boolean {
     return this?.asByteArray().contentEquals(other?.asByteArray())
 }
 
@@ -37534,7 +37552,7 @@ public infix fun UByteArray?.contentEquals(other: UByteArray?): Boolean {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public infix fun UShortArray?.contentEquals(other: UShortArray?): Boolean {
+public actual infix fun UShortArray?.contentEquals(other: UShortArray?): Boolean {
     return this?.asShortArray().contentEquals(other?.asShortArray())
 }
 
@@ -37542,7 +37560,7 @@ public infix fun UShortArray?.contentEquals(other: UShortArray?): Boolean {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun <T> Array<out T>?.contentHashCode(): Int {
+public actual fun <T> Array<out T>?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37554,7 +37572,7 @@ public fun <T> Array<out T>?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun ByteArray?.contentHashCode(): Int {
+public actual fun ByteArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37566,7 +37584,7 @@ public fun ByteArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun ShortArray?.contentHashCode(): Int {
+public actual fun ShortArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37578,7 +37596,7 @@ public fun ShortArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun IntArray?.contentHashCode(): Int {
+public actual fun IntArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37590,7 +37608,7 @@ public fun IntArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun LongArray?.contentHashCode(): Int {
+public actual fun LongArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37602,7 +37620,7 @@ public fun LongArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun FloatArray?.contentHashCode(): Int {
+public actual fun FloatArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37614,7 +37632,7 @@ public fun FloatArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun DoubleArray?.contentHashCode(): Int {
+public actual fun DoubleArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37626,7 +37644,7 @@ public fun DoubleArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun BooleanArray?.contentHashCode(): Int {
+public actual fun BooleanArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37638,7 +37656,7 @@ public fun BooleanArray?.contentHashCode(): Int {
  * Returns a hash code based on the contents of this array as if it is [List].
  */
 @SinceKotlin("1.4")
-public fun CharArray?.contentHashCode(): Int {
+public actual fun CharArray?.contentHashCode(): Int {
     if (this === null) return 0
     var result = 1
     for (element in this)
@@ -37651,7 +37669,7 @@ public fun CharArray?.contentHashCode(): Int {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UIntArray?.contentHashCode(): Int {
+public actual fun UIntArray?.contentHashCode(): Int {
     return this?.asIntArray().contentHashCode()
 }
 
@@ -37660,7 +37678,7 @@ public fun UIntArray?.contentHashCode(): Int {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun ULongArray?.contentHashCode(): Int {
+public actual fun ULongArray?.contentHashCode(): Int {
     return this?.asLongArray().contentHashCode()
 }
 
@@ -37669,7 +37687,7 @@ public fun ULongArray?.contentHashCode(): Int {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UByteArray?.contentHashCode(): Int {
+public actual fun UByteArray?.contentHashCode(): Int {
     return this?.asByteArray().contentHashCode()
 }
 
@@ -37678,7 +37696,7 @@ public fun UByteArray?.contentHashCode(): Int {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UShortArray?.contentHashCode(): Int {
+public actual fun UShortArray?.contentHashCode(): Int {
     return this?.asShortArray().contentHashCode()
 }
 
@@ -37688,7 +37706,7 @@ public fun UShortArray?.contentHashCode(): Int {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun <T> Array<out T>?.contentToString(): String {
+public actual fun <T> Array<out T>?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37698,7 +37716,7 @@ public fun <T> Array<out T>?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun ByteArray?.contentToString(): String {
+public actual fun ByteArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37708,7 +37726,7 @@ public fun ByteArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun ShortArray?.contentToString(): String {
+public actual fun ShortArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37718,7 +37736,7 @@ public fun ShortArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun IntArray?.contentToString(): String {
+public actual fun IntArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37728,7 +37746,7 @@ public fun IntArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun LongArray?.contentToString(): String {
+public actual fun LongArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37738,7 +37756,7 @@ public fun LongArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun FloatArray?.contentToString(): String {
+public actual fun FloatArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37748,7 +37766,7 @@ public fun FloatArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun DoubleArray?.contentToString(): String {
+public actual fun DoubleArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37758,7 +37776,7 @@ public fun DoubleArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun BooleanArray?.contentToString(): String {
+public actual fun BooleanArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37768,7 +37786,7 @@ public fun BooleanArray?.contentToString(): String {
  * @sample samples.collections.Arrays.ContentOperations.contentToString
  */
 @SinceKotlin("1.4")
-public fun CharArray?.contentToString(): String {
+public actual fun CharArray?.contentToString(): String {
     return this?.joinToString(", ", "[", "]") ?: "null"
 }
 
@@ -37779,7 +37797,7 @@ public fun CharArray?.contentToString(): String {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UIntArray?.contentToString(): String {
+public actual fun UIntArray?.contentToString(): String {
     return this?.asIntArray()?.joinToString(", ", "[", "]") { it.toUInt().toString() } ?: "null"
 }
 
@@ -37790,7 +37808,7 @@ public fun UIntArray?.contentToString(): String {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun ULongArray?.contentToString(): String {
+public actual fun ULongArray?.contentToString(): String {
     return this?.asLongArray()?.joinToString(", ", "[", "]") { it.toULong().toString() } ?: "null"
 }
 
@@ -37801,7 +37819,7 @@ public fun ULongArray?.contentToString(): String {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UByteArray?.contentToString(): String {
+public actual fun UByteArray?.contentToString(): String {
     return this?.asByteArray()?.joinToString(", ", "[", "]") { it.toUByte().toString() } ?: "null"
 }
 
@@ -37812,7 +37830,7 @@ public fun UByteArray?.contentToString(): String {
  */
 @SinceKotlin("1.4")
 @ExperimentalUnsignedTypes
-public fun UShortArray?.contentToString(): String {
+public actual fun UShortArray?.contentToString(): String {
     return this?.asShortArray()?.joinToString(", ", "[", "]") { it.toUShort().toString() } ?: "null"
 }
 
