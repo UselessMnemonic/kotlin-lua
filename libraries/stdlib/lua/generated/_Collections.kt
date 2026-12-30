@@ -244,6 +244,103 @@ public inline fun <T> Collection<T>.plusElement(element: T): List<T> {
 }
 
 /**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun <T> List<T>.dropLast(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun <T> List<T>.dropLastWhile(predicate: (T) -> Boolean): List<T> {
+    if (!isEmpty()) {
+        val iterator = listIterator(size)
+        while (iterator.hasPrevious()) {
+            if (!predicate(iterator.previous())) {
+                return take(iterator.nextIndex() + 1)
+            }
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun <T> List<T>.takeLast(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(last())
+    val list = ArrayList<T>(n)
+    if (this is RandomAccess) {
+        for (index in size - n until size)
+            list.add(this[index])
+    } else {
+        for (item in listIterator(size - n))
+            list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun <T> List<T>.takeLastWhile(predicate: (T) -> Boolean): List<T> {
+    if (isEmpty())
+        return emptyList()
+    val iterator = listIterator(size)
+    while (iterator.hasPrevious()) {
+        if (!predicate(iterator.previous())) {
+            val _ = iterator.next()
+            val expectedSize = size - iterator.nextIndex()
+            if (expectedSize == 0) return emptyList()
+            return ArrayList<T>(expectedSize).apply {
+                while (iterator.hasNext())
+                    add(iterator.next())
+            }
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing elements at specified [indices].
+ */
+public fun <T> List<T>.slice(indices: Iterable<Int>): List<T> {
+    val size = indices.collectionSizeOrDefault(10)
+    if (size == 0) return emptyList()
+    val list = ArrayList<T>(size)
+    for (index in indices) {
+        list.add(get(index))
+    }
+    return list
+}
+
+/**
+ * Returns a list containing elements at indices in the specified [indices] range.
+ */
+public fun <T> List<T>.slice(indices: IntRange): List<T> {
+    if (indices.isEmpty()) return listOf()
+    return this.subList(indices.start, indices.endInclusive + 1).toList()
+}
+
+/**
  * Sorts elements in the list in-place according to natural sort order of the value returned by specified [selector] function.
  *
  * The sort is _stable_. It means that elements for which [selector] returned equal values preserve their order
@@ -1375,6 +1472,122 @@ public inline fun <T> Iterable<T>.singleOrNull(predicate: (T) -> Boolean): T? {
 }
 
 /**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun <T> Iterable<T>.drop(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return toList()
+    val list: ArrayList<T>
+    if (this is Collection<*>) {
+        val resultSize = size - n
+        if (resultSize <= 0)
+            return emptyList()
+        if (resultSize == 1)
+            return listOf(last())
+        list = ArrayList<T>(resultSize)
+        if (this is List<T>) {
+            if (this is RandomAccess) {
+                for (index in n until size)
+                    list.add(this[index])
+            } else {
+                for (item in listIterator(n))
+                    list.add(item)
+            }
+            return list
+        }
+    }
+    else {
+        list = ArrayList<T>()
+    }
+    var count = 0
+    for (item in this) {
+        if (count >= n) list.add(item) else ++count
+    }
+    return list.optimizeReadOnlyList()
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun <T> Iterable<T>.dropWhile(predicate: (T) -> Boolean): List<T> {
+    var yielding = false
+    val list = ArrayList<T>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun <T> Iterable<T>.take(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (this is Collection<T>) {
+        if (n >= size) return toList()
+        if (n == 1) return listOf(first())
+    }
+    var count = 0
+    val list = ArrayList<T>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list.optimizeReadOnlyList()
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun <T> Iterable<T>.takeWhile(predicate: (T) -> Boolean): List<T> {
+    val list = ArrayList<T>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing all elements that are instances of specified type parameter R.
+ *
+ * @sample samples.collections.Collections.Filtering.filterIsInstance
+ */
+public inline fun <reified R> Iterable<*>.filterIsInstance(): List<@kotlin.internal.NoInfer R> {
+    return filterIsInstanceTo(ArrayList<R>())
+}
+
+/**
+ * Appends all elements that are instances of specified type parameter R to the given [destination].
+ *
+ * @sample samples.collections.Collections.Filtering.filterIsInstanceTo
+ */
+@IgnorableReturnValue
+public inline fun <reified R, C : MutableCollection<in R>> Iterable<*>.filterIsInstanceTo(destination: C): C {
+    for (element in this) if (element is R) destination.add(element)
+    return destination
+}
+
+/**
  * Returns a list containing only elements matching the given [predicate].
  *
  * @sample samples.collections.Collections.Filtering.filter
@@ -2466,6 +2679,14 @@ public inline fun <T, R, C : MutableCollection<in R>> Iterable<T>.flatMapIndexed
         destination.addAll(list)
     }
     return destination
+}
+
+/**
+ * Returns this collection as an [Iterable].
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Iterable<T>.asIterable(): Iterable<T> {
+    return this
 }
 
 /**

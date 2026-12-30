@@ -16,6 +16,8 @@ val templates = mapOf(
         Elements.f_random, Elements.f_random_random, Elements.f_randomOrNull, Elements.f_randomOrNull_random,
     ) + plusOperations,
     Family.Lists to listOf(
+        Filtering.f_dropLast, Filtering.f_dropLastWhile, Filtering.f_takeLast, Filtering.f_takeLastWhile,
+        Filtering.f_slice, Filtering.f_slice_range,
         Ordering.f_sortBy, Ordering.f_sortByDescending, Ordering.f_sortDescending,
         Ordering.f_shuffleRandom,
         Elements.f_elementAt, Elements.f_elementAtOrElse, Elements.f_elementAtOrNull,
@@ -36,6 +38,8 @@ val templates = mapOf(
         Elements.f_indexOf, Elements.f_indexOfFirst, Elements.f_indexOfLast, Elements.f_lastIndexOf,
         Elements.f_last, Elements.f_last_predicate, Elements.f_lastOrNull, Elements.f_lastOrNull_predicate,
         Elements.f_single, Elements.f_single_predicate, Elements.f_singleOrNull, Elements.f_singleOrNull_predicate,
+        Filtering.f_drop, Filtering.f_dropWhile, Filtering.f_take, Filtering.f_takeWhile,
+        Filtering.f_filterIsInstance, Filtering.f_filterIsInstanceTo,
         Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
         Snapshots.f_toCollection, Snapshots.f_toList, Snapshots.f_toMutableList,
@@ -60,7 +64,7 @@ val templates = mapOf(
         Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
         *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
-        SequenceOps.f_asSequence,
+        SequenceOps.f_asIterable, SequenceOps.f_asSequence,
     ) + plusOperations + minusOperations + with(Aggregates) {
         f_minMax + f_minMaxBy + f_minMaxWith + f_minMaxOf() + f_minMaxOfWith()
     },
