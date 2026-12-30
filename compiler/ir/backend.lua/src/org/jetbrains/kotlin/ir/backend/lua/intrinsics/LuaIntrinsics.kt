@@ -34,7 +34,7 @@ internal class LuaIntrinsics(
         )
     }
 
-    val comparisons = with(symbols.builtIns) {
+    private val comparisons = with(symbols.builtIns) {
         buildMap {
             for (type in symbols.numberClasses + charClass) {
                 if (type in symbols.floatingClasses) put(ieee754equalsFunByOperandType.getValue(type), EQ)

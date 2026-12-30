@@ -972,10 +972,6 @@ private class IrModuleToLuaTransformer(
                             arrayAccess(statement)
                             return
                         }
-                        in intrinsics.comparisons, in intrinsics.longComparisons -> {
-                            temporary(call(statement))
-                            return
-                        }
                         in symbols.arrayFactories, symbols.builtIns.arrayOfNulls, in symbols.arraySizes -> {
                             call(statement)
                             return
@@ -1003,7 +999,12 @@ private class IrModuleToLuaTransformer(
                         functionCall(statement, names.getValue(statement.symbol))
                     } else {
                         val callee = intrinsics.statementCallee(statement.symbol)
-                            ?: unsupported("statement call to ${statement.symbol.owner.name}")
+                        if (callee == null) {
+                            // Inlining can leave a value intrinsic (e.g. Long.toInt) in statement
+                            // position. Preserve evaluation of its operands and any exceptions.
+                            temporary(call(statement))
+                            return
+                        }
                         val argument = statement.arguments.singleOrNull()
                         val values = arguments(statement.arguments)
                         if (argument == null || argument.type is IrDynamicType) LuaCall(callee, values)
