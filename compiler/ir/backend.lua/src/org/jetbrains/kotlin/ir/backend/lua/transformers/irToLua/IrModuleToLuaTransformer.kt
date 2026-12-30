@@ -1920,14 +1920,16 @@ private class IrModuleToLuaTransformer(
                 call.arguments[1]?.type?.isInt() == true
             ) {
                 val range = call.dispatchReceiver as? IrCall
-                if (range?.progressionOperation(long = false) == ProgressionOperation.CLOSED) {
+                val operation = range?.progressionOperation(long = false)
+                if (range != null && (operation == ProgressionOperation.CLOSED || operation == ProgressionOperation.OPEN_END)) {
+                    val comparison = if (operation == ProgressionOperation.OPEN_END) LuaBinaryOperator.LT else LuaBinaryOperator.LE
                     val first = receiver(range.arguments[0])
                     val last = receiver(range.arguments[1])
                     val index = receiver(call.arguments[1])
                     return LuaBinaryOperation(
                         LuaBinaryOperator.AND,
                         LuaBinaryOperation(LuaBinaryOperator.GE, index, first),
-                        LuaBinaryOperation(LuaBinaryOperator.LE, index, last),
+                        LuaBinaryOperation(comparison, index, last),
                     )
                 }
                 if (range != null && range.isTextIndices()) {
