@@ -5,28 +5,70 @@
 
 package kotlin
 
-public open class Error(message: String? = null, cause: Throwable? = null) : Throwable(message, cause)
+// Match the common constructor signatures in KLIBs. Keep a callable primary
+// constructor for exceptions allocated by compiler-generated Lua.
+public open class Error(message: String?, cause: Throwable?) : Throwable(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class Exception(message: String? = null, cause: Throwable? = null) : Throwable(message, cause)
+public open class Exception(message: String?, cause: Throwable?) : Throwable(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class RuntimeException(message: String? = null, cause: Throwable? = null) : Exception(message, cause)
+public open class RuntimeException(message: String?, cause: Throwable?) : Exception(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class ArithmeticException(message: String? = null) : RuntimeException(message)
+public open class IllegalArgumentException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class ClassCastException(message: String? = null) : RuntimeException(message)
+public open class IllegalStateException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class NullPointerException(message: String? = null) : RuntimeException(message)
+public open class IndexOutOfBoundsException(message: String?) : RuntimeException(message) {
+    public constructor() : this(null)
+}
 
-public open class IllegalArgumentException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
+public open class NumberFormatException(message: String?) : IllegalArgumentException(message) {
+    public constructor() : this(null)
+}
 
-public open class IllegalStateException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
+public open class NullPointerException(message: String?) : RuntimeException(message) {
+    public constructor() : this(null)
+}
 
-public open class IndexOutOfBoundsException(message: String? = null) : RuntimeException(message)
+public open class ClassCastException(message: String?) : RuntimeException(message) {
+    public constructor() : this(null)
+}
 
-public open class NoSuchElementException(message: String? = null) : RuntimeException(message)
+public open class NoSuchElementException(message: String?) : RuntimeException(message) {
+    public constructor() : this(null)
+}
 
-public open class NumberFormatException(message: String? = null) : IllegalArgumentException(message)
+public open class ArithmeticException(message: String?) : RuntimeException(message) {
+    public constructor() : this(null)
+}
 
-public open class NoWhenBranchMatchedException(message: String? = null, cause: Throwable? = null) : RuntimeException(message, cause)
+public open class NoWhenBranchMatchedException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
 
-public open class UninitializedPropertyAccessException(message: String? = null) : RuntimeException(message)
+public open class UninitializedPropertyAccessException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
