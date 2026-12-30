@@ -7,6 +7,14 @@ package org.jetbrains.kotlin.ir.backend.lua.runtime
 
 /** Runtime KLIB entry points used only after linking. */
 enum class LuaRuntimeIntrinsic(val functionName: String) {
+    COROUTINE_FRAME("coroutineFrame"),
+    START_FRAME("startCoroutineFrame"),
+    SUSPENDED("coroutineSuspended"),
+    COROUTINE_RESULT("coroutineResult"),
+    GET_CONTINUATION("getContinuation"),
+    RETURN_IF_SUSPENDED("returnIfSuspended"),
+    SUSPEND_UNINTERCEPTED("suspendCoroutineUninterceptedOrReturn"),
+    COROUTINE_CONTEXT("getCoroutineContext"),
     UNIT_VALUE("unitValue"),
     ARRAY_ITERATOR("arrayIterator"),
     FROM_BITS("longFromBits"),

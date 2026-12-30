@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
+import org.jetbrains.kotlin.ir.util.isSuspendFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
@@ -238,11 +239,12 @@ private class IrModuleToLuaTransformer(
         function: IrFunction,
         parent: FunctionBody? = null,
         captures: List<LuaName> = emptyList(),
+        captureScope: MutableList<LuaStatement>? = null,
     ): Pair<List<LuaName>, LuaBlock> {
-        if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.any { it.isReified } ||
+        if (function.typeParameters.any { it.isReified } ||
             !function.returnType.isSupported()
         ) unsupported("function signature of ${function.name}")
-        val body = FunctionBody(function, parent)
+        val body = FunctionBody(function, parent, captureScope)
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
@@ -253,6 +255,7 @@ private class IrModuleToLuaTransformer(
             if (capture == null) parameters += body.declare(parameter.symbol)
             else body.bind(parameter.symbol, capture)
         }
+        body.completion?.let(parameters::add)
         val translated = body.translate()
         if (parent == null || !boxLong) return parameters to translated
         // FunctionN.invoke passes erased arguments. Bound receivers are already typed.
@@ -280,7 +283,7 @@ private class IrModuleToLuaTransformer(
     }
 
     private fun IrType.isCallableType(): Boolean =
-        isFunctionOrKFunction() || isFunctionMarker() || classOrNull?.owner?.classId == luaFunction ||
+        isFunctionOrKFunction() || isSuspendFunctionOrKFunction() || isFunctionMarker() || classOrNull?.owner?.classId == luaFunction ||
                 classOrNull == symbols.builtIns.kCallableClass || symbols.isPropertyClass(classOrNull)
 
     private fun IrClass.isNativeBinding(): Boolean =
@@ -303,7 +306,11 @@ private class IrModuleToLuaTransformer(
         )
     }
 
-    private inner class FunctionBody(private val function: IrFunction, private val parent: FunctionBody?) {
+    private inner class FunctionBody(
+        private val function: IrFunction,
+        private val parent: FunctionBody?,
+        private val captureScope: MutableList<LuaStatement>? = null,
+    ) {
         // At the chunk limit, keep the helper in the consuming function's scope.
         private val localRuntime = if (names.size + classes.localCount >= MAX_LOCALS - 1) LuaRuntime(target) else null
         // Only share a proof for the same evaluated array and index. A mutable
@@ -321,6 +328,40 @@ private class IrModuleToLuaTransformer(
         // from the outermost body and let Lua close over its lexical locals.
         private fun freshName(): LuaName = parent?.freshName() ?: LuaName("v${nextId++}")
 
+        val completion = if (function is IrSimpleFunction && function.isSuspend) freshName() else null
+        private val frame by lazy { freshName() }
+        private val points = linkedSetOf<LuaLocalVariable>()
+
+        private fun lowerSuspensions(body: LuaBlock): LuaBlock {
+            val caller = completion ?: return body
+            val result = body.returnStatement ?: LuaReturn(unitValue())
+            if (points.isEmpty()) return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements, result)
+            // The caller already owns completion when a suspend call is returned directly.
+            val last = body.statements.lastOrNull() as? LuaLocalVariable
+            if (last != null && points.singleOrNull() === last && result.value == last.name) {
+                return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements.dropLast(1), LuaReturn(last.initializer))
+            }
+            unsupported("non-tail suspension in ${function.name}")
+        }
+
+        private fun MutableList<LuaStatement>.suspendCall(call: IrCall): LuaName {
+            if (completion == null) unsupported("suspend call outside a suspend function")
+            val value = if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED]) {
+                ordinaryArgument(requireNotNull(call.arguments.single()))
+            } else {
+                val invocation = when {
+                    call.isExternalBinding() -> externalCall(call) as? LuaCall ?: unsupported("external suspend property")
+                    call.isFunctionInvoke() -> invokeFunction(call)
+                    else -> classCall(call) ?: functionCall(call, names[call.symbol] ?: unsupported("suspend call to ${call.symbol.owner.name}"))
+                }
+                invocation.copy(arguments = invocation.arguments + frame)
+            }
+            val point = LuaLocalVariable(freshName(), value)
+            add(point)
+            points += point
+            return point.name
+        }
+
         fun bind(symbol: IrValueSymbol, name: LuaName) {
             locals[symbol] = name
         }
@@ -334,7 +375,18 @@ private class IrModuleToLuaTransformer(
         // constructor (including its default arguments) the first link is a parameter.
         private fun readValue(symbol: IrValueSymbol, output: MutableList<LuaStatement>): LuaName {
             locals[symbol]?.let { return it }
-            if (parent != null) return parent.readValue(symbol, output)
+            if (parent != null) {
+                val source = parent.readValue(symbol, output)
+                // A split loop reuses spill slots. Capture this iteration's value or
+                // shared-variable box in a lexical local before creating the closure.
+                if (captureScope != null && symbol.owner.isImmutable) {
+                    val snapshot = freshName()
+                    captureScope += LuaLocalVariable(snapshot, source)
+                    locals[symbol] = snapshot
+                    return snapshot
+                }
+                return source
+            }
             val target = symbol.owner.parent as? IrClass ?: unsupported("unbound local")
             var klass = function.parent as? IrClass ?: unsupported("unbound receiver")
             val receiver = function.dispatchReceiverParameter ?: unsupported("missing dispatch receiver")
@@ -396,7 +448,7 @@ private class IrModuleToLuaTransformer(
 
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
-            val translated = block(body.statements)
+            val translated = lowerSuspensions(block(body.statements))
             if (returnsErasedUnit && translated.returnStatement == null) {
                 return LuaBlock(localRuntime?.declarations.orEmpty() + translated.statements, LuaReturn(unitValue()))
             }
@@ -800,6 +852,10 @@ private class IrModuleToLuaTransformer(
                     }
                 }
                 is IrCall -> {
+                    if (statement.symbol.owner.isSuspend) {
+                        suspendCall(statement)
+                        return
+                    }
                     fileInitializers.call(statement.symbol)?.let {
                         add(LuaCallStatement(it))
                         return
@@ -995,8 +1051,8 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.returnFromFunction(value: LuaExpression?): LuaReturn {
             val region = protectedRegion
             if (region == null) {
-                if (returnsErasedUnit) return LuaReturn(unitValue())
-                val erasedResult = parent != null && boxLong && function.returnType.classOrNull == symbols.builtIns.longClass
+                if (returnsErasedUnit || completion != null && function.returnType.isUnit()) return LuaReturn(unitValue())
+                val erasedResult = completion == null && parent != null && boxLong && function.returnType.classOrNull == symbols.builtIns.longClass
                 return LuaReturn(if (erasedResult && value != null) boxLong(value) else value)
             }
             if (value != null) {
@@ -1068,7 +1124,8 @@ private class IrModuleToLuaTransformer(
 
         // UpgradeCallableReferences supplies adapters with bound receivers before ordinary arguments.
         private fun MutableList<LuaStatement>.adapter(function: IrSimpleFunction, captures: List<LuaName>): LuaName {
-            val [parameters, body] = translateFunction(function, this@FunctionBody, captures)
+            val scope = if (completion != null && loops.activeLoops().isNotEmpty()) this else null
+            val [parameters, body] = translateFunction(function, this@FunctionBody, captures, scope)
             val result = freshName()
             add(LuaLocalFunction(result, parameters, body))
             return result
@@ -1101,7 +1158,7 @@ private class IrModuleToLuaTransformer(
                 val receivers = value.getterFunction.parameters.size - captures.size
                 return references.property(property, getter, setter, receivers, captures)
             }
-            if (value is IrRichFunctionReference && value.type.isFunctionOrKFunction()) {
+            if (value is IrRichFunctionReference && (value.type.isFunctionOrKFunction() || value.type.isSuspendFunctionOrKFunction())) {
                 val captures = value.boundValues.map { temporary(expression(it)) }
                 val function = adapter(value.invokeFunction, captures)
                 val target = value.reflectionTargetSymbol?.owner ?: return function
@@ -1459,7 +1516,6 @@ private class IrModuleToLuaTransformer(
             // Lookup precedes argument evaluation. Preserve the same receiver for self.
             val self = call.dispatchReceiver?.let { receiver(it) }
             val function = call.symbol.owner
-            if (function.isSuspend) unsupported("external suspend call")
             val direct = function.isOperator && function.name == OperatorNameConventions.INVOKE
             if (function.isOperator && !direct) {
                 if (self == null || function.parameters.any { it.kind == IrParameterKind.Context || it.kind == IrParameterKind.ExtensionReceiver }) {
@@ -1540,7 +1596,7 @@ private class IrModuleToLuaTransformer(
         private fun IrCall.isFunctionInvoke(): Boolean =
             symbol in symbols.propertyReads ||
                     symbol.owner.name == OperatorNameConventions.INVOKE &&
-                    (symbol.owner.dispatchReceiverParameter?.type?.isFunctionOrKFunction() == true || isLuaFunctionInvoke())
+                    (symbol.owner.dispatchReceiverParameter?.type?.let { it.isFunctionOrKFunction() || it.isSuspendFunctionOrKFunction() } == true || isLuaFunctionInvoke())
 
         private fun IrCall.isLuaFunctionInvoke(): Boolean = (symbol.owner.parent as? IrClass)?.classId == luaFunction
 
@@ -1797,6 +1853,11 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.call(call: IrCall): LuaExpression {
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.GET_CONTINUATION]) {
+                if (completion == null) unsupported("continuation outside a suspend function")
+                return frame
+            }
+            if (call.symbol.owner.isSuspend) return suspendCall(call)
             if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RAW_CONCAT]) {
                 val [left, right] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)

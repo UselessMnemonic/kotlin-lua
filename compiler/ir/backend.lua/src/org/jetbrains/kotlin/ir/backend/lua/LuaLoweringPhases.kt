@@ -22,7 +22,13 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.inline.FunctionInlining
 import org.jetbrains.kotlin.ir.inline.InlineFunctionResolverReplacingCoroutineIntrinsics
 import org.jetbrains.kotlin.ir.inline.InlineMode
@@ -33,10 +39,28 @@ import org.jetbrains.kotlin.ir.validation.withBasicChecks
 import org.jetbrains.kotlin.lua.config.luaIntegerWidth
 import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 
-private class LuaInlineFunctionResolver(context: LuaBackendContext) :
-    InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, InlineMode.ALL_INLINE_FUNCTIONS)
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+private class LuaInlineFunctionResolver(context: LuaBackendContext, modules: List<IrModuleFragment>) :
+    InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, InlineMode.ALL_INLINE_FUNCTIONS) {
+    // The common resolver selects FIR stubs. Inlining needs the actual linked KLIB bodies.
+    private val replacements = modules.flatMap { it.files }.flatMap { it.declarations }
+        .filterIsInstance<IrSimpleFunction>().filter { it.isInline && it.kotlinFqName.parent().asString() == "kotlin.lua.internal" }
+        .associateBy { it.kotlinFqName }
 
-private class LuaFunctionInlining(context: LuaBackendContext) : FunctionInlining(context, LuaInlineFunctionResolver(context))
+    override fun getFunctionDeclaration(symbol: IrFunctionSymbol): IrFunction? {
+        val resolved = super.getFunctionDeclaration(symbol) ?: return null
+        // Linked property symbols differ from the FIR getter seen by the common resolver.
+        val property = (resolved as? IrSimpleFunction)?.correspondingPropertySymbol?.owner
+        if (property?.fqNameWhenAvailable?.asString() == "kotlin.coroutines.coroutineContext") {
+            return replacements.getValue(context.symbols.coroutineGetContext.owner.kotlinFqName)
+        }
+        if (resolved.body != null) return resolved
+        return replacements[resolved.kotlinFqName] ?: resolved
+    }
+}
+
+private class LuaFunctionInlining(context: LuaBackendContext, modules: List<IrModuleFragment>) :
+    FunctionInlining(context, LuaInlineFunctionResolver(context, modules))
 
 fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
     val phases = listOf<ModuleLoweringPass>(
@@ -46,7 +70,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaLateinitLowering(this),
         LuaPropertyLazyInitLowering(this),
         LuaArrayConstructorLowering(this),
-        LuaFunctionInlining(this),
+        LuaFunctionInlining(this, modules),
         LuaReturnableBlockLowering(this),
         LuaSharedVariablesLowering(this),
         LocalDeclarationsLowering(this),

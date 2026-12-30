@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
@@ -77,9 +78,24 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         return useAsValue(parameter)
     }
 
+    // Immediate and resumed values share the erased Continuation result representation.
+    override fun visitReturn(expression: IrReturn): IrExpression {
+        val target = expression.returnTargetSymbol as? IrSimpleFunctionSymbol
+        if (target?.owner?.isSuspend != true) return super.visitReturn(expression)
+        expression.transformChildrenVoid(this)
+        val value = expression.value
+        expression.value = if (value is IrComposite && value.origin == LuaStatementOrigin.UNBOX_SCALAR) {
+            value.statements.single() as IrExpression
+        } else {
+            value.useAs(irBuiltIns.anyNType)
+        }
+        return expression
+    }
+
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
-        return if (expression.type.requiresBox() && expression.symbol.owner.returnType.erased())
+        return if (expression.type.requiresBox() && (expression.symbol.owner.returnType.erased() ||
+                    (expression.symbol as? IrSimpleFunctionSymbol)?.owner?.isSuspend == true))
             result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 

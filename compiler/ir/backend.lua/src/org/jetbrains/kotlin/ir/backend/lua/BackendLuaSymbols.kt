@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -108,10 +109,17 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     // Linking a factory also brings in its class, metatable and methods.
     // Avoid these locals when the program does not need the corresponding object.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
+        var needsCoroutines = false
         var needsChar = false
         var needsArrayIterator = false
         val visitor = object : IrTypeVisitorVoid() {
+            override fun visitSimpleFunction(declaration: IrSimpleFunction) {
+                if (declaration.isSuspend) needsCoroutines = true
+                super.visitSimpleFunction(declaration)
+            }
+
             override fun visitCall(expression: IrCall) {
+                if (expression.symbol.isBound && expression.symbol.owner.isSuspend) needsCoroutines = true
                 if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR && expression.symbol == arrayIterator) {
                     needsArrayIterator = true
                 }
@@ -125,6 +133,10 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         modules.forEach { it.acceptChildrenVoid(visitor) }
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
+                LuaRuntimeIntrinsic.COROUTINE_FRAME, LuaRuntimeIntrinsic.START_FRAME,
+                LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
+                LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
+                LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
                 LuaRuntimeIntrinsic.ARRAY_ITERATOR -> needsArrayIterator
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
