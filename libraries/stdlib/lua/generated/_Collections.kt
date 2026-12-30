@@ -892,6 +892,19 @@ public inline fun <T> Collection<T>.plusElement(element: T): List<T> {
 }
 
 /**
+ * Returns an original collection containing all the non-`null` elements, throwing an [IllegalArgumentException] if there are any `null` elements.
+ */
+public fun <T : Any> List<T?>.requireNoNulls(): List<T> {
+    for (element in this) {
+        if (element == null) {
+            throw IllegalArgumentException("null element found in $this.")
+        }
+    }
+    @Suppress("UNCHECKED_CAST")
+    return this as List<T>
+}
+
+/**
  * Returns a list containing all elements except last [n] elements.
  *
  * @throws IllegalArgumentException if [n] is negative.
@@ -1413,6 +1426,38 @@ public inline operator fun <T> List<T>.component4(): T {
 @kotlin.internal.InlineOnly
 public inline operator fun <T> List<T>.component5(): T {
     return get(4)
+}
+
+/**
+ * Returns an original collection containing all the non-`null` elements, throwing an [IllegalArgumentException] if there are any `null` elements.
+ */
+public fun <T : Any> Iterable<T?>.requireNoNulls(): Iterable<T> {
+    for (element in this) {
+        if (element == null) {
+            throw IllegalArgumentException("null element found in $this.")
+        }
+    }
+    @Suppress("UNCHECKED_CAST")
+    return this as Iterable<T>
+}
+
+/**
+ * Performs the given [action] on each element and returns the collection itself afterwards.
+ */
+@SinceKotlin("1.1")
+public inline fun <T, C : Iterable<T>> C.onEach(action: (T) -> Unit): C {
+    return apply { for (element in this) action(element) }
+}
+
+/**
+ * Performs the given [action] on each element, providing sequential index with the element,
+ * and returns the collection itself afterwards.
+ * @param [action] function that takes the index of an element and the element itself
+ * and performs the action on the element.
+ */
+@SinceKotlin("1.4")
+public inline fun <T, C : Iterable<T>> C.onEachIndexed(action: (index: Int, T) -> Unit): C {
+    return apply { forEachIndexed(action) }
 }
 
 /**
