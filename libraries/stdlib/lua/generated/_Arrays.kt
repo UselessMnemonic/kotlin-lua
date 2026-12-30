@@ -34595,7 +34595,7 @@ public fun CharArray.copyOf(newSize: Int): CharArray {
  * - If [newSize] is greater than the size of the original array, the extra elements in the copy array are filled with `null` values.
  */
 @Suppress("UNCHECKED_CAST")
-public fun <T> Array<T>.copyOf(newSize: Int): Array<T?> {
+public actual fun <T> Array<T>.copyOf(newSize: Int): Array<T?> {
     if (newSize < 0) throw IllegalArgumentException()
     val result = arrayOfNulls<Any?>(newSize) as Array<T?>
     copyArrayRange(this, result, 0, 0, if (newSize < size) newSize else size)
