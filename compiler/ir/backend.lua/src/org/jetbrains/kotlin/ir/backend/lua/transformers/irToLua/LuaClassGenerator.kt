@@ -123,6 +123,10 @@ internal class LuaClassGenerator(
     fun field(symbol: IrFieldSymbol): LuaExpression = fields.getValue(symbol)
     fun directField(symbol: IrSimpleFunctionSymbol): LuaExpression? = directAccessors[symbol]
 
+    fun iterableIteratorKey(): LuaExpression? = dispatchSlots.entries.firstOrNull { (symbol, _) ->
+        symbol.owner.name == OperatorNameConventions.ITERATOR && (symbol.owner.parent as? IrClass)?.classId == StandardClassIds.Iterable
+    }?.value?.firstOrNull()?.key
+
     fun method(call: IrCall): Method? {
         dispatchSlots[call.symbol]?.firstOrNull()?.let { return it }
         if (call.dispatchReceiver?.type?.classOrNull !in classes) return null

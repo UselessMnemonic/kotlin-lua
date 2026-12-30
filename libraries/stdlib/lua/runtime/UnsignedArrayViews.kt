@@ -25,7 +25,8 @@ internal fun arrayView(source: dynamic, target: dynamic): dynamic {
 
     val view: dynamic = emptyArray<Any?>()
     val metatable: dynamic = emptyArray<Any?>()
-    metatable.__index = source
+    // Keep physical reads shared, but dispatch collection methods on the view.
+    metatable.__index = { _: dynamic, key: dynamic -> rawget(source, key) ?: target.__index(view, key) }
     metatable.__newindex = source
     metatable.__metatable = target
     view.n = source.n

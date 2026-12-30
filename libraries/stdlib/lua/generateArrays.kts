@@ -28,6 +28,8 @@ val transformations = with(Aggregates) {
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
+        Filtering.f_drop, Filtering.f_dropLast, Filtering.f_dropWhile, Filtering.f_dropLastWhile,
+        Filtering.f_take, Filtering.f_takeLast, Filtering.f_takeWhile, Filtering.f_takeLastWhile,
         Filtering.f_filter, Filtering.f_filterTo, Filtering.f_filterIndexed, Filtering.f_filterIndexedTo,
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
         Snapshots.f_associate, Snapshots.f_associateBy_key, Snapshots.f_associateBy_key_value,

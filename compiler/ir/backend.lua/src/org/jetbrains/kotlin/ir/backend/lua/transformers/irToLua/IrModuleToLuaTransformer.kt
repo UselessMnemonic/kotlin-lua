@@ -203,6 +203,13 @@ private class IrModuleToLuaTransformer(
             }
             statements += references.methods(classes, equals, hash)
         }
+        classes.iterableIteratorKey()?.let { key ->
+            for ((kind, intrinsic) in symbols.unsignedArrayIterators) {
+                val factory = runtimeFunctions[intrinsic] ?: continue
+                emit(factory.owner)
+                statements += arrays.bindIterator(kind, key, names.getValue(factory))
+            }
+        }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         val entry = if (exports == null) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))

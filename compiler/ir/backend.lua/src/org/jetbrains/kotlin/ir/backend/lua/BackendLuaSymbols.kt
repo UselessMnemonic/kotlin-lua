@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.*
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -29,6 +30,7 @@ import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.makeNullable
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
@@ -114,6 +116,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsChar = false
         var needsClassReferences = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
+        val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
+        var erasedIteration = false
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
@@ -126,7 +130,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             }
 
             override fun visitCall(expression: IrCall) {
-                if (expression.symbol.isBound && expression.symbol.owner.isSuspend) needsCoroutines = true
+                if (expression.symbol.isBound) {
+                    val callee = expression.symbol.owner
+                    if (callee.isSuspend) needsCoroutines = true
+                    if (callee.name == OperatorNameConventions.ITERATOR) {
+                        when ((callee.parent as? IrClass)?.classId) {
+                            StandardClassIds.Iterable, StandardClassIds.Collection -> erasedIteration = true
+                        }
+                    }
+                }
                 if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR) {
                     arrayIterators[expression.symbol]?.let { requiredIterators += it }
                 }
@@ -135,9 +147,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
             override fun visitType(container: IrElement, type: IrType) {
                 if (type.classOrNull == builtIns.charClass) needsChar = true
+                unsignedArrayIterators[arrayKinds[type.classOrNull]]?.let { unsignedIterators += it }
             }
         }
         modules.forEach { it.acceptChildrenVoid(visitor) }
+        // Unlike signed primitive arrays, unsigned arrays implement Iterable. An
+        // interface call can need a factory even without a direct array.iterator().
+        if (erasedIteration) requiredIterators += unsignedIterators
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.COROUTINE_FRAME, LuaRuntimeIntrinsic.START_FRAME,
@@ -314,6 +330,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }
     }
 
+    internal val unsignedArrayIterators = mapOf(
+        LuaArrayKind.UBYTE to LuaRuntimeIntrinsic.UBYTE_ARRAY_ITERATOR,
+        LuaArrayKind.USHORT to LuaRuntimeIntrinsic.USHORT_ARRAY_ITERATOR,
+        LuaArrayKind.UINT to LuaRuntimeIntrinsic.UINT_ARRAY_ITERATOR,
+        LuaArrayKind.ULONG to LuaRuntimeIntrinsic.ULONG_ARRAY_ITERATOR,
+    )
+
     internal val arrayIterators by lazy {
         fun IrClassSymbol.iteratorSymbol() = requireNotNull(getSimpleFunction("iterator"))
         mapOf(
@@ -326,7 +349,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             builtIns.longArray.iteratorSymbol() to LuaRuntimeIntrinsic.LONG_ARRAY_ITERATOR,
             builtIns.floatArray.iteratorSymbol() to LuaRuntimeIntrinsic.FLOAT_ARRAY_ITERATOR,
             builtIns.doubleArray.iteratorSymbol() to LuaRuntimeIntrinsic.DOUBLE_ARRAY_ITERATOR,
-        )
+        ) + arrayKinds.mapNotNull { (array, kind) -> unsignedArrayIterators[kind]?.let { array.iteratorSymbol() to it } }
     }
 
     internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
