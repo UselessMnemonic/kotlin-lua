@@ -52,8 +52,9 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             add("-libraries")
             add(libraries.joinToString(File.pathSeparator))
             add("-Xverify-ir=error")
-            // Shared box tests expect bounds exceptions, as in the Wasm conformance suite.
+            // Exercise Kotlin bounds and division exceptions without changing production defaults.
             add("-Xlua-enable-array-range-checks")
+            add("-Xinteger-division-check")
             add("-Xallow-kotlin-package")
             for (feature in module.directives[LANGUAGE].flatMap { it.split(' ') }.filter { it.isNotBlank() }) {
                 add("-XXLanguage:$feature")
