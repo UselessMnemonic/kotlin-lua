@@ -79,6 +79,7 @@ common/src/kotlin/collections/LinkedHashSet.kt
 lua/common/Serializable.kt
 lua/common/collections/Collections.kt
 src/kotlin/collections/Maps.kt
+src/kotlin/collections/MapAccessors.kt
 src/kotlin/collections/MapWithDefault.kt
 lua/common/collections/Sets.kt
 lua/common/collections/Sequence.kt
