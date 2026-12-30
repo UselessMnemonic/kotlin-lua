@@ -662,6 +662,31 @@ class LuaFrontendTest {
                 "api.verifyIdentifiers()",
             )
 
+            // Keep the delegated property and its references in a separate Lua 5.1 chunk as well.
+            checkLibrary(
+                """
+                    import kotlin.lua.LuaExport
+                    import reservations.remainingSeats
+                    import reservations.inventoryName
+
+                    actual fun reservationCount(): Int = reservations.reserved()
+                    @LuaExport fun checkInventory() {
+                        val stock = ::remainingSeats
+                        val label = ::inventoryName
+                        check(stock.name == "remainingSeats" && label.name == "inventoryName")
+                        check(reservations.InventoryLog.starts == 0)
+                        reservations.remainingSeats = 5
+                        check(reservations.InventoryLog.starts == 1)
+                        check(reservations.remainingSeats == 5 && reservations.stock() == 5)
+                        check(reservations.inventoryName == "inventoryName" && label.get() == "inventoryName")
+                        stock.set(6)
+                        check(reservations.stockReference()() == 6)
+                        check(reservations.InventoryLog.starts == 1)
+                    }
+                """,
+                "api.checkInventory()",
+            )
+
             source(
                 leaf.name,
                 """
@@ -670,8 +695,6 @@ class LuaFrontendTest {
                     import reservations.Booking.Decision
                     import reservations.convert
                     import reservations.mapSeat
-                    import reservations.remainingSeats
-                    import reservations.inventoryName
 
                     actual fun reservationCount(): Int = reservations.reserved()
                     class Group : reservations.Reservation(reservationCount()) {
@@ -691,19 +714,6 @@ class LuaFrontendTest {
                     fun status(booking: Booking): Int = when (booking) {
                         Booking.Pending -> 0
                         is Decision -> if (booking.accepted()) 1 else -1
-                    }
-                    fun checkInventory() {
-                        val stock = ::remainingSeats
-                        val label = ::inventoryName
-                        check(stock.name == "remainingSeats" && label.name == "inventoryName")
-                        check(reservations.InventoryLog.starts == 0)
-                        reservations.remainingSeats = 5
-                        check(reservations.InventoryLog.starts == 1)
-                        check(reservations.remainingSeats == 5 && reservations.stock() == 5)
-                        check(reservations.inventoryName == "inventoryName" && label.get() == "inventoryName")
-                        stock.set(6)
-                        check(reservations.stockReference()() == 6)
-                        check(reservations.InventoryLog.starts == 1)
                     }
                     class IsReady : reservations.Readiness() {
                         override fun invoke(tickets: reservations.Tickets) = tickets.ready()
@@ -796,7 +806,6 @@ class LuaFrontendTest {
                         check(Group().remaining() == 8)
                         check(reservations.Reservation.defaultCount == reservationCount())
                         val squares = IntArray(4) { it * it }
-                        checkInventory()
                         checkExternalBindings()
                         checkCallableMetadata()
                         checkPropertyReferences()
