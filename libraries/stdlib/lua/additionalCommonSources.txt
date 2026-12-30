@@ -10,3 +10,4 @@ unsigned/src/kotlin/UByte.kt
 unsigned/src/kotlin/UShort.kt
 unsigned/src/kotlin/UInt.kt
 unsigned/src/kotlin/ULong.kt
+unsigned/src/kotlin/annotations/Unsigned.kt
