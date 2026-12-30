@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -106,6 +107,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol> by lazy {
         LuaRuntimeIntrinsic.entries.mapNotNull { intrinsic ->
             val function = when (intrinsic) {
+                LuaRuntimeIntrinsic.ARRAY_VIEW -> finder.findFunctions(
+                    CallableId(StandardClassIds.BASE_COLLECTIONS_PACKAGE, Name.identifier(intrinsic.functionName))
+                ).singleOrNull()
                 LuaRuntimeIntrinsic.ENUM_ENTRIES, LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC -> {
                     val id = CallableId(StandardClassIds.BASE_ENUMS_PACKAGE, Name.identifier(intrinsic.functionName))
                     // The common metadata and platform KLIB can both supply this signature.
@@ -127,6 +131,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsEnumEntries = false
         var needsCoroutines = false
         var needsChar = false
+        var needsArrayView = false
         var needsClassReferences = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
@@ -143,7 +148,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 super.visitClassReference(expression)
             }
 
+            override fun visitConstructorCall(expression: IrConstructorCall) {
+                if (isUnsignedArrayView(expression)) needsArrayView = true
+                super.visitConstructorCall(expression)
+            }
+
             override fun visitCall(expression: IrCall) {
+                if (expression.symbol in unsignedArrayStorage) needsArrayView = true
                 if (expression.symbol.isBound) {
                     val callee = expression.symbol.owner
                     if (callee.isSuspend) needsCoroutines = true
@@ -186,8 +197,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
                 LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences
-                in arrayIterators.values -> intrinsic in requiredIterators
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
+                LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView
+                in arrayIterators.values -> intrinsic in requiredIterators
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
@@ -387,6 +399,15 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             builtIns.doubleArray.iteratorSymbol() to LuaRuntimeIntrinsic.DOUBLE_ARRAY_ITERATOR,
         ) + arrayKinds.mapNotNull { [array, kind] -> unsignedArrayIterators[kind]?.let { array.iteratorSymbol() to it } }
     }
+
+    internal val unsignedArrayStorage by lazy {
+        arrayKinds.mapNotNull { [array, kind] ->
+            if (kind in unsignedArrayIterators) array.getPropertyGetter("storage") else null
+        }.toSet()
+    }
+
+    internal fun isUnsignedArrayView(call: IrConstructorCall): Boolean =
+        arrayKinds[call.type.classOrNull] in unsignedArrayIterators && call.symbol.isBound && call.symbol.owner.isPrimary
 
     internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
     internal val arrayGets by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("get")) } }

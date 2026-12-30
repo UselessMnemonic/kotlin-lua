@@ -2238,6 +2238,7 @@ private class IrModuleToLuaTransformer(
                 }
                 in symbols.arrayFactories -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
+                in symbols.unsignedArrayStorage -> return arrayView(requireNotNull(call.dispatchReceiver), call.type.arrayKind())
                 in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
                 in symbols.arrayGets -> return arrayAccess(call)
                 in symbols.arrayIterators -> return runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
@@ -2317,10 +2318,14 @@ private class IrModuleToLuaTransformer(
             )
         }
 
+        private fun MutableList<LuaStatement>.arrayView(source: IrExpression, target: LuaArrayKind): LuaCall =
+            runtimeCall(LuaRuntimeIntrinsic.ARRAY_VIEW, listOf(receiver(source), arrays.metatable(target)))
+
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
             val kind = symbols.arrayKinds[constructor.constructedClass.symbol]
             if (kind != null && kind != LuaArrayKind.GENERIC) {
+                if (symbols.isUnsignedArrayView(call)) return arrayView(requireNotNull(call.arguments.single()), kind)
                 val size = receiver(call.arguments.single())
                 return newArray(size, kind, zeroFill = call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION)
             }

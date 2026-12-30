@@ -123,7 +123,6 @@ public expect fun String.uppercase(): String
 
 public expect fun String.substring(startIndex: Int): String
 public expect fun String.substring(startIndex: Int, endIndex: Int): String
-121,34 @@ public expect fun CharArray.concatToString(): String
 
 /**
  * Returns `true` if the specified range in this char sequence is equal to the specified range in another char sequence.

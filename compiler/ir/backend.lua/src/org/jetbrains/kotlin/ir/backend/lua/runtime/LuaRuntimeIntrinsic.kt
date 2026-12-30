@@ -19,6 +19,7 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     ENUM_ENTRIES_INTRINSIC("enumEntriesIntrinsic"),
     UNIT_VALUE("unitValue"),
     CREATE_KCLASS("createKClass"),
+    ARRAY_VIEW("arrayView"),
     ARRAY_ITERATOR("arrayIterator"),
     BOOLEAN_ARRAY_ITERATOR("booleanArrayIterator"),
     BYTE_ARRAY_ITERATOR("byteArrayIterator"),
