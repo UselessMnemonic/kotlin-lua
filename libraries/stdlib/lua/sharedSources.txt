@@ -41,6 +41,8 @@ src/kotlin/coroutines/CoroutinesIntrinsicsH.kt
 src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
+src/kotlin/io/encoding/Base64.kt
+src/kotlin/io/encoding/ExperimentalEncodingApi.kt
 src/kotlin/internal/progressionUtil.kt
 src/kotlin/random/Random.kt
 src/kotlin/random/URandom.kt
@@ -92,6 +94,7 @@ lua/common/collections/Collections.kt
 lua/common/collections/Maps.kt
 lua/common/collections/Sets.kt
 lua/common/collections/Sequence.kt
+lua/common/generated/_Arrays.kt
 js/src/kotlin/GroupingJs.kt
 js/src/kotlin/coroutines/SafeContinuationJs.kt
 jvm/builtins/Annotation.kt
@@ -120,6 +123,7 @@ native-wasm/src/kotlin/collections/MutableCollections.kt
 native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
+native-wasm/src/kotlin/io/encoding/Base64.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
 wasm/src/kotlin/text/CharacterCodingExceptionWasm.kt

@@ -26968,6 +26968,293 @@ public fun UShortArray.sliceArray(indices: IntRange): UShortArray {
     return copyOfRange(indices.start, indices.endInclusive + 1)
 }
 
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * For floating point numbers, this means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * If the arrays contain nested arrays, use [contentDeepEquals] to recursively compare their elements.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.arrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun <T> Array<out T>?.contentEquals(other: Array<out T>?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun ByteArray?.contentEquals(other: ByteArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun ShortArray?.contentEquals(other: ShortArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun IntArray?.contentEquals(other: IntArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun LongArray?.contentEquals(other: LongArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * This means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun FloatArray?.contentEquals(other: FloatArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (!this[i].equals(other[i])) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ * Elements are compared for equality using the [equals][Any.equals] function.
+ * This means `NaN` is equal to itself and `-0.0` is not equal to `0.0`.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.doubleArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun DoubleArray?.contentEquals(other: DoubleArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (!this[i].equals(other[i])) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.booleanArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun BooleanArray?.contentEquals(other: BooleanArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.charArrayContentEquals
+ */
+@SinceKotlin("1.4")
+public infix fun CharArray?.contentEquals(other: CharArray?): Boolean {
+    if (this === other) return true
+    if (this === null || other === null) return false
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i] != other[i]) return false
+    }
+    return true
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UIntArray?.contentEquals(other: UIntArray?): Boolean {
+    return this?.asIntArray().contentEquals(other?.asIntArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun ULongArray?.contentEquals(other: ULongArray?): Boolean {
+    return this?.asLongArray().contentEquals(other?.asLongArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UByteArray?.contentEquals(other: UByteArray?): Boolean {
+    return this?.asByteArray().contentEquals(other?.asByteArray())
+}
+
+/**
+ * Checks if the two specified arrays are *structurally* equal to one another.
+ *
+ * Two arrays are considered structurally equal if they have the same size, and elements at corresponding indices are equal.
+ *
+ * The arrays are also considered structurally equal if both are `null`.
+ *
+ * @param other the array to compare with this array.
+ * @return `true` if the two arrays are structurally equal, `false` otherwise.
+ *
+ * @sample samples.collections.Arrays.ContentOperations.intArrayContentEquals
+ */
+@SinceKotlin("1.4")
+@ExperimentalUnsignedTypes
+public infix fun UShortArray?.contentEquals(other: UShortArray?): Boolean {
+    return this?.asShortArray().contentEquals(other?.asShortArray())
+}
+
 private fun checkArrayRange(fromIndex: Int, toIndex: Int, size: Int) {
     if (fromIndex < 0 || toIndex > size) throw IndexOutOfBoundsException()
     if (fromIndex > toIndex) throw IllegalArgumentException()
@@ -26993,6 +27280,669 @@ internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: I
             i++
         }
     }
+}
+
+/**
+ * Returns an array of Byte containing all of the elements of this generic array.
+ */
+public fun Array<out Byte>.toByteArray(): ByteArray {
+    return ByteArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Short containing all of the elements of this generic array.
+ */
+public fun Array<out Short>.toShortArray(): ShortArray {
+    return ShortArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Int containing all of the elements of this generic array.
+ */
+public fun Array<out Int>.toIntArray(): IntArray {
+    return IntArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Long containing all of the elements of this generic array.
+ */
+public fun Array<out Long>.toLongArray(): LongArray {
+    return LongArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Float containing all of the elements of this generic array.
+ */
+public fun Array<out Float>.toFloatArray(): FloatArray {
+    return FloatArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Double containing all of the elements of this generic array.
+ */
+public fun Array<out Double>.toDoubleArray(): DoubleArray {
+    return DoubleArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Boolean containing all of the elements of this generic array.
+ */
+public fun Array<out Boolean>.toBooleanArray(): BooleanArray {
+    return BooleanArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Char containing all of the elements of this generic array.
+ */
+public fun Array<out Char>.toCharArray(): CharArray {
+    return CharArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of UByte containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UByte>.toUByteArray(): UByteArray {
+    val result = UByteArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of UShort containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UShort>.toUShortArray(): UShortArray {
+    val result = UShortArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of UInt containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UInt>.toUIntArray(): UIntArray {
+    val result = UIntArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of ULong containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out ULong>.toULongArray(): ULongArray {
+    val result = ULongArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of Byte containing all of the elements of this collection.
+ */
+public fun Collection<Byte>.toByteArray(): ByteArray {
+    val result = ByteArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Short containing all of the elements of this collection.
+ */
+public fun Collection<Short>.toShortArray(): ShortArray {
+    val result = ShortArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Int containing all of the elements of this collection.
+ */
+public fun Collection<Int>.toIntArray(): IntArray {
+    val result = IntArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Long containing all of the elements of this collection.
+ */
+public fun Collection<Long>.toLongArray(): LongArray {
+    val result = LongArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Float containing all of the elements of this collection.
+ */
+public fun Collection<Float>.toFloatArray(): FloatArray {
+    val result = FloatArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Double containing all of the elements of this collection.
+ */
+public fun Collection<Double>.toDoubleArray(): DoubleArray {
+    val result = DoubleArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Boolean containing all of the elements of this collection.
+ */
+public fun Collection<Boolean>.toBooleanArray(): BooleanArray {
+    val result = BooleanArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Char containing all of the elements of this collection.
+ */
+public fun Collection<Char>.toCharArray(): CharArray {
+    val result = CharArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UByte containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UByte>.toUByteArray(): UByteArray {
+    val result = UByteArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UShort containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UShort>.toUShortArray(): UShortArray {
+    val result = UShortArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UInt containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UInt>.toUIntArray(): UIntArray {
+    val result = UIntArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of ULong containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<ULong>.toULongArray(): ULongArray {
+    val result = ULongArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Array<T>.plusElement(element: T): Array<T> {
+    return plus(element)
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun <T> Array<T>.plus(element: T): Array<T> {
+    val index = size
+    val result = copyOfUninitializedElements(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun ByteArray.plus(element: Byte): ByteArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun ShortArray.plus(element: Short): ShortArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun IntArray.plus(element: Int): IntArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun LongArray.plus(element: Long): LongArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun FloatArray.plus(element: Float): FloatArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun DoubleArray.plus(element: Double): DoubleArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun BooleanArray.plus(element: Boolean): BooleanArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun CharArray.plus(element: Char): CharArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(element: UInt): UIntArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(element: ULong): ULongArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(element: UByte): UByteArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(element: UShort): UShortArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun <T> Array<T>.plus(elements: Collection<T>): Array<T> {
+    var index = size
+    val result = copyOfUninitializedElements(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun ByteArray.plus(elements: Collection<Byte>): ByteArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun ShortArray.plus(elements: Collection<Short>): ShortArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun IntArray.plus(elements: Collection<Int>): IntArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun LongArray.plus(elements: Collection<Long>): LongArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun FloatArray.plus(elements: Collection<Float>): FloatArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun DoubleArray.plus(elements: Collection<Double>): DoubleArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun BooleanArray.plus(elements: Collection<Boolean>): BooleanArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun CharArray.plus(elements: Collection<Char>): CharArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(elements: Collection<UInt>): UIntArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(elements: Collection<ULong>): ULongArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(elements: Collection<UByte>): UByteArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(elements: Collection<UShort>): UShortArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun <T> Array<T>.plus(elements: Array<out T>): Array<T> {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOfUninitializedElements(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun ByteArray.plus(elements: ByteArray): ByteArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun ShortArray.plus(elements: ShortArray): ShortArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun IntArray.plus(elements: IntArray): IntArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun LongArray.plus(elements: LongArray): LongArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun FloatArray.plus(elements: FloatArray): FloatArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun DoubleArray.plus(elements: DoubleArray): DoubleArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun BooleanArray.plus(elements: BooleanArray): BooleanArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun CharArray.plus(elements: CharArray): CharArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(elements: UIntArray): UIntArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(elements: ULongArray): ULongArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(elements: UByteArray): UByteArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(elements: UShortArray): UShortArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
 }
 
 /**
@@ -27541,7 +28491,8 @@ public fun UShortArray.copyInto(destination: UShortArray, destinationOffset: Int
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun <T> Array<T>.fill(element: T, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun <T> Array<T>.fill(element: T, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27556,7 +28507,8 @@ public fun <T> Array<T>.fill(element: T, fromIndex: Int = 0, toIndex: Int = size
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun ByteArray.fill(element: Byte, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun ByteArray.fill(element: Byte, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27571,7 +28523,8 @@ public fun ByteArray.fill(element: Byte, fromIndex: Int = 0, toIndex: Int = size
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun ShortArray.fill(element: Short, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun ShortArray.fill(element: Short, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27586,7 +28539,8 @@ public fun ShortArray.fill(element: Short, fromIndex: Int = 0, toIndex: Int = si
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun IntArray.fill(element: Int, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun IntArray.fill(element: Int, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27601,7 +28555,8 @@ public fun IntArray.fill(element: Int, fromIndex: Int = 0, toIndex: Int = size):
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun LongArray.fill(element: Long, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun LongArray.fill(element: Long, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27616,7 +28571,8 @@ public fun LongArray.fill(element: Long, fromIndex: Int = 0, toIndex: Int = size
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun FloatArray.fill(element: Float, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun FloatArray.fill(element: Float, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27631,7 +28587,8 @@ public fun FloatArray.fill(element: Float, fromIndex: Int = 0, toIndex: Int = si
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun DoubleArray.fill(element: Double, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun DoubleArray.fill(element: Double, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27646,7 +28603,8 @@ public fun DoubleArray.fill(element: Double, fromIndex: Int = 0, toIndex: Int = 
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun BooleanArray.fill(element: Boolean, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun BooleanArray.fill(element: Boolean, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }
@@ -27661,7 +28619,8 @@ public fun BooleanArray.fill(element: Boolean, fromIndex: Int = 0, toIndex: Int 
  * @throws IllegalArgumentException if [fromIndex] is greater than [toIndex].
  */
 @SinceKotlin("1.3")
-public fun CharArray.fill(element: Char, fromIndex: Int = 0, toIndex: Int = size): Unit {
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun CharArray.fill(element: Char, fromIndex: Int = 0, toIndex: Int = size): Unit {
     checkArrayRange(fromIndex, toIndex, size)
     for (i in fromIndex until toIndex) this[i] = element
 }

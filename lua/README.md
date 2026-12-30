@@ -1665,7 +1665,7 @@ Regenerate the subset after changing the template selection or upstream bodies:
 ```sh
 ./gradlew :tools:kotlin-stdlib-gen:jar
 dist/kotlinc/bin/kotlinc -classpath libraries/tools/kotlin-stdlib-gen/build/libs/kotlin-stdlib-gen-*.jar \
-    -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt
+    -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt libraries/stdlib/lua/common/generated/_Arrays.kt
 ```
 
 ### Adding a box test
