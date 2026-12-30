@@ -43,6 +43,7 @@ src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
 src/kotlin/internal/progressionUtil.kt
 src/kotlin/ranges/Range.kt
+src/kotlin/ranges/Ranges.kt
 src/kotlin/ranges/Progressions.kt
 src/kotlin/ranges/ProgressionIterators.kt
 src/kotlin/ranges/PrimitiveRanges.kt
