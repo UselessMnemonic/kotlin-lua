@@ -36,3 +36,11 @@ public fun Char.isWhitespace(): Boolean {
                 || code == 0x3000
             )
 }
+
+/**
+ * Concatenates this Char and a String.
+ *
+ * @sample samples.text.Chars.plus
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun Char.plus(other: String): String = this.toString() + other
