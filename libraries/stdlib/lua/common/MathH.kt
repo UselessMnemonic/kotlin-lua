@@ -77,6 +77,32 @@ public expect fun min(a: Double, b: Double): Double
 public expect fun max(a: Double, b: Double): Double
 
 /**
+ * Raises this value to the power [x].
+ *
+ * Special cases:
+ *   - `b.pow(0.0)` is `1.0`
+ *   - `b.pow(1.0) == b`
+ *   - `b.pow(NaN)` is `NaN`
+ *   - `NaN.pow(x)` is `NaN` for `x != 0.0`
+ *   - `b.pow(Inf)` is `NaN` for `abs(b) == 1.0`
+ *   - `b.pow(x)` is `NaN` for `b < 0` and `x` is finite and not an integer
+ *
+ * @sample samples.math.MathSamples.Doubles.powDouble
+ */
+@SinceKotlin("1.2")
+public expect fun Double.pow(x: Double): Double
+
+/**
+ * Raises this value to the integer power [n].
+ *
+ * See the other overload of [pow] for details.
+ *
+ * @sample samples.math.MathSamples.Doubles.powInt
+ */
+@SinceKotlin("1.2")
+public expect fun Double.pow(n: Int): Double
+
+/**
  * Returns the absolute value of this value.
  *
  * Special cases:
@@ -102,6 +128,24 @@ public expect val Double.absoluteValue: Double
  */
 @SinceKotlin("1.2")
 public expect val Double.sign: Double
+
+/**
+ * Returns this value with the sign bit same as of the [sign] value.
+ *
+ * If [sign] is `NaN` the sign of the result is undefined.
+ *
+ * @sample samples.math.MathSamples.Doubles.withSignDouble
+ */
+@SinceKotlin("1.2")
+public expect fun Double.withSign(sign: Double): Double
+
+/**
+ * Returns this value with the sign bit same as of the [sign] value.
+ *
+ * @sample samples.math.MathSamples.Doubles.withSignInt
+ */
+@SinceKotlin("1.2")
+public expect fun Double.withSign(sign: Int): Double
 
 /**
  * Returns the absolute value of the given value [x].
@@ -151,6 +195,32 @@ public expect fun min(a: Float, b: Float): Float
 public expect fun max(a: Float, b: Float): Float
 
 /**
+ * Raises this value to the power [x].
+ *
+ * Special cases:
+ *   - `b.pow(0.0)` is `1.0`
+ *   - `b.pow(1.0) == b`
+ *   - `b.pow(NaN)` is `NaN`
+ *   - `NaN.pow(x)` is `NaN` for `x != 0.0`
+ *   - `b.pow(Inf)` is `NaN` for `abs(b) == 1.0`
+ *   - `b.pow(x)` is `NaN` for `b < 0` and `x` is finite and not an integer
+ *
+ * @sample samples.math.MathSamples.Floats.powFloat
+ */
+@SinceKotlin("1.2")
+public expect fun Float.pow(x: Float): Float
+
+/**
+ * Raises this value to the integer power [n].
+ *
+ * See the other overload of [pow] for details.
+ *
+ * @sample samples.math.MathSamples.Floats.powInt
+ */
+@SinceKotlin("1.2")
+public expect fun Float.pow(n: Int): Float
+
+/**
  * Returns the absolute value of this value.
  *
  * Special cases:
@@ -176,6 +246,24 @@ public expect val Float.absoluteValue: Float
  */
 @SinceKotlin("1.2")
 public expect val Float.sign: Float
+
+/**
+ * Returns this value with the sign bit same as of the [sign] value.
+ *
+ * If [sign] is `NaN` the sign of the result is undefined.
+ *
+ * @sample samples.math.MathSamples.Floats.withSignFloat
+ */
+@SinceKotlin("1.2")
+public expect fun Float.withSign(sign: Float): Float
+
+/**
+ * Returns this value with the sign bit same as of the [sign] value.
+ *
+ * @sample samples.math.MathSamples.Floats.withSignInt
+ */
+@SinceKotlin("1.2")
+public expect fun Float.withSign(sign: Int): Float
 
 /**
  * Returns the absolute value of the given value [n].

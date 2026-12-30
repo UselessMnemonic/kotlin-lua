@@ -1901,6 +1901,10 @@ private class IrModuleToLuaTransformer(
                 val [left, right] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)
             }
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RAW_POW]) {
+                val [base, exponent] = arguments(call.arguments)
+                return LuaBinaryOperation(LuaBinaryOperator.POW, base, exponent)
+            }
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
                 return concatenate(call.arguments.map { requireNotNull(it) })
             }

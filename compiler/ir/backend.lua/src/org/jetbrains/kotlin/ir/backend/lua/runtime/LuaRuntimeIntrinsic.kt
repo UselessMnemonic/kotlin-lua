@@ -66,6 +66,7 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     COMPACT_STRING("compactString"),
     STRING_CONCAT("stringConcat"),
     RAW_CONCAT("rawConcat"),
+    RAW_POW("rawPow"),
     BOX_CHAR("boxChar"),
     UNBOX_CHAR("unboxChar"),
     CHAR_TO_STRING("charToString"),
