@@ -149,3 +149,9 @@ public inline fun <T> MutableList(size: Int, init: (index: Int) -> T): MutableLi
     repeat(size) { index -> list.add(init(index)) }
     return list
 }
+
+internal fun <T> List<T>.optimizeReadOnlyList() = when (size) {
+    0 -> emptyList()
+    1 -> listOf(this[0])
+    else -> this
+}
