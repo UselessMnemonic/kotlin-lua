@@ -672,6 +672,16 @@ public inline fun <T, C : MutableCollection<in T>> Sequence<T>.filterIndexedTo(d
 }
 
 /**
+ * Returns a sequence containing all elements that are instances of specified type parameter R.
+ *
+ * @sample samples.collections.Collections.Filtering.filterIsInstance
+ */
+public inline fun <reified R> Sequence<*>.filterIsInstance(): Sequence<@kotlin.internal.NoInfer R> {
+    @Suppress("UNCHECKED_CAST")
+    return filter { it is R } as Sequence<R>
+}
+
+/**
  * Appends all elements that are instances of specified type parameter R to the given [destination].
  *
  * @sample samples.collections.Collections.Filtering.filterIsInstanceTo
@@ -1516,6 +1526,129 @@ public fun <T> Sequence<T>.withIndex(): Sequence<IndexedValue<T>> {
 }
 
 /**
+ * Returns `true` if all elements in the sequence are distinct from each other,
+ * that is, no two elements are equal.
+ *
+ * Returns `true` for an empty sequence.
+ *
+ * The elements are compared using structural equality (`==`).
+ * The operation returns `false` as soon as a duplicate element is found.
+ *
+ * For elements of floating-point types (`Double`, `Float`), `NaN` is considered equal to `NaN`,
+ * and `-0.0` is considered not equal to `0.0`, consistent with [Double.equals] and [Float.equals].
+ *
+ * @sample samples.generated.alldistinct.AllDistinctSequencesSamples.allDistinct
+ */
+@SinceKotlin("2.4")
+@ExperimentalStdlibApi
+public fun <T> Sequence<T>.allDistinct(): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    val first = iterator.next()
+    if (!iterator.hasNext()) return true
+    val seen = HashSet<T>()
+    seen.add(first)
+    do {
+        if (!seen.add(iterator.next())) return false
+    } while (iterator.hasNext())
+    return true
+}
+
+/**
+ * Returns `true` if all values produced by applying the given [selector] function to the
+ * elements in the sequence are distinct from each other.
+ *
+ * Returns `true` for an empty sequence.
+ *
+ * The [selector] values are compared using structural equality (`==`).
+ * The operation returns `false` as soon as a duplicate [selector] value is found.
+ *
+ * For selector values of floating-point types (`Double`, `Float`), `NaN` is considered equal to `NaN`,
+ * and `-0.0` is considered not equal to `0.0`, consistent with [Double.equals] and [Float.equals].
+ *
+ * @sample samples.generated.alldistinct.AllDistinctSequencesSamples.allDistinctBy
+ */
+@SinceKotlin("2.4")
+@ExperimentalStdlibApi
+public inline fun <T, K> Sequence<T>.allDistinctBy(selector: (T) -> K): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    var element = iterator.next()
+    if (!iterator.hasNext()) return true
+    val seen = HashSet<K>()
+    while (true) {
+        if (!seen.add(selector(element))) return false
+        if (!iterator.hasNext()) break
+        element = iterator.next()
+    }
+    return true
+}
+
+/**
+ * Returns `true` if all elements in the sequence are equal to each other.
+ *
+ * Returns `true` for an empty sequence.
+ *
+ * The elements are compared sequentially using structural equality (`==`),
+ * and all elements are considered equal if the first element equals
+ * every subsequent element.
+ *
+ * For elements of floating-point types (`Double`, `Float`), `NaN` is considered equal to `NaN`,
+ * and `-0.0` is considered not equal to `0.0`, consistent with [Double.equals] and [Float.equals].
+ *
+ * @sample samples.generated.allequal.AllEqualSequencesSamples.allEqual
+ */
+@SinceKotlin("2.4")
+@ExperimentalStdlibApi
+public fun <T> Sequence<T>.allEqual(): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    val first = iterator.next()
+    while (iterator.hasNext()) {
+        if (first != iterator.next()) return false
+    }
+    return true
+}
+
+/**
+ * Returns `true` if all elements in the sequence yield the same value
+ * produced by the given [selector] function.
+ *
+ * Returns `true` for an empty sequence.
+ *
+ * The [selector] values are compared sequentially using structural equality (`==`),
+ * and all elements are considered equal by the [selector] value if the [selector]
+ * value of the first element equals the [selector] value of every subsequent element.
+ *
+ * For selector values of floating-point types (`Double`, `Float`), `NaN` is considered equal to `NaN`,
+ * and `-0.0` is considered not equal to `0.0`, consistent with [Double.equals] and [Float.equals].
+ *
+ * @sample samples.generated.allequal.AllEqualSequencesSamples.allEqualBy
+ */
+@SinceKotlin("2.4")
+@ExperimentalStdlibApi
+public inline fun <T, K> Sequence<T>.allEqualBy(selector: (T) -> K): Boolean {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return true
+    var element = iterator.next()
+    if (!iterator.hasNext()) return true
+    var firstKey: K? = null
+    var isFirst = true
+    while (true) {
+        val key = selector(element)
+        if (isFirst) {
+            firstKey = key
+            isFirst = false
+        } else if (firstKey != key) {
+            return false
+        }
+        if (!iterator.hasNext()) break
+        element = iterator.next()
+    }
+    return true
+}
+
+/**
  * Returns `true` if all elements match the given [predicate].
  *
  * Note that if the sequence contains no elements, the function returns `true`
@@ -1903,6 +2036,41 @@ public fun <T, R> Sequence<T>.scan(initial: R, operation: (acc: R, T) -> R): Seq
 @SinceKotlin("1.4")
 public fun <T, R> Sequence<T>.scanIndexed(initial: R, operation: (index: Int, acc: R, T) -> R): Sequence<R> {
     return runningFoldIndexed(initial, operation)
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@Deprecated("Use sumOf instead.", ReplaceWith("this.sumOf(selector)"))
+@DeprecatedSinceKotlin(warningSince = "1.5")
+public inline fun <T> Sequence<T>.sumBy(selector: (T) -> Int): Int {
+    var sum: Int = 0
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns the sum of all values produced by [selector] function applied to each element in the sequence.
+ */
+@Deprecated("Use sumOf instead.", ReplaceWith("this.sumOf(selector)"))
+@DeprecatedSinceKotlin(warningSince = "1.5")
+public inline fun <T> Sequence<T>.sumByDouble(selector: (T) -> Double): Double {
+    var sum: Double = 0.0
+    for (element in this) {
+        sum += selector(element)
+    }
+    return sum
+}
+
+/**
+ * Returns an original collection containing all the non-`null` elements, throwing an [IllegalArgumentException] if there are any `null` elements.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+public fun <T : Any> Sequence<T?>.requireNoNulls(): Sequence<T> {
+    return map { it ?: throw IllegalArgumentException("null element found in $this.") }
 }
 
 /**
