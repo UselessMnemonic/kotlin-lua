@@ -22,6 +22,7 @@ val templates = with(Filtering) {
         Snapshots.f_associateWith, Snapshots.f_associateWithTo,
         Snapshots.f_toCollection, Snapshots.f_toHashSet, Snapshots.f_toList, Snapshots.f_toMutableList, Snapshots.f_toSet,
         Mapping.f_groupBy_key, Mapping.f_groupBy_key_value, Mapping.f_groupByTo_key, Mapping.f_groupByTo_key_value,
+        Mapping.f_groupingBy,
         Mapping.f_map, Mapping.f_mapIndexedNotNullTo, Mapping.f_mapIndexedTo,
         Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapTo,
         SetOps.f_toMutableSet,

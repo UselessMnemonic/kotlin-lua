@@ -33,6 +33,7 @@ val templates = mapOf(
         Snapshots.f_associate, Snapshots.f_associateTo, Snapshots.f_associateBy_key, Snapshots.f_associateByTo_key,
         Snapshots.f_associateBy_key_value, Snapshots.f_associateByTo_key_value, Snapshots.f_associateWith, Snapshots.f_associateWithTo,
         Mapping.f_groupBy_key, Mapping.f_groupByTo_key, Mapping.f_groupBy_key_value, Mapping.f_groupByTo_key_value,
+        Mapping.f_groupingBy,
         Mapping.f_map, Mapping.f_mapTo, Mapping.f_mapIndexed, Mapping.f_mapIndexedTo,
         Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapIndexedNotNull, Mapping.f_mapIndexedNotNullTo,
         Mapping.f_withIndex,

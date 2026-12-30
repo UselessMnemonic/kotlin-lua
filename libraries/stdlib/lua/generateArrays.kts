@@ -28,6 +28,7 @@ val transformations = with(Aggregates) {
         Filtering.f_filterNot, Filtering.f_filterNotTo, Filtering.f_filterNotNull, Filtering.f_filterNotNullTo,
         Snapshots.f_toCollection, Snapshots.f_toHashSet, Snapshots.f_toList, Snapshots.f_toMutableList, Snapshots.f_toSet,
         SetOps.f_distinct, SetOps.f_distinctBy, SetOps.f_intersect, SetOps.f_subtract, SetOps.f_toMutableSet, SetOps.f_union,
+        Mapping.f_groupingBy,
         Mapping.f_map, Mapping.f_mapTo, Mapping.f_mapIndexed, Mapping.f_mapIndexedTo,
         Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapIndexedNotNull, Mapping.f_mapIndexedNotNullTo,
         Mapping.f_withIndex,
