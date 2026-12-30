@@ -74,6 +74,10 @@ src/kotlin/text/StringBuilder.kt
 src/kotlin/time/ExperimentalTime.kt
 src/kotlin/time/DurationUnit.kt
 src/kotlin/time/Duration.kt
+src/kotlin/time/TimeSource.kt
+src/kotlin/time/TimeSources.kt
+src/kotlin/time/longSaturatedMath.kt
+src/kotlin/time/measureTime.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/FloorDivMod.kt
 src/kotlin/util/HashCode.kt
