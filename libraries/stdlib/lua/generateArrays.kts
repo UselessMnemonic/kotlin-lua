@@ -27,6 +27,9 @@ val transformations = with(Aggregates) {
     listOf(
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
+        Ordering.f_sortBy, Ordering.f_sortByDescending, Ordering.f_sortDescending, ArrayOps.f_sortDescending_range,
+        Ordering.f_sorted, Ordering.f_sortedBy, Ordering.f_sortedByDescending, Ordering.f_sortedDescending, Ordering.f_sortedWith,
+        Ordering.f_sortedArray, Ordering.f_sortedArrayDescending, Ordering.f_sortedArrayWith,
         Ordering.f_reverse, Ordering.f_reverse_range, Ordering.f_reversed, Ordering.f_reversedArray,
         StringJoinOps.f_joinTo, StringJoinOps.f_joinToString,
         Filtering.f_drop, Filtering.f_dropLast, Filtering.f_dropWhile, Filtering.f_dropLastWhile,
@@ -70,6 +73,7 @@ val indexedQueries = setOf(
 )
 val slices = listOf(Filtering.f_slice, Filtering.f_slice_range, Filtering.f_sliceArray, Filtering.f_sliceArrayRange)
 val invariantOperations = setOf(
+    Ordering.f_sortedArray, Ordering.f_sortedArrayDescending,
     Ordering.f_shuffle, Ordering.f_shuffleRandom, Ordering.f_reverse, Ordering.f_reverse_range, Ordering.f_reversedArray,
     Filtering.f_sliceArray, Filtering.f_sliceArrayRange, Guards.f_requireNoNulls,
 )
@@ -319,17 +323,22 @@ val source = buildString {
             }
         }
 
-        // Use the stable object array sort shared by Native and Wasm.
-        for (template in listOf(f_sort, f_sortWith)) {
-            val native = template.instantiate(listOf(KotlinTarget.Native)).single { it.family == Family.ArraysOfObjects }
-            with(MemberBuilder(native.allowedPlatforms, KotlinTarget.Common, native.family)) {
-                keyword = native.keyword
-                signature = native.signature
-                doc { requireNotNull(native.doc) }
-                typeParams += native.typeParams
-                returns(requireNotNull(native.returns))
-                body { requireNotNull(native.body) }
-                build(this@buildString)
+        // Native/Wasm supply the stable object sort and primitive sorts. Unsigned sorting is common.
+        for (template in listOf(f_toTypedArray, f_sort, f_sortWith, f_sort_range, f_sortWith_range)) {
+            val members = template.instantiate(listOf(KotlinTarget.Common, KotlinTarget.Native))
+                .filter { it.target == KotlinTarget.Native || it.family == Family.ArraysOfUnsigned }
+            for (member in members) {
+                with(MemberBuilder(member.allowedPlatforms, KotlinTarget.Common, member.family, primitive = member.primitive)) {
+                    keyword = member.keyword
+                    signature = member.signature
+                    doc { requireNotNull(member.doc) }
+                    member.since?.let { since(it) }
+                    typeParams += member.typeParams
+                    if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
+                    returns(requireNotNull(member.returns))
+                    body { requireNotNull(member.body) }
+                    build(this@buildString)
+                }
             }
         }
         for (template in listOf(f_copyInto, f_fill, f_copyOf.last(), f_copyOf_newSize.last(), f_copyOfRange.last())) {

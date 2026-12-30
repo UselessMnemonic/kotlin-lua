@@ -155,6 +155,7 @@ native-wasm/src/kotlin/collections/AbstractMutableList.kt
 native-wasm/src/kotlin/collections/ArrayList.kt
 native-wasm/src/kotlin/collections/ArraySorting.kt
 native-wasm/src/kotlin/collections/AbstractMutableMap.kt
+src/kotlin/collections/UArraySorting.kt
 native-wasm/src/kotlin/collections/AbstractMutableSet.kt
 native-wasm/src/kotlin/collections/HashMap.kt
 native-wasm/src/kotlin/collections/Collection.kt
