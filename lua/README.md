@@ -1116,8 +1116,9 @@ a non-null target and `ClassCastException` for other mismatches.
 With the same runtime KLIB, `!!` checks a single evaluated operand against
 nil and preserves false. The one-argument standard library `require` and
 `check` calls throw `IllegalArgumentException` and `IllegalStateException`
-respectively. Recognition uses compiler symbols. Lazy message overloads
-still need function value support.
+respectively. The common `Preconditions.kt` supplies lazy messages,
+`requireNotNull`, `checkNotNull` and `error`. The linker resolves common
+constructor references to the corresponding Lua overload by signature.
 
 ### Generic arrays (1C.16)
 

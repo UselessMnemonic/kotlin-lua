@@ -1818,7 +1818,8 @@ class LuaCompilerInvocationTest {
             val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines().partition { it.startsWith("src/") }
             val sources = common.map { stdlib.resolve(it).path }
             arrayOf(
-                "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
+                "-Xstdlib-compilation",
+                "-opt-in=kotlin.contracts.ExperimentalContracts", "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
                 "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(), "libraries/stdlib/lua/builtins",
                 *platform.map { stdlib.resolve(it).path }.toTypedArray(),
             )
