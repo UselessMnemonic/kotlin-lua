@@ -40,6 +40,8 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     TO_STRING("longToString"),
     PARSE("longParse"),
     ERASED_EQUALS("erasedEquals"),
+    ERASED_COMPARE_TO("erasedCompareTo"),
+    ERASED_COMPARABLE("isErasedComparable"),
     HASH_CODE("longHashCode"),
     ERASED_HASH_CODE("erasedHashCode"),
     PARSE_UNSIGNED("parseUnsigned"),
