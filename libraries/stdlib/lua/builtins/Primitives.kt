@@ -375,6 +375,8 @@ public actual class Byte private constructor() : Number(), Comparable<Byte> {
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
 
 /** Represents a 16-bit signed integer. */
@@ -740,6 +742,8 @@ public actual class Short private constructor() : Number(), Comparable<Short> {
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
 
 /** Represents a 32-bit signed integer. */
@@ -1151,6 +1155,8 @@ public actual class Int private constructor() : Number(), Comparable<Int> {
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
 
 /** Represents a 64-bit signed integer. */
@@ -1565,6 +1571,8 @@ public actual class Long private constructor() : Number(), Comparable<Long> {
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
 
 /** Represents a single-precision 32-bit IEEE 754 floating point number. */
@@ -1895,6 +1903,8 @@ public actual class Float private constructor() : Number(), Comparable<Float> {
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
 
 /** Represents a double-precision 64-bit IEEE 754 floating point number. */
@@ -2227,4 +2237,6 @@ public actual class Double private constructor() : Number(), Comparable<Double> 
 
     @kotlin.internal.IntrinsicConstEvaluation
     public actual override fun equals(other: Any?): Boolean
+
+    public actual override fun hashCode(): Int
 }
