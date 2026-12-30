@@ -45,6 +45,7 @@ src/kotlin/reflect/KClass.kt
 src/kotlin/reflect/KClasses.kt
 src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
+src/kotlin/reflect/KProperty.kt
 src/kotlin/reflect/KType.kt
 src/kotlin/reflect/KTypeParameter.kt
 src/kotlin/reflect/KTypeProjection.kt
@@ -102,3 +103,4 @@ wasm/src/kotlin/reflect/KClasses.kt
 wasm/src/kotlin/reflect/KType.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
+wasm/src/kotlin/reflect/KProperty.kt
