@@ -240,7 +240,7 @@ class LuaIrLinker(
             override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
                 if (!symbol.owner.isCompanion) return symbol
                 val primitive = (symbol.owner.parent as? IrClass)?.classId ?: return symbol
-                if (primitive != StandardClassIds.Float && primitive != StandardClassIds.Double) return symbol
+                if (primitive != StandardClassIds.Float && primitive != StandardClassIds.Double && primitive != StandardClassIds.Char) return symbol
                 return companions.getOrPut(symbol) {
                     val name = Name.identifier(primitive.shortClassName.asString() + "CompanionObject")
                     val id = ClassId(FqName("kotlin.lua.internal"), name)
