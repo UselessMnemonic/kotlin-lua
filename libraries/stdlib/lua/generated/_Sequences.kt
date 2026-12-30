@@ -645,6 +645,18 @@ public fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T> {
 }
 
 /**
+ * Returns a sequence containing only elements matching the given [predicate].
+ * @param [predicate] function that takes the index of an element and the element itself
+ * and returns the result of predicate evaluation on the element.
+ *
+ * @sample samples.collections.Collections.Filtering.filterIndexed
+ */
+public fun <T> Sequence<T>.filterIndexed(predicate: (index: Int, T) -> Boolean): Sequence<T> {
+    // TODO: Rewrite with generalized MapFilterIndexingSequence
+    return TransformingSequence(FilteringSequence(IndexingSequence(this), true, { predicate(it.index, it.value) }), { it.value })
+}
+
+/**
  * Appends all elements matching the given [predicate] to the given [destination].
  * @param [predicate] function that takes the index of an element and the element itself
  * and returns the result of predicate evaluation on the element.
@@ -1135,6 +1147,26 @@ public fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R> {
 }
 
 /**
+ * Returns a sequence containing the results of applying the given [transform] function
+ * to each element and its index in the original sequence.
+ * @param [transform] function that takes the index of an element and the element itself
+ * and returns the result of the transform applied to the element.
+ */
+public fun <T, R> Sequence<T>.mapIndexed(transform: (index: Int, T) -> R): Sequence<R> {
+    return TransformingIndexedSequence(this, transform)
+}
+
+/**
+ * Returns a sequence containing only the non-null results of applying the given [transform] function
+ * to each element and its index in the original sequence.
+ * @param [transform] function that takes the index of an element and the element itself
+ * and returns the result of the transform applied to the element.
+ */
+public fun <T, R : Any> Sequence<T>.mapIndexedNotNull(transform: (index: Int, T) -> R?): Sequence<R> {
+    return TransformingIndexedSequence(this, transform).filterNotNull()
+}
+
+/**
  * Applies the given [transform] function to each element and its index in the original sequence
  * and appends only the non-null results to the given [destination].
  * @param [transform] function that takes the index of an element and the element itself
@@ -1356,6 +1388,34 @@ public inline fun <T> Sequence<T>.forEach(action: (T) -> Unit): Unit {
 public inline fun <T> Sequence<T>.forEachIndexed(action: (index: Int, T) -> Unit): Unit {
     var index = 0
     for (item in this) action(checkIndexOverflow(index++), item)
+}
+
+/**
+ * Returns a sequence which performs the given [action] on each element of the original sequence as they pass through it.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+@SinceKotlin("1.1")
+public fun <T> Sequence<T>.onEach(action: (T) -> Unit): Sequence<T> {
+    return map {
+        action(it)
+        it
+    }
+}
+
+/**
+ * Returns a sequence which performs the given [action] on each element of the original sequence as they pass through it.
+ * @param [action] function that takes the index of an element and the element itself
+ * and performs the action on the element.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ */
+@SinceKotlin("1.4")
+public fun <T> Sequence<T>.onEachIndexed(action: (index: Int, T) -> Unit): Sequence<T> {
+    return mapIndexed { index, element ->
+        action(index, element)
+        element
+    }
 }
 
 /**
