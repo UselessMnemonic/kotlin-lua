@@ -909,6 +909,29 @@ public fun <T> Iterable<T>.toMutableList(): MutableList<T> {
 }
 
 /**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun <T> Iterable<T>.toHashSet(): HashSet<T> {
+    return toCollection(HashSet<T>(mapCapacity(collectionSizeOrDefault(12))))
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original collection.
+ */
+public fun <T> Iterable<T>.toSet(): Set<T> {
+    if (this is Collection) {
+        return when (size) {
+            0 -> emptySet()
+            1 -> setOf(if (this is List) this[0] else iterator().next())
+            else -> toCollection(LinkedHashSet<T>(mapCapacity(size)))
+        }
+    }
+    return toCollection(LinkedHashSet<T>()).optimizeReadOnlySet()
+}
+
+/**
  * Returns a list containing the results of applying the given [transform] function
  * to each element in the original collection.
  *
@@ -1001,6 +1024,108 @@ public inline fun <T, R : Any, C : MutableCollection<in R>> Iterable<T>.mapIndex
  */
 public fun <T> Iterable<T>.withIndex(): Iterable<IndexedValue<T>> {
     return IndexingIterable { iterator() }
+}
+
+/**
+ * Returns a list containing only distinct elements from the given collection.
+ *
+ * Among equal elements of the given collection, only the first one will be present in the resulting list.
+ * The elements in the resulting list are in the same order as they were in the source collection.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun <T> Iterable<T>.distinct(): List<T> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only elements from the given collection
+ * having distinct keys returned by the given [selector] function.
+ *
+ * Among elements of the given collection with equal keys, only the first one will be present in the resulting list.
+ * The elements in the resulting list are in the same order as they were in the source collection.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <T, K> Iterable<T>.distinctBy(selector: (T) -> K): List<T> {
+    val set = HashSet<K>()
+    val list = ArrayList<T>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a set containing elements of this collection that are also contained in the specified [other] collection.
+ *
+ * The returned set preserves the element iteration order of the original collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun <T> Iterable<T>.intersect(other: Iterable<T>): Set<T> {
+    val otherCollection = other.convertToListIfNotCollection()
+    val set = mutableSetOf<T>()
+    for (e in this) {
+        if (otherCollection.contains(e)) {
+            set.add(e)
+        }
+    }
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this collection and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun <T> Iterable<T>.subtract(other: Iterable<T>): Set<T> {
+    val otherCollection = other.convertToListIfNotCollection()
+    val result = mutableSetOf<T>()
+    for (e in this) {
+        if (!otherCollection.contains(e)) {
+            result.add(e)
+        }
+    }
+    return result
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given collection.
+ *
+ * The returned set preserves the element iteration order of the original collection.
+ */
+public fun <T> Iterable<T>.toMutableSet(): MutableSet<T> {
+    return when (this) {
+        is Collection<T> -> LinkedHashSet(this)
+        else -> toCollection(LinkedHashSet<T>())
+    }
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original collection.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun <T> Iterable<T>.union(other: Iterable<T>): Set<T> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
 }
 
 /**
