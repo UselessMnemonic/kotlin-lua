@@ -110,3 +110,12 @@ public fun <T, A : Appendable> Iterable<T>.joinTo(buffer: A, separator: CharSequ
 public fun <T> Iterable<T>.joinToString(separator: CharSequence = ", ", prefix: CharSequence = "", postfix: CharSequence = "", limit: Int = -1, truncated: CharSequence = "...", transform: ((T) -> CharSequence)? = null): String {
     return joinTo(StringBuilder(), separator, prefix, postfix, limit, truncated, transform).toString()
 }
+
+/**
+ * Creates a [Sequence] instance that wraps the original collection returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromCollection
+ */
+public fun <T> Iterable<T>.asSequence(): Sequence<T> {
+    return Sequence { this.iterator() }
+}
