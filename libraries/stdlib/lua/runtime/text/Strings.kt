@@ -27,10 +27,6 @@ public operator fun CharSequence.iterator(): CharIterator = object : CharIterato
     public override fun hasNext(): Boolean = index < length
 }
 
-public val CharSequence.lastIndex: Int get() = length - 1
-
-public fun CharSequence.isEmpty(): Boolean = length == 0
-
 public fun CharSequence.isNotEmpty(): Boolean = length > 0
 
 public fun CharSequence.getOrNull(index: Int): Char? =
@@ -223,22 +219,6 @@ public fun String.trimStart(vararg chars: Char): String = trimStart { ch -> char
 public fun CharSequence.trimEnd(vararg chars: Char): CharSequence = trimEnd { ch -> chars.any { it == ch } }
 
 public fun String.trimEnd(vararg chars: Char): String = trimEnd { ch -> chars.any { it == ch } }
-
-public fun CharSequence.padStart(length: Int, padChar: Char = ' '): CharSequence {
-    if (length < 0)
-        throw IllegalArgumentException("Desired length $length is less than zero.")
-    if (length <= this.length)
-        return this.subSequence(0, this.length)
-
-    val sb = StringBuilder(length)
-    for (i in 1..(length - this.length))
-        sb.append(padChar)
-    sb.append(this)
-    return sb
-}
-
-public fun String.padStart(length: Int, padChar: Char = ' '): String =
-    (this as CharSequence).padStart(length, padChar).toString()
 
 public fun CharSequence.padEnd(length: Int, padChar: Char = ' '): CharSequence {
     if (length < 0)
