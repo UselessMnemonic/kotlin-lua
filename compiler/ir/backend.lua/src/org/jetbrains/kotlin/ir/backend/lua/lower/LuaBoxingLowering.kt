@@ -7,9 +7,12 @@ package org.jetbrains.kotlin.ir.backend.lua.lower
 
 import org.jetbrains.kotlin.backend.common.FileLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
+import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -20,8 +23,12 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.util.allOverridden
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isNullConst
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
+import org.jetbrains.kotlin.name.StandardClassIds
 
 // Like K/JS AutoboxingTransformer, use the declaration's parameter and
 // result types to distinguish erased storage from typed operations.
@@ -80,6 +87,30 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
             val inherited = it.owner.parameters[indexInParameters]
             inherited.type.erased() || inherited.needsErasedArgument()
         }
+    }
+
+    override fun visitSimpleFunction(declaration: IrSimpleFunction): IrStatement {
+        val result = super.visitSimpleFunction(declaration)
+        val body = declaration.body as? IrBlockBody ?: return result
+        if (declaration.overriddenSymbols.isEmpty()) return result
+        val parameter = declaration.parameters.singleOrNull { it.kind == IrParameterKind.Regular } ?: return result
+        if (!parameter.needsErasedArgument()) return result
+
+        // Like the special bridges in K/JS, reject incompatible elements before entering the
+        // implementation. Insert the guard after visiting the body so its read stays boxed.
+        val contract = when (declaration.name.asString()) {
+            "contains" -> StandardClassIds.Collection
+            "remove" -> StandardClassIds.MutableCollection
+            "indexOf", "lastIndexOf" -> StandardClassIds.List
+            else -> return result
+        }
+        if (declaration.allOverridden().none { it.parentAsClass.classId == contract }) return result
+        with(DeclarationIrBuilder(IrGeneratorContextBase(irBuiltIns), declaration.symbol)) {
+            val argument = irImplicitCast(irGet(parameter), irBuiltIns.anyNType)
+            val fallback = if (contract == StandardClassIds.List) irInt(-1) else irFalse()
+            body.statements.add(0, irIfThen(irBuiltIns.unitType, irNotIs(argument, parameter.type), irReturn(fallback)))
+        }
+        return result
     }
 
     override fun visitGetValue(expression: IrGetValue): IrExpression {
