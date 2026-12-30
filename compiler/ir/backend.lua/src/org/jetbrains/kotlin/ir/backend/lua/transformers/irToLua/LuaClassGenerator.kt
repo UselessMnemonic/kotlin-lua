@@ -435,6 +435,8 @@ internal class LuaClassGenerator(
             }
             if (anyMethod != null) overriddenMethods += anyMethod
             else scope.method(function)
+            // Inlining substitutes reified type arguments. There is no runtime implementation to dispatch.
+            if (function.isInline && function.typeParameters.any { it.isReified }) return
 
             val field = directAccessors[target.symbol]
             if (field != null) {
