@@ -888,6 +888,7 @@ private class IrModuleToLuaTransformer(
                     }
                     addAll(nested.statements)
                 }
+                is IrRichFunctionReference, is IrRichPropertyReference -> temporary(expression(statement))
                 is IrGetEnumValue -> add(LuaCallStatement(classes.enumValues(statement.symbol.owner.parent as IrClass)))
                 is IrGetObjectValue -> if (!statement.type.isUnit()) {
                     val value = objectValue(statement)
