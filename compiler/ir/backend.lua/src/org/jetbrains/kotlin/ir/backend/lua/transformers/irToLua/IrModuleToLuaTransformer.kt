@@ -1547,6 +1547,7 @@ private class IrModuleToLuaTransformer(
                     ?: LuaBooleanLiteral(true)
             }
             val target = type.classOrNull ?: unsupported("type operand")
+            if (type.isNothing()) return LuaBooleanLiteral(false)
             if (type.isUnit()) return LuaCall(LuaBuiltIns.rawequal, listOf(value, unitValue()))
             fun nativeType(category: String) = LuaBinaryOperation(
                 LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral(category.encodeToByteArray())
