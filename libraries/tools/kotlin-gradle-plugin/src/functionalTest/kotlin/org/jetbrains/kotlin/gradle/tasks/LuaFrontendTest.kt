@@ -200,7 +200,8 @@ class LuaFrontendTest {
         }
         library.evaluate()
         val stdlibSources = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets
-        val (commonSources, platform) = luaSources.resolve("sharedSources.txt").readLines().partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+        val (commonSources, platform) = luaSources.resolve("sharedSources.txt").readLines()
+            .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
         stdlibSources.getByName("commonMain").kotlin.srcDir(luaSources.parentFile).include(commonSources)
         val sharedSources = stdlibSources.getByName("luaCommonMain").kotlin
         for (dir in listOf("builtins", "runtime", "generated")) sharedSources.srcDir(luaSources.resolve(dir))
@@ -212,7 +213,7 @@ class LuaFrontendTest {
             val task = target.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
             task.compilerOptions.freeCompilerArgs.addAll(
                 "-Xallow-kotlin-package", "-Xexpect-actual-classes", "-Xstdlib-compilation",
-                "-opt-in=kotlin.contracts.ExperimentalContracts", "-Xdont-warn-on-error-suppression"
+                "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform", "-Xdont-warn-on-error-suppression"
             )
             task.outputFileName.set("kotlin-stdlib-${type.targetName}.klib")
             task.compile()
