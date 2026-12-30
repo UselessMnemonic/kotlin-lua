@@ -281,6 +281,7 @@ class LuaCompilerInvocationTest {
         ).map { File("compiler/testData/codegen/box", it) }
         val booleanArrayLoop = File("compiler/testData/codegen/box/arrays/forEachBooleanArray.kt")
         val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
+        val coroutineCase = File("compiler/testData/codegen/box/coroutines/kt42554.kt")
         val dataClasses = File("compiler/testData/codegen/box/dataClasses")
         val dataClassCases = listOf(
             "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
@@ -292,8 +293,13 @@ class LuaCompilerInvocationTest {
         ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
-        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses", "binaryOp", "strings", "coroutines")
-        return (cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars + stringCases + lateinitCase).flatMap { source ->
+        val runtimeSuites = setOf(
+            "exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses",
+            "binaryOp", "strings", "coroutines",
+        )
+        val allCases = cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars +
+                stringCases + lateinitCase + coroutineCase
+        return allCases.flatMap { source ->
             val name = when (source) {
                 in upstreamCases -> "upstream/${source.name}"
                 in enumCases -> "enum/${source.name}"
@@ -302,6 +308,7 @@ class LuaCompilerInvocationTest {
                 in stringCases -> "strings/${source.name}"
                 booleanArrayLoop -> "stdlib/${source.name}"
                 boxedChars -> "binaryOp/${source.name}"
+                coroutineCase -> "coroutines/${source.name}"
                 in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
                 else -> source.relativeTo(root).invariantSeparatorsPath
             }
@@ -2443,6 +2450,49 @@ class LuaCompilerInvocationTest {
                 "-output", script.path, consumer.path,
             )
             checkScript(target, script, listOf("true", "42", "zero"))
+        }
+    }
+
+    @Test
+    fun suspendAcrossKlibs(@TempDir directory: File) {
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val producer = directory.resolve("Producer.kt").apply {
+            writeText("""
+                package lib
+
+                import kotlin.coroutines.*
+
+                private lateinit var pending: Continuation<String>
+
+                suspend fun read(): String = suspendCoroutine { pending = it }
+                fun complete(value: String) = pending.resume(value)
+            """.trimIndent())
+        }
+        val library = directory.resolve("lib.klib")
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-Xverify-ir=error",
+            "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, producer.path,
+        )
+        val consumer = directory.resolve("Consumer.kt").apply {
+            writeText("""
+                import kotlin.coroutines.*
+
+                fun main() {
+                    val block: suspend () -> String = { lib.read() + "K" }
+                    block.startCoroutine(Continuation(EmptyCoroutineContext) { println(it.getOrThrow()) })
+                    println("waiting")
+                    lib.complete("O")
+                }
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", (libraries + library).joinToString(File.pathSeparator),
+                "-output", script.path, consumer.path,
+            )
+            checkScript(target, script, listOf("waiting", "OK"))
         }
     }
 

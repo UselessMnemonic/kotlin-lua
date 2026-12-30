@@ -1421,6 +1421,46 @@ a loadable ID or configure remapping in a bundler or packager. The compiler
 and Gradle plugin provide no module mapping options. External classes
 remain unsupported.
 
+### Coroutines (KL-025)
+
+All three dialects use a final continuation argument for suspend calls.
+Linking preserves the original suspend declarations in KLIBs. Lowering
+uses the common Kotlin inliner and callable-reference adapters. Lua
+resolves the intrinsic replacements to their linked stdlib bodies.
+A direct return, an exception and the suspension marker are distinct.
+The marker is compared by identity, so neither null nor Unit suspends.
+
+A simple tail call can forward its caller's continuation. Otherwise
+`LuaCoroutineStateMachine` splits Lua blocks at suspend-call temporaries.
+This happens after argument evaluation and loop selection so that a
+resume point can reuse the evaluated receiver, arguments and loop state.
+Locals used across states become upvalues. A protected segment saves
+its exception handler and can return the suspension marker through
+`pcall`. Resumption delivers a failure at the original suspension point.
+Suspension alone never runs a pending finalizer.
+
+The stdlib supplies the continuation trampoline, interceptor cache and
+common coroutine interfaces. It shares Kotlin/JS's single-threaded
+`SafeContinuation`. Kotlin suspension does not create a native thread
+or call `coroutine.yield`. Dispatchers, scheduling and cancellation
+belong to libraries.
+
+The supported entry point is an ordinary Kotlin function starting a
+suspend block. Export bridges and custom implementations of suspend
+function interfaces remain outside this subset. Suspension does not
+guarantee preservation of multiple native results.
+Pass an explicit container when the number of values matters.
+
+Inside Kotlin code, a raw Lua error retains its failure status and
+payload across suspension, even for `error(nil)`. At the boundary to a
+user-supplied completion, follow Kotlin/JS `CoroutineImpl.resumeWith`.
+Its nullable exception slot treats a native null throw as successful
+null completion. Kotlin/Lua likewise delivers an escaping `error(nil)`
+as `Result.success(null)` at this boundary only. Other native errors,
+including `false`, arrive as failures with the original payload. This
+does not change a direct throw from `startCoroutineUninterceptedOrReturn` or
+the handling of Kotlin throwables.
+
 ### Function values and invocation (1C.20)
 
 Non-suspending lambdas reuse the ordinary function body translator.
@@ -1455,8 +1495,9 @@ Function references use the invoke adapter from `UpgradeCallableReferences`
 (1C.35). Capture bound receivers at reference creation. Unbound receivers
 are supplied at invocation. The adapter retains virtual calls and evaluates
 omitted defaults on invocation. This covers calls through references to
-functions, methods, extensions and constructors. General reflection and
-suspend references remain outstanding.
+functions, methods, extensions and constructors. Suspend references use
+the same adapter and forward the continuation. General reflection remains
+outstanding.
 
 Reference equality (1C.97) interns the linked declaration, adaptation flags,
 arity and bound count as one identity per link. Compare bound values in
