@@ -30,6 +30,8 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
@@ -123,8 +125,8 @@ internal class LuaClassGenerator(
     fun field(symbol: IrFieldSymbol): LuaExpression = fields.getValue(symbol)
     fun directField(symbol: IrSimpleFunctionSymbol): LuaExpression? = directAccessors[symbol]
 
-    fun iterableIteratorKey(): LuaExpression? = dispatchSlots.entries.firstOrNull { [symbol, _] ->
-        symbol.owner.name == OperatorNameConventions.ITERATOR && (symbol.owner.parent as? IrClass)?.classId == StandardClassIds.Iterable
+    fun interfaceMethodKey(owner: ClassId, name: Name): LuaExpression? = dispatchSlots.entries.firstOrNull { [symbol, _] ->
+        symbol.owner.name == name && (symbol.owner.parent as? IrClass)?.classId == owner
     }?.value?.firstOrNull()?.key
 
     fun method(call: IrCall): Method? {
