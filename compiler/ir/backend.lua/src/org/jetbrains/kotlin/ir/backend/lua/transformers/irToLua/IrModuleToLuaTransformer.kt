@@ -863,6 +863,7 @@ private class IrModuleToLuaTransformer(
                         if (value is LuaCall) add(LuaCallStatement(value))
                     }
                 }
+                is IrStringConcatenation -> temporary(expression(statement))
                 is IrConst, is IrGetValue -> Unit // Discard pure reads and constants used as statements.
                 is IrThrow -> add(LuaCallStatement(throwCall(statement)))
                 is IrTry -> protectedCall(statement, discard = true)
@@ -954,6 +955,8 @@ private class IrModuleToLuaTransformer(
                         return
                     }
                     when (symbols.integerOperators[statement.symbol] ?: symbols.longOperators[statement.symbol] ?: symbols.unsignedOperators[statement.symbol]) {
+                        // Even a discarded arithmetic result may contain a throwing operand.
+                        OperatorNameConventions.PLUS, OperatorNameConventions.MINUS, OperatorNameConventions.TIMES,
                         OperatorNameConventions.DIV, OperatorNameConventions.REM -> {
                             temporary(call(statement))
                             return
