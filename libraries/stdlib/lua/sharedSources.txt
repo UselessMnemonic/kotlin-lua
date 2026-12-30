@@ -30,6 +30,8 @@ src/kotlin/collections/AbstractMap.kt
 src/kotlin/collections/AbstractSet.kt
 src/kotlin/collections/Iterables.kt
 src/kotlin/collections/PrimitiveIterators.kt
+src/kotlin/comparisons/Comparisons.kt
+src/kotlin/comparisons/compareTo.kt
 src/kotlin/coroutines/Continuation.kt
 src/kotlin/coroutines/ContinuationInterceptor.kt
 src/kotlin/coroutines/CoroutineContext.kt
@@ -39,6 +41,13 @@ src/kotlin/coroutines/CoroutinesIntrinsicsH.kt
 src/kotlin/coroutines/intrinsics/Intrinsics.kt
 src/kotlin/internal/Annotations.kt
 src/kotlin/internal/AnnotationsBuiltin.kt
+src/kotlin/internal/progressionUtil.kt
+src/kotlin/random/Random.kt
+src/kotlin/random/XorWowRandom.kt
+src/kotlin/ranges/Range.kt
+src/kotlin/ranges/Progressions.kt
+src/kotlin/ranges/ProgressionIterators.kt
+src/kotlin/ranges/PrimitiveRanges.kt
 src/kotlin/internal/serializationUtil.kt
 src/kotlin/reflect/KCallable.kt
 src/kotlin/reflect/KFunction.kt
@@ -47,8 +56,14 @@ src/kotlin/text/StringBuilder.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
+src/kotlin/util/Numbers.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
+common/src/generated/_Comparisons.kt
+common/src/generated/_UComparisons.kt
+unsigned/src/kotlin/UMath.kt
+lua/common/MathH.kt
+common/src/kotlin/Comparator.kt
 common/src/kotlin/JsAnnotationsH.kt
 common/src/kotlin/SequencesH.kt
 common/src/kotlin/collections/AbstractMutableCollection.kt
@@ -90,6 +105,8 @@ native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
+wasm/src/generated/_ComparisonsWasm.kt
+wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
