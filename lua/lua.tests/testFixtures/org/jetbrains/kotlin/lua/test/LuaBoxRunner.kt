@@ -1,0 +1,52 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.lua.test
+
+import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.test.model.BinaryArtifactHandler
+import org.jetbrains.kotlin.test.model.TestModule
+import org.jetbrains.kotlin.test.services.TestServices
+import org.jetbrains.kotlin.test.services.sourceProviders.AbstractLauncherAdditionalSourceProvider
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import java.util.concurrent.TimeUnit
+
+internal class LuaLauncherSourceProvider(testServices: TestServices) : AbstractLauncherAdditionalSourceProvider(testServices) {
+    override fun generateLauncherContent(boxFqName: String, expectedResult: String): String =
+        """
+            fun main() {
+                val result = $boxFqName()
+                if (result != "$expectedResult") throw AssertionError(result)
+                println("OK")
+            }
+        """.trimIndent()
+}
+
+internal class LuaBoxRunner(testServices: TestServices, private val target: LuaTarget) :
+    BinaryArtifactHandler<LuaArtifact>(testServices, LuaArtifact.Kind, failureDisablesNextSteps = true, doNotRunIfThereWerePreviousFailures = true) {
+    private var executed = false
+
+    override fun processModule(module: TestModule, info: LuaArtifact) {
+        if (!info.isExecutable) return
+        val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
+        val interpreter = System.getProperty("lua.test.$tool", tool)
+        val log = info.file.resolveSibling("$tool.log")
+        val process = ProcessBuilder(interpreter, info.file.path).redirectErrorStream(true).redirectOutput(log).start()
+        try {
+            assertTrue(process.waitFor(10, TimeUnit.SECONDS), "$tool timed out running ${info.file}")
+        } finally {
+            if (process.isAlive) process.destroyForcibly().waitFor()
+        }
+        val lines = log.readLines()
+        assertEquals(0, process.exitValue(), lines.joinToString("\n"))
+        assertEquals("OK", lines.lastOrNull(), lines.joinToString("\n"))
+        executed = true
+    }
+
+    override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
+        if (!someAssertionWasFailed) assertTrue(executed, "No module executed box()")
+    }
+}
