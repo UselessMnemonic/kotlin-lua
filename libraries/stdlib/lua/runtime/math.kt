@@ -159,3 +159,59 @@ public actual fun Double.nextTowards(to: Double): Double = when {
     to > this -> nextUp()
     else -> nextDown()
 }
+
+@kotlin.lua.LuaQualifier("math")
+@kotlin.lua.LuaName("floor")
+private external fun nativeFloor(x: Double): Double
+
+// Lua 5.3 can return an integer from math.floor. Retain floating arithmetic and signed zero.
+@SinceKotlin("1.2")
+public actual fun floor(x: Double): Double = if (x == 0.0) x else nativeFloor(x) * 1.0
+
+@SinceKotlin("1.2")
+public actual fun ceil(x: Double): Double = -floor(-x)
+
+@SinceKotlin("1.2")
+public actual fun truncate(x: Double): Double = if (x < 0) ceil(x) else floor(x)
+
+// Rounding to a floating value breaks ties toward the even integer.
+// Rounding to Int or Long breaks them toward positive infinity.
+private fun roundToNearest(x: Double, tiesToEven: Boolean): Double {
+    if (!x.isFinite() || x == 0.0) return x
+    val lower = floor(x)
+    val fraction = x - lower
+    return if (fraction < 0.5 || (tiesToEven && fraction == 0.5 && lower % 2.0 == 0.0)) lower else ceil(x)
+}
+
+@SinceKotlin("1.2")
+public actual fun round(x: Double): Double = roundToNearest(x, tiesToEven = true)
+
+@SinceKotlin("1.2")
+public actual fun Double.roundToInt(): Int {
+    if (isNaN()) throw IllegalArgumentException("Cannot round NaN value.")
+    return roundToNearest(this, tiesToEven = false).toInt()
+}
+
+@SinceKotlin("1.2")
+public actual fun Double.roundToLong(): Long {
+    if (isNaN()) throw IllegalArgumentException("Cannot round NaN value.")
+    return roundToNearest(this, tiesToEven = false).toLong()
+}
+
+@SinceKotlin("1.2")
+public actual fun floor(x: Float): Float = floor(x.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun ceil(x: Float): Float = ceil(x.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun truncate(x: Float): Float = truncate(x.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun round(x: Float): Float = round(x.toDouble()).toFloat()
+
+@SinceKotlin("1.2")
+public actual fun Float.roundToInt(): Int = toDouble().roundToInt()
+
+@SinceKotlin("1.2")
+public actual fun Float.roundToLong(): Long = toDouble().roundToLong()

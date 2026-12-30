@@ -436,3 +436,167 @@ public expect fun Double.nextDown(): Double
  */
 @SinceKotlin("1.2")
 public expect fun Double.nextTowards(to: Double): Double
+
+/**
+ * Rounds the given value [x] to an integer towards positive infinity.
+ *
+ * Special cases:
+ *   - `ceil(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the smallest double value that is greater than or equal to the given value [x] and is a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Doubles.ceil
+ * @sample samples.math.MathSamples.Doubles.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun ceil(x: Double): Double
+
+/**
+ * Rounds the given value [x] to an integer towards negative infinity.
+ *
+ * Special cases:
+ *   - `floor(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the largest double value that is smaller than or equal to the given value [x] and is a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Doubles.floor
+ * @sample samples.math.MathSamples.Doubles.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun floor(x: Double): Double
+
+/**
+ * Rounds the given value [x] to an integer towards zero.
+ *
+ * Special cases:
+ *   - `truncate(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the value [x] having its fractional part truncated.
+ *
+ * @sample samples.math.MathSamples.Doubles.truncate
+ * @sample samples.math.MathSamples.Doubles.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun truncate(x: Double): Double
+
+/**
+ * Rounds the given value [x] towards the closest integer with ties rounded towards even integer.
+ *
+ * Special cases:
+ *   - `round(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Doubles.round
+ * @sample samples.math.MathSamples.Doubles.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun round(x: Double): Double
+
+/**
+ * Rounds this [Double] value to the nearest integer and converts the result to [Int].
+ * Ties are rounded towards positive infinity.
+ *
+ * Special cases:
+ *   - `x.roundToInt() == Int.MAX_VALUE` when `x > Int.MAX_VALUE`
+ *   - `x.roundToInt() == Int.MIN_VALUE` when `x < Int.MIN_VALUE`
+ *
+ * @throws IllegalArgumentException when this value is `NaN`
+ * @sample samples.math.MathSamples.Doubles.roundToInt
+ */
+@SinceKotlin("1.2")
+public expect fun Double.roundToInt(): Int
+
+/**
+ * Rounds this [Double] value to the nearest integer and converts the result to [Long].
+ * Ties are rounded towards positive infinity.
+ *
+ * Special cases:
+ *   - `x.roundToLong() == Long.MAX_VALUE` when `x > Long.MAX_VALUE`
+ *   - `x.roundToLong() == Long.MIN_VALUE` when `x < Long.MIN_VALUE`
+ *
+ * @throws IllegalArgumentException when this value is `NaN`
+ * @sample samples.math.MathSamples.Doubles.roundToLong
+ */
+@SinceKotlin("1.2")
+public expect fun Double.roundToLong(): Long
+
+/**
+ * Rounds the given value [x] to an integer towards positive infinity.
+ *
+ * Special cases:
+ *   - `ceil(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the smallest Float value that is greater than or equal to the given value [x] and is a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Floats.ceil
+ * @sample samples.math.MathSamples.Floats.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun ceil(x: Float): Float
+
+/**
+ * Rounds the given value [x] to an integer towards negative infinity.
+ *
+ * Special cases:
+ *   - `floor(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the largest Float value that is smaller than or equal to the given value [x] and is a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Floats.floor
+ * @sample samples.math.MathSamples.Floats.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun floor(x: Float): Float
+
+/**
+ * Rounds the given value [x] to an integer towards zero.
+ *
+ * Special cases:
+ *   - `truncate(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @return the value [x] having its fractional part truncated.
+ *
+ * @sample samples.math.MathSamples.Floats.truncate
+ * @sample samples.math.MathSamples.Floats.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun truncate(x: Float): Float
+
+/**
+ * Rounds the given value [x] towards the closest integer with ties rounded towards even integer.
+ *
+ * Special cases:
+ *   - `round(x)` is `x` where `x` is `NaN` or `+Inf` or `-Inf` or already a mathematical integer.
+ *
+ * @sample samples.math.MathSamples.Floats.round
+ * @sample samples.math.MathSamples.Floats.roundingModes
+ */
+@SinceKotlin("1.2")
+public expect fun round(x: Float): Float
+
+/**
+ * Rounds this [Float] value to the nearest integer and converts the result to [Int].
+ * Ties are rounded towards positive infinity.
+ *
+ * Special cases:
+ *   - `x.roundToInt() == Int.MAX_VALUE` when `x > Int.MAX_VALUE`
+ *   - `x.roundToInt() == Int.MIN_VALUE` when `x < Int.MIN_VALUE`
+ *
+ * @throws IllegalArgumentException when this value is `NaN`
+ * @sample samples.math.MathSamples.Floats.roundToInt
+ */
+@SinceKotlin("1.2")
+public expect fun Float.roundToInt(): Int
+
+/**
+ * Rounds this [Float] value to the nearest integer and converts the result to [Long].
+ * Ties are rounded towards positive infinity.
+ *
+ * Special cases:
+ *   - `x.roundToLong() == Long.MAX_VALUE` when `x > Long.MAX_VALUE`
+ *   - `x.roundToLong() == Long.MIN_VALUE` when `x < Long.MIN_VALUE`
+ *
+ * @throws IllegalArgumentException when this value is `NaN`
+ * @sample samples.math.MathSamples.Floats.roundToLong
+ */
+@SinceKotlin("1.2")
+public expect fun Float.roundToLong(): Long
