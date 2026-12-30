@@ -49,6 +49,31 @@ private object EmptySequence : Sequence<Nothing>, DropTakeSequence<Nothing> {
 public inline fun <T> Sequence<T>?.orEmpty(): Sequence<T> = this ?: emptySequence()
 
 /**
+ * Returns a sequence of all elements from all sequences in this sequence.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ *
+ * @sample samples.collections.Sequences.Transformations.flattenSequenceOfSequences
+ */
+public fun <T> Sequence<Sequence<T>>.flatten(): Sequence<T> = flatten { it.iterator() }
+
+/**
+ * Returns a sequence of all elements from all iterables in this sequence.
+ *
+ * The operation is _intermediate_ and _stateless_.
+ *
+ * @sample samples.collections.Sequences.Transformations.flattenSequenceOfLists
+ */
+public fun <T> Sequence<Iterable<T>>.flatten(): Sequence<T> = flatten { it.iterator() }
+
+private fun <T, R> Sequence<T>.flatten(iterator: (T) -> Iterator<R>): Sequence<R> {
+    if (this is TransformingSequence<*, *>) {
+        return (this as TransformingSequence<*, T>).flatten(iterator)
+    }
+    return FlatteningSequence(this, { it }, iterator)
+}
+
+/**
  * Returns a pair of lists, where
  * *first* list is built from the first values of each pair from this sequence,
  * *second* list is built from the second values of each pair from this sequence.
@@ -134,6 +159,10 @@ constructor(private val sequence: Sequence<T>, private val transformer: (T) -> R
             return iterator.hasNext()
         }
     }
+
+    internal fun <E> flatten(iterator: (R) -> Iterator<E>): Sequence<E> {
+        return FlatteningSequence<T, R, E>(sequence, transformer, iterator)
+    }
 }
 
 /**
@@ -178,6 +207,74 @@ constructor(
         }
     }
 }
+
+internal class FlatteningSequence<T, R, E>
+constructor(
+    private val sequence: Sequence<T>,
+    private val transformer: (T) -> R,
+    private val iterator: (R) -> Iterator<E>
+) : Sequence<E> {
+    private object State {
+        const val UNDEFINED = 0
+        const val READY = 1
+        const val DONE = 2
+    }
+
+    override fun iterator(): Iterator<E> = object : Iterator<E> {
+        val iterator = sequence.iterator()
+        var itemIterator: Iterator<E>? = null
+
+        // Use state to avoid excessive ensureItemIterator calls.
+        // The state is represented by the integer to avoid an overhead associated with the enum.
+        var state = State.UNDEFINED
+
+        override fun next(): E {
+            if (state == State.DONE) throw NoSuchElementException()
+            if (state == State.UNDEFINED && !ensureItemIterator()) {
+                throw NoSuchElementException()
+            }
+            state = State.UNDEFINED
+            return itemIterator!!.next()
+        }
+
+        override fun hasNext(): Boolean {
+            if (state == State.READY) return true
+            if (state == State.DONE) return false
+            return ensureItemIterator()
+        }
+
+        private fun ensureItemIterator(): Boolean {
+            val itemIterator = itemIterator
+            if (itemIterator != null && itemIterator.hasNext()) {
+                state = State.READY
+                return true
+            }
+
+            while (iterator.hasNext()) {
+                val element = iterator.next()
+                val nextItemIterator = iterator(transformer(element))
+                if (nextItemIterator.hasNext()) {
+                    this.itemIterator = nextItemIterator
+                    state = State.READY
+                    return true
+                }
+            }
+
+            state = State.DONE
+            this.itemIterator = null
+            return false
+        }
+    }
+}
+
+internal fun <T, C, R> flatMapIndexed(source: Sequence<T>, transform: (Int, T) -> C, iterator: (C) -> Iterator<R>): Sequence<R> =
+    sequence {
+        var index = 0
+        for (element in source) {
+            val result = transform(checkIndexOverflow(index++), element)
+            yieldAll(iterator(result))
+        }
+    }
 
 /**
  * A sequence that supports drop(n) and take(n) operations
@@ -402,6 +499,28 @@ constructor(
                 drop()
             return dropState == 1 || iterator.hasNext()
         }
+    }
+}
+
+internal class DistinctSequence<T, K>(private val source: Sequence<T>, private val keySelector: (T) -> K) : Sequence<T> {
+    override fun iterator(): Iterator<T> = DistinctIterator(source.iterator(), keySelector)
+}
+
+private class DistinctIterator<T, K>(private val source: Iterator<T>, private val keySelector: (T) -> K) : AbstractIterator<T>() {
+    private val observed = HashSet<K>()
+
+    override fun computeNext() {
+        while (source.hasNext()) {
+            val next = source.next()
+            val key = keySelector(next)
+
+            if (observed.add(key)) {
+                setNext(next)
+                return
+            }
+        }
+
+        done()
     }
 }
 
