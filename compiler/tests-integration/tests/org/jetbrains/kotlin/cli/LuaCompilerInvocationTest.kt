@@ -1908,10 +1908,7 @@ class LuaCompilerInvocationTest {
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory)
 
     private fun compileDialectStdlib(directory: File, target: LuaTarget): File {
-        val sources = buildList {
-            if (target == LuaTarget.LUAU) add("libraries/stdlib/lua/luau")
-        }
-        return compileStandardLibrary(directory, *sources.toTypedArray(), target = target)
+        return compileStandardLibrary(directory, target = target)
     }
 
     private fun compileStandardLibrary(
@@ -1934,7 +1931,8 @@ class LuaCompilerInvocationTest {
             "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(),
             *platform.map { stdlib.resolve(it).path }.toTypedArray(),
             "-output", library.path, "libraries/stdlib/lua/builtins", "libraries/stdlib/lua/runtime",
-            "libraries/stdlib/lua/generated", *additionalSources,
+            "libraries/stdlib/lua/generated", if (target == LuaTarget.LUAU) "libraries/stdlib/lua/luau" else "libraries/stdlib/lua/puc",
+            *additionalSources,
         )
         return library
     }

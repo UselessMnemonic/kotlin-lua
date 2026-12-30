@@ -25,6 +25,7 @@ dependencies {
 
 // Each target compiles the common sources directly. No stdlib KLIB depends on another.
 fun registerStdlib(name: String, compilerTarget: String) {
+    val dialect = if (compilerTarget == "luau") "luau" else "puc"
     val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${name.lowercase()}.klib")
     val compileStdlib = tasks.register<JavaExec>("compile${name}Stdlib") {
         classpath(compilerClasspath)
@@ -43,7 +44,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
         inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
-        if (compilerTarget == "luau") inputs.dir("luau").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir(dialect).withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.file(output)
 
         args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
@@ -52,7 +53,7 @@ fun registerStdlib(name: String, compilerTarget: String) {
         args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
         args(commonSources)
         args(platformSources)
-        if (compilerTarget == "luau") args("luau")
+        args(dialect)
         argumentProviders.add {
             listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
         }

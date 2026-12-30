@@ -76,6 +76,7 @@ src/kotlin/time/DurationUnit.kt
 src/kotlin/time/Duration.kt
 src/kotlin/time/TimeSource.kt
 src/kotlin/time/TimeSources.kt
+lua/common/time/PlatformTimeSource.kt
 src/kotlin/time/longSaturatedMath.kt
 src/kotlin/time/measureTime.kt
 src/kotlin/util/Preconditions.kt

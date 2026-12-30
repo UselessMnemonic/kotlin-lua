@@ -209,6 +209,7 @@ class LuaFrontendTest {
         val sharedPlatform = library.objects.sourceDirectorySet("shared", "Shared Lua stdlib sources")
         sharedPlatform.srcDir(luaSources.parentFile).include(platform)
         sharedSources.source(sharedPlatform)
+        stdlibSources.getByName("luaMain").kotlin.srcDir(luaSources.resolve("puc"))
         stdlibSources.getByName("luauMain").kotlin.srcDir(luaSources.resolve("luau"))
         val stdlibs = stdlibTargets.mapValues { (type, target) ->
             val task = target.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
