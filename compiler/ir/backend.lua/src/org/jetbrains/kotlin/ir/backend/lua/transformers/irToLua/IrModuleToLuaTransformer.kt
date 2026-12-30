@@ -1563,6 +1563,10 @@ private class IrModuleToLuaTransformer(
             if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull
+            // Only the type arguments change when a suspend block is cast to its erased signature.
+            if (call.operator == IrTypeOperator.CAST && call.typeOperand.isSuspendFunctionOrKFunction() &&
+                call.argument.type.classOrNull == target && !call.argument.type.isNullable()
+            ) return expression(call.argument)
             // Typed Char and Char? share the same code unit representation. A safe cast
             // already has the right result for nil. Only a hard narrowing cast can fail.
             val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
