@@ -23,9 +23,10 @@ val queries = with(Elements) {
         f_random, f_random_random, f_randomOrNull, f_randomOrNull_random,
     ) + f_components
 }
+val arraySums = Aggregates.f_sumOf()
 val transformations = with(Aggregates) {
     listOf(
-        Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
+        Numeric.f_sum, Numeric.f_average, *arraySums.toTypedArray(),
         Aggregates.f_sumBy, Aggregates.f_sumByDouble,
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
         Ordering.f_sortBy, Ordering.f_sortByDescending, Ordering.f_sortDescending, ArrayOps.f_sortDescending_range,
@@ -167,14 +168,18 @@ val source = buildString {
                 val selector = if (member.primitive!!.name == member.returns) "it" else "it.toUInt()"
                 member.body { "return sumOf { $selector }" }
             }
-            val commonQuery = member.family == Family.ArraysOfObjects && (template == ArrayOps.f_isEmpty || template == ArrayOps.f_lastIndex)
+            val commonQuery = member.family == Family.ArraysOfObjects &&
+                    (template == ArrayOps.f_isEmpty || template == ArrayOps.f_lastIndex || template == ArrayOps.f_indices || template in arraySums)
             member.build(if (commonQuery) headers else this)
         }
     }
 
     // Keep the array live and let AbstractList perform erased element comparisons.
     for (common in ArrayOps.f_asList.instantiate(listOf(KotlinTarget.Common))) {
-        if (common.family == Family.ArraysOfObjects) continue
+        if (common.family == Family.ArraysOfObjects) {
+            common.build(headers)
+            continue
+        }
         with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
             keyword = common.keyword
             signature = common.signature
@@ -194,36 +199,54 @@ val source = buildString {
         }
     }
 
+    // The common array implementation recursively calls these operations.
+    val deepOperations = with(ArrayOps) {
+        listOf(
+            f_contentDeepEquals, f_contentDeepEquals_nullable,
+            f_contentDeepHashCode, f_contentDeepHashCode_nullable,
+            f_contentDeepToString, f_contentDeepToString_nullable,
+        )
+    }
+    for (template in deepOperations) {
+        for (member in template.instantiate(listOf(KotlinTarget.Common, KotlinTarget.WASM))) {
+            member.build(if (member.target == KotlinTarget.Common) headers else this)
+        }
+    }
+
     // Reuse the Native/Wasm shallow content operations and nullable signatures.
     val contentOperations = with(ArrayOps) { listOf(f_contentEquals_nullable, f_contentHashCode_nullable, f_contentToString_nullable) }
     for (template in contentOperations) {
         val implementations = template.instantiate(listOf(KotlinTarget.WASM)).associateBy { it.primitive }
         for (common in template.instantiate(listOf(KotlinTarget.Common))) {
-            with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
-                keyword = common.keyword
-                signature = common.signature
-                doc { requireNotNull(common.doc) }
-                samples = common.samples
-                common.since?.let { since(it) }
-                infix(common.infix)
-                receiver("SELF?")
-                returns(requireNotNull(common.returns))
-                if (family == Family.ArraysOfUnsigned) {
-                    annotation("@ExperimentalUnsignedTypes")
-                    // Lua exposes signed storage through a view. Only display uses unsigned values.
-                    val unsigned = primitive!!.name
-                    val signed = unsigned.removePrefix("U")
-                    body {
-                        if (template == ArrayOps.f_contentToString_nullable) {
-                            """return this?.as${signed}Array()?.joinToString(", ", "[", "]") { it.to$unsigned().toString() } ?: "null""""
+            for (target in listOf(KotlinTarget.Common, KotlinTarget.WASM)) {
+                with(MemberBuilder(common.allowedPlatforms, target, common.family, primitive = common.primitive)) {
+                    keyword = common.keyword
+                    signature = common.signature
+                    doc { requireNotNull(common.doc) }
+                    samples = common.samples
+                    common.since?.let { since(it) }
+                    infix(common.infix)
+                    receiver("SELF?")
+                    returns(requireNotNull(common.returns))
+                    if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
+                    on(Platform.Native) {
+                        if (family == Family.ArraysOfUnsigned) {
+                            // Lua exposes signed storage through a view. Only display uses unsigned values.
+                            val unsigned = primitive!!.name
+                            val signed = unsigned.removePrefix("U")
+                            body {
+                                if (template == ArrayOps.f_contentToString_nullable) {
+                                    """return this?.as${signed}Array()?.joinToString(", ", "[", "]") { it.to$unsigned().toString() } ?: "null""""
+                                } else {
+                                    requireNotNull(common.body).replace(".storage", ".as${signed}Array()")
+                                }
+                            }
                         } else {
-                            requireNotNull(common.body).replace(".storage", ".as${signed}Array()")
+                            body { requireNotNull(implementations.getValue(primitive).body) }
                         }
                     }
-                } else {
-                    body { requireNotNull(implementations.getValue(primitive).body) }
+                    build(if (target == KotlinTarget.Common) headers else this@buildString)
                 }
-                build(this@buildString)
             }
         }
     }

@@ -126,6 +126,11 @@ internal fun <T> collectionToArray(collection: Collection<*>, array: Array<T>): 
     return result
 }
 
+@kotlin.internal.InlineOnly
+public inline fun <T> mutableListOf(): MutableList<T> = ArrayList()
+
+public expect inline fun <reified T> Array<out T>?.orEmpty(): Array<out T>
+
 /**
  * Returns an [IntRange] of the valid indices for this collection.
  * @sample samples.collections.Collections.Collections.indicesOfCollection

@@ -30,7 +30,7 @@ public fun <T> listOf(element: T): List<T> = ArrayAsList(arrayOf<Any?>(element),
 @kotlin.internal.InlineOnly
 public inline fun <T> listOf(): List<T> = emptyList()
 
-public fun <T> Array<out T>.asList(): List<T> = ArrayAsList(this, 0, size)
+public actual fun <T> Array<out T>.asList(): List<T> = ArrayAsList(this, 0, size)
 
 internal fun <T> Array<out T>.asCollection(): Collection<T> = asList()
 
@@ -119,9 +119,6 @@ internal class ArrayListIterator<T>(private val list: List<T>, private var index
         return list[--index]
     }
 }
-
-@kotlin.internal.InlineOnly
-public inline fun <T> mutableListOf(): MutableList<T> = ArrayList()
 
 public fun <T> mutableListOf(vararg elements: T): MutableList<T> =
     if (elements.size > 0) ArrayList(elements.asList()) else ArrayList()

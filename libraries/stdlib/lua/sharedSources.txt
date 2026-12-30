@@ -53,6 +53,7 @@ src/kotlin/collections/AbstractCollection.kt
 src/kotlin/collections/AbstractList.kt
 src/kotlin/collections/AbstractMap.kt
 src/kotlin/collections/AbstractSet.kt
+src/kotlin/collections/Arrays.kt
 src/kotlin/collections/Iterables.kt
 src/kotlin/collections/PrimitiveIterators.kt
 src/kotlin/collections/ReversedViews.kt
