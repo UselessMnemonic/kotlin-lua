@@ -115,14 +115,82 @@ public fun CharSequence.indexOf(string: String, startIndex: Int = 0, ignoreCase:
 public fun CharSequence.lastIndexOf(string: String, startIndex: Int = lastIndex, ignoreCase: Boolean = false): Int =
     findText(string, startIndex, ignoreCase, true)
 
-public operator fun CharSequence.contains(other: CharSequence): Boolean = contains(other, false)
+/**
+ * Returns `true` if the contents of this char sequence are equal to the contents of the specified [other],
+ * i.e. both char sequences contain the same number of the same characters in the same order.
+ *
+ * @sample samples.text.Strings.contentEquals
+ */
+@SinceKotlin("1.5")
+public infix fun CharSequence?.contentEquals(other: CharSequence?): Boolean = contentEqualsImpl(other)
 
-public fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean): Boolean =
+/**
+ * Returns `true` if the contents of this char sequence are equal to the contents of the specified [other], optionally ignoring case difference.
+ *
+ * @param ignoreCase `true` to ignore character case when comparing contents.
+ *
+ * @sample samples.text.Strings.contentEquals
+ */
+@SinceKotlin("1.5")
+public fun CharSequence?.contentEquals(other: CharSequence?, ignoreCase: Boolean): Boolean {
+    return if (ignoreCase)
+        this.contentEqualsIgnoreCaseImpl(other)
+    else
+        this.contentEqualsImpl(other)
+}
+
+internal fun CharSequence?.contentEqualsIgnoreCaseImpl(other: CharSequence?): Boolean {
+    if (this is String && other is String) {
+        return this.equals(other, ignoreCase = true)
+    }
+
+    if (this === other) return true
+    if (this == null || other == null || this.length != other.length) return false
+
+    for (i in 0 until length) {
+        if (!this[i].equals(other[i], ignoreCase = true)) {
+            return false
+        }
+    }
+
+    return true
+}
+
+internal fun CharSequence?.contentEqualsImpl(other: CharSequence?): Boolean {
+    if (this is String && other is String) {
+        return this == other
+    }
+
+    if (this === other) return true
+    if (this == null || other == null || this.length != other.length) return false
+
+    for (i in 0 until length) {
+        if (this[i] != other[i]) {
+            return false
+        }
+    }
+
+    return true
+}
+
+/**
+ * Returns `true` if this char sequence contains the specified [other] sequence of characters as a substring.
+ *
+ * @param ignoreCase `true` to ignore character case when comparing strings. By default `false`.
+ * @sample samples.text.Strings.contains
+ */
+@Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
+public operator fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean = false): Boolean =
     findText(other, 0, ignoreCase, false) >= 0
 
-public operator fun CharSequence.contains(char: Char): Boolean = contains(char, false)
-
-public fun CharSequence.contains(char: Char, ignoreCase: Boolean): Boolean =
+/**
+ * Returns `true` if this char sequence contains the specified character [char].
+ *
+ * @param ignoreCase `true` to ignore character case when comparing characters. By default `false`.
+ * @sample samples.text.Strings.containsChar
+ */
+@Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
+public operator fun CharSequence.contains(char: Char, ignoreCase: Boolean = false): Boolean =
     indexOf(char, 0, ignoreCase) >= 0
 
 private val STRING_CASE_INSENSITIVE_ORDER = Comparator<String> { a, b -> a.compareTo(b, ignoreCase = true) }
