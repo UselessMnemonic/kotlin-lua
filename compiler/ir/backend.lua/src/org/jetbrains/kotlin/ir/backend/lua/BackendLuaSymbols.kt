@@ -469,7 +469,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     // FIR may widen mixed comparison operands before the backend sees them.
     internal val toFloatingPoint by lazy {
-        numberClasses.flatMap { source ->
+        (numberClasses + builtIns.charClass).flatMap { source ->
             floatingClasses.map { target -> requireNotNull(source.getSimpleFunction("to${target.owner.name}")) }
         }.toSet()
     }
