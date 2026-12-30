@@ -122,6 +122,7 @@ lua/common/Serializable.kt
 src/kotlin/collections/ArrayDeque.kt
 lua/common/collections/Collections.kt
 src/kotlin/collections/Maps.kt
+src/kotlin/collections/MapAccessors.kt
 src/kotlin/collections/MapWithDefault.kt
 lua/common/collections/Sets.kt
 src/kotlin/collections/Sequence.kt
