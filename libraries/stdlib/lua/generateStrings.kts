@@ -21,8 +21,14 @@ val templates = with(Elements) {
         f_filter, f_filterIndexed, f_filterIndexedTo, f_filterNot, f_filterNotTo, f_filterTo,
         Ordering.f_reversed,
     )
+} + with(Snapshots) {
+    listOf(
+        f_associate, f_associateBy_key, f_associateBy_key_value, f_associateByTo_key, f_associateByTo_key_value,
+        f_associateTo, f_associateWith, f_associateWithTo, f_toCollection, f_toHashSet, f_toList, f_toMutableList, f_toSet,
+    )
 } + with(Mapping) {
     listOf(
+        f_groupBy_key, f_groupBy_key_value, f_groupByTo_key, f_groupByTo_key_value, f_groupingBy,
         f_map, f_mapIndexed, f_mapIndexedNotNull, f_mapIndexedNotNullTo,
         f_mapIndexedTo, f_mapNotNull, f_mapNotNullTo, f_mapTo, Generators.f_partition, SequenceOps.f_asSequence,
     )

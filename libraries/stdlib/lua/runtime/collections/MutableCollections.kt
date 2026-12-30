@@ -116,3 +116,66 @@ public fun <T> MutableCollection<in T>.addAll(elements: Array<out T>): Boolean {
  */
 internal fun <T> Iterable<T>.convertToListIfNotCollection(): Collection<T> =
     if (this is Collection) this else toList()
+
+/**
+ * Removes all elements from this [MutableCollection] that are also contained in the given [elements] collection.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.removeAll(elements: Iterable<T>): Boolean {
+    return removeAll(elements.convertToListIfNotCollection())
+}
+
+/**
+ * Removes all elements from this [MutableCollection] that are also contained in the given [elements] sequence.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.removeAll(elements: Sequence<T>): Boolean {
+    val list = elements.toList()
+    return list.isNotEmpty() && removeAll(list)
+}
+
+/**
+ * Removes all elements from this [MutableCollection] that are also contained in the given [elements] array.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.removeAll(elements: Array<out T>): Boolean {
+    return elements.isNotEmpty() && removeAll(elements.asList())
+}
+
+/**
+ * Retains only elements of this [MutableCollection] that are contained in the given [elements] collection.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.retainAll(elements: Iterable<T>): Boolean {
+    return retainAll(elements.convertToListIfNotCollection())
+}
+
+/**
+ * Retains only elements of this [MutableCollection] that are contained in the given [elements] array.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.retainAll(elements: Array<out T>): Boolean {
+    if (elements.isNotEmpty())
+        return retainAll(elements.asList())
+    else
+        return retainNothing()
+}
+
+/**
+ * Retains only elements of this [MutableCollection] that are contained in the given [elements] sequence.
+ */
+@IgnorableReturnValue
+public fun <T> MutableCollection<in T>.retainAll(elements: Sequence<T>): Boolean {
+    val list = elements.toList()
+    if (list.isNotEmpty())
+        return retainAll(list)
+    else
+        return retainNothing()
+}
+
+@IgnorableReturnValue
+private fun MutableCollection<*>.retainNothing(): Boolean {
+    val result = isNotEmpty()
+    clear()
+    return result
+}

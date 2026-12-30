@@ -6342,6 +6342,1173 @@ public fun <C : MutableCollection<in Char>> CharArray.toCollection(destination: 
 }
 
 /**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun <T> Array<out T>.toHashSet(): HashSet<T> {
+    return toCollection(HashSet<T>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun ByteArray.toHashSet(): HashSet<Byte> {
+    return toCollection(HashSet<Byte>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun ShortArray.toHashSet(): HashSet<Short> {
+    return toCollection(HashSet<Short>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun IntArray.toHashSet(): HashSet<Int> {
+    return toCollection(HashSet<Int>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun LongArray.toHashSet(): HashSet<Long> {
+    return toCollection(HashSet<Long>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun FloatArray.toHashSet(): HashSet<Float> {
+    return toCollection(HashSet<Float>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun DoubleArray.toHashSet(): HashSet<Double> {
+    return toCollection(HashSet<Double>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun BooleanArray.toHashSet(): HashSet<Boolean> {
+    return toCollection(HashSet<Boolean>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [HashSet] of all elements.
+ */
+public fun CharArray.toHashSet(): HashSet<Char> {
+    return toCollection(HashSet<Char>(mapCapacity(size.coerceAtMost(128))))
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun <T> Array<out T>.toList(): List<T> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> copyOf().asList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun ByteArray.toList(): List<Byte> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun ShortArray.toList(): List<Short> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun IntArray.toList(): List<Int> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun LongArray.toList(): List<Long> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun FloatArray.toList(): List<Float> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun DoubleArray.toList(): List<Double> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun BooleanArray.toList(): List<Boolean> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a [List] containing all elements.
+ */
+public fun CharArray.toList(): List<Char> {
+    return when (size) {
+        0 -> emptyList()
+        1 -> listOf(this[0])
+        else -> this.toMutableList()
+    }
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun <T> Array<out T>.toMutableList(): MutableList<T> {
+    return ArrayList(this.asCollection())
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun ByteArray.toMutableList(): MutableList<Byte> {
+    val list = ArrayList<Byte>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun ShortArray.toMutableList(): MutableList<Short> {
+    val list = ArrayList<Short>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun IntArray.toMutableList(): MutableList<Int> {
+    val list = ArrayList<Int>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun LongArray.toMutableList(): MutableList<Long> {
+    val list = ArrayList<Long>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun FloatArray.toMutableList(): MutableList<Float> {
+    val list = ArrayList<Float>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun DoubleArray.toMutableList(): MutableList<Double> {
+    val list = ArrayList<Double>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun BooleanArray.toMutableList(): MutableList<Boolean> {
+    val list = ArrayList<Boolean>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a new [MutableList] filled with all elements of this array.
+ */
+public fun CharArray.toMutableList(): MutableList<Char> {
+    val list = ArrayList<Char>(size)
+    for (item in this) list.add(item)
+    return list
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun <T> Array<out T>.toSet(): Set<T> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<T>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun ByteArray.toSet(): Set<Byte> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Byte>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun ShortArray.toSet(): Set<Short> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Short>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun IntArray.toSet(): Set<Int> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Int>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun LongArray.toSet(): Set<Long> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Long>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun FloatArray.toSet(): Set<Float> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Float>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun DoubleArray.toSet(): Set<Double> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Double>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun BooleanArray.toSet(): Set<Boolean> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Boolean>(mapCapacity(size)))
+    }
+}
+
+/**
+ * Returns a [Set] of all elements.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun CharArray.toSet(): Set<Char> {
+    return when (size) {
+        0 -> emptySet()
+        1 -> setOf(this[0])
+        else -> toCollection(LinkedHashSet<Char>(mapCapacity(size.coerceAtMost(128))))
+    }
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * Among equal elements of the given array, only the first one will be present in the resulting list.
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun <T> Array<out T>.distinct(): List<T> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun ByteArray.distinct(): List<Byte> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun ShortArray.distinct(): List<Short> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun IntArray.distinct(): List<Int> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun LongArray.distinct(): List<Long> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun FloatArray.distinct(): List<Float> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun DoubleArray.distinct(): List<Double> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun BooleanArray.distinct(): List<Boolean> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only distinct elements from the given array.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public fun CharArray.distinct(): List<Char> {
+    return this.toMutableSet().toList()
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * Among elements of the given array with equal keys, only the first one will be present in the resulting list.
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <T, K> Array<out T>.distinctBy(selector: (T) -> K): List<T> {
+    val set = HashSet<K>()
+    val list = ArrayList<T>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> ByteArray.distinctBy(selector: (Byte) -> K): List<Byte> {
+    val set = HashSet<K>()
+    val list = ArrayList<Byte>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> ShortArray.distinctBy(selector: (Short) -> K): List<Short> {
+    val set = HashSet<K>()
+    val list = ArrayList<Short>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> IntArray.distinctBy(selector: (Int) -> K): List<Int> {
+    val set = HashSet<K>()
+    val list = ArrayList<Int>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> LongArray.distinctBy(selector: (Long) -> K): List<Long> {
+    val set = HashSet<K>()
+    val list = ArrayList<Long>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> FloatArray.distinctBy(selector: (Float) -> K): List<Float> {
+    val set = HashSet<K>()
+    val list = ArrayList<Float>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> DoubleArray.distinctBy(selector: (Double) -> K): List<Double> {
+    val set = HashSet<K>()
+    val list = ArrayList<Double>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> BooleanArray.distinctBy(selector: (Boolean) -> K): List<Boolean> {
+    val set = HashSet<K>()
+    val list = ArrayList<Boolean>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing only elements from the given array
+ * having distinct keys returned by the given [selector] function.
+ *
+ * The elements in the resulting list are in the same order as they were in the source array.
+ *
+ * @sample samples.collections.Collections.Transformations.distinctAndDistinctBy
+ */
+public inline fun <K> CharArray.distinctBy(selector: (Char) -> K): List<Char> {
+    val set = HashSet<K>()
+    val list = ArrayList<Char>()
+    for (e in this) {
+        val key = selector(e)
+        if (set.add(key))
+            list.add(e)
+    }
+    return list
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun <T> Array<out T>.intersect(other: Iterable<T>): Set<T> {
+    val otherCollection = other.convertToListIfNotCollection()
+    val set = mutableSetOf<T>()
+    for (e in this) {
+        if (otherCollection.contains(e)) {
+            set.add(e)
+        }
+    }
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun ByteArray.intersect(other: Iterable<Byte>): Set<Byte> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun ShortArray.intersect(other: Iterable<Short>): Set<Short> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun IntArray.intersect(other: Iterable<Int>): Set<Int> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun LongArray.intersect(other: Iterable<Long>): Set<Long> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun FloatArray.intersect(other: Iterable<Float>): Set<Float> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun DoubleArray.intersect(other: Iterable<Double>): Set<Double> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun BooleanArray.intersect(other: Iterable<Boolean>): Set<Boolean> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing elements of this array that are also contained in the specified [other] array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained at least in one of these collections use [union].
+ */
+public infix fun CharArray.intersect(other: Iterable<Char>): Set<Char> {
+    val set = this.toMutableSet()
+    set.retainAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun <T> Array<out T>.subtract(other: Iterable<T>): Set<T> {
+    val otherCollection = other.convertToListIfNotCollection()
+    val result = mutableSetOf<T>()
+    for (e in this) {
+        if (!otherCollection.contains(e)) {
+            result.add(e)
+        }
+    }
+    return result
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun ByteArray.subtract(other: Iterable<Byte>): Set<Byte> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun ShortArray.subtract(other: Iterable<Short>): Set<Short> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun IntArray.subtract(other: Iterable<Int>): Set<Int> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun LongArray.subtract(other: Iterable<Long>): Set<Long> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun FloatArray.subtract(other: Iterable<Float>): Set<Float> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun DoubleArray.subtract(other: Iterable<Double>): Set<Double> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun BooleanArray.subtract(other: Iterable<Boolean>): Set<Boolean> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all elements that are contained by this array and not contained by the specified collection.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ */
+public infix fun CharArray.subtract(other: Iterable<Char>): Set<Char> {
+    val set = this.toMutableSet()
+    set.removeAll(other)
+    return set
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun <T> Array<out T>.toMutableSet(): MutableSet<T> {
+    return toCollection(LinkedHashSet<T>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun ByteArray.toMutableSet(): MutableSet<Byte> {
+    return toCollection(LinkedHashSet<Byte>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun ShortArray.toMutableSet(): MutableSet<Short> {
+    return toCollection(LinkedHashSet<Short>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun IntArray.toMutableSet(): MutableSet<Int> {
+    return toCollection(LinkedHashSet<Int>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun LongArray.toMutableSet(): MutableSet<Long> {
+    return toCollection(LinkedHashSet<Long>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun FloatArray.toMutableSet(): MutableSet<Float> {
+    return toCollection(LinkedHashSet<Float>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun DoubleArray.toMutableSet(): MutableSet<Double> {
+    return toCollection(LinkedHashSet<Double>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun BooleanArray.toMutableSet(): MutableSet<Boolean> {
+    return toCollection(LinkedHashSet<Boolean>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new [MutableSet] containing all distinct elements from the given array.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ */
+public fun CharArray.toMutableSet(): MutableSet<Char> {
+    return toCollection(LinkedHashSet<Char>(mapCapacity(size.coerceAtMost(128))))
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun <T> Array<out T>.union(other: Iterable<T>): Set<T> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun ByteArray.union(other: Iterable<Byte>): Set<Byte> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun ShortArray.union(other: Iterable<Short>): Set<Short> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun IntArray.union(other: Iterable<Int>): Set<Int> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun LongArray.union(other: Iterable<Long>): Set<Long> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun FloatArray.union(other: Iterable<Float>): Set<Float> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun DoubleArray.union(other: Iterable<Double>): Set<Double> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun BooleanArray.union(other: Iterable<Boolean>): Set<Boolean> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Returns a set containing all distinct elements from both collections.
+ *
+ * The returned set preserves the element iteration order of the original array.
+ * Those elements of the [other] collection that are unique are iterated in the end
+ * in the order of the [other] collection.
+ *
+ * The returned set uses structural equality (`==`) to distinguish elements, meaning there will be no two
+ * structurally equal, but otherwise different elements in it.
+ *
+ * To get a set containing all elements that are contained in both collections use [intersect].
+ */
+public infix fun CharArray.union(other: Iterable<Char>): Set<Char> {
+    val set = this.toMutableSet()
+    set.addAll(other)
+    return set
+}
+
+/**
+ * Creates a [Grouping] source from an array to be used later with one of group-and-fold operations
+ * using the specified [keySelector] function to extract a key from each element.
+ *
+ * @sample samples.collections.Grouping.groupingByEachCount
+ */
+@SinceKotlin("1.1")
+public inline fun <T, K> Array<out T>.groupingBy(crossinline keySelector: (T) -> K): Grouping<T, K> {
+    return object : Grouping<T, K> {
+        override fun sourceIterator(): Iterator<T> = this@groupingBy.iterator()
+        override fun keyOf(element: T): K = keySelector(element)
+    }
+}
+
+/**
  * Returns a list containing the results of applying the given [transform] function
  * to each element in the original array.
  *

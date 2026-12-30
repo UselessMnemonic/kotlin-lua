@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
@@ -67,6 +68,23 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
             useAs(typeOperand) else this
 
+    // The concrete implementation and its generic callers share a dispatch slot.
+    // For example Grouping<Char, K>.keyOf receives a boxed character even when
+    // the implementation uses the character as a primitive code unit.
+    private fun IrValueParameter.needsErasedArgument(): Boolean {
+        if (kind != IrParameterKind.Regular || !type.requiresBox()) return false
+        val function = parent as? IrSimpleFunction ?: return false
+        return function.overriddenSymbols.any {
+            val inherited = it.owner.parameters[indexInParameters]
+            inherited.type.erased() || inherited.needsErasedArgument()
+        }
+    }
+
+    override fun visitGetValue(expression: IrGetValue): IrExpression {
+        val parameter = expression.symbol.owner as? IrValueParameter
+        return if (parameter?.needsErasedArgument() == true) expression.wrap(LuaStatementOrigin.UNBOX_SCALAR) else expression
+    }
+
     override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
         if (expression.symbol in symbols.printlnSymbols) return this
         if (expression.symbol == irBuiltIns.eqeqSymbol) {
@@ -76,7 +94,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
             if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.charClass }) return this
             if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.longClass }) return this
         }
-        return useAsValue(parameter)
+        return if (parameter.needsErasedArgument()) useAs(irBuiltIns.anyNType) else useAsValue(parameter)
     }
 
     // A concrete override shares its inherited dispatch slot. For example,
