@@ -182,7 +182,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     }
 
     internal val erasedEquals by lazy {
-        setOf(builtIns.anyClass, builtIns.longClass).map { requireNotNull(it.getSimpleFunction("equals")) }
+        (setOf(builtIns.anyClass, builtIns.longClass) + floatingClasses).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
     internal val memberStringPlus by lazy { builtIns.stringClass.getSimpleFunction("plus") }
 
