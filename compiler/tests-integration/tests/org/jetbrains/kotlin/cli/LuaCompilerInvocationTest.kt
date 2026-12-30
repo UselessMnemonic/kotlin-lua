@@ -2305,6 +2305,37 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun releasesConditionTemporariesInLargeWhen(@TempDir directory: File) {
+        val source = directory.resolve("Conditions.kt").apply {
+            writeText(buildString {
+                appendLine("fun next(counter: IntArray): Int {")
+                appendLine("    counter[0] = counter[0] + 1")
+                appendLine("    return counter[0]")
+                appendLine("}")
+                appendLine("fun select(key: Int, counter: IntArray) = when (key) {")
+                repeat(240) { appendLine("    next(counter) -> $it") }
+                appendLine("    else -> -1")
+                appendLine("}")
+                appendLine("fun main() {")
+                for (key in listOf(1, 32, 33, 240, 241)) {
+                    appendLine("    val c$key = intArrayOf(0)")
+                    appendLine("    println(select($key, c$key))")
+                    appendLine("    println(c$key[0])")
+                }
+                appendLine("}")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("conditions.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("0", "1", "31", "32", "32", "33", "239", "240", "-1", "240"))
+        }
+    }
+
+    @Test
     fun releasesCallTemporariesBetweenStatements(@TempDir directory: File) {
         val source = directory.resolve("Calls.kt").apply {
             writeText(buildString {
