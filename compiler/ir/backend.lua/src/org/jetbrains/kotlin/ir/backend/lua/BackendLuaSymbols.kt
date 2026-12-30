@@ -414,6 +414,10 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             .associateWith { it.owner.name }
     }
 
+    internal val booleanCompareTo: IrSimpleFunctionSymbol by lazy {
+        builtIns.booleanClass.functions.single { it.owner.name == OperatorNameConventions.COMPARE_TO }
+    }
+
     val intOr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.OR)
     val intShl: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHL)
     val intShr: IrSimpleFunctionSymbol by intBinaryOperator(OperatorNameConventions.SHR)

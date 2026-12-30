@@ -144,6 +144,13 @@ internal class LuaIntrinsics(
                 if (!nullCheck && !integerEquality && !stringEquality && !booleanEquality && !charEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
             }
+            symbols.booleanCompareTo -> {
+                // Lua does not order booleans. Map false to 0 and true to 1 without skipping either operand.
+                fun ordinal(value: LuaExpression) = LuaBinaryOperation(
+                    OR, LuaBinaryOperation(AND, value, LuaIntegerLiteral(1)), LuaIntegerLiteral(0),
+                )
+                LuaBinaryOperation(SUB, ordinal(arguments[0]), ordinal(arguments[1]))
+            }
             symbols.builtIns.booleanNotSymbol -> {
                 val operand = arguments.single()
                 if (operand is LuaBinaryOperation && operand.operator == EQ) operand.copy(operator = NEQ)
