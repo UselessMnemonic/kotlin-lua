@@ -27283,6 +27283,669 @@ internal fun moveArrayElements(source: dynamic, first: Int, last: Int, target: I
 }
 
 /**
+ * Returns an array of Byte containing all of the elements of this generic array.
+ */
+public fun Array<out Byte>.toByteArray(): ByteArray {
+    return ByteArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Short containing all of the elements of this generic array.
+ */
+public fun Array<out Short>.toShortArray(): ShortArray {
+    return ShortArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Int containing all of the elements of this generic array.
+ */
+public fun Array<out Int>.toIntArray(): IntArray {
+    return IntArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Long containing all of the elements of this generic array.
+ */
+public fun Array<out Long>.toLongArray(): LongArray {
+    return LongArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Float containing all of the elements of this generic array.
+ */
+public fun Array<out Float>.toFloatArray(): FloatArray {
+    return FloatArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Double containing all of the elements of this generic array.
+ */
+public fun Array<out Double>.toDoubleArray(): DoubleArray {
+    return DoubleArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Boolean containing all of the elements of this generic array.
+ */
+public fun Array<out Boolean>.toBooleanArray(): BooleanArray {
+    return BooleanArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of Char containing all of the elements of this generic array.
+ */
+public fun Array<out Char>.toCharArray(): CharArray {
+    return CharArray(size) { index -> this[index] }
+}
+
+/**
+ * Returns an array of UByte containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UByte>.toUByteArray(): UByteArray {
+    val result = UByteArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of UShort containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UShort>.toUShortArray(): UShortArray {
+    val result = UShortArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of UInt containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out UInt>.toUIntArray(): UIntArray {
+    val result = UIntArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of ULong containing all of the elements of this generic array.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Array<out ULong>.toULongArray(): ULongArray {
+    val result = ULongArray(size)
+    for (index in 0 until size) result[index] = this[index]
+    return result
+}
+
+/**
+ * Returns an array of Byte containing all of the elements of this collection.
+ */
+public fun Collection<Byte>.toByteArray(): ByteArray {
+    val result = ByteArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Short containing all of the elements of this collection.
+ */
+public fun Collection<Short>.toShortArray(): ShortArray {
+    val result = ShortArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Int containing all of the elements of this collection.
+ */
+public fun Collection<Int>.toIntArray(): IntArray {
+    val result = IntArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Long containing all of the elements of this collection.
+ */
+public fun Collection<Long>.toLongArray(): LongArray {
+    val result = LongArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Float containing all of the elements of this collection.
+ */
+public fun Collection<Float>.toFloatArray(): FloatArray {
+    val result = FloatArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Double containing all of the elements of this collection.
+ */
+public fun Collection<Double>.toDoubleArray(): DoubleArray {
+    val result = DoubleArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Boolean containing all of the elements of this collection.
+ */
+public fun Collection<Boolean>.toBooleanArray(): BooleanArray {
+    val result = BooleanArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of Char containing all of the elements of this collection.
+ */
+public fun Collection<Char>.toCharArray(): CharArray {
+    val result = CharArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UByte containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UByte>.toUByteArray(): UByteArray {
+    val result = UByteArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UShort containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UShort>.toUShortArray(): UShortArray {
+    val result = UShortArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of UInt containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<UInt>.toUIntArray(): UIntArray {
+    val result = UIntArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array of ULong containing all of the elements of this collection.
+ */
+@SinceKotlin("1.3")
+@ExperimentalUnsignedTypes
+public fun Collection<ULong>.toULongArray(): ULongArray {
+    val result = ULongArray(size)
+    var index = 0
+    for (element in this)
+        result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Array<T>.plusElement(element: T): Array<T> {
+    return plus(element)
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun <T> Array<T>.plus(element: T): Array<T> {
+    val index = size
+    val result = copyOfUninitializedElements(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun ByteArray.plus(element: Byte): ByteArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun ShortArray.plus(element: Short): ShortArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun IntArray.plus(element: Int): IntArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun LongArray.plus(element: Long): LongArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun FloatArray.plus(element: Float): FloatArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun DoubleArray.plus(element: Double): DoubleArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun BooleanArray.plus(element: Boolean): BooleanArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+public operator fun CharArray.plus(element: Char): CharArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(element: UInt): UIntArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(element: ULong): ULongArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(element: UByte): UByteArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then the given [element].
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(element: UShort): UShortArray {
+    val index = size
+    val result = copyOf(index + 1)
+    result[index] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun <T> Array<T>.plus(elements: Collection<T>): Array<T> {
+    var index = size
+    val result = copyOfUninitializedElements(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun ByteArray.plus(elements: Collection<Byte>): ByteArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun ShortArray.plus(elements: Collection<Short>): ShortArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun IntArray.plus(elements: Collection<Int>): IntArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun LongArray.plus(elements: Collection<Long>): LongArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun FloatArray.plus(elements: Collection<Float>): FloatArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun DoubleArray.plus(elements: Collection<Double>): DoubleArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun BooleanArray.plus(elements: Collection<Boolean>): BooleanArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+public operator fun CharArray.plus(elements: Collection<Char>): CharArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(elements: Collection<UInt>): UIntArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(elements: Collection<ULong>): ULongArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(elements: Collection<UByte>): UByteArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] collection.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(elements: Collection<UShort>): UShortArray {
+    var index = size
+    val result = copyOf(index + elements.size)
+    for (element in elements) result[index++] = element
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun <T> Array<T>.plus(elements: Array<out T>): Array<T> {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOfUninitializedElements(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun ByteArray.plus(elements: ByteArray): ByteArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun ShortArray.plus(elements: ShortArray): ShortArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun IntArray.plus(elements: IntArray): IntArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun LongArray.plus(elements: LongArray): LongArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun FloatArray.plus(elements: FloatArray): FloatArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun DoubleArray.plus(elements: DoubleArray): DoubleArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun BooleanArray.plus(elements: BooleanArray): BooleanArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+public operator fun CharArray.plus(elements: CharArray): CharArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UIntArray.plus(elements: UIntArray): UIntArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun ULongArray.plus(elements: ULongArray): ULongArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UByteArray.plus(elements: UByteArray): UByteArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
+ * Returns an array containing all elements of the original array and then all elements of the given [elements] array.
+ */
+@ExperimentalUnsignedTypes
+public operator fun UShortArray.plus(elements: UShortArray): UShortArray {
+    val thisSize = size
+    val arraySize = elements.size
+    val result = copyOf(thisSize + arraySize)
+    elements.copyInto(result, thisSize)
+    return result
+}
+
+/**
  * Returns an array of type [IntArray], which is a view of this array where each element is a signed reinterpretation
  * of the corresponding element of this array.
  */

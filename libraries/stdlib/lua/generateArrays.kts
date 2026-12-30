@@ -214,6 +214,47 @@ val source = buildString {
     appendLine()
 
     with(ArrayOps) {
+        for (member in f_toPrimitiveArray.instantiate(listOf(KotlinTarget.Common))) {
+            if (member.family == Family.ArraysOfObjects && member.primitive!!.isUnsigned()) {
+                // Unsigned array initializer factories are unavailable on Lua.
+                member.body {
+                    """
+                    val result = ${member.returns}(size)
+                    for (index in 0 until size) result[index] = this[index]
+                    return result
+                    """
+                }
+            }
+            member.build(this@buildString)
+        }
+
+        // Use Native's indexed copies for both signed and unsigned Lua arrays.
+        for (template in listOf(f_plusElement.last(), f_plus.last(), f_plus_collection.last(), f_plus_array.last())) {
+            val members = template.instantiate(listOf(KotlinTarget.Common, KotlinTarget.Native))
+                .filter { it.target == KotlinTarget.Native || it.family == Family.ArraysOfUnsigned }.toList()
+            for (native in members) {
+                with(MemberBuilder(native.allowedPlatforms, KotlinTarget.Common, native.family, primitive = native.primitive)) {
+                    keyword = native.keyword
+                    signature = native.signature
+                    operator(native.operator)
+                    doc { requireNotNull(native.doc) }
+                    returns(requireNotNull(native.returns))
+                    if (template == f_plusElement.last()) inlineOnly()
+                    val implementation = if (family == Family.ArraysOfUnsigned) {
+                        annotation("@ExperimentalUnsignedTypes")
+                        members.single {
+                            it.family == Family.ArraysOfPrimitives && it.primitive?.name == primitive!!.name.removePrefix("U")
+                        }
+                    } else native
+                    body {
+                        val code = requireNotNull(implementation.body)
+                        if (family == Family.InvariantArraysOfObjects) code else code.replace("copyOfUninitializedElements(", "copyOf(")
+                    }
+                    build(this@buildString)
+                }
+            }
+        }
+
         for (template in listOf(f_asSignedArray, f_asUnsignedArray)) {
             for (member in template.instantiate(listOf(KotlinTarget.Common))) {
                 val unsigned = member.primitive!!.name
