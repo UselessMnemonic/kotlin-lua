@@ -8862,6 +8862,1680 @@ public fun CharArray.joinToString(separator: CharSequence = ", ", prefix: CharSe
 }
 
 /**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun <T> Array<out T>.drop(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun ByteArray.drop(n: Int): List<Byte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun ShortArray.drop(n: Int): List<Short> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun IntArray.drop(n: Int): List<Int> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun LongArray.drop(n: Int): List<Long> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun FloatArray.drop(n: Int): List<Float> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun DoubleArray.drop(n: Int): List<Double> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun BooleanArray.drop(n: Int): List<Boolean> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun CharArray.drop(n: Int): List<Char> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.drop(n: Int): List<UInt> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.drop(n: Int): List<ULong> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.drop(n: Int): List<UByte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.drop(n: Int): List<UShort> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return takeLast((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun <T> Array<out T>.dropLast(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun ByteArray.dropLast(n: Int): List<Byte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun ShortArray.dropLast(n: Int): List<Short> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun IntArray.dropLast(n: Int): List<Int> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun LongArray.dropLast(n: Int): List<Long> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun FloatArray.dropLast(n: Int): List<Float> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun DoubleArray.dropLast(n: Int): List<Double> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun BooleanArray.dropLast(n: Int): List<Boolean> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public fun CharArray.dropLast(n: Int): List<Char> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.dropLast(n: Int): List<UInt> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.dropLast(n: Int): List<ULong> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.dropLast(n: Int): List<UByte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.dropLast(n: Int): List<UShort> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    return take((size - n).coerceAtLeast(0))
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun <T> Array<out T>.dropWhile(predicate: (T) -> Boolean): List<T> {
+    var yielding = false
+    val list = ArrayList<T>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun ByteArray.dropWhile(predicate: (Byte) -> Boolean): List<Byte> {
+    var yielding = false
+    val list = ArrayList<Byte>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun ShortArray.dropWhile(predicate: (Short) -> Boolean): List<Short> {
+    var yielding = false
+    val list = ArrayList<Short>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun IntArray.dropWhile(predicate: (Int) -> Boolean): List<Int> {
+    var yielding = false
+    val list = ArrayList<Int>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun LongArray.dropWhile(predicate: (Long) -> Boolean): List<Long> {
+    var yielding = false
+    val list = ArrayList<Long>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun FloatArray.dropWhile(predicate: (Float) -> Boolean): List<Float> {
+    var yielding = false
+    val list = ArrayList<Float>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun DoubleArray.dropWhile(predicate: (Double) -> Boolean): List<Double> {
+    var yielding = false
+    val list = ArrayList<Double>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun BooleanArray.dropWhile(predicate: (Boolean) -> Boolean): List<Boolean> {
+    var yielding = false
+    val list = ArrayList<Boolean>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun CharArray.dropWhile(predicate: (Char) -> Boolean): List<Char> {
+    var yielding = false
+    val list = ArrayList<Char>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.dropWhile(predicate: (UInt) -> Boolean): List<UInt> {
+    var yielding = false
+    val list = ArrayList<UInt>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.dropWhile(predicate: (ULong) -> Boolean): List<ULong> {
+    var yielding = false
+    val list = ArrayList<ULong>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.dropWhile(predicate: (UByte) -> Boolean): List<UByte> {
+    var yielding = false
+    val list = ArrayList<UByte>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except first elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.dropWhile(predicate: (UShort) -> Boolean): List<UShort> {
+    var yielding = false
+    val list = ArrayList<UShort>()
+    for (item in this)
+        if (yielding)
+            list.add(item)
+        else if (!predicate(item)) {
+            list.add(item)
+            yielding = true
+        }
+    return list
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun <T> Array<out T>.dropLastWhile(predicate: (T) -> Boolean): List<T> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun ByteArray.dropLastWhile(predicate: (Byte) -> Boolean): List<Byte> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun ShortArray.dropLastWhile(predicate: (Short) -> Boolean): List<Short> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun IntArray.dropLastWhile(predicate: (Int) -> Boolean): List<Int> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun LongArray.dropLastWhile(predicate: (Long) -> Boolean): List<Long> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun FloatArray.dropLastWhile(predicate: (Float) -> Boolean): List<Float> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun DoubleArray.dropLastWhile(predicate: (Double) -> Boolean): List<Double> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun BooleanArray.dropLastWhile(predicate: (Boolean) -> Boolean): List<Boolean> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+public inline fun CharArray.dropLastWhile(predicate: (Char) -> Boolean): List<Char> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.dropLastWhile(predicate: (UInt) -> Boolean): List<UInt> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.dropLastWhile(predicate: (ULong) -> Boolean): List<ULong> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.dropLastWhile(predicate: (UByte) -> Boolean): List<UByte> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing all elements except last elements that satisfy the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.drop
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.dropLastWhile(predicate: (UShort) -> Boolean): List<UShort> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return take(index + 1)
+        }
+    }
+    return emptyList()
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun <T> Array<out T>.take(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    return copyOfRange(0, n).asList()
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun ByteArray.take(n: Int): List<Byte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Byte>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun ShortArray.take(n: Int): List<Short> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Short>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun IntArray.take(n: Int): List<Int> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Int>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun LongArray.take(n: Int): List<Long> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Long>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun FloatArray.take(n: Int): List<Float> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Float>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun DoubleArray.take(n: Int): List<Double> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Double>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun BooleanArray.take(n: Int): List<Boolean> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Boolean>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun CharArray.take(n: Int): List<Char> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<Char>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.take(n: Int): List<UInt> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<UInt>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.take(n: Int): List<ULong> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<ULong>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.take(n: Int): List<UByte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<UByte>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.take(n: Int): List<UShort> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[0])
+    var count = 0
+    val list = ArrayList<UShort>(n)
+    for (item in this) {
+        list.add(item)
+        if (++count == n)
+            break
+    }
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun <T> Array<out T>.takeLast(n: Int): List<T> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    return copyOfRange(size - n, size).asList()
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun ByteArray.takeLast(n: Int): List<Byte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Byte>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun ShortArray.takeLast(n: Int): List<Short> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Short>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun IntArray.takeLast(n: Int): List<Int> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Int>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun LongArray.takeLast(n: Int): List<Long> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Long>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun FloatArray.takeLast(n: Int): List<Float> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Float>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun DoubleArray.takeLast(n: Int): List<Double> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Double>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun BooleanArray.takeLast(n: Int): List<Boolean> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Boolean>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public fun CharArray.takeLast(n: Int): List<Char> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<Char>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UIntArray.takeLast(n: Int): List<UInt> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<UInt>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun ULongArray.takeLast(n: Int): List<ULong> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<ULong>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UByteArray.takeLast(n: Int): List<UByte> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<UByte>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing last [n] elements.
+ *
+ * @throws IllegalArgumentException if [n] is negative.
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+public fun UShortArray.takeLast(n: Int): List<UShort> {
+    require(n >= 0) { "Requested element count $n is less than zero." }
+    if (n == 0) return emptyList()
+    val size = size
+    if (n >= size) return toList()
+    if (n == 1) return listOf(this[size - 1])
+    val list = ArrayList<UShort>(n)
+    for (index in size - n until size)
+        list.add(this[index])
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun <T> Array<out T>.takeWhile(predicate: (T) -> Boolean): List<T> {
+    var i = 0
+    while (i < size && predicate(this[i])) i++
+    return if (i == 0) emptyList()
+           else if (i == 1) listOf(this[0])
+           else copyOfRange(0, i).asList()
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun ByteArray.takeWhile(predicate: (Byte) -> Boolean): List<Byte> {
+    val list = ArrayList<Byte>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun ShortArray.takeWhile(predicate: (Short) -> Boolean): List<Short> {
+    val list = ArrayList<Short>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun IntArray.takeWhile(predicate: (Int) -> Boolean): List<Int> {
+    val list = ArrayList<Int>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun LongArray.takeWhile(predicate: (Long) -> Boolean): List<Long> {
+    val list = ArrayList<Long>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun FloatArray.takeWhile(predicate: (Float) -> Boolean): List<Float> {
+    val list = ArrayList<Float>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun DoubleArray.takeWhile(predicate: (Double) -> Boolean): List<Double> {
+    val list = ArrayList<Double>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun BooleanArray.takeWhile(predicate: (Boolean) -> Boolean): List<Boolean> {
+    val list = ArrayList<Boolean>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun CharArray.takeWhile(predicate: (Char) -> Boolean): List<Char> {
+    val list = ArrayList<Char>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.takeWhile(predicate: (UInt) -> Boolean): List<UInt> {
+    val list = ArrayList<UInt>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.takeWhile(predicate: (ULong) -> Boolean): List<ULong> {
+    val list = ArrayList<ULong>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.takeWhile(predicate: (UByte) -> Boolean): List<UByte> {
+    val list = ArrayList<UByte>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing first elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.takeWhile(predicate: (UShort) -> Boolean): List<UShort> {
+    val list = ArrayList<UShort>()
+    for (item in this) {
+        if (!predicate(item))
+            break
+        list.add(item)
+    }
+    return list
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun <T> Array<out T>.takeLastWhile(predicate: (T) -> Boolean): List<T> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun ByteArray.takeLastWhile(predicate: (Byte) -> Boolean): List<Byte> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun ShortArray.takeLastWhile(predicate: (Short) -> Boolean): List<Short> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun IntArray.takeLastWhile(predicate: (Int) -> Boolean): List<Int> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun LongArray.takeLastWhile(predicate: (Long) -> Boolean): List<Long> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun FloatArray.takeLastWhile(predicate: (Float) -> Boolean): List<Float> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun DoubleArray.takeLastWhile(predicate: (Double) -> Boolean): List<Double> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun BooleanArray.takeLastWhile(predicate: (Boolean) -> Boolean): List<Boolean> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+public inline fun CharArray.takeLastWhile(predicate: (Char) -> Boolean): List<Char> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.takeLastWhile(predicate: (UInt) -> Boolean): List<UInt> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.takeLastWhile(predicate: (ULong) -> Boolean): List<ULong> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.takeLastWhile(predicate: (UByte) -> Boolean): List<UByte> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
+ * Returns a list containing last elements satisfying the given [predicate].
+ *
+ * @sample samples.collections.Collections.Transformations.take
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.takeLastWhile(predicate: (UShort) -> Boolean): List<UShort> {
+    for (index in lastIndex downTo 0) {
+        if (!predicate(this[index])) {
+            return drop(index + 1)
+        }
+    }
+    return toList()
+}
+
+/**
  * Returns a list containing only elements matching the given [predicate].
  *
  * @sample samples.collections.Collections.Filtering.filter
