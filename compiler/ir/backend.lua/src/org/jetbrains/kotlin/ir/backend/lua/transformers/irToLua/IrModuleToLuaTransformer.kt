@@ -203,11 +203,19 @@ private class IrModuleToLuaTransformer(
             }
             statements += references.methods(classes, equals, hash)
         }
-        classes.iterableIteratorKey()?.let { key ->
+        classes.interfaceMethodKey(StandardClassIds.Iterable, OperatorNameConventions.ITERATOR)?.let { key ->
             for ([kind, intrinsic] in symbols.unsignedArrayIterators) {
                 val factory = runtimeFunctions[intrinsic] ?: continue
                 emit(factory.owner)
-                statements += arrays.bindIterator(kind, key, names.getValue(factory))
+                statements += arrays.bindMember(kind, key, names.getValue(factory))
+            }
+        }
+        for ([member, intrinsic] in symbols.unsignedArrayMembers) {
+            val function = runtimeFunctions[intrinsic] ?: continue
+            val key = classes.interfaceMethodKey(StandardClassIds.Collection, member) ?: continue
+            emit(function.owner)
+            for (kind in symbols.unsignedArrayIterators.keys) {
+                statements += arrays.bindMember(kind, key, names.getValue(function))
             }
         }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
@@ -1516,6 +1524,10 @@ private class IrModuleToLuaTransformer(
                     LuaBinaryOperator.OR, runtimeCall(LuaRuntimeIntrinsic.ERASED_COMPARABLE, listOf(value)),
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
                 )
+                target.owner.classId == StandardClassIds.Collection || target.owner.classId == StandardClassIds.Iterable ->
+                    symbols.unsignedArrayIterators.keys.fold<LuaArrayKind, LuaExpression>(
+                        classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+                    ) { check, kind -> LuaBinaryOperation(LuaBinaryOperator.OR, check, arrays.matches(value, kind)) }
                 target.owner.classId == StandardClassIds.CharSequence && stringClass == null -> LuaBinaryOperation(
                     LuaBinaryOperator.OR, nativeType("string"),
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
@@ -2218,6 +2230,12 @@ private class IrModuleToLuaTransformer(
                 in symbols.arrayGets -> return arrayAccess(call)
                 in symbols.arrayIterators -> return runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
                 symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
+            }
+            if (symbols.isUnsignedArrayMember(call.symbol.owner)) {
+                symbols.unsignedArrayMembers[call.symbol.owner.name]?.let { intrinsic ->
+                    // LuaBoxingLowering already adapts contains to the erased Collection contract.
+                    return runtimeCall(intrinsic, call.arguments.map { receiver(it) })
+                }
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
             classCall(call)?.let { return it }

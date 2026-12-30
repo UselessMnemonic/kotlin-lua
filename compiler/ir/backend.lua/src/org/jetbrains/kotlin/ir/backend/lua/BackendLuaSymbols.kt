@@ -131,6 +131,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         var erasedIteration = false
+        val requiredMembers = mutableSetOf<LuaRuntimeIntrinsic>()
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
@@ -146,8 +147,12 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 if (expression.symbol.isBound) {
                     val callee = expression.symbol.owner
                     if (callee.isSuspend) needsCoroutines = true
+                    val owner = callee.parent as? IrClass
+                    if (owner?.classId == StandardClassIds.Collection || isUnsignedArrayMember(callee)) {
+                        unsignedArrayMembers[callee.name]?.let { requiredMembers += it }
+                    }
                     if (callee.name == OperatorNameConventions.ITERATOR) {
-                        when ((callee.parent as? IrClass)?.classId) {
+                        when (owner?.classId) {
                             StandardClassIds.Iterable, StandardClassIds.Collection -> erasedIteration = true
                         }
                     }
@@ -170,7 +175,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         modules.forEach { it.acceptChildrenVoid(visitor) }
         // Unlike signed primitive arrays, unsigned arrays implement Iterable. An
         // interface call can need a factory even without a direct array.iterator().
-        if (erasedIteration) requiredIterators += unsignedIterators
+        val needsMembership = LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS in requiredMembers ||
+                LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS_ALL in requiredMembers
+        if (erasedIteration || needsMembership) requiredIterators += unsignedIterators
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
                 LuaRuntimeIntrinsic.ENUM_ENTRIES, LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC -> needsEnumEntries
@@ -180,6 +187,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
                 LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences
                 in arrayIterators.values -> intrinsic in requiredIterators
+                in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
@@ -348,6 +356,16 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }
     }
 
+    internal fun isUnsignedArrayMember(function: IrSimpleFunction): Boolean =
+        arrayKinds[(function.parent as? IrClass)?.symbol] in unsignedArrayIterators
+
+    internal val unsignedArrayMembers = mapOf(
+        Name.special("<get-size>") to LuaRuntimeIntrinsic.UNSIGNED_ARRAY_SIZE,
+        Name.identifier("isEmpty") to LuaRuntimeIntrinsic.UNSIGNED_ARRAY_IS_EMPTY,
+        OperatorNameConventions.CONTAINS to LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS,
+        Name.identifier("containsAll") to LuaRuntimeIntrinsic.UNSIGNED_ARRAY_CONTAINS_ALL,
+    )
+
     internal val unsignedArrayIterators = mapOf(
         LuaArrayKind.UBYTE to LuaRuntimeIntrinsic.UBYTE_ARRAY_ITERATOR,
         LuaArrayKind.USHORT to LuaRuntimeIntrinsic.USHORT_ARRAY_ITERATOR,
@@ -390,7 +408,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val arrayFactories by lazy { builtinArrayFactories + unsignedArrayFunctions(factory = true) }
 
     val intrinsicFunctions: Set<IrSimpleFunctionSymbol> by lazy {
-        builtinArrayFactories + listOfNotNull(builtIns.arrayOfNulls, extensionStringPlus, nullableToString)
+        arrayFactories + unsignedArrayInitializers + listOfNotNull(builtIns.arrayOfNulls, extensionStringPlus, nullableToString)
     }
 
     internal val integerWidths = mapOf(builtIns.byteClass to 8, builtIns.shortClass to 16, builtIns.intClass to 32)

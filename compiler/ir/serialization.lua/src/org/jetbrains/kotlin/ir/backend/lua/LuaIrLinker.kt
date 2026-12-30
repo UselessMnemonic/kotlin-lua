@@ -85,7 +85,8 @@ class LuaIrLinker(
     // FIR already owns the symbols for compiler-provided types. Loading a
     // second copy from the runtime KLIB breaks symbol-based intrinsic lookup.
     private val intrinsicDeclarations = with(StandardClassIds) {
-        (primitiveTypes + elementTypeByPrimitiveArrayType.keys + listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction))
+        (primitiveTypes + elementTypeByPrimitiveArrayType.keys + elementTypeByUnsignedArrayType.keys +
+                listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction))
             .mapTo(mutableSetOf<IdSignature>()) { it.toIdSignature() } + intrinsicFunctions.map { signature(it.owner) }
     }
 

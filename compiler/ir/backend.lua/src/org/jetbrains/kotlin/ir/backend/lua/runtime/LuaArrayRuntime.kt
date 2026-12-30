@@ -68,12 +68,12 @@ internal class LuaArrayRuntime {
 
     fun packResults(value: LuaExpression): LuaCall = LuaCall(pack.value.name, listOf(value))
 
-    private val iteratorKeys = mutableMapOf<LuaName, LuaExpression>()
+    private val memberKeys = mutableMapOf<LuaName, MutableList<LuaExpression>>()
 
-    fun bindIterator(kind: LuaArrayKind, key: LuaExpression, factory: LuaName): LuaStatement {
+    fun bindMember(kind: LuaArrayKind, key: LuaExpression, function: LuaName): LuaStatement {
         val table = metatable(kind)
-        iteratorKeys[table] = key
-        return LuaIndexAssignment(LuaIndex(table, key), factory)
+        memberKeys.getOrPut(table) { mutableListOf() } += key
+        return LuaIndexAssignment(LuaIndex(table, key), function)
     }
 
     fun declarations(): List<LuaStatement> =
@@ -86,9 +86,9 @@ internal class LuaArrayRuntime {
         val isSize = LuaBinaryOperation(LuaBinaryOperator.EQ, key, size)
         val read = buildList {
             add(LuaIf(isSize, LuaBlock(emptyList(), LuaReturn(length(self)))))
-            iteratorKeys[metatable]?.let { iterator ->
-                val isIterator = LuaBinaryOperation(LuaBinaryOperator.EQ, key, iterator)
-                add(LuaIf(isIterator, LuaBlock(emptyList(), LuaReturn(LuaIndex(metatable, key)))))
+            memberKeys[metatable]?.forEach { member ->
+                val isMember = LuaBinaryOperation(LuaBinaryOperator.EQ, key, member)
+                add(LuaIf(isMember, LuaBlock(emptyList(), LuaReturn(LuaIndex(metatable, key)))))
             }
         }
         val error = LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Array size is read-only".encodeToByteArray())))
