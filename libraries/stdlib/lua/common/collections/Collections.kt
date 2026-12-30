@@ -109,6 +109,8 @@ internal fun checkIndexOverflow(index: Int): Int {
     return index
 }
 
+internal expect fun <T> arrayOfNulls(reference: Array<T>, size: Int): Array<T>
+
 internal expect fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T>
 internal expect fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V>
 internal expect fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>

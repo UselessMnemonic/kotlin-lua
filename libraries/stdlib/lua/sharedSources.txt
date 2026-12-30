@@ -99,6 +99,7 @@ common/src/kotlin/collections/LinkedHashMap.kt
 common/src/kotlin/collections/LinkedHashSet.kt
 common/src/kotlin/collections/UByteValueSet.kt
 lua/common/Serializable.kt
+src/kotlin/collections/ArrayDeque.kt
 lua/common/collections/Collections.kt
 src/kotlin/collections/Maps.kt
 src/kotlin/collections/MapWithDefault.kt
