@@ -64,8 +64,6 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     ERASED_COMPARABLE("isErasedComparable"),
     HASH_CODE("longHashCode"),
     ERASED_HASH_CODE("erasedHashCode"),
-    PARSE_UNSIGNED("parseUnsigned"),
-    NARROW_UNSIGNED("narrowUnsigned"),
     UINT_RANGE("uintRange"),
     ULONG_RANGE("ulongRange"),
     RANGE("longRange"),

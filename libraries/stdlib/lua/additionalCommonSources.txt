@@ -4,3 +4,4 @@ unsigned/src/kotlin/UByteArray.kt
 unsigned/src/kotlin/UShortArray.kt
 unsigned/src/kotlin/UIntArray.kt
 unsigned/src/kotlin/ULongArray.kt
+unsigned/src/kotlin/UStrings.kt

@@ -2111,17 +2111,6 @@ private class IrModuleToLuaTransformer(
                 if (call.arguments.first()?.type?.makeNotNull()?.isULong() == true) return runtimeCall(LuaRuntimeIntrinsic.EQUALS, operands)
                 return LuaBinaryOperation(LuaBinaryOperator.EQ, operands.first(), operands.last())
             }
-            symbols.unsignedParsers[call.symbol]?.let { throwing ->
-                val kind = symbols.unsignedKinds.getValue(requireNotNull(call.type.classOrNull))
-                val values = arguments(call.arguments)
-                val radix = values.getOrElse(1) { LuaIntegerLiteral(10) }
-                val width = LuaIntegerLiteral(kind.width.toLong())
-                val bits = runtimeCall(
-                    LuaRuntimeIntrinsic.PARSE_UNSIGNED,
-                    listOf(values.first(), radix, width, LuaBooleanLiteral(throwing)),
-                )
-                return if (kind == LuaUnsignedKind.ULong) bits else runtimeCall(LuaRuntimeIntrinsic.NARROW_UNSIGNED, listOf(bits, width))
-            }
             if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
                 val throwing = LuaBooleanLiteral(call.symbol == symbols.stringToLong)
                 return runtimeCall(LuaRuntimeIntrinsic.PARSE, arguments(call.arguments) + throwing)
