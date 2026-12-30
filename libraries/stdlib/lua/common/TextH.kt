@@ -20,3 +20,35 @@ public expect fun String.toLong(radix: Int): Long
 internal expect fun checkRadix(radix: Int): Int
 internal expect fun digitOf(char: Char, radix: Int): Int
 internal expect fun isDigitImpl(code: Int): Boolean
+
+/**
+ * Returns a string representation of this [Byte] value in the specified [radix].
+ *
+ * @throws IllegalArgumentException when [radix] is not a valid radix for number to string conversion.
+ */
+@SinceKotlin("1.2")
+public expect fun Byte.toString(radix: Int): String
+
+/**
+ * Returns a string representation of this [Short] value in the specified [radix].
+ *
+ * @throws IllegalArgumentException when [radix] is not a valid radix for number to string conversion.
+ */
+@SinceKotlin("1.2")
+public expect fun Short.toString(radix: Int): String
+
+/**
+ * Returns a string representation of this [Int] value in the specified [radix].
+ *
+ * @throws IllegalArgumentException when [radix] is not a valid radix for number to string conversion.
+ */
+@SinceKotlin("1.2")
+public expect fun Int.toString(radix: Int): String
+
+/**
+ * Returns a string representation of this [Long] value in the specified [radix].
+ *
+ * @throws IllegalArgumentException when [radix] is not a valid radix for number to string conversion.
+ */
+@SinceKotlin("1.2")
+public expect fun Long.toString(radix: Int): String
