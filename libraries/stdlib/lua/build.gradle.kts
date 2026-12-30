@@ -31,8 +31,9 @@ fun registerStdlib(name: String, compilerTarget: String) {
         mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
         val metadata = commonMetadata.incoming.files
-        val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
+        val (commonByDirectory, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
             .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
+        val common = commonByDirectory + layout.projectDirectory.file("additionalCommonSources.txt").asFile.readLines()
         val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
         val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
         inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)

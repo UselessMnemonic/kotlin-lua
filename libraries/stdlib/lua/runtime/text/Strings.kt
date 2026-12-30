@@ -8,9 +8,9 @@ package kotlin.text
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
-public fun String.substring(startIndex: Int): String = substring(startIndex, length)
+public actual fun String.substring(startIndex: Int): String = substring(startIndex, length)
 
-public fun String.substring(startIndex: Int, endIndex: Int): String =
+public actual fun String.substring(startIndex: Int, endIndex: Int): String =
     slice(startIndex, endIndex)
 
 public fun CharSequence.substring(startIndex: Int, endIndex: Int = length): String =
