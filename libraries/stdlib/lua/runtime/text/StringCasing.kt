@@ -6,7 +6,7 @@
 package kotlin.text
 
 @SinceKotlin("1.5")
-public fun String.lowercase(): String = lowercaseImpl()
+public actual fun String.lowercase(): String = lowercaseImpl()
 
 @SinceKotlin("1.5")
-public fun String.uppercase(): String = uppercaseImpl()
+public actual fun String.uppercase(): String = uppercaseImpl()

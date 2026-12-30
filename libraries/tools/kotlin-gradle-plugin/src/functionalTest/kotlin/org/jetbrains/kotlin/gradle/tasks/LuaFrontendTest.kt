@@ -200,8 +200,9 @@ class LuaFrontendTest {
         }
         library.evaluate()
         val stdlibSources = library.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets
-        val (commonSources, platform) = luaSources.resolve("sharedSources.txt").readLines()
+        val (commonByDirectory, platform) = luaSources.resolve("sharedSources.txt").readLines()
             .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
+        val commonSources = commonByDirectory + luaSources.resolve("additionalCommonSources.txt").readLines()
         stdlibSources.getByName("commonMain").kotlin.srcDir(luaSources.parentFile).include(commonSources)
         val sharedSources = stdlibSources.getByName("luaCommonMain").kotlin
         for (dir in listOf("builtins", "runtime", "generated")) sharedSources.srcDir(luaSources.resolve(dir))

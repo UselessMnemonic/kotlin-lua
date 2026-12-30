@@ -1921,8 +1921,9 @@ class LuaCompilerInvocationTest {
     ): File {
         val library = directory.resolve("lua-runtime-${target.description}.klib")
         val stdlib = File("libraries/stdlib")
-        val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
+        val [commonByDirectory, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
             .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
+        val common = commonByDirectory + stdlib.resolve("lua/additionalCommonSources.txt").readLines()
         val sources = common.map { stdlib.resolve(it).path }
         checkInvocation(
             ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",

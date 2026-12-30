@@ -5,7 +5,7 @@
 
 package kotlin.text
 
-// Subset of common TextH.kt and common-non-jvm UnicodeProperties.kt needed for number conversion and casing.
+// Subset of the common text declarations needed for number conversion and Unicode operations.
 public expect fun String.toByte(): Byte
 public expect fun String.toByte(radix: Int): Byte
 public expect fun String.toShort(): Short
@@ -19,10 +19,15 @@ public expect fun String.toLong(radix: Int): Long
 @IgnorableReturnValue
 internal expect fun checkRadix(radix: Int): Int
 internal expect fun digitOf(char: Char, radix: Int): Int
-internal expect fun isDigitImpl(code: Int): Boolean
-internal expect fun getCategoryValue(code: Int): Int
-internal expect fun isOtherLowercase(code: Int): Boolean
-internal expect fun isOtherUppercase(code: Int): Boolean
+
+@SinceKotlin("1.5")
+public expect fun String.lowercase(): String
+
+@SinceKotlin("1.5")
+public expect fun String.uppercase(): String
+
+public expect fun String.substring(startIndex: Int): String
+public expect fun String.substring(startIndex: Int, endIndex: Int): String
 
 /**
  * Returns a string representation of this [Byte] value in the specified [radix].
