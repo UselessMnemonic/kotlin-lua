@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
@@ -78,10 +79,17 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         return useAsValue(parameter)
     }
 
+    // A concrete override shares its inherited dispatch slot. For example,
+    // CharIterator.next must also supply Iterator<T>.next's erased result.
+    private fun IrSimpleFunction.needsErasedResult(): Boolean =
+        isSuspend || returnType.requiresBox() && overriddenSymbols.any {
+            it.owner.returnType.erased() || it.owner.needsErasedResult()
+        }
+
     // Immediate and resumed values share the erased Continuation result representation.
     override fun visitReturn(expression: IrReturn): IrExpression {
         val target = expression.returnTargetSymbol as? IrSimpleFunctionSymbol
-        if (target?.owner?.isSuspend != true) return super.visitReturn(expression)
+        if (target?.owner?.needsErasedResult() != true) return super.visitReturn(expression)
         expression.transformChildrenVoid(this)
         val value = expression.value
         expression.value = if (value is IrComposite && value.origin == LuaStatementOrigin.UNBOX_SCALAR) {
@@ -95,7 +103,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
         return if (expression.type.requiresBox() && (expression.symbol.owner.returnType.erased() ||
-                    (expression.symbol as? IrSimpleFunctionSymbol)?.owner?.isSuspend == true))
+                    (expression.symbol as? IrSimpleFunctionSymbol)?.owner?.needsErasedResult() == true))
             result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 
