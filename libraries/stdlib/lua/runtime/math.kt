@@ -83,3 +83,47 @@ public actual val Long.absoluteValue: Long get() = abs(this)
 
 @SinceKotlin("1.2")
 public actual val Long.sign: Int get() = ((this shr (Long.SIZE_BITS - 1)) or (-this ushr (Long.SIZE_BITS - 1))).toInt()
+
+// Lua 5.1 has no portable bit reinterpretation. Scale by powers of two
+// until the significand is in [1, 2) or the spacing reaches the smallest positive Double.
+private fun Double.spacing(towardsZero: Boolean): Double {
+    var magnitude = abs(this)
+    var step = 2.220446049250313E-16 // 2^-52
+    while (magnitude >= 2.0) {
+        magnitude *= 0.5
+        step *= 2.0
+    }
+    while (magnitude < 1.0 && step > Double.MIN_VALUE) {
+        magnitude *= 2.0
+        step *= 0.5
+    }
+    // Immediately below a power of two the spacing halves, except at the subnormal boundary.
+    return if (towardsZero && magnitude == 1.0 && step > Double.MIN_VALUE) step * 0.5 else step
+}
+
+@SinceKotlin("1.2")
+public actual val Double.ulp: Double
+    get() = when {
+        !isFinite() -> abs(this)
+        this == 0.0 -> Double.MIN_VALUE
+        else -> spacing(false)
+    }
+
+@SinceKotlin("1.2")
+public actual fun Double.nextDown(): Double = when {
+    isNaN() || this == Double.NEGATIVE_INFINITY -> this
+    this == Double.POSITIVE_INFINITY -> Double.MAX_VALUE
+    this == 0.0 -> -Double.MIN_VALUE
+    else -> this - spacing(this > 0.0)
+}
+
+@SinceKotlin("1.2")
+public actual fun Double.nextUp(): Double = -(-this).nextDown()
+
+@SinceKotlin("1.2")
+public actual fun Double.nextTowards(to: Double): Double = when {
+    isNaN() || to.isNaN() -> Double.NaN
+    to == this -> to
+    to > this -> nextUp()
+    else -> nextDown()
+}
