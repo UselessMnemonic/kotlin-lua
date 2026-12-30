@@ -1786,6 +1786,17 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.concatenate(arguments: List<IrExpression>): LuaExpression {
+            // Each nested Kotlin string concatenation keeps its callee and arguments live.
+            // Accumulate longer templates in one register, rendering interpolations in source order.
+            if (stringClass != null && arguments.size > 2) {
+                fun render(argument: IrExpression) = renderText(ordinaryArgument(argument), argument.type)
+                val result = temporary(render(arguments.first()))
+                for (index in 1 until arguments.size) {
+                    val next = render(arguments[index])
+                    add(LuaAssignment(result, runtimeCall(LuaRuntimeIntrinsic.STRING_CONCAT, listOf(result, next))))
+                }
+                return result
+            }
             val parts = arguments.map { argument ->
                 // An override may mutate state read by the next interpolation.
                 val part = renderText(ordinaryArgument(argument), argument.type)
