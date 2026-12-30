@@ -166,6 +166,26 @@ constructor(private val sequence: Sequence<T>, private val transformer: (T) -> R
 }
 
 /**
+ * A sequence which returns the results of applying the given [transformer] function to the values
+ * in the underlying [sequence], where the transformer function takes the index of the value in the underlying
+ * sequence along with the value itself.
+ */
+internal class TransformingIndexedSequence<T, R>
+constructor(private val sequence: Sequence<T>, private val transformer: (Int, T) -> R) : Sequence<R> {
+    override fun iterator(): Iterator<R> = object : Iterator<R> {
+        val iterator = sequence.iterator()
+        var index = 0
+        override fun next(): R {
+            return transformer(checkIndexOverflow(index++), iterator.next())
+        }
+
+        override fun hasNext(): Boolean {
+            return iterator.hasNext()
+        }
+    }
+}
+
+/**
  * A sequence which combines values from the underlying [sequence] with their indices and returns them as
  * [IndexedValue] objects.
  */
