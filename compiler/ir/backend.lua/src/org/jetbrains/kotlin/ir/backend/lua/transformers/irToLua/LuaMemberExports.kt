@@ -127,6 +127,9 @@ internal class LuaMemberExports(private val protocolKeys: Set<String>) {
                 }
                 else -> mapOf((target.explicitLuaName() ?: function.name.asString()) to target)
             }
+            if (function.isInline && function.typeParameters.any { it.isReified }) {
+                unsupported("export of reified member ${function.name}")
+            }
             names.keys.forEach(::reserve)
             contracts[function.symbol] = names
         }
