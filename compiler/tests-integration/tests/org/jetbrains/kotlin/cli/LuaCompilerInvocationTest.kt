@@ -1922,12 +1922,12 @@ class LuaCompilerInvocationTest {
         val library = directory.resolve("lua-runtime-${target.description}.klib")
         val stdlib = File("libraries/stdlib")
         val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
-            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+            .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
         val sources = common.map { stdlib.resolve(it).path }
         checkInvocation(
             ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts",
+            "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform",
             "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
             "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(),
             *platform.map { stdlib.resolve(it).path }.toTypedArray(),
