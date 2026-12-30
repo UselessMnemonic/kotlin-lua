@@ -168,6 +168,12 @@ internal class LuaClassGenerator(
     // holder uses the object guard independently of the enum instance constructor.
     val compareMethod by lazy { Method(freshKey("compareTo")) }
     private val enumText = LuaName("enumToString")
+    private val enumGetOrdinal by lazy {
+        val self = LuaName("self")
+        val getter = LuaName("enumGetOrdinal")
+        declarations += LuaLocalFunction(getter, listOf(self), LuaBlock(emptyList(), LuaReturn(LuaIndex(self, enumOrdinal))))
+        getter
+    }
     private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
     private val exportedEnums = mutableMapOf<IrClass, List<IrEnumEntry>>()
@@ -444,9 +450,18 @@ internal class LuaClassGenerator(
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
                     target.isHashCode() -> dispatchSlots[function.symbol] = listOf(hashMethod)
                     target.isToString() -> dispatchSlots[function.symbol] = listOf(stringMethod)
-                    else -> when (target.correspondingPropertySymbol?.owner?.name?.asString()) {
-                        "name" -> directAccessors[function.symbol] = enumName
-                        "ordinal" -> directAccessors[function.symbol] = enumOrdinal
+                    else -> {
+                        val field = when (target.correspondingPropertySymbol?.owner?.name?.asString()) {
+                            "name" -> enumName
+                            "ordinal" -> enumOrdinal
+                            else -> return
+                        }
+                        directAccessors[function.symbol] = field
+                        // Enum properties use direct storage, but an interface receiver calls its getter.
+                        dispatchSlots[function.symbol] = overridden
+                        for (slot in overridden) {
+                            inherited += LuaIndexAssignment(LuaIndex(mt, slot.key), if (field == enumName) enumText else enumGetOrdinal)
+                        }
                     }
                 }
                 return
