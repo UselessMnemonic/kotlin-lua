@@ -618,6 +618,54 @@ public infix fun Char.downTo(to: Char): CharProgression {
 }
 
 /**
+ * Returns a progression from this value down to and including the specified [to] value with the step -1.
+ *
+ * The [to] value should be less than or equal to `this` value.
+ * If the [to] value is greater than `this` value the returned progression is empty.
+ *
+ * @sample samples.ranges.Ranges.downTo
+ */
+public infix fun UInt.downTo(to: UInt): UIntProgression {
+    return UIntProgression.fromClosedRange(this, to, -1)
+}
+
+/**
+ * Returns a progression from this value down to and including the specified [to] value with the step -1.
+ *
+ * The [to] value should be less than or equal to `this` value.
+ * If the [to] value is greater than `this` value the returned progression is empty.
+ *
+ * @sample samples.ranges.Ranges.downTo
+ */
+public infix fun ULong.downTo(to: ULong): ULongProgression {
+    return ULongProgression.fromClosedRange(this, to, -1L)
+}
+
+/**
+ * Returns a progression from this value down to and including the specified [to] value with the step -1.
+ *
+ * The [to] value should be less than or equal to `this` value.
+ * If the [to] value is greater than `this` value the returned progression is empty.
+ *
+ * @sample samples.ranges.Ranges.downTo
+ */
+public infix fun UByte.downTo(to: UByte): UIntProgression {
+    return UIntProgression.fromClosedRange(this.toUInt(), to.toUInt(), -1)
+}
+
+/**
+ * Returns a progression from this value down to and including the specified [to] value with the step -1.
+ *
+ * The [to] value should be less than or equal to `this` value.
+ * If the [to] value is greater than `this` value the returned progression is empty.
+ *
+ * @sample samples.ranges.Ranges.downTo
+ */
+public infix fun UShort.downTo(to: UShort): UIntProgression {
+    return UIntProgression.fromClosedRange(this.toUInt(), to.toUInt(), -1)
+}
+
+/**
  * Returns a range from this value up to but excluding the specified [to] value.
  *
  * If the [to] value is less than or equal to `this` value, then the returned range is empty.
@@ -779,6 +827,46 @@ public infix fun Char.until(to: Char): CharRange {
 }
 
 /**
+ * Returns a range from this value up to but excluding the specified [to] value.
+ *
+ * If the [to] value is less than or equal to `this` value, then the returned range is empty.
+ */
+public infix fun UInt.until(to: UInt): UIntRange {
+    if (to <= UInt.MIN_VALUE) return UIntRange.EMPTY
+    return this .. (to - 1u).toUInt()
+}
+
+/**
+ * Returns a range from this value up to but excluding the specified [to] value.
+ *
+ * If the [to] value is less than or equal to `this` value, then the returned range is empty.
+ */
+public infix fun ULong.until(to: ULong): ULongRange {
+    if (to <= ULong.MIN_VALUE) return ULongRange.EMPTY
+    return this .. (to - 1u).toULong()
+}
+
+/**
+ * Returns a range from this value up to but excluding the specified [to] value.
+ *
+ * If the [to] value is less than or equal to `this` value, then the returned range is empty.
+ */
+public infix fun UByte.until(to: UByte): UIntRange {
+    if (to <= UByte.MIN_VALUE) return UIntRange.EMPTY
+    return this.toUInt() .. (to - 1u).toUInt()
+}
+
+/**
+ * Returns a range from this value up to but excluding the specified [to] value.
+ *
+ * If the [to] value is less than or equal to `this` value, then the returned range is empty.
+ */
+public infix fun UShort.until(to: UShort): UIntRange {
+    if (to <= UShort.MIN_VALUE) return UIntRange.EMPTY
+    return this.toUInt() .. (to - 1u).toUInt()
+}
+
+/**
  * Returns a progression that goes over the same range in the opposite direction with the same step.
  */
 public fun IntProgression.reversed(): IntProgression {
@@ -797,6 +885,20 @@ public fun LongProgression.reversed(): LongProgression {
  */
 public fun CharProgression.reversed(): CharProgression {
     return CharProgression.fromClosedRange(last, first, -step)
+}
+
+/**
+ * Returns a progression that goes over the same range in the opposite direction with the same step.
+ */
+public fun UIntProgression.reversed(): UIntProgression {
+    return UIntProgression.fromClosedRange(last, first, -step)
+}
+
+/**
+ * Returns a progression that goes over the same range in the opposite direction with the same step.
+ */
+public fun ULongProgression.reversed(): ULongProgression {
+    return ULongProgression.fromClosedRange(last, first, -step)
 }
 
 /**
@@ -827,6 +929,26 @@ public infix fun LongProgression.step(step: Long): LongProgression {
 public infix fun CharProgression.step(step: Int): CharProgression {
     checkStepIsPositive(step > 0, step)
     return CharProgression.fromClosedRange(first, last, if (this.step > 0) step else -step)
+}
+
+/**
+ * Returns a progression that goes over the same range with the given step.
+ *
+ * @sample samples.ranges.Ranges.stepUInt
+ */
+public infix fun UIntProgression.step(step: Int): UIntProgression {
+    checkStepIsPositive(step > 0, step)
+    return UIntProgression.fromClosedRange(first, last, if (this.step > 0) step else -step)
+}
+
+/**
+ * Returns a progression that goes over the same range with the given step.
+ *
+ * @sample samples.ranges.Ranges.stepULong
+ */
+public infix fun ULongProgression.step(step: Long): ULongProgression {
+    checkStepIsPositive(step > 0, step)
+    return ULongProgression.fromClosedRange(first, last, if (this.step > 0) step else -step)
 }
 
 /**
@@ -872,6 +994,34 @@ public fun CharProgression.first(): Char {
 }
 
 /**
+ * Returns the first element.
+ *
+ * @throws NoSuchElementException if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.first
+ */
+@SinceKotlin("1.7")
+public fun UIntProgression.first(): UInt {
+    if (isEmpty())
+        throw NoSuchElementException("Progression $this is empty.")
+    return this.first
+}
+
+/**
+ * Returns the first element.
+ *
+ * @throws NoSuchElementException if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.first
+ */
+@SinceKotlin("1.7")
+public fun ULongProgression.first(): ULong {
+    if (isEmpty())
+        throw NoSuchElementException("Progression $this is empty.")
+    return this.first
+}
+
+/**
  * Returns the first element, or `null` if the progression is empty.
  */
 @SinceKotlin("1.7")
@@ -892,6 +1042,22 @@ public fun LongProgression.firstOrNull(): Long? {
  */
 @SinceKotlin("1.7")
 public fun CharProgression.firstOrNull(): Char? {
+    return if (isEmpty()) null else this.first
+}
+
+/**
+ * Returns the first element, or `null` if the progression is empty.
+ */
+@SinceKotlin("1.7")
+public fun UIntProgression.firstOrNull(): UInt? {
+    return if (isEmpty()) null else this.first
+}
+
+/**
+ * Returns the first element, or `null` if the progression is empty.
+ */
+@SinceKotlin("1.7")
+public fun ULongProgression.firstOrNull(): ULong? {
     return if (isEmpty()) null else this.first
 }
 
@@ -938,6 +1104,34 @@ public fun CharProgression.last(): Char {
 }
 
 /**
+ * Returns the last element.
+ *
+ * @throws NoSuchElementException if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.last
+ */
+@SinceKotlin("1.7")
+public fun UIntProgression.last(): UInt {
+    if (isEmpty())
+        throw NoSuchElementException("Progression $this is empty.")
+    return this.last
+}
+
+/**
+ * Returns the last element.
+ *
+ * @throws NoSuchElementException if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.last
+ */
+@SinceKotlin("1.7")
+public fun ULongProgression.last(): ULong {
+    if (isEmpty())
+        throw NoSuchElementException("Progression $this is empty.")
+    return this.last
+}
+
+/**
  * Returns the last element, or `null` if the progression is empty.
  *
  * @sample samples.collections.Collections.Elements.last
@@ -964,5 +1158,25 @@ public fun LongProgression.lastOrNull(): Long? {
  */
 @SinceKotlin("1.7")
 public fun CharProgression.lastOrNull(): Char? {
+    return if (isEmpty()) null else this.last
+}
+
+/**
+ * Returns the last element, or `null` if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.last
+ */
+@SinceKotlin("1.7")
+public fun UIntProgression.lastOrNull(): UInt? {
+    return if (isEmpty()) null else this.last
+}
+
+/**
+ * Returns the last element, or `null` if the progression is empty.
+ *
+ * @sample samples.collections.Collections.Elements.last
+ */
+@SinceKotlin("1.7")
+public fun ULongProgression.lastOrNull(): ULong? {
     return if (isEmpty()) null else this.last
 }
