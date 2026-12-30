@@ -26,12 +26,12 @@ internal fun CharSequence.regionMatchesImpl(thisOffset: Int, other: CharSequence
     return true
 }
 
-public fun CharSequence.regionMatches(
-    thisOffset: Int, other: CharSequence, otherOffset: Int, length: Int, ignoreCase: Boolean = false,
+public actual fun CharSequence.regionMatches(
+    thisOffset: Int, other: CharSequence, otherOffset: Int, length: Int, ignoreCase: Boolean,
 ): Boolean = regionMatchesImpl(thisOffset, other, otherOffset, length, ignoreCase)
 
-public fun String.regionMatches(
-    thisOffset: Int, other: String, otherOffset: Int, length: Int, ignoreCase: Boolean = false,
+public actual fun String.regionMatches(
+    thisOffset: Int, other: String, otherOffset: Int, length: Int, ignoreCase: Boolean,
 ): Boolean = regionMatchesImpl(thisOffset, other, otherOffset, length, ignoreCase)
 
 public fun String?.equals(other: String?, ignoreCase: Boolean = false): Boolean {

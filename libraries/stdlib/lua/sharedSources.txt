@@ -125,6 +125,7 @@ src/kotlin/text/unicode/CodePointProperties.kt
 src/kotlin/text/unicode/CodePointIteration.kt
 src/kotlin/text/StringNumberConversions.kt
 lua/common/TextH.kt
+lua/common/Strings.kt
 common-non-jvm/src/kotlin/text/Char.kt
 common-non-jvm/src/kotlin/text/CharCategory.kt
 common-non-jvm/src/kotlin/text/unicode/CodePointCasing.kt
