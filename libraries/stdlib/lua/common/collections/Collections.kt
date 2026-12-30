@@ -5,6 +5,8 @@
 
 package kotlin.collections
 
+public interface RandomAccess
+
 internal object EmptyIterator : ListIterator<Nothing> {
     override fun hasNext(): Boolean = false
     override fun hasPrevious(): Boolean = false
@@ -13,6 +15,39 @@ internal object EmptyIterator : ListIterator<Nothing> {
     override fun next(): Nothing = throw NoSuchElementException()
     override fun previous(): Nothing = throw NoSuchElementException()
 }
+
+internal object EmptyList : List<Nothing>, RandomAccess {
+    override fun equals(other: Any?): Boolean = other is List<*> && other.isEmpty()
+    override fun hashCode(): Int = 1
+    override fun toString(): String = "[]"
+
+    override val size: Int get() = 0
+    override fun isEmpty(): Boolean = true
+    override fun contains(element: Nothing): Boolean = false
+    override fun containsAll(elements: Collection<Nothing>): Boolean = elements.isEmpty()
+
+    override fun get(index: Int): Nothing = throw IndexOutOfBoundsException("Empty list doesn't contain element at index $index.")
+    override fun indexOf(element: Nothing): Int = -1
+    override fun lastIndexOf(element: Nothing): Int = -1
+
+    override fun iterator(): Iterator<Nothing> = EmptyIterator
+    override fun listIterator(): ListIterator<Nothing> = EmptyIterator
+    override fun listIterator(index: Int): ListIterator<Nothing> {
+        if (index != 0) throw IndexOutOfBoundsException("Index: $index")
+        return EmptyIterator
+    }
+
+    override fun subList(fromIndex: Int, toIndex: Int): List<Nothing> {
+        if (fromIndex == 0 && toIndex == 0) return this
+        throw IndexOutOfBoundsException("fromIndex: $fromIndex, toIndex: $toIndex")
+    }
+}
+
+/**
+ * Returns an empty read-only list.
+ * @sample samples.collections.Collections.Lists.emptyReadOnlyList
+ */
+public fun <T> emptyList(): List<T> = EmptyList
 
 @PublishedApi
 internal fun checkIndexOverflow(index: Int): Int {

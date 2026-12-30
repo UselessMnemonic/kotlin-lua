@@ -7,6 +7,25 @@ package kotlin.collections
 
 import kotlin.contracts.*
 
+internal object EmptySet : Set<Nothing> {
+    override fun equals(other: Any?): Boolean = other is Set<*> && other.isEmpty()
+    override fun hashCode(): Int = 0
+    override fun toString(): String = "[]"
+
+    override val size: Int get() = 0
+    override fun isEmpty(): Boolean = true
+    override fun contains(element: Nothing): Boolean = false
+    override fun containsAll(elements: Collection<Nothing>): Boolean = elements.isEmpty()
+
+    override fun iterator(): Iterator<Nothing> = EmptyIterator
+}
+
+/**
+ * Returns an empty read-only set.
+ * @sample samples.collections.Collections.Sets.emptyReadOnlySet
+ */
+public fun <T> emptySet(): Set<T> = EmptySet
+
 /**
  * Returns a new read-only set containing only the specified object [element].
  *
