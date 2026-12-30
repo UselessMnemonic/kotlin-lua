@@ -2656,7 +2656,13 @@ private class IrModuleToLuaTransformer(
             if (null in arguments) {
                 // FIR has already reordered named arguments with temporaries. Freeze
                 // all supplied values before evaluating defaults in parameter order.
-                val values = arguments.map { it?.let { temporary(ordinaryArgument(it)) } }
+                // Scalar literals need no provider or local, even when a later default reads them.
+                // Keep allocating constants (String and boxed Long) evaluated exactly once.
+                fun scalar(argument: IrExpression?): LuaExpression? {
+                    if (argument !is IrConst || argument.value is String || argument.value is Long) return null
+                    return constant(argument)
+                }
+                val values = arguments.map { it?.let { scalar(it) ?: temporary(ordinaryArgument(it)) } }
                 val resolved = mutableListOf<LuaExpression>()
                 for ((index, value) in values.withIndex()) {
                     if (value != null) {
@@ -2668,8 +2674,8 @@ private class IrModuleToLuaTransformer(
                     resolved += when {
                         source == null && parameter.varargElementType != null -> packVararg(emptyList(), parameter.type.arrayKind())
                         source == null -> unsupported("omitted argument")
-                        source.defaultValue?.expression?.isNullConst() == true -> LuaNilLiteral
-                        else -> temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
+                        else -> scalar(source.defaultValue?.expression)
+                            ?: temporary(LuaCall(defaultProvider(source), listOfNotNull(dispatchReceiver) + resolved))
                     }
                 }
                 return resolved

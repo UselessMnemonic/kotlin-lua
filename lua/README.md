@@ -1632,7 +1632,8 @@ requests a default or an empty vararg. An explicit Kotlin null is a supplied
 argument. Evaluate the receiver and supplied arguments first, then compute
 defaults in parameter order before virtual dispatch (KL-036).
 
-Emit a script-local function on demand for each non-null default expression.
+Inline scalar literals, including null, at the call site. Emit a script-local
+function on demand for other defaults, including String and Long literals.
 Pass the original receiver and preceding arguments to the provider from the
 declaring function, including when calling an override. These functions count
 toward the chunk local limit. Fully supplied calls bypass them. This internal
