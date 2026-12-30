@@ -75,12 +75,27 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
             useAs(typeOperand) else this
 
+    // FunctionN.invoke receives and returns erased values. A reference adapter's
+    // leading bound arguments are captures, not arguments supplied by invoke.
+    private val adapters = mutableMapOf<IrSimpleFunction, Int>()
+
+    override fun visitRichFunctionReference(expression: IrRichFunctionReference): IrExpression {
+        val function = expression.invokeFunction
+        adapters[function] = expression.boundValues.size
+        try {
+            return super.visitRichFunctionReference(expression)
+        } finally {
+            adapters.remove(function)
+        }
+    }
+
     // The concrete implementation and its generic callers share a dispatch slot.
     // For example Grouping<Char, K>.keyOf receives a boxed character even when
     // the implementation uses the character as a primitive code unit.
     private fun IrValueParameter.needsErasedArgument(): Boolean {
         if (kind != IrParameterKind.Regular || !type.requiresBox()) return false
         val function = parent as? IrSimpleFunction ?: return false
+        adapters[function]?.let { return indexInParameters >= it }
         // Scalar built-ins implement Comparable but their typed operators are intrinsics.
         if (function.dispatchReceiverParameter?.type?.requiresBox() == true) return false
         return function.overriddenSymbols.any {
@@ -133,9 +148,9 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     // A concrete override shares its inherited dispatch slot. For example,
     // CharIterator.next must also supply Iterator<T>.next's erased result.
     private fun IrSimpleFunction.needsErasedResult(): Boolean =
-        isSuspend || returnType.requiresBox() && overriddenSymbols.any {
+        isSuspend || returnType.requiresBox() && (this in adapters || overriddenSymbols.any {
             it.owner.returnType.erased() || it.owner.needsErasedResult()
-        }
+        })
 
     // Immediate and resumed values share the erased Continuation result representation.
     override fun visitReturn(expression: IrReturn): IrExpression {
