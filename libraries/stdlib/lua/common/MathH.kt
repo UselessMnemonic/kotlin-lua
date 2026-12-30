@@ -1,0 +1,280 @@
+/*
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package kotlin.math
+
+// Subset of common/src/kotlin/MathH.kt implemented by the Lua standard library.
+
+/**
+ * Ratio of the circumference of a circle to its _diameter_, approximately 3.14159.
+ *
+ * @see TAU
+ */
+@SinceKotlin("1.2")
+public const val PI: Double = 3.141592653589793
+
+/**
+ * Ratio of the circumference of a circle to its _radius_, equals 2 times [PI] or approximately 6.28319.
+ *
+ * Tau (τ) radians is a full circle, making it easy to express fractions of a circle as τ/n.
+ *
+ * @see PI
+ */
+@SinceKotlin("2.5")
+public const val TAU: Double = 2 * PI
+
+/** Base of the natural logarithms, approximately 2.71828. */
+@SinceKotlin("1.2")
+public const val E: Double = 2.718281828459045
+
+/**
+ * Returns the absolute value of the given value [x].
+ *
+ * Special cases:
+ *   - `abs(NaN)` is `NaN`
+ *
+ * @see absoluteValue extension property for [Double]
+ * @sample samples.math.MathSamples.Doubles.abs
+ */
+@SinceKotlin("1.2")
+public expect fun abs(x: Double): Double
+
+/**
+ * Returns the sign of the given value [x]:
+ *   - `-1.0` if the value is negative,
+ *   - zero if the value is zero,
+ *   - `1.0` if the value is positive
+ *
+ * Special cases:
+ *   - `sign(NaN)` is `NaN`
+ *   - `sign(-0.0)` is `-0.0`
+ *
+ * @sample samples.math.MathSamples.Doubles.signFun
+ */
+@SinceKotlin("1.2")
+public expect fun sign(x: Double): Double
+
+/**
+ * Returns the smaller of two values.
+ *
+ * If either value is `NaN`, then the result is `NaN`.
+ *
+ * @sample samples.math.MathSamples.Doubles.min
+ */
+@SinceKotlin("1.2")
+public expect fun min(a: Double, b: Double): Double
+
+/**
+ * Returns the greater of two values.
+ *
+ * If either value is `NaN`, then the result is `NaN`.
+ *
+ * @sample samples.math.MathSamples.Doubles.max
+ */
+@SinceKotlin("1.2")
+public expect fun max(a: Double, b: Double): Double
+
+/**
+ * Returns the absolute value of this value.
+ *
+ * Special cases:
+ *   - `NaN.absoluteValue` is `NaN`
+ *
+ * @see abs function
+ * @sample samples.math.MathSamples.Doubles.absoluteValue
+ */
+@SinceKotlin("1.2")
+public expect val Double.absoluteValue: Double
+
+/**
+ * Returns the sign of this value:
+ *   - `-1.0` if the value is negative,
+ *   - zero if the value is zero,
+ *   - `1.0` if the value is positive
+ *
+ * Special cases:
+ *   - `NaN.sign` is `NaN`
+ *   - `(-0.0).sign` is `-0.0`
+ *
+ * @sample samples.math.MathSamples.Doubles.sign
+ */
+@SinceKotlin("1.2")
+public expect val Double.sign: Double
+
+/**
+ * Returns the absolute value of the given value [x].
+ *
+ * Special cases:
+ *   - `abs(NaN)` is `NaN`
+ *
+ * @see absoluteValue extension property for [Float]
+ * @sample samples.math.MathSamples.Floats.absoluteValue
+ */
+@SinceKotlin("1.2")
+public expect fun abs(x: Float): Float
+
+/**
+ * Returns the sign of the given value [x]:
+ *   - `-1.0` if the value is negative,
+ *   - zero if the value is zero,
+ *   - `1.0` if the value is positive
+ *
+ * Special cases:
+ *   - `sign(NaN)` is `NaN`
+ *   - `sign(-0.0)` is `-0.0`
+ *
+ * @sample samples.math.MathSamples.Floats.signFun
+ */
+@SinceKotlin("1.2")
+public expect fun sign(x: Float): Float
+
+/**
+ * Returns the smaller of two values.
+ *
+ * If either value is `NaN`, then the result is `NaN`.
+ *
+ * @sample samples.math.MathSamples.Floats.min
+ */
+@SinceKotlin("1.2")
+public expect fun min(a: Float, b: Float): Float
+
+/**
+ * Returns the greater of two values.
+ *
+ * If either value is `NaN`, then the result is `NaN`.
+ *
+ * @sample samples.math.MathSamples.Floats.max
+ */
+@SinceKotlin("1.2")
+public expect fun max(a: Float, b: Float): Float
+
+/**
+ * Returns the absolute value of this value.
+ *
+ * Special cases:
+ *   - `NaN.absoluteValue` is `NaN`
+ *
+ * @see abs function
+ * @sample samples.math.MathSamples.Floats.absoluteValue
+ */
+@SinceKotlin("1.2")
+public expect val Float.absoluteValue: Float
+
+/**
+ * Returns the sign of this value:
+ *   - `-1.0` if the value is negative,
+ *   - zero if the value is zero,
+ *   - `1.0` if the value is positive
+ *
+ * Special cases:
+ *   - `NaN.sign` is `NaN`
+ *   - `(-0.0).sign` is `-0.0`
+ *
+ * @sample samples.math.MathSamples.Floats.sign
+ */
+@SinceKotlin("1.2")
+public expect val Float.sign: Float
+
+/**
+ * Returns the absolute value of the given value [n].
+ *
+ * Special cases:
+ *   - `abs(Int.MIN_VALUE)` is `Int.MIN_VALUE` due to an overflow
+ *
+ * @see absoluteValue extension property for [Int]
+ * @sample samples.math.MathSamples.Ints.abs
+ */
+@SinceKotlin("1.2")
+public expect fun abs(n: Int): Int
+
+/**
+ * Returns the smaller of two values.
+ *
+ * @sample samples.math.MathSamples.Ints.min
+ */
+@SinceKotlin("1.2")
+public expect fun min(a: Int, b: Int): Int
+
+/**
+ * Returns the greater of two values.
+ *
+ * @sample samples.math.MathSamples.Ints.max
+ */
+@SinceKotlin("1.2")
+public expect fun max(a: Int, b: Int): Int
+
+/**
+ * Returns the absolute value of this value.
+ *
+ * Special cases:
+ *   - `Int.MIN_VALUE.absoluteValue` is `Int.MIN_VALUE` due to an overflow
+ *
+ * @see abs function
+ * @sample samples.math.MathSamples.Ints.absoluteValue
+ */
+@SinceKotlin("1.2")
+public expect val Int.absoluteValue: Int
+
+/**
+ * Returns the sign of this value:
+ *   - `-1` if the value is negative,
+ *   - `0` if the value is zero,
+ *   - `1` if the value is positive
+ *
+ * @sample samples.math.MathSamples.Ints.sign
+ */
+@SinceKotlin("1.2")
+public expect val Int.sign: Int
+
+/**
+ * Returns the absolute value of the given value [n].
+ *
+ * Special cases:
+ *   - `abs(Long.MIN_VALUE)` is `Long.MIN_VALUE` due to an overflow
+ *
+ * @see absoluteValue extension property for [Long]
+ * @sample samples.math.MathSamples.Longs.abs
+ */
+@SinceKotlin("1.2")
+public expect fun abs(n: Long): Long
+
+/**
+ * Returns the smaller of two values.
+ *
+ * @sample samples.math.MathSamples.Longs.min
+ */
+@SinceKotlin("1.2")
+public expect fun min(a: Long, b: Long): Long
+
+/**
+ * Returns the greater of two values.
+ *
+ * @sample samples.math.MathSamples.Longs.max
+ */
+@SinceKotlin("1.2")
+public expect fun max(a: Long, b: Long): Long
+
+/**
+ * Returns the absolute value of this value.
+ *
+ * Special cases:
+ *   - `Long.MIN_VALUE.absoluteValue` is `Long.MIN_VALUE` due to an overflow
+ *
+ * @see abs function
+ * @sample samples.math.MathSamples.Longs.absoluteValue
+ */
+@SinceKotlin("1.2")
+public expect val Long.absoluteValue: Long
+
+/**
+ * Returns the sign of this value:
+ *   - `-1` if the value is negative,
+ *   - `0` if the value is zero,
+ *   - `1` if the value is positive
+ *
+ * @sample samples.math.MathSamples.Longs.sign
+ */
+@SinceKotlin("1.2")
+public expect val Long.sign: Int

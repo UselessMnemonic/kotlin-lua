@@ -52,6 +52,9 @@ src/kotlin/util/Numbers.kt
 src/kotlin/util/Standard.kt
 src/kotlin/util/Tuples.kt
 common/src/generated/_Comparisons.kt
+common/src/generated/_UComparisons.kt
+unsigned/src/kotlin/UMath.kt
+lua/common/MathH.kt
 common/src/kotlin/Comparator.kt
 common/src/kotlin/JsAnnotationsH.kt
 common/src/kotlin/collections/AbstractMutableCollection.kt

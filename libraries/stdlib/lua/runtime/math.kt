@@ -1,0 +1,85 @@
+/*
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package kotlin.math
+
+// Like native-wasm, preserve the sign of zero in sign(). Subtract from positive zero
+// in abs() to normalize either signed zero to +0.0.
+
+@SinceKotlin("1.2")
+public actual fun abs(x: Double): Double = if (x <= 0.0) 0.0 - x else x
+
+@SinceKotlin("1.2")
+public actual fun sign(x: Double): Double = when {
+    x.isNaN() -> Double.NaN
+    x > 0.0 -> 1.0
+    x < 0.0 -> -1.0
+    else -> x
+}
+
+@SinceKotlin("1.2")
+public actual fun min(a: Double, b: Double): Double = minOf(a, b)
+
+@SinceKotlin("1.2")
+public actual fun max(a: Double, b: Double): Double = maxOf(a, b)
+
+@SinceKotlin("1.2")
+public actual val Double.absoluteValue: Double get() = abs(this)
+
+@SinceKotlin("1.2")
+public actual val Double.sign: Double get() = sign(this)
+
+@SinceKotlin("1.2")
+public actual fun abs(x: Float): Float = if (x <= 0.0f) 0.0f - x else x
+
+@SinceKotlin("1.2")
+public actual fun sign(x: Float): Float = when {
+    x.isNaN() -> Float.NaN
+    x > 0.0f -> 1.0f
+    x < 0.0f -> -1.0f
+    else -> x
+}
+
+@SinceKotlin("1.2")
+public actual fun min(a: Float, b: Float): Float = minOf(a, b)
+
+@SinceKotlin("1.2")
+public actual fun max(a: Float, b: Float): Float = maxOf(a, b)
+
+@SinceKotlin("1.2")
+public actual val Float.absoluteValue: Float get() = abs(this)
+
+@SinceKotlin("1.2")
+public actual val Float.sign: Float get() = sign(this)
+
+@SinceKotlin("1.2")
+public actual fun abs(n: Int): Int = if (n < 0) -n else n
+
+@SinceKotlin("1.2")
+public actual fun min(a: Int, b: Int): Int = if (a < b) a else b
+
+@SinceKotlin("1.2")
+public actual fun max(a: Int, b: Int): Int = if (a > b) a else b
+
+@SinceKotlin("1.2")
+public actual val Int.absoluteValue: Int get() = abs(this)
+
+@SinceKotlin("1.2")
+public actual val Int.sign: Int get() = (this shr (Int.SIZE_BITS - 1)) or (-this ushr (Int.SIZE_BITS - 1))
+
+@SinceKotlin("1.2")
+public actual fun abs(n: Long): Long = if (n < 0) -n else n
+
+@SinceKotlin("1.2")
+public actual fun min(a: Long, b: Long): Long = if (a <= b) a else b
+
+@SinceKotlin("1.2")
+public actual fun max(a: Long, b: Long): Long = if (a >= b) a else b
+
+@SinceKotlin("1.2")
+public actual val Long.absoluteValue: Long get() = abs(this)
+
+@SinceKotlin("1.2")
+public actual val Long.sign: Int get() = ((this shr (Long.SIZE_BITS - 1)) or (-this ushr (Long.SIZE_BITS - 1))).toInt()
