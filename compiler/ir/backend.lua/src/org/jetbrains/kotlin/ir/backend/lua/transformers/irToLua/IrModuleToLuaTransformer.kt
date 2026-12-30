@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.file
+import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isElseBranch
 import org.jetbrains.kotlin.ir.util.isEnumClass
@@ -108,6 +109,7 @@ private class IrModuleToLuaTransformer(
     private val nativeLong = integerWidth == 64
     private val boxLong = nativeLong && !luaLongAsNumber
     private val stringClass = runtimeFunctions[LuaRuntimeIntrinsic.STRING_LITERAL]?.owner?.returnType?.classOrNull
+    private val runtimeStringPlus by lazy { stringClass?.getSimpleFunction("plus") }
     private val throwableClass = symbols.builtIns.throwableClass
     private val luaFunction = LuaNativeType.FUNCTION.classId
     private val luaTable = LuaNativeType.TABLE.classId
@@ -1785,7 +1787,8 @@ private class IrModuleToLuaTransformer(
             return runtimeCall(LuaRuntimeIntrinsic.FROM_BITS, listOf(low, LuaIntegerLiteral(0)))
         }
 
-        private fun IrCall.isStringPlus(): Boolean = symbol == symbols.memberStringPlus || symbol == symbols.extensionStringPlus
+        private fun IrCall.isStringPlus(): Boolean =
+            symbol == symbols.memberStringPlus || symbol == symbols.extensionStringPlus || symbol == runtimeStringPlus
 
         private fun MutableList<LuaStatement>.concatenate(arguments: List<IrExpression>): LuaExpression {
             // Each nested Kotlin string concatenation keeps its callee and arguments live.
@@ -2059,7 +2062,11 @@ private class IrModuleToLuaTransformer(
                 val reversed = mutableListOf<IrExpression>()
                 var left: IrExpression = call
                 while (left is IrCall && left.isStringPlus()) {
-                    reversed += requireNotNull(left.arguments[1])
+                    // String.plus takes Any?, but renderText consumes the typed scalar directly.
+                    val right = requireNotNull(left.arguments[1])
+                    reversed += if (right is IrComposite && right.origin == LuaStatementOrigin.BOX_SCALAR) {
+                        right.statements.single() as IrExpression
+                    } else right
                     left = requireNotNull(left.arguments[0])
                 }
                 reversed += left
