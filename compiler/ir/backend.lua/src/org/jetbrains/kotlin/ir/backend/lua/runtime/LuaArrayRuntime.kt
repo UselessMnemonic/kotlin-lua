@@ -27,7 +27,7 @@ internal enum class LuaArrayKind(val metatable: LuaName) {
 internal class LuaArrayRuntime {
     private val used = mutableSetOf<LuaName>()
 
-    private fun metatable(kind: LuaArrayKind): LuaName = kind.metatable.also { used += it }
+    fun metatable(kind: LuaArrayKind): LuaName = kind.metatable.also { used += it }
 
     fun matches(value: LuaName, kind: LuaArrayKind): LuaExpression =
         LuaCall(LuaBuiltIns.rawequal, listOf(LuaCall(LuaBuiltIns.getmetatable, listOf(value)), metatable(kind)))
