@@ -303,3 +303,22 @@ internal fun ulongFromNumber(value: Double): KLong {
     }
     return longFromNumber(value)
 }
+
+// Class implementations, including String and enum entries, dispatch before this fallback.
+@PublishedApi
+internal fun erasedCompareTo(a: Any, b: Any): Int {
+    if (a is Boolean) return if (a == (b as Boolean)) 0 else if (a) 1 else -1
+    if (a is KChar) return a.value.compareTo((b as KChar).value)
+    if (a is KLong) return longCompare(a, b as KLong)
+    if (a is KULong) return ulongCompare(a.bits, (b as KULong).bits)
+    if (a is KUInt) return a.bits.toUInt().compareTo((b as KUInt).bits.toUInt())
+    if (a is KUShort) return a.bits.toUShort().compareTo((b as KUShort).bits.toUShort())
+    if (a is KUByte) return a.bits.toUByte().compareTo((b as KUByte).bits.toUByte())
+    if (a is Double) return a.compareTo(b as Double)
+    return (a as Int).compareTo(b as Int)
+}
+
+@PublishedApi
+internal fun isErasedComparable(value: Any?): Boolean =
+    value is Boolean || value is Double || value is Int || value is KChar || value is KLong ||
+        value is KULong || value is KUInt || value is KUShort || value is KUByte
