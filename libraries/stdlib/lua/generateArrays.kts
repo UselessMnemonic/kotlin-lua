@@ -8,7 +8,7 @@ import java.io.File
 
 // Use the common implementations until Lua can compile all of _Arrays.kt.
 val templates = with(Aggregates) {
-    listOf(f_all, f_any_predicate, f_count_predicate, f_forEach, f_forEachIndexed, Elements.f_getOrElse, Elements.f_getOrNull)
+    listOf(f_all, f_any_predicate, f_count_predicate, f_fold, f_forEach, f_forEachIndexed, Elements.f_getOrElse, Elements.f_getOrNull)
 }
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)

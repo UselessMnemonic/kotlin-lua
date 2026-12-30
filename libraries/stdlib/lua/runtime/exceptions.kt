@@ -72,3 +72,9 @@ public open class UninitializedPropertyAccessException(message: String?, cause: 
     public constructor(message: String?) : this(message, null)
     public constructor(cause: Throwable?) : this(cause?.toString(), cause)
 }
+
+public open class UnsupportedOperationException(message: String?, cause: Throwable?) : RuntimeException(message, cause) {
+    public constructor() : this(null, null)
+    public constructor(message: String?) : this(message, null)
+    public constructor(cause: Throwable?) : this(cause?.toString(), cause)
+}
