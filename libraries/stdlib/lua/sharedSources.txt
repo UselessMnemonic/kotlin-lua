@@ -108,5 +108,7 @@ wasm/src/kotlin/Serializable.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
+common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
+wasm/src/kotlin/collections/ArraysWasm.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
