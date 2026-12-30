@@ -152,8 +152,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.values
     }
 
-    internal val wordProgressions by lazy {
-        listOf("LongRange", "LongProgression", "UIntRange", "UIntProgression", "ULongRange", "ULongProgression")
+    internal val longProgressions by lazy {
+        listOf("LongRange", "LongProgression")
             .map { ClassId.topLevel(FqName("kotlin.ranges.$it")) }
     }
 

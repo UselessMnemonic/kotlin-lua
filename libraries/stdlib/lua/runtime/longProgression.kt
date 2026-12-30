@@ -29,7 +29,10 @@ internal fun longStart(range: LongProgression): Long? = if (range.isEmpty()) nul
 internal fun longNext(range: LongProgression, current: Long): Long? =
     if (current == range.last) null else current + range.step
 
-// Flipping the sign bit maps unsigned order to signed order without changing
-// distances. Apply the same operation to recover the loop variable.
 @PublishedApi
-internal fun flipLongSign(value: KLong): KLong = KLong(value.low, value.high xor -2147483648)
+internal fun uintRange(first: UInt, bound: UInt, exclusive: Boolean): UIntRange =
+    if (exclusive) first until bound else UIntRange(first, bound)
+
+@PublishedApi
+internal fun ulongRange(first: ULong, bound: ULong, exclusive: Boolean): ULongRange =
+    if (exclusive) first until bound else ULongRange(first, bound)

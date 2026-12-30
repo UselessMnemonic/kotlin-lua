@@ -308,7 +308,7 @@ private class IrModuleToLuaTransformer(
     private fun IrType.isSupported(): Boolean {
         if (classOrNull?.owner?.isNativeBinding() == true) return true
         if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || LuaNativeType.fromClassId(classOrNull?.owner?.classId) != null) return true
-        if (classOrNull?.owner?.classId in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull?.owner?.classId in symbols.longProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
         return type.isUnit() || type.isAny() || type.isNumber() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
@@ -564,7 +564,7 @@ private class IrModuleToLuaTransformer(
         // In particular, a null result from next() is an ordinary Kotlin element.
         private fun IrExpression.hasSpecializedLoop(): Boolean =
             type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
-                    type.classOrNull?.owner?.classId in symbols.wordProgressions ||
+                    type.classOrNull?.owner?.classId in symbols.longProgressions ||
                     this is IrCall && (isArrayExtension("withIndex") || isDirectIntProgression())
 
         // A step or reversal of a stored progression must use its actual first, last and step.
@@ -614,19 +614,14 @@ private class IrModuleToLuaTransformer(
                 return
             }
 
-            if (source.type.classOrNull?.owner?.classId in symbols.wordProgressions) {
+            if (source.type.classOrNull?.owner?.classId in symbols.longProgressions) {
                 val range = receiver(source)
                 val current = temporary(runtimeCall(LuaRuntimeIntrinsic.START, listOf(range)))
                 val index = names.single()
                 loops.translateFor(loop, this, { block(userStatements) }) { body ->
                     // Bind a fresh value for captured iterations. Advance before entering
                     // user code so every continue path shares the same update.
-                    val value = when (symbols.unsignedKinds[element.type.classOrNull]) {
-                        LuaUnsignedKind.ULong -> runtimeCall(LuaRuntimeIntrinsic.FLIP_SIGN, listOf(current))
-                        LuaUnsignedKind.UInt -> runtimeCall(LuaRuntimeIntrinsic.TO_INT, listOf(current))
-                        else -> current
-                    }
-                    val bind = LuaLocalVariable(index, value)
+                    val bind = LuaLocalVariable(index, current)
                     val advance = LuaAssignment(current, runtimeCall(LuaRuntimeIntrinsic.NEXT, listOf(range, current)))
                     LuaWhile(
                         LuaBinaryOperation(LuaBinaryOperator.NEQ, current, LuaNilLiteral),
@@ -1984,9 +1979,8 @@ private class IrModuleToLuaTransformer(
                 }
             }
             primitiveRange(call)?.let { return it }
-            if (call.type.classOrNull?.owner?.classId in symbols.wordProgressions) {
-                val kind = symbols.unsignedKinds[call.symbol.owner.parameters.firstOrNull()?.type?.classOrNull]
-                when (val operation = call.progressionOperation(long = true, unsigned = kind)) {
+            if (call.type.classOrNull?.owner?.classId in symbols.longProgressions) {
+                when (val operation = call.progressionOperation(long = true)) {
                     null -> Unit // A user function can return a range or progression.
                     ProgressionOperation.REVERSED -> return runtimeCall(LuaRuntimeIntrinsic.REVERSED, arguments(call.arguments))
                     ProgressionOperation.STEP -> {
@@ -1997,13 +1991,7 @@ private class IrModuleToLuaTransformer(
                         return runtimeCall(LuaRuntimeIntrinsic.STEP, listOf(values.first(), step))
                     }
                     else -> {
-                        val bounds = arguments(call.arguments).map {
-                            when (kind) {
-                                null -> it
-                                LuaUnsignedKind.ULong -> runtimeCall(LuaRuntimeIntrinsic.FLIP_SIGN, listOf(it))
-                                else -> unsignedLong(it, kind)
-                            }
-                        }
+                        val bounds = arguments(call.arguments)
                         return runtimeCall(
                             LuaRuntimeIntrinsic.RANGE,
                             bounds + listOf(
@@ -2230,6 +2218,14 @@ private class IrModuleToLuaTransformer(
                 OperatorNameConventions.RANGE_TO -> false
                 OperatorNameConventions.RANGE_UNTIL -> true
                 else -> return null
+            }
+            // Keep unsigned ranges as their actual classifiers. They can escape
+            // into a library call, which must see unsigned first/last and iterator.
+            val unsigned = symbols.unsignedKinds[callee.dispatchReceiverParameter?.type?.classOrNull]
+            if (unsigned != null && callee.parent == callee.dispatchReceiverParameter?.type?.classOrNull?.owner) {
+                val factory = if (unsigned == LuaUnsignedKind.ULong) LuaRuntimeIntrinsic.ULONG_RANGE else LuaRuntimeIntrinsic.UINT_RANGE
+                val bounds = arguments(call.arguments).map { if (unsigned.width < 32) magnitude(it, unsigned) else it }
+                return runtimeCall(factory, bounds + LuaBooleanLiteral(exclusive))
             }
             when (callee.parent) {
                 symbols.builtIns.byteClass.owner, symbols.builtIns.shortClass.owner,

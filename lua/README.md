@@ -1241,12 +1241,12 @@ Elements stay unboxed in storage.
 
 ### Unsigned progressions and parsing (1C.62)
 
-Direct and stored unsigned ranges and progressions reuse the exact Long
-loop state for `..`, `..<`, `until`, `downTo`, `step` and `reversed()`.
-Zero-extend UInt bounds, including ranges built from UByte or UShort.
-For ULong, flip the sign bit on both bounds to preserve unsigned order and
-distances in signed arithmetic. Flip it back when binding each loop value.
-This keeps the last-element check exact even at `ULong.MAX_VALUE`.
+Unsigned range expressions construct the standard library's `UIntRange` or
+`ULongRange`. UByte and UShort bounds widen to UInt. Stored ranges keep
+their unsigned endpoints and can be passed to other library functions.
+Iteration uses the standard progression iterators, including for `until`,
+`downTo`, `step` and `reversed()`. The iterators test the last element
+before advancing, including at `ULong.MAX_VALUE`.
 
 The four unsigned string conversions and their `OrNull` variants accept
 ASCII digits and letters with an optional leading `+`. The default radix
@@ -2011,8 +2011,8 @@ interning strategy remain internal.
     operations, conversions and boxing for erased calls.
 59. **1C.61 – Unsigned words and arrays.** Lower smaller unsigned values
     and specialize arrays for all four unsigned widths.
-60. **1C.62 – Unsigned progressions and parsing.** Share exact loop state
-    with Long and parse unsigned integers in bases 2 through 36.
+60. **1C.62 – Unsigned progressions and parsing.** Use unsigned range
+    classes and parse unsigned integers in bases 2 through 36.
 61. **1C.63–67 – Dynamic operators.** Compare by receiver semantics,
     emit native arithmetic, short-circuit with Lua truthiness, adapt
     implicit inputs and preserve evaluation order in compound updates.

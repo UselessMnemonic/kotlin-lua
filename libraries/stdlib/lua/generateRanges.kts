@@ -24,7 +24,6 @@ val source = buildString {
     for (template in templates + progressions + elements) {
         for (member in template.instantiate(listOf(KotlinTarget.Common))) {
             if (template in elements && member.family != Family.ProgressionsOfPrimitives) continue
-            if (template !in templates && member.primitive in PrimitiveType.unsignedPrimitives) continue
             member.build(this)
         }
     }
