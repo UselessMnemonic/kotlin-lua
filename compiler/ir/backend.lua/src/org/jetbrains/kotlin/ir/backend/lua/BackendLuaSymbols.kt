@@ -316,6 +316,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val unsignedArrayInitializers by lazy { unsignedArrayFunctions(factory = false) }
 
+    internal val numberConversions by lazy {
+        (numberClasses + builtIns.longClass).associate { target ->
+            val conversion = requireNotNull(builtIns.numberClass.getSimpleFunction("to${target.owner.name}"))
+            conversion to target
+        }
+    }
+
     internal val longOperators by lazy {
         val types = numberClasses + builtIns.longClass
         types.flatMap { it.functions.toList() }.filter { function ->
