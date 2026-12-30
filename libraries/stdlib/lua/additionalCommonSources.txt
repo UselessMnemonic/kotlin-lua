@@ -11,3 +11,6 @@ unsigned/src/kotlin/UShort.kt
 unsigned/src/kotlin/UInt.kt
 unsigned/src/kotlin/ULong.kt
 unsigned/src/kotlin/annotations/Unsigned.kt
+native-wasm/src/kotlin/native/BitSet.kt
+native-wasm/src/kotlin/native/ObsoleteNativeApi.kt
+native-wasm/src/kotlin/text/regex/DecompositionHelpers.kt

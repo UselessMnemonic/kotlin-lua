@@ -5,7 +5,7 @@
 
 package kotlin.text
 
-// Common string operations used by Duration and hexadecimal formatting.
+// Common string operations used by Duration, hexadecimal formatting and regular expressions.
 /**
  * Returns a char sequence with content of this char sequence padded at the beginning
  * to the specified [length] with the specified character or space.
@@ -115,3 +115,85 @@ public fun CharSequence.indexOf(char: Char, startIndex: Int = 0, ignoreCase: Boo
 @Suppress("INAPPLICABLE_OPERATOR_MODIFIER")
 public operator fun CharSequence.contains(char: Char, ignoreCase: Boolean = false): Boolean =
     indexOf(char, 0, ignoreCase) >= 0
+
+/**
+ * Replaces all occurrences of the given regular expression [regex] in this char sequence
+ * with the specified [replacement] expression.
+ *
+ * This is a convenience function that is equivalent to `regex.replace(this, replacement)`.
+ * For details about its behaviour and the substitution syntax of [replacement] expression, refer to [Regex.replace].
+ *
+ * @sample samples.text.Strings.replaceWithExpression
+ */
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.replace(regex: Regex, replacement: String): String = regex.replace(this, replacement)
+
+/**
+ * Returns a new string obtained by replacing each substring of this char sequence that matches the given regular expression
+ * with the result of the given function [transform] that takes [MatchResult] and returns a string to be used as a
+ * replacement for that match.
+ */
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.replace(regex: Regex, noinline transform: (MatchResult) -> CharSequence): String =
+    regex.replace(this, transform)
+
+/**
+ * Replaces the first occurrence of the given regular expression [regex] in this char sequence
+ * with the specified [replacement] expression.
+ *
+ * This is a convenience function that is equivalent to `regex.replaceFirst(this, replacement)`.
+ * For details about its behaviour and the substitution syntax of [replacement] expression, refer to [Regex.replaceFirst].
+ *
+ * @sample samples.text.Strings.replaceFirstWithExpression
+ */
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.replaceFirst(regex: Regex, replacement: String): String = regex.replaceFirst(this, replacement)
+
+/**
+ * Returns `true` if this char sequence matches the given regular expression.
+ */
+@kotlin.internal.InlineOnly
+public inline infix fun CharSequence.matches(regex: Regex): Boolean = regex.matches(this)
+
+/**
+ * Returns `true` if this char sequence contains at least one match of the specified regular expression [regex].
+ */
+@kotlin.internal.InlineOnly
+public inline operator fun CharSequence.contains(regex: Regex): Boolean = regex.containsMatchIn(this)
+
+/**
+ * Splits this char sequence to a list of strings around matches of the given regular expression.
+ *
+ * The last element of the resulting list corresponds to a subsequence starting right after the last
+ * [regex] match (or at the beginning of this char sequence if there were no matches)
+ * and ending at the end of this char sequence. That implies that if this char sequences does not
+ * contain subsequences matching [regex], the resulting list will contain a single element
+ * corresponding to the whole char sequence.
+ * It also implies that for char sequences ending with a [regex] match,
+ * the resulting list will end with an empty string.
+ *
+ * @param limit Non-negative value specifying the maximum number of substrings to return.
+ * Zero by default means no limit is set.
+ * @sample samples.text.Strings.splitWithRegex
+ */
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.split(regex: Regex, limit: Int = 0): List<String> = regex.split(this, limit)
+
+/**
+ * Splits this char sequence to a sequence of strings around matches of the given regular expression.
+ *
+ * The last element of the resulting sequence corresponds to a subsequence starting right after the last
+ * [regex] match (or at the beginning of this char sequence if there were no matches)
+ * and ending at the end of this char sequence. That implies that if this char sequences does not
+ * contain subsequences matching [regex], the resulting sequence will contain a single element
+ * corresponding to the whole char sequence.
+ * It also implies that for char sequences ending with a [regex] match,
+ * the resulting sequence will end with an empty string.
+ *
+ * @param limit Non-negative value specifying the maximum number of substrings to return.
+ * Zero by default means no limit is set.
+ * @sample samples.text.Strings.splitToSequence
+ */
+@SinceKotlin("1.6")
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.splitToSequence(regex: Regex, limit: Int = 0): Sequence<String> = regex.splitToSequence(this, limit)
