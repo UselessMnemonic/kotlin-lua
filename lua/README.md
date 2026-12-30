@@ -1501,6 +1501,13 @@ values with a function-valued `__call` on their exposed metatable (KL-014).
 Use raw lookup without invoking the value or consulting `__index`. A
 successful cast preserves the value and makes no guarantee about arity.
 
+**Open question for the community (KL-014).** Should numbered function
+checks enforce the effective arity of a callable reference when the compiler
+knows it? For example, a bound reference and a forwarding lambda could then
+give different answers to the same cast. For now, both follow Kotlin/JS
+and erase arity consistently for ordinary function checks. Reference
+identity and reflection remain separate concerns.
+
 A class can implement one effective ordinary function signature (1C.95).
 FIR counts distinct signatures after substitution, rejecting direct marker
 inheritance and conflicting signatures. Suspend implementations remain
