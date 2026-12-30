@@ -99,6 +99,7 @@ src/kotlin/reflect/KClass.kt
 src/kotlin/reflect/KClasses.kt
 src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
+src/kotlin/reflect/KProperty.kt
 src/kotlin/reflect/KType.kt
 src/kotlin/reflect/KTypeParameter.kt
 src/kotlin/reflect/KTypeProjection.kt
@@ -246,3 +247,4 @@ wasm/src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Lazy.kt
 common/src/kotlin/KotlinH.kt
 wasm/src/kotlin/Lazy.kt
+wasm/src/kotlin/reflect/KProperty.kt
