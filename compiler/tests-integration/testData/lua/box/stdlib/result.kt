@@ -5,7 +5,7 @@ private fun capture(value: Int?, failure: Throwable?): Result<Int?> = runCatchin
 
 // runCatching catches Throwable. Raw Lua failures remain available to a dynamic handler.
 private fun preservesNativeFailure(payload: dynamic): Boolean = try {
-    runCatching<Int> { throw payload }
+    runCatching<Unit> { throw payload }
     false
 } catch (caught: dynamic) {
     caught === payload

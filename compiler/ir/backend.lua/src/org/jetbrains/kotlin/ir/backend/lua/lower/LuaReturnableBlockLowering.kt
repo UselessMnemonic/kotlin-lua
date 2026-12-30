@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.ir.symbols.IrReturnableBlockSymbol
 import org.jetbrains.kotlin.ir.types.isUnit
 
 /** Like ReturnableBlockTransformer, use a one-shot loop only for early exits.
- * Lua's LoweringContext has no boxed Unit value. Unit blocks need no result slot.
+ * Unit blocks need no result slot. The caller materializes Unit when needed.
  */
 internal class LuaReturnableBlockLowering(private val context: LoweringContext) : FileLoweringPass {
     override fun lower(irFile: IrFile) {

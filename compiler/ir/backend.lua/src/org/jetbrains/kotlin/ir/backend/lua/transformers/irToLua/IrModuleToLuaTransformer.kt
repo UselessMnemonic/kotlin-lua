@@ -240,7 +240,7 @@ private class IrModuleToLuaTransformer(
         captures: List<LuaName> = emptyList(),
     ): Pair<List<LuaName>, LuaBlock> {
         if ((function is IrSimpleFunction && function.isSuspend) || function.typeParameters.any { it.isReified } ||
-            (!function.returnType.isUnit() && !function.returnType.isSupported())
+            !function.returnType.isSupported()
         ) unsupported("function signature of ${function.name}")
         val body = FunctionBody(function, parent)
         val parameters = mutableListOf<LuaName>()
@@ -292,7 +292,7 @@ private class IrModuleToLuaTransformer(
         if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
+        return type.isUnit() || type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -389,9 +389,17 @@ private class IrModuleToLuaTransformer(
             return LuaBlock(localRuntime?.declarations.orEmpty() + body)
         }
 
+        // FunctionN.invoke has an erased result. A generic caller may observe Unit
+        // even when the original callable uses a bare return.
+        private val returnsErasedUnit = parent != null && function.returnType.isUnit() &&
+                LuaRuntimeIntrinsic.UNIT_VALUE in runtimeFunctions
+
         fun translate(): LuaBlock {
             val body = function.body as? IrBlockBody ?: unsupported("body of ${function.name}")
             val translated = block(body.statements)
+            if (returnsErasedUnit && translated.returnStatement == null) {
+                return LuaBlock(localRuntime?.declarations.orEmpty() + translated.statements, LuaReturn(unitValue()))
+            }
             if (function is IrConstructor && function.constructedClass.isInner && body.statements.any { it is IrInstanceInitializerCall }) {
                 val klass = function.constructedClass
                 val self = valueName(requireNotNull(klass.thisReceiver).symbol)
@@ -984,6 +992,7 @@ private class IrModuleToLuaTransformer(
         private fun MutableList<LuaStatement>.returnFromFunction(value: LuaExpression?): LuaReturn {
             val region = protectedRegion
             if (region == null) {
+                if (returnsErasedUnit) return LuaReturn(unitValue())
                 val erasedResult = parent != null && boxLong && function.returnType.classOrNull == symbols.builtIns.longClass
                 return LuaReturn(if (erasedResult && value != null) boxLong(value) else value)
             }
@@ -1063,6 +1072,10 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.expression(value: IrExpression): LuaExpression {
+            if (value.type.isUnit()) {
+                statement(value)
+                return unitValue()
+            }
             if (value is IrRichPropertyReference && value.origin == IrStatementOrigin.PROPERTY_REFERENCE_FOR_DELEGATE) {
                 val declaration = when (val property = value.reflectionTargetSymbol) {
                     is IrPropertySymbol -> {
@@ -1338,6 +1351,7 @@ private class IrModuleToLuaTransformer(
                     ?: LuaBooleanLiteral(true)
             }
             val target = type.classOrNull ?: unsupported("type operand")
+            if (type.isUnit()) return LuaCall(LuaBuiltIns.rawequal, listOf(value, unitValue()))
             fun nativeType(category: String) = LuaBinaryOperation(
                 LuaBinaryOperator.EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral(category.encodeToByteArray())
             )
@@ -2361,6 +2375,8 @@ private class IrModuleToLuaTransformer(
             }
         }
     }
+
+    private fun unitValue(): LuaCall = runtimeCall(LuaRuntimeIntrinsic.UNIT_VALUE, emptyList())
 
     private fun runtimeCall(intrinsic: LuaRuntimeIntrinsic, arguments: List<LuaExpression>): LuaCall {
         val symbol = runtimeFunctions[intrinsic]
