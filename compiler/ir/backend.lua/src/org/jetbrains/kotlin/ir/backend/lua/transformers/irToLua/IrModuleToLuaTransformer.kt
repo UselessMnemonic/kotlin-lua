@@ -2152,7 +2152,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
                 in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
                 in symbols.arrayGets -> return arrayAccess(call)
-                symbols.arrayIterator -> return runtimeCall(LuaRuntimeIntrinsic.ARRAY_ITERATOR, listOf(receiver(call.dispatchReceiver)))
+                in symbols.arrayIterators -> return runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
                 symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
