@@ -30,3 +30,57 @@ public fun <T> emptySet(): Set<T> = EmptySet
  */
 @kotlin.internal.InlineOnly
 public inline fun <T> setOf(): Set<T> = emptySet()
+
+@SinceKotlin("1.9")
+public fun <T> setOf(element: T): Set<T> = hashSetOf(element)
+
+public fun <T> setOf(vararg elements: T): Set<T> = when (elements.size) {
+    0 -> emptySet()
+    1 -> setOf(elements[0])
+    else -> elements.toSet(LinkedHashSet(elements.size))
+}
+
+/**
+ * Returns an empty new [MutableSet].
+ *
+ * The returned set preserves the element iteration order.
+ * @sample samples.collections.Collections.Sets.emptyMutableSet
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.InlineOnly
+public inline fun <T> mutableSetOf(): MutableSet<T> = LinkedHashSet()
+
+/**
+ * Returns a new [MutableSet] with the given elements.
+ * Elements of the set are iterated in the order they were specified.
+ * @sample samples.collections.Collections.Sets.mutableSet
+ */
+public fun <T> mutableSetOf(vararg elements: T): MutableSet<T> = elements.toSet(LinkedHashSet(elements.size))
+
+/** Returns an empty new [HashSet]. */
+@SinceKotlin("1.1")
+@kotlin.internal.InlineOnly
+public inline fun <T> hashSetOf(): HashSet<T> = HashSet()
+
+/** Returns a new [HashSet] with the given elements. */
+public fun <T> hashSetOf(vararg elements: T): HashSet<T> = elements.toSet(HashSet(elements.size))
+
+/**
+ * Returns an empty new [LinkedHashSet].
+ * @sample samples.collections.Collections.Sets.emptyLinkedHashSet
+ */
+@SinceKotlin("1.1")
+@kotlin.internal.InlineOnly
+public inline fun <T> linkedSetOf(): LinkedHashSet<T> = LinkedHashSet()
+
+/**
+ * Returns a new [LinkedHashSet] with the given elements.
+ * Elements of the set are iterated in the order they were specified.
+ * @sample samples.collections.Collections.Sets.linkedHashSet
+ */
+public fun <T> linkedSetOf(vararg elements: T): LinkedHashSet<T> = elements.toSet(LinkedHashSet(elements.size))
+
+private fun <T, S : MutableSet<in T>> Array<out T>.toSet(destination: S): S {
+    for (element in this) destination.add(element)
+    return destination
+}

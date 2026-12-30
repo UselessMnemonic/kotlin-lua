@@ -52,6 +52,10 @@ common/src/kotlin/collections/AbstractMutableList.kt
 common/src/kotlin/collections/ArrayList.kt
 common/src/kotlin/collections/AbstractMutableMap.kt
 common/src/kotlin/collections/AbstractMutableSet.kt
+common/src/kotlin/collections/HashMap.kt
+common/src/kotlin/collections/HashSet.kt
+common/src/kotlin/collections/LinkedHashMap.kt
+common/src/kotlin/collections/LinkedHashSet.kt
 lua/common/Serializable.kt
 lua/common/collections/Collections.kt
 lua/common/collections/Maps.kt
@@ -68,6 +72,7 @@ native-wasm/src/kotlin/collections/AbstractMutableList.kt
 native-wasm/src/kotlin/collections/ArrayList.kt
 native-wasm/src/kotlin/collections/AbstractMutableMap.kt
 native-wasm/src/kotlin/collections/AbstractMutableSet.kt
+native-wasm/src/kotlin/collections/HashMap.kt
 native-wasm/src/kotlin/collections/Collection.kt
 native-wasm/src/kotlin/collections/Iterator.kt
 native-wasm/src/kotlin/collections/List.kt
