@@ -73,7 +73,7 @@ src/kotlin/text/CharacterCodingException.kt
 src/kotlin/text/StringBuilder.kt
 src/kotlin/time/ExperimentalTime.kt
 src/kotlin/time/DurationUnit.kt
-lua/common/time/Duration.kt
+src/kotlin/time/Duration.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/FloorDivMod.kt
 src/kotlin/util/HashCode.kt
