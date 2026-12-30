@@ -135,3 +135,108 @@ public fun <K, V> MutableMap<in K, in V>.putAll(pairs: Iterable<Pair<K, V>>): Un
 @IgnorableReturnValue
 public fun <K, V, M : MutableMap<in K, in V>> Array<out Pair<K, V>>.toMap(destination: M): M =
     destination.apply { putAll(this@toMap) }
+
+@PublishedApi
+internal fun mapCapacity(expectedSize: Int): Int = expectedSize
+
+// creates a singleton copy of map, if there is specialization available in target platform, otherwise returns itself
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V> = toSingletonMap()
+
+// creates a singleton copy of map
+internal fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>
+        = with(entries.iterator().next()) { mutableMapOf(key to value) }
+
+/**
+ * Puts all the elements of the given sequence into this [MutableMap] with the first component in the pair being the key and the second the value.
+ */
+public fun <K, V> MutableMap<in K, in V>.putAll(pairs: Sequence<Pair<K, V>>): Unit {
+    for ([key, value] in pairs) {
+        put(key, value)
+    }
+}
+
+/**
+ * Returns a new map containing all key-value pairs from the given collection of pairs.
+ *
+ * The returned map preserves the entry iteration order of the original collection.
+ * If any of two pairs would have the same key the last one gets added to the map.
+ */
+public fun <K, V> Iterable<Pair<K, V>>.toMap(): Map<K, V> {
+    if (this is Collection) {
+        return when (size) {
+            0 -> emptyMap()
+            1 -> mapOf(if (this is List) this[0] else iterator().next())
+            else -> toMap(LinkedHashMap<K, V>(mapCapacity(size)))
+        }
+    }
+    return toMap(LinkedHashMap<K, V>()).optimizeReadOnlyMap()
+}
+
+/**
+ * Populates and returns the [destination] mutable map with key-value pairs from the given collection of pairs.
+ */
+@IgnorableReturnValue
+public fun <K, V, M : MutableMap<in K, in V>> Iterable<Pair<K, V>>.toMap(destination: M): M =
+    destination.apply { putAll(this@toMap) }
+
+/**
+ * Returns a new map containing all key-value pairs from the given array of pairs.
+ *
+ * The returned map preserves the entry iteration order of the original array.
+ * If any of two pairs would have the same key the last one gets added to the map.
+ */
+public fun <K, V> Array<out Pair<K, V>>.toMap(): Map<K, V> = when (size) {
+    0 -> emptyMap()
+    1 -> mapOf(this[0])
+    else -> toMap(LinkedHashMap<K, V>(mapCapacity(size)))
+}
+
+/**
+ * Returns a new map containing all key-value pairs from the given sequence of pairs.
+ *
+ * The returned map preserves the entry iteration order of the original sequence.
+ * If any of two pairs would have the same key the last one gets added to the map.
+ */
+public fun <K, V> Sequence<Pair<K, V>>.toMap(): Map<K, V> = toMap(LinkedHashMap<K, V>()).optimizeReadOnlyMap()
+
+/**
+ * Populates and returns the [destination] mutable map with key-value pairs from the given sequence of pairs.
+ */
+@IgnorableReturnValue
+public fun <K, V, M : MutableMap<in K, in V>> Sequence<Pair<K, V>>.toMap(destination: M): M =
+    destination.apply { putAll(this@toMap) }
+
+/**
+ * Returns a new read-only map containing all key-value pairs from the original map.
+ *
+ * The returned map preserves the entry iteration order of the original map.
+ */
+@SinceKotlin("1.1")
+public fun <K, V> Map<out K, V>.toMap(): Map<K, V> = when (size) {
+    0 -> emptyMap()
+    1 -> toSingletonMap()
+    else -> toMutableMap()
+}
+
+/**
+ * Returns a new mutable map containing all key-value pairs from the original map.
+ *
+ * The returned map preserves the entry iteration order of the original map.
+ */
+@SinceKotlin("1.1")
+public fun <K, V> Map<out K, V>.toMutableMap(): MutableMap<K, V> = LinkedHashMap(this)
+
+/**
+ * Populates and returns the [destination] mutable map with key-value pairs from the given map.
+ */
+@SinceKotlin("1.1")
+@IgnorableReturnValue
+public fun <K, V, M : MutableMap<in K, in V>> Map<out K, V>.toMap(destination: M): M =
+    destination.apply { putAll(this@toMap) }
+
+internal fun <K, V> Map<K, V>.optimizeReadOnlyMap() = when (size) {
+    0 -> emptyMap()
+    1 -> toSingletonMapOrSelf()
+    else -> this
+}
