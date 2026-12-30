@@ -16,8 +16,10 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.isByte
 import org.jetbrains.kotlin.ir.types.isInt
 import org.jetbrains.kotlin.ir.types.isLong
+import org.jetbrains.kotlin.ir.types.isShort
 import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -210,13 +212,24 @@ internal fun IrCall.progressionOperation(long: Boolean): ProgressionOperation? {
     val name = callee.kotlinFqName.asString()
     // Verify the receiver recursively down to the two operands of the base range.
     fun matches(index: Int) = callee.parameters[index].type.let { if (long) it.isLong() else it.isInt() }
-    val type = if (long) "Long" else "Int"
     if (name == "kotlin.ranges.reversed" && callee.parameters.size == 1) return ProgressionOperation.REVERSED
     if (callee.parameters.size != 2) return null
     if (name == "kotlin.ranges.step") {
         return ProgressionOperation.STEP.takeIf { matches(1) || long && callee.parameters[1].type.isInt() }
     }
-    if (!matches(0) || !matches(1)) return null
+    // Mixed signed bounds form a Long progression when either operand is Long.
+    if (long && !matches(0) && !matches(1)) return null
+    fun boundType(index: Int): String? = with(callee.parameters[index].type) {
+        when {
+            isInt() -> "Int"
+            long && isLong() -> "Long"
+            long && isByte() -> "Byte"
+            long && isShort() -> "Short"
+            else -> null
+        }
+    }
+    val type = boundType(0) ?: return null
+    if (boundType(1) == null) return null
     return when (name) {
         "kotlin.$type.rangeTo" -> ProgressionOperation.CLOSED
         "kotlin.$type.rangeUntil", "kotlin.ranges.until" -> ProgressionOperation.OPEN_END
