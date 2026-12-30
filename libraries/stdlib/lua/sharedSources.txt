@@ -65,6 +65,9 @@ src/kotlin/time/TimeSource.kt
 src/kotlin/time/TimeSources.kt
 src/kotlin/time/longSaturatedMath.kt
 src/kotlin/time/measureTime.kt
+src/kotlin/time/Instant.kt
+src/kotlin/time/Clock.kt
+src/kotlin/time/Clocks.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
 src/kotlin/util/Result.kt
