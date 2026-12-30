@@ -49,7 +49,8 @@ internal class LuaIntrinsics(
     fun floatingConstant(value: Double): LuaExpression {
         val zero = LuaIntegerLiteral(0)
         val magnitude = when {
-            value.isNaN() -> LuaBinaryOperation(DIV, zero, zero)
+            // Invalid division may produce a negative NaN. Apply the Kotlin sign only once below.
+            value.isNaN() -> LuaCall(LuaName("abs"), listOf(LuaBinaryOperation(DIV, zero, zero)), qualifier = LuaName("math"))
             value.isInfinite() -> LuaBinaryOperation(DIV, LuaIntegerLiteral(1), zero)
             else -> LuaNumberLiteral(kotlin.math.abs(value))
         }
