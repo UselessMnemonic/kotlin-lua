@@ -31,9 +31,6 @@ public fun <T> emptySet(): Set<T> = EmptySet
 @kotlin.internal.InlineOnly
 public inline fun <T> setOf(): Set<T> = emptySet()
 
-@SinceKotlin("1.9")
-public fun <T> setOf(element: T): Set<T> = hashSetOf(element)
-
 public fun <T> setOf(vararg elements: T): Set<T> = when (elements.size) {
     0 -> emptySet()
     1 -> setOf(elements[0])
@@ -83,4 +80,36 @@ public fun <T> linkedSetOf(vararg elements: T): LinkedHashSet<T> = elements.toSe
 private fun <T, S : MutableSet<in T>> Array<out T>.toSet(destination: S): S {
     for (element in this) destination.add(element)
     return destination
+}
+
+/**
+ * Returns a new read-only set either with single given element, if it is not null, or empty set if the element is null.
+ * @sample samples.collections.Collections.Sets.setOfNotNull
+ */
+@SinceKotlin("1.4")
+public fun <T : Any> setOfNotNull(element: T?): Set<T> = if (element != null) setOf(element) else emptySet()
+
+/**
+ * Returns a new read-only set only with those given elements, that are not null.
+ * Elements of the set are iterated in the order they were specified.
+ * @sample samples.collections.Collections.Sets.setOfNotNull
+ */
+@SinceKotlin("1.4")
+public fun <T : Any> setOfNotNull(vararg elements: T?): Set<T> {
+    val result = LinkedHashSet<T>()
+    for (element in elements) if (element != null) result.add(element)
+    return result
+}
+
+/**
+ * Returns this Set if it's not `null` and the empty set otherwise.
+ * @sample samples.collections.Collections.Sets.setOrEmpty
+ */
+@kotlin.internal.InlineOnly
+public inline fun <T> Set<T>?.orEmpty(): Set<T> = this ?: emptySet()
+
+internal fun <T> Set<T>.optimizeReadOnlySet() = when (size) {
+    0 -> emptySet()
+    1 -> setOf(iterator().next())
+    else -> this
 }

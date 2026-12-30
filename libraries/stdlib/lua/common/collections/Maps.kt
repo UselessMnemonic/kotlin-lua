@@ -5,6 +5,8 @@
 
 package kotlin.collections
 
+import kotlin.contracts.*
+
 /**
  * Checks if the map contains the given key.
  *
@@ -104,3 +106,77 @@ public inline operator fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K
  */
 @kotlin.internal.InlineOnly
 public inline operator fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = entries.iterator()
+
+/**
+ * Returns a new read-only map, mapping only the specified key to the
+ * specified value.
+ *
+ * @sample samples.collections.Maps.Instantiation.mapFromPairs
+ */
+@SinceKotlin("1.9")
+public expect fun <K, V> mapOf(pair: Pair<K, V>): Map<K, V>
+
+/**
+ * Builds a new read-only [Map] by populating a [MutableMap] using the given [builderAction]
+ * and returning a read-only map with the same key-value pairs.
+ *
+ * The map passed as a receiver to the [builderAction] is valid only inside that function.
+ * Using it outside of the function produces an unspecified behavior.
+ *
+ * Entries of the map are iterated in the order they were added by the [builderAction].
+ *
+ * The returned map is serializable (JVM).
+ *
+ * @sample samples.collections.Builders.Maps.buildMapSample
+ */
+@SinceKotlin("1.6")
+@kotlin.internal.InlineOnly
+@Suppress("LEAKED_IN_PLACE_LAMBDA", "WRONG_INVOCATION_KIND", "DEPRECATION")
+public inline fun <K, V> buildMap(builderAction: MutableMap<K, V>.() -> Unit): Map<K, V> {
+    contract { callsInPlace(builderAction, InvocationKind.EXACTLY_ONCE) }
+    return buildMapInternal(builderAction)
+}
+
+@PublishedApi
+@SinceKotlin("1.3")
+@kotlin.internal.InlineOnly
+internal expect inline fun <K, V> buildMapInternal(builderAction: MutableMap<K, V>.() -> Unit): Map<K, V>
+
+/**
+ * Builds a new read-only [Map] by populating a [MutableMap] using the given [builderAction]
+ * and returning a read-only map with the same key-value pairs.
+ *
+ * The map passed as a receiver to the [builderAction] is valid only inside that function.
+ * Using it outside of the function produces an unspecified behavior.
+ *
+ * [capacity] is used to hint the expected number of pairs added in the [builderAction].
+ *
+ * Entries of the map are iterated in the order they were added by the [builderAction].
+ *
+ * The returned map is serializable (JVM).
+ *
+ * @throws IllegalArgumentException if the given [capacity] is negative.
+ *
+ * @sample samples.collections.Builders.Maps.buildMapSampleWithCapacity
+ */
+@SinceKotlin("1.6")
+@kotlin.internal.InlineOnly
+@Suppress("LEAKED_IN_PLACE_LAMBDA", "WRONG_INVOCATION_KIND", "DEPRECATION")
+public inline fun <K, V> buildMap(capacity: Int, builderAction: MutableMap<K, V>.() -> Unit): Map<K, V> {
+    contract { callsInPlace(builderAction, InvocationKind.EXACTLY_ONCE) }
+    return buildMapInternal(capacity, builderAction)
+}
+
+@PublishedApi
+@SinceKotlin("1.3")
+@kotlin.internal.InlineOnly
+internal expect inline fun <K, V> buildMapInternal(capacity: Int, builderAction: MutableMap<K, V>.() -> Unit): Map<K, V>
+
+/**
+ * Calculate the initial capacity of a map.
+ */
+@PublishedApi
+internal expect fun mapCapacity(expectedSize: Int): Int
+
+internal expect fun <K, V> Map<K, V>.toSingletonMapOrSelf(): Map<K, V>
+internal expect fun <K, V> Map<out K, V>.toSingletonMap(): Map<K, V>

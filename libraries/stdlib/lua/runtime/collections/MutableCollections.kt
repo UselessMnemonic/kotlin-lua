@@ -109,3 +109,10 @@ public fun <T> MutableCollection<in T>.addAll(elements: Sequence<T>): Boolean {
 public fun <T> MutableCollection<in T>.addAll(elements: Array<out T>): Boolean {
     return addAll(elements.asList())
 }
+
+/**
+ * Converts this [Iterable] to a list if it is not a [Collection].
+ * Otherwise, returns this.
+ */
+internal fun <T> Iterable<T>.convertToListIfNotCollection(): Collection<T> =
+    if (this is Collection) this else toList()
