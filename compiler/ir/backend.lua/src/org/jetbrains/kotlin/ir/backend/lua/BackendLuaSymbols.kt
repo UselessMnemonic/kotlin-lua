@@ -111,7 +111,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
         var needsCoroutines = false
         var needsChar = false
-        var needsArrayIterator = false
+        val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val visitor = object : IrTypeVisitorVoid() {
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
@@ -120,8 +120,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
             override fun visitCall(expression: IrCall) {
                 if (expression.symbol.isBound && expression.symbol.owner.isSuspend) needsCoroutines = true
-                if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR && expression.symbol == arrayIterator) {
-                    needsArrayIterator = true
+                if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR) {
+                    arrayIterators[expression.symbol]?.let { requiredIterators += it }
                 }
                 super.visitCall(expression)
             }
@@ -137,7 +137,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
-                LuaRuntimeIntrinsic.ARRAY_ITERATOR -> needsArrayIterator
+                in arrayIterators.values -> intrinsic in requiredIterators
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
@@ -306,7 +306,21 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         propertyClasses.flatMapTo(mutableSetOf()) { listOfNotNull(it.getSimpleFunction("get"), it.getSimpleFunction("invoke")) }
     }
 
-    internal val arrayIterator by lazy { requireNotNull(builtIns.arrayClass.getSimpleFunction("iterator")) }
+    internal val arrayIterators by lazy {
+        fun IrClassSymbol.iteratorSymbol() = requireNotNull(getSimpleFunction("iterator"))
+        mapOf(
+            builtIns.arrayClass.iteratorSymbol() to LuaRuntimeIntrinsic.ARRAY_ITERATOR,
+            builtIns.booleanArray.iteratorSymbol() to LuaRuntimeIntrinsic.BOOLEAN_ARRAY_ITERATOR,
+            builtIns.byteArray.iteratorSymbol() to LuaRuntimeIntrinsic.BYTE_ARRAY_ITERATOR,
+            builtIns.shortArray.iteratorSymbol() to LuaRuntimeIntrinsic.SHORT_ARRAY_ITERATOR,
+            builtIns.charArray.iteratorSymbol() to LuaRuntimeIntrinsic.CHAR_ARRAY_ITERATOR,
+            builtIns.intArray.iteratorSymbol() to LuaRuntimeIntrinsic.INT_ARRAY_ITERATOR,
+            builtIns.longArray.iteratorSymbol() to LuaRuntimeIntrinsic.LONG_ARRAY_ITERATOR,
+            builtIns.floatArray.iteratorSymbol() to LuaRuntimeIntrinsic.FLOAT_ARRAY_ITERATOR,
+            builtIns.doubleArray.iteratorSymbol() to LuaRuntimeIntrinsic.DOUBLE_ARRAY_ITERATOR,
+        )
+    }
+
     internal val arraySizes by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getPropertyGetter("size")) } }
     internal val arrayGets by lazy { arrayKinds.keys.mapTo(mutableSetOf()) { requireNotNull(it.getSimpleFunction("get")) } }
     internal val arraySets by lazy { arrayKinds.keys.associateWith { requireNotNull(it.getSimpleFunction("set")) } }

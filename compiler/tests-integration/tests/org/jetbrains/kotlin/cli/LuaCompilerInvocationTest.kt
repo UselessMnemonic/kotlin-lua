@@ -2607,11 +2607,12 @@ class LuaCompilerInvocationTest {
             writeText("""
                 package library
                 private class Reading(val initial: Int)
-                class Meter(start: Int) {
+                open class Meter(start: Int) {
                     var value = Reading(start).initial
                         set(n) { field = n + 1 }
                     val doubled get() = value + value
-                    fun read() = doubled
+                    internal fun reading() = doubled
+                    fun read() = reading()
                 }
             """.trimIndent())
         }
@@ -2623,12 +2624,15 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import library.Meter
+                class Consumer : Meter(5) {
+                    fun reading() = -1
+                }
                 fun advance(meter: Meter): Meter {
                     meter.value++
                     return meter
                 }
                 fun main() {
-                    val meter = Meter(5)
+                    val meter = Consumer()
                     println(meter.value)
                     println(advance(meter).read())
                     println(meter.doubled)

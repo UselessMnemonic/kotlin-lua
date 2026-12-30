@@ -37,6 +37,14 @@ public inline fun <T> List<T>.indexOfLast(predicate: (T) -> Boolean): Int {
 }
 
 /**
+ * Returns the first element matching the given [predicate], or `null` if element was not found.
+ */
+public inline fun <T> Iterable<T>.firstOrNull(predicate: (T) -> Boolean): T? {
+    for (element in this) if (predicate(element)) return element
+    return null
+}
+
+/**
  * Returns `true` if all elements match the given [predicate].
  *
  * Note that if the collection contains no elements, the function returns `true`
@@ -101,4 +109,13 @@ public fun <T, A : Appendable> Iterable<T>.joinTo(buffer: A, separator: CharSequ
  */
 public fun <T> Iterable<T>.joinToString(separator: CharSequence = ", ", prefix: CharSequence = "", postfix: CharSequence = "", limit: Int = -1, truncated: CharSequence = "...", transform: ((T) -> CharSequence)? = null): String {
     return joinTo(StringBuilder(), separator, prefix, postfix, limit, truncated, transform).toString()
+}
+
+/**
+ * Creates a [Sequence] instance that wraps the original collection returning its elements when being iterated.
+ *
+ * @sample samples.collections.Sequences.Building.sequenceFromCollection
+ */
+public fun <T> Iterable<T>.asSequence(): Sequence<T> {
+    return Sequence { this.iterator() }
 }

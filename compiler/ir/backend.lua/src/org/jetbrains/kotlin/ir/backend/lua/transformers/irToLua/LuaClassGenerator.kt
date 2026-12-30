@@ -42,7 +42,7 @@ internal class LuaClassGenerator(
     private val runtime: LuaRuntime,
     private val record: (IrDeclaration, LuaStatement) -> Unit,
 ) {
-    class Method(spelling: String, val isPrivate: Boolean = false) {
+    class Method(spelling: String, val isStaticallyBound: Boolean = false) {
         val key = LuaStringLiteral(spelling.encodeToByteArray())
         val name = if (LuaName.isValid(spelling)) LuaName(spelling) else null
     }
@@ -443,7 +443,10 @@ internal class LuaClassGenerator(
             }
 
             val slots = overridden.ifEmpty {
-                listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), function.visibility == DescriptorVisibilities.PRIVATE))
+                // A subclass in another KLIB has no fake override for a final internal helper.
+                val direct = function.visibility == DescriptorVisibilities.PRIVATE ||
+                        (function.visibility == DescriptorVisibilities.INTERNAL && function.modality == Modality.FINAL)
+                listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), direct))
             }
             dispatchSlots[function.symbol] = slots
             if (target.modality == Modality.ABSTRACT) return

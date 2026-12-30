@@ -9,7 +9,7 @@ import java.io.File
 // Use the common implementations until Lua can compile all of _Collections.kt.
 val templates = mapOf(
     Family.Lists to listOf(Elements.f_indexOfFirst, Elements.f_indexOfLast),
-    Family.Iterables to listOf(Aggregates.f_all, Aggregates.f_any_predicate, StringJoinOps.f_joinTo, StringJoinOps.f_joinToString),
+    Family.Iterables to listOf(Elements.f_firstOrNull_predicate, Aggregates.f_all, Aggregates.f_any_predicate, StringJoinOps.f_joinTo, StringJoinOps.f_joinToString, SequenceOps.f_asSequence),
 )
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
