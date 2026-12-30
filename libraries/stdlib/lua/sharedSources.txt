@@ -262,7 +262,6 @@ common/src/kotlin/KotlinH.kt
 wasm/src/kotlin/Lazy.kt
 wasm/src/kotlin/reflect/KProperty.kt
 lua/common/RegexH.kt
-src/kotlin/experimental/ExperimentalNativeApi.kt
 src/kotlin/text/regex/MatchResult.kt
 src/kotlin/text/regex/RegexExtensions.kt
 native-wasm/src/kotlin/text/PatternSyntaxException.kt
