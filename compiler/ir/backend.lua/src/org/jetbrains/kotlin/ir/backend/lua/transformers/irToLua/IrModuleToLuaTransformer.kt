@@ -2047,7 +2047,10 @@ private class IrModuleToLuaTransformer(
                         return runtimeCall(LuaRuntimeIntrinsic.STEP, listOf(values.first(), step))
                     }
                     else -> {
-                        val bounds = arguments(call.arguments)
+                        val bounds = arguments(call.arguments).mapIndexed { index, value ->
+                            if (call.symbol.owner.parameters[index].type.isLong()) value
+                            else runtimeCall(LuaRuntimeIntrinsic.FROM_INT, listOf(value))
+                        }
                         return runtimeCall(
                             LuaRuntimeIntrinsic.RANGE,
                             bounds + listOf(

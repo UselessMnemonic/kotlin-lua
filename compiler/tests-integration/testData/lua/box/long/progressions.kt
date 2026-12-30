@@ -6,6 +6,15 @@ fun box(): String {
         trace = "$trace$x;"
         x
     }
+    var mixed = 0L
+    for (x in -2..2L) mixed = mixed * 10 + (x + 3)
+    if (mixed != 12345L) return "Int to Long"
+    for (x in 2L downTo (-2).toByte()) mixed -= x
+    if (mixed != 12345L) return "Long downTo Byte"
+    val open = (-1).toShort()..<2L
+    for (x in open) mixed += x + 1
+    if (mixed != 12348L) return "Short until Long"
+    for (x in 0L until Int.MIN_VALUE) return "empty mixed"
     val stored = descending(9007199254740997L)
     var total = 0L
     for (x in stored) total += x
