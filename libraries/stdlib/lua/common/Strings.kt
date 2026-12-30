@@ -71,3 +71,12 @@ internal inline fun String.skipWhile(startIndex: Int, predicate: (Char) -> Boole
     while (i < length && predicate(this[i])) i++
     return i
 }
+
+/**
+ * Returns a substring of chars from a range of this char sequence starting at the [startIndex] and ending right before the [endIndex].
+ *
+ * @param startIndex the start index (inclusive).
+ * @param endIndex the end index (exclusive). If not specified, the length of the char sequence is used.
+ */
+@kotlin.internal.InlineOnly
+public inline fun CharSequence.substring(startIndex: Int, endIndex: Int = length): String = subSequence(startIndex, endIndex).toString()
