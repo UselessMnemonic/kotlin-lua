@@ -7,10 +7,15 @@ package org.jetbrains.kotlin.ir.backend.lua.lower
 
 import org.jetbrains.kotlin.backend.common.FileLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.AbstractValueUsageTransformer
+import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
+import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.*
 import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
@@ -18,8 +23,12 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.util.allOverridden
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isNullConst
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
+import org.jetbrains.kotlin.name.StandardClassIds
 
 // Like K/JS AutoboxingTransformer, use the declaration's parameter and
 // result types to distinguish erased storage from typed operations.
@@ -29,7 +38,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
 
     private fun IrType.erased(): Boolean =
-        classOrNull == irBuiltIns.anyClass || classifierOrNull is IrTypeParameterSymbol ||
+        classOrNull == irBuiltIns.anyClass || classOrNull == irBuiltIns.numberClass || classifierOrNull is IrTypeParameterSymbol ||
                 classOrNull?.owner?.kind == ClassKind.INTERFACE
 
     private fun IrType.boxAtDynamicBoundary(): Boolean =
@@ -66,6 +75,64 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
             useAs(typeOperand) else this
 
+    // FunctionN.invoke receives and returns erased values. A reference adapter's
+    // leading bound arguments are captures, not arguments supplied by invoke.
+    private val adapters = mutableMapOf<IrSimpleFunction, Int>()
+
+    override fun visitRichFunctionReference(expression: IrRichFunctionReference): IrExpression {
+        val function = expression.invokeFunction
+        adapters[function] = expression.boundValues.size
+        try {
+            return super.visitRichFunctionReference(expression)
+        } finally {
+            adapters.remove(function)
+        }
+    }
+
+    // The concrete implementation and its generic callers share a dispatch slot.
+    // For example Grouping<Char, K>.keyOf receives a boxed character even when
+    // the implementation uses the character as a primitive code unit.
+    private fun IrValueParameter.needsErasedArgument(): Boolean {
+        if (kind != IrParameterKind.Regular || !type.requiresBox()) return false
+        val function = parent as? IrSimpleFunction ?: return false
+        adapters[function]?.let { return indexInParameters >= it }
+        // Scalar built-ins implement Comparable but their typed operators are intrinsics.
+        if (function.dispatchReceiverParameter?.type?.requiresBox() == true) return false
+        return function.overriddenSymbols.any {
+            val inherited = it.owner.parameters[indexInParameters]
+            inherited.type.erased() || inherited.needsErasedArgument()
+        }
+    }
+
+    override fun visitSimpleFunction(declaration: IrSimpleFunction): IrStatement {
+        val result = super.visitSimpleFunction(declaration)
+        val body = declaration.body as? IrBlockBody ?: return result
+        if (declaration.overriddenSymbols.isEmpty()) return result
+        val parameter = declaration.parameters.singleOrNull { it.kind == IrParameterKind.Regular } ?: return result
+        if (!parameter.needsErasedArgument()) return result
+
+        // Like the special bridges in K/JS, reject incompatible elements before entering the
+        // implementation. Insert the guard after visiting the body so its read stays boxed.
+        val contract = when (declaration.name.asString()) {
+            "contains" -> StandardClassIds.Collection
+            "remove" -> StandardClassIds.MutableCollection
+            "indexOf", "lastIndexOf" -> StandardClassIds.List
+            else -> return result
+        }
+        if (declaration.allOverridden().none { it.parentAsClass.classId == contract }) return result
+        with(DeclarationIrBuilder(IrGeneratorContextBase(irBuiltIns), declaration.symbol)) {
+            val argument = irImplicitCast(irGet(parameter), irBuiltIns.anyNType)
+            val fallback = if (contract == StandardClassIds.List) irInt(-1) else irFalse()
+            body.statements.add(0, irIfThen(irBuiltIns.unitType, irNotIs(argument, parameter.type), irReturn(fallback)))
+        }
+        return result
+    }
+
+    override fun visitGetValue(expression: IrGetValue): IrExpression {
+        val parameter = expression.symbol.owner as? IrValueParameter
+        return if (parameter?.needsErasedArgument() == true) expression.wrap(LuaStatementOrigin.UNBOX_SCALAR) else expression
+    }
+
     override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
         if (expression.symbol in symbols.printlnSymbols) return this
         if (expression.symbol == irBuiltIns.eqeqSymbol) {
@@ -75,13 +142,20 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
             if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.charClass }) return this
             if (expression.arguments.all { it?.type?.classOrNull == irBuiltIns.longClass }) return this
         }
-        return useAsValue(parameter)
+        return if (parameter.needsErasedArgument()) useAs(irBuiltIns.anyNType) else useAsValue(parameter)
     }
+
+    // A concrete override shares its inherited dispatch slot. For example,
+    // CharIterator.next must also supply Iterator<T>.next's erased result.
+    private fun IrSimpleFunction.needsErasedResult(): Boolean =
+        isSuspend || returnType.requiresBox() && (this in adapters || overriddenSymbols.any {
+            it.owner.returnType.erased() || it.owner.needsErasedResult()
+        })
 
     // Immediate and resumed values share the erased Continuation result representation.
     override fun visitReturn(expression: IrReturn): IrExpression {
         val target = expression.returnTargetSymbol as? IrSimpleFunctionSymbol
-        if (target?.owner?.isSuspend != true) return super.visitReturn(expression)
+        if (target?.owner?.needsErasedResult() != true) return super.visitReturn(expression)
         expression.transformChildrenVoid(this)
         val value = expression.value
         expression.value = if (value is IrComposite && value.origin == LuaStatementOrigin.UNBOX_SCALAR) {
@@ -95,7 +169,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     override fun visitFunctionAccess(expression: IrFunctionAccessExpression): IrExpression {
         val result = super.visitFunctionAccess(expression)
         return if (expression.type.requiresBox() && (expression.symbol.owner.returnType.erased() ||
-                    (expression.symbol as? IrSimpleFunctionSymbol)?.owner?.isSuspend == true))
+                    (expression.symbol as? IrSimpleFunctionSymbol)?.owner?.needsErasedResult() == true))
             result.wrap(LuaStatementOrigin.UNBOX_SCALAR) else result
     }
 

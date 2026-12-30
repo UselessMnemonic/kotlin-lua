@@ -132,6 +132,12 @@ to split and recombine signed words when crossing the KLong boundary.
 Addition, subtraction, negation and multiplication use native integers.
 Other operations can reuse the shared two-word algorithms.
 
+Floating-point `toBits()` canonicalizes NaN. For `toRawBits()` and
+`fromBits()`, Lua 5.3 and Luau reinterpret bytes using `string.pack` and
+`string.unpack`. Stock Lua 5.1 uses arithmetic conversion, preserving
+finite values, signed zero and infinities. It cannot recover NaN payloads
+and returns canonical NaN bits instead.
+
 `-Xlua-strong-number-check` independently opts in to `math.type` checks.
 Byte, Short and Int accept integer values without a range check. Float
 and Double accept floats. With native Long erasure, Long follows Int.
@@ -613,7 +619,9 @@ destination separately from errors and ordinary results, run cleanup,
 then resume the exit in the enclosing scope. Nested protected regions
 propagate the exit until the target is reachable. Dynamic returns crossing
 this boundary preserve result count with an explicit-length buffer.
-Traceback capture and suspension across protected calls remain open.
+A Kotlin `Throwable` captures a traceback at construction when
+`debug.traceback` is available. `stackTraceToString()` also reports causes
+and suppressed exceptions when native frames are unavailable.
 
 ### Intrinsics and runtime helpers (1C.6)
 
@@ -1085,8 +1093,8 @@ a name and a zero-based ordinal before its Kotlin initializer runs.
 Entry-specific subclasses share ordinary virtual dispatch. Ordering uses
 ordinals. `values()` returns a fresh Kotlin array and `valueOf(name)` uses
 the declared name even when `toString()` is overridden. Invalid names throw
-`IllegalArgumentException`. The immutable `EnumEntries` list and generic
-reified enum helpers remain outside this subset.
+`IllegalArgumentException`. For a concrete enum `E`, `E.entries` and
+`enumEntries<E>()` share the same immutable `EnumEntries` list.
 
 ### Nominal type checks and safe casts (1C.13)
 
@@ -1205,7 +1213,8 @@ For decimal text, `Long.toString()`, typed Long interpolation and direct
 `println` use integer arithmetic throughout. The no-radix overloads of
 `String.toLong()` and `String.toLongOrNull()` accept an optional ASCII sign
 and one or more ASCII decimal digits. Invalid or overflowing input throws
-`NumberFormatException` or returns null, respectively. Other signed radices remain open.
+`NumberFormatException` or returns null, respectively. The radix overloads
+for parsing and formatting signed integers accept bases 2 through 36.
 
 ### Unsigned Long values (1C.60)
 
@@ -1241,12 +1250,12 @@ Elements stay unboxed in storage.
 
 ### Unsigned progressions and parsing (1C.62)
 
-Direct and stored unsigned ranges and progressions reuse the exact Long
-loop state for `..`, `..<`, `until`, `downTo`, `step` and `reversed()`.
-Zero-extend UInt bounds, including ranges built from UByte or UShort.
-For ULong, flip the sign bit on both bounds to preserve unsigned order and
-distances in signed arithmetic. Flip it back when binding each loop value.
-This keeps the last-element check exact even at `ULong.MAX_VALUE`.
+Unsigned range expressions construct the standard library's `UIntRange` or
+`ULongRange`. UByte and UShort bounds widen to UInt. Stored ranges keep
+their unsigned endpoints and can be passed to other library functions.
+Iteration uses the standard progression iterators, including for `until`,
+`downTo`, `step` and `reversed()`. The iterators test the last element
+before advancing, including at `ULong.MAX_VALUE`.
 
 The four unsigned string conversions and their `OrNull` variants accept
 ASCII digits and letters with an optional leading `+`. The default radix
@@ -1263,8 +1272,7 @@ generic array. Size-only primitive array constructors use Luau's
 one immutable zero value across those slots. Initializer lambdas write
 each element directly in index order. Generic arrays retain sparse storage. Signed integer varargs, spreads and the corresponding
 array factories use the same storage. Runtime checks compare metatable
-identity. Other primitive array families and alternative storage formats
-remain open.
+identity. Boolean and Char arrays also have distinct metatables.
 
 ### Floating-point arrays (1C.50)
 
@@ -1280,8 +1288,8 @@ and Luau use the same arithmetic helper on binary64 VMs with
 round-to-nearest, ties-to-even. It computes the binary32 spacing at the
 value's exponent, with a minimum spacing of 2^-149, and rounds the
 scaled magnitude before restoring the sign. This covers subnormals and
-signed underflow. NaN payloads and bit-level APIs remain outside this
-milestone.
+signed underflow. The standard library implements `toBits()`, `toRawBits()`
+and `fromBits()` in `libraries/stdlib/lua/runtime/FloatingPointBits.kt`.
 
 ### Array traversal (1C.17)
 
@@ -1292,9 +1300,10 @@ immutable local whose only read is the loop source. The compiler checks
 the stored values because a non-null Kotlin type alone cannot prove
 density. Spreads, aliases and unknown values retain numeric traversal.
 
-Destructured `withIndex()` binds the Kotlin index
-as the slot minus one. No iterator or IndexedValue allocation is needed.
-Materializing the indexed result is still unsupported.
+A direct loop destructuring `withIndex()` binds the Kotlin index as the
+slot minus one without allocating an iterator or an `IndexedValue`.
+When stored or passed to another function, `withIndex()` returns a lazy
+`Iterable` that supplies indexed values on demand.
 
 Array `indices` feeds zero-based bounds into the existing Int progression
 path, including `step` and `reversed()`. When checking is enabled, reuse
@@ -1598,8 +1607,23 @@ categories for Boolean, String, Int and functions. Int checks use the number
 category under KL-022/032, with no attempt to recover a boxed numeric type.
 Nullable targets admit nil. Unchecked casts to a non-reified type
 parameter evaluate the argument once and check its upper bounds, as in
-Kotlin/JS. Nested type arguments remain erased. Class
-literals, reflection and general runtime type tokens remain unsupported.
+Kotlin/JS. Nested type arguments remain erased.
+
+Class literals such as `Parent::class` and inlined `T::class` resolve lazily
+to one `KClass` per classifier in the linked program (KL-041). The class
+reference is separate from the native descriptor. Its `isInstance` method
+rejects null and reuses ordinary type checks. Classifiers remain distinct
+even when their numeric predicates overlap. The runtime retains simple
+names and returns null for `qualifiedName`. For a receiver statically
+typed as a class in the emitted Kotlin hierarchy, `value::class` evaluates
+the receiver once and looks up its concrete class in the same cache.
+
+After inlining, `LuaTypeOfLowering` builds a `KType` for `typeOf<T>()`.
+A class classifier is the same `KClass` as its literal. Type arguments retain
+nullability, variance and star projections, even though ordinary runtime
+casts erase them. A dynamic argument has no classifier. Non-reified
+parameters in nested arguments carry their upper bounds. Recursive bounds
+and class references to external interfaces are unsupported.
 
 ### Default arguments (1C.29)
 
@@ -1650,14 +1674,13 @@ one project. It shares built-ins, runtime and generated sources through
 `luaCommonMain` and adds native vector and buffer declarations in `luauMain`.
 The standalone build mirrors this layout with the in-tree compiler because
 the bootstrap plugin has no Lua targets.
-Automatic distribution, publication and the full standard library remain open.
 
 Regenerate the subset after changing the template selection or upstream bodies:
 
 ```sh
 ./gradlew :tools:kotlin-stdlib-gen:jar
 dist/kotlinc/bin/kotlinc -classpath libraries/tools/kotlin-stdlib-gen/build/libs/kotlin-stdlib-gen-*.jar \
-    -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt
+    -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt libraries/stdlib/lua/common/generated/_Arrays.kt
 ```
 
 ### Adding a box test
@@ -1765,17 +1788,41 @@ generator writes `Array.kt`, `Arrays.kt`, `Primitives.kt`, `Boolean.kt` and
 generators. The generated array classes describe the Kotlin operations
 and the effect of `-Xlua-enable-array-range-checks`.
 
-The stdlib build and both test harnesses use `lua/sharedSources.txt`
-relative to `libraries/stdlib`. Entries under `src/` and `lua/common/`
-are common sources. The common `Result.kt` uses an internal
-`kotlin.io.Serializable` marker. Lua supplies its minimal expect header
-until the full common I/O declarations are available and shares the
-empty actual interface with Wasm. This does not provide serialization.
-The remaining files contribute platform declarations or implementations.
-As in Kotlin/JS, several built-ins are shared with the JVM source tree.
-The collection interfaces come from the Native/Wasm sources and the Lua
-`Iterable` declarations. Concrete collection implementations and
-materialized primitive array iterators remain separate work.
+The stdlib build reads two source manifests relative to `libraries/stdlib`.
+In `lua/sharedSources.txt`, entries under `src/`, `common/src/` and
+`lua/common/` are common sources. Other entries supply platform code.
+`lua/additionalCommonSources.txt` adds common sources from other trees,
+including unsigned types and regex support. Both dialect KLIBs compile
+these sources with `lua/builtins`, `lua/runtime` and `lua/generated` plus
+either `lua/puc` or `lua/luau`. The internal `kotlin.io.Serializable`
+marker comes from `common/src/kotlin/ioH.kt` and has an empty Wasm
+actual. It does not provide serialization.
+
+The collection implementations include the shared `ArrayDeque`, Native/Wasm
+`ArrayList` and `HashMap`, and the Lua adaptation of `HashSet`.
+`lua/runtime/arrayIterator.kt` supplies iterators for generic, primitive
+and unsigned arrays. The generated collection, sequence and array
+extensions live in `lua/generated`.
+`LinkedHashMap` and `LinkedHashSet` are type aliases for the corresponding
+insertion-ordered hash collections. Their constructors and members are
+available through the underlying classes.
+
+On PUC-Lua, console operations use the standard `io` library. Luau buffers
+partial lines for its line-oriented `print` function. Since stock Luau has
+no standard input function, `readln()` and `readlnOrNull()` throw
+`UnsupportedOperationException`.
+
+A library can expose its own line reader backed by a callback or a stream
+of decoded text chunks. For event-driven input, a suspending reader can
+wait for the next line. This requires a source of input from the embedding
+application. It does not change the behavior of `kotlin.io.readln()`.
+
+Both libraries use the common `kotlin.uuid.Uuid` implementation. Parsing,
+formatting and conversions work without a random source. Stock PUC-Lua
+and Luau lack a portable source of cryptographically secure random bytes.
+Consequently, `Uuid.random()`, `generateV4()`, `generateV7()` and
+`generateV7NonMonotonicAt()` throw `UnsupportedOperationException`.
+The failure occurs in `secureRandomBytes` in `lua/runtime/uuid/UuidLua.kt`.
 
 Like Kotlin/JS, Lua pairs the common `Nothing` declaration with
 `jvm/builtins/Nothing.kt`. Both platforms expose an upstream FIR issue
@@ -1826,13 +1873,20 @@ The Lua runtime KLIB supplies text operations in
 comparisons, replacements and `CharArray` copies all use UTF-16 offsets.
 Case-insensitive matching uses Kotlin's generated Native/Wasm simple
 case mappings. It compares individual characters without locale rules
-or multi-character expansion. Native Lua pattern characters are literal.
+or multi-character expansion. String searches treat Lua pattern characters
+literally.
+
+`kotlin.text.Regex` uses the Native/Wasm regex engine. For example,
+`"[0-9]+".toRegex()` matches a run of digits and reports its range in UTF-16
+code units. The Lua regex helpers in `runtime/text/RegexChar.kt` leave
+supplementary code points unchanged during case conversion.
 
 Loops over a statically known `String` using the standard iterator capture
 the receiver once and read code units directly in a numeric loop.
 `CharSequence.indices` captures the logical length once for numeric loops
 and membership tests. Access through a custom sequence stays virtual.
-Materializing a range or iterator is a separate capability.
+Outside direct loops, `CharSequence.indices` returns an `IntRange` and
+`CharSequence.iterator()` returns a `CharIterator`.
 
 Kotlin `String.toString()` returns the same object. Interpolation and
 erased calls retain the original code units. Lua `__tostring` and
@@ -2003,8 +2057,8 @@ interning strategy remain internal.
     operations, conversions and boxing for erased calls.
 59. **1C.61 – Unsigned words and arrays.** Lower smaller unsigned values
     and specialize arrays for all four unsigned widths.
-60. **1C.62 – Unsigned progressions and parsing.** Share exact loop state
-    with Long and parse unsigned integers in bases 2 through 36.
+60. **1C.62 – Unsigned progressions and parsing.** Use unsigned range
+    classes and parse unsigned integers in bases 2 through 36.
 61. **1C.63–67 – Dynamic operators.** Compare by receiver semantics,
     emit native arithmetic, short-circuit with Lua truthiness, adapt
     implicit inputs and preserve evaluation order in compound updates.

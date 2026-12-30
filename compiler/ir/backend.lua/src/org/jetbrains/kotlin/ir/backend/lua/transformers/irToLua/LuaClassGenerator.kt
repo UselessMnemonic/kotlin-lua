@@ -30,6 +30,8 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.lua.ast.*
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
@@ -42,7 +44,7 @@ internal class LuaClassGenerator(
     private val runtime: LuaRuntime,
     private val record: (IrDeclaration, LuaStatement) -> Unit,
 ) {
-    class Method(spelling: String, val isPrivate: Boolean = false) {
+    class Method(spelling: String, val isStaticallyBound: Boolean = false) {
         val key = LuaStringLiteral(spelling.encodeToByteArray())
         val name = if (LuaName.isValid(spelling)) LuaName(spelling) else null
     }
@@ -123,6 +125,10 @@ internal class LuaClassGenerator(
     fun field(symbol: IrFieldSymbol): LuaExpression = fields.getValue(symbol)
     fun directField(symbol: IrSimpleFunctionSymbol): LuaExpression? = directAccessors[symbol]
 
+    fun interfaceMethodKey(owner: ClassId, name: Name): LuaExpression? = dispatchSlots.entries.firstOrNull { [symbol, _] ->
+        symbol.owner.name == name && (symbol.owner.parent as? IrClass)?.classId == owner
+    }?.value?.firstOrNull()?.key
+
     fun method(call: IrCall): Method? {
         dispatchSlots[call.symbol]?.firstOrNull()?.let { return it }
         if (call.dispatchReceiver?.type?.classOrNull !in classes) return null
@@ -159,7 +165,7 @@ internal class LuaClassGenerator(
 
     // Like K/JS, initialize all entries in declaration order on first use. The
     // holder uses the object guard independently of the enum instance constructor.
-    private val enumCompare by lazy { Method(freshKey("compareTo")) }
+    val compareMethod by lazy { Method(freshKey("compareTo")) }
     private val enumText = LuaName("enumToString")
     private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
@@ -300,7 +306,7 @@ internal class LuaClassGenerator(
         for (companion in companions) {
             inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
         }
-        if (hasOverrides(equalsMethod) || hasOverrides(stringMethod)) declareObjectMethod()
+        if (hasOverrides(equalsMethod) || hasOverrides(stringMethod) || hasOverrides(compareMethod)) declareObjectMethod()
     }
 
     // KL-039. An unrelated lookup must not enter the companion initialization guard.
@@ -397,8 +403,8 @@ internal class LuaClassGenerator(
         if (klass.isEnumClass) declareEnum(klass)
         if (klass.isEnumClass || klass.isEnumEntry) {
             val owner = if (klass.isEnumClass) klass else klass.superTypes.first().classOrNull?.owner
-            if (owner != null && owner in exportedEnums) bindOrdering(owner, enumCompare, mt)
-            declarations += LuaIndexAssignment(LuaIndex(mt, enumCompare.key), enumOrder)
+            if (owner != null && owner in exportedEnums) bindOrdering(owner, compareMethod, mt)
+            declarations += LuaIndexAssignment(LuaIndex(mt, compareMethod.key), enumOrder)
             declarations += LuaIndexAssignment(LuaIndex(mt, stringMethod.key), enumText)
             declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
         }
@@ -408,9 +414,14 @@ internal class LuaClassGenerator(
             // Keep all inherited dispatch operations, including those joined by a fake override.
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
+            if ((target.parent as? IrClass)?.classId == StandardClassIds.Comparable && target.name == OperatorNameConventions.COMPARE_TO) {
+                dispatchSlots[function.symbol] = listOf(compareMethod)
+                overriddenMethods += compareMethod
+                return
+            }
             if ((target.parent as? IrClass)?.classId == StandardClassIds.Enum) {
                 when {
-                    target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(enumCompare)
+                    target.name == OperatorNameConventions.COMPARE_TO -> dispatchSlots[function.symbol] = listOf(compareMethod)
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
                     target.isHashCode() -> dispatchSlots[function.symbol] = listOf(hashMethod)
                     target.isToString() -> dispatchSlots[function.symbol] = listOf(stringMethod)
@@ -430,6 +441,8 @@ internal class LuaClassGenerator(
             }
             if (anyMethod != null) overriddenMethods += anyMethod
             else scope.method(function)
+            // Inlining substitutes reified type arguments. There is no runtime implementation to dispatch.
+            if (function.isInline && function.typeParameters.any { it.isReified }) return
 
             val field = directAccessors[target.symbol]
             if (field != null) {
@@ -438,7 +451,10 @@ internal class LuaClassGenerator(
             }
 
             val slots = overridden.ifEmpty {
-                listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), function.visibility == DescriptorVisibilities.PRIVATE))
+                // A subclass in another KLIB has no fake override for a final internal helper.
+                val direct = function.visibility == DescriptorVisibilities.PRIVATE ||
+                        (function.visibility == DescriptorVisibilities.INTERNAL && function.modality == Modality.FINAL)
+                listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), direct))
             }
             dispatchSlots[function.symbol] = slots
             if (target.modality == Modality.ABSTRACT) return
@@ -498,8 +514,15 @@ internal class LuaClassGenerator(
                     val field = member.backingField
                     val exportedKey = scope.field(member)
                     if (member.usesFieldStorage && field != null) {
-                        val storage = exportedKey ?: freshKey(if (scope.exported) "_$property" else property)
-                        val key = LuaStringLiteral(storage.encodeToByteArray())
+                        // Reads through Enum<*> must use the same slots as concrete enum constants.
+                        val key = when {
+                            klass.classId == StandardClassIds.Enum && property == "name" -> enumName
+                            klass.classId == StandardClassIds.Enum && property == "ordinal" -> enumOrdinal
+                            else -> {
+                                val storage = exportedKey ?: freshKey(if (scope.exported) "_$property" else property)
+                                LuaStringLiteral(storage.encodeToByteArray())
+                            }
+                        }
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }
                         member.setter?.let { directAccessors[it.symbol] = key }

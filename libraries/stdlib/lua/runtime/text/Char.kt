@@ -5,52 +5,34 @@
 
 package kotlin.text
 
-internal fun binarySearchRange(array: IntArray, needle: Int): Int {
-    var bottom = 0
-    var top = array.size - 1
-    var middle = -1
-    var value = 0
-    while (bottom <= top) {
-        middle = (bottom + top) / 2
-        value = array[middle]
-        if (needle > value)
-            bottom = middle + 1
-        else if (needle == value)
-            return middle
-        else
-            top = middle - 1
-    }
-    return middle - (if (needle < value) 1 else 0)
+@Deprecated("Use uppercaseChar() instead.", ReplaceWith("uppercaseChar()"))
+@DeprecatedSinceKotlin(warningSince = "1.5", errorSince = "2.1")
+public actual fun Char.toUpperCase(): Char = uppercaseCharImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.uppercaseChar(): Char = uppercaseCharImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.uppercase(): String = uppercaseImpl()
+
+@Deprecated("Use lowercaseChar() instead.", ReplaceWith("lowercaseChar()"))
+@DeprecatedSinceKotlin(warningSince = "1.5", errorSince = "2.1")
+public actual fun Char.toLowerCase(): Char = lowercaseCharImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.lowercaseChar(): Char = lowercaseCharImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.lowercase(): String = lowercaseImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.titlecaseChar(): Char = titlecaseCharImpl()
+
+@SinceKotlin("1.5")
+public actual fun Char.isISOControl(): Boolean {
+    return this <= '\u001F' || this in '\u007F'..'\u009F'
 }
 
-public fun Char.uppercaseChar(): Char = uppercaseCharImpl()
+public actual fun Char.isHighSurrogate(): Boolean = code in 0xd800..0xdbff
 
-public fun Char.lowercaseChar(): Char = lowercaseCharImpl()
-
-public fun Char.equals(other: Char, ignoreCase: Boolean = false): Boolean {
-    if (this == other) return true
-    if (!ignoreCase) return false
-    val upper = uppercaseChar()
-    val otherUpper = other.uppercaseChar()
-    return upper == otherUpper || upper.lowercaseChar() == otherUpper.lowercaseChar()
-}
-
-public fun Char.isHighSurrogate(): Boolean = code in 0xd800..0xdbff
-
-public fun Char.isLowSurrogate(): Boolean = code in 0xdc00..0xdfff
-
-// Keep in sync with native-wasm/src/generated/_WhitespaceChars.kt.
-public fun Char.isWhitespace(): Boolean {
-    return code in 0x0009..0x000d
-            || code in 0x001c..0x0020
-            || code == 0x00a0
-            || code > 0x1000 && (
-                code == 0x1680
-                || code in 0x2000..0x200a
-                || code == 0x2028
-                || code == 0x2029
-                || code == 0x202f
-                || code == 0x205f
-                || code == 0x3000
-            )
-}
+public actual fun Char.isLowSurrogate(): Boolean = code in 0xdc00..0xdfff

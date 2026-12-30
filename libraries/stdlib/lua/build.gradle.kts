@@ -25,14 +25,16 @@ dependencies {
 
 // Each target compiles the common sources directly. No stdlib KLIB depends on another.
 fun registerStdlib(name: String, compilerTarget: String) {
+    val dialect = if (compilerTarget == "luau") "luau" else "puc"
     val outputKlib = layout.buildDirectory.file("libs/kotlin-stdlib-${name.lowercase()}.klib")
     val compileStdlib = tasks.register<JavaExec>("compile${name}Stdlib") {
         classpath(compilerClasspath)
         mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
 
         val metadata = commonMetadata.incoming.files
-        val (common, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
-            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+        val (commonByDirectory, platform) = layout.projectDirectory.file("sharedSources.txt").asFile.readLines()
+            .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
+        val common = commonByDirectory + layout.projectDirectory.file("additionalCommonSources.txt").asFile.readLines()
         val commonSources = common.map { layout.projectDirectory.file("../$it").asFile }
         val platformSources = platform.map { layout.projectDirectory.file("../$it").asFile }
         inputs.files(platformSources).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -42,15 +44,16 @@ fun registerStdlib(name: String, compilerTarget: String) {
         inputs.dir("builtins").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("runtime").withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("generated").withPathSensitivity(PathSensitivity.RELATIVE)
-        if (compilerTarget == "luau") inputs.dir("luau").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir(dialect).withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.file(output)
 
         args("-lua-target", compilerTarget, "-Xallow-kotlin-package", "-Xstdlib-compilation", "-Xdont-warn-on-error-suppression", "-Xverify-ir=error")
-        args("-opt-in=kotlin.contracts.ExperimentalContracts")
+        args("-Xcompanion-blocks", "-Xcollection-literals")
+        args("-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform")
         args("-Xmulti-platform", "-Xexpect-actual-classes", "-Xcommon-sources=${commonSources.joinToString(",") { it.path }}")
         args(commonSources)
         args(platformSources)
-        if (compilerTarget == "luau") args("luau")
+        args(dialect)
         argumentProviders.add {
             listOf("-libraries", metadata.singleFile.path, "-output", output.get().asFile.path, "builtins", "runtime", "generated")
         }

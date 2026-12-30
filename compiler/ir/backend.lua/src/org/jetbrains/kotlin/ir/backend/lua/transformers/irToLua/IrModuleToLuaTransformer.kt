@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.backend.common.ir.isPure
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
@@ -24,6 +25,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.customNameInReflection
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrLocalDelegatedPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
@@ -51,6 +53,7 @@ import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
+import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -88,6 +91,7 @@ fun generateLuaProgram(
 }
 
 private const val MAX_LOCALS = 200
+private const val WHEN_GROUP_SIZE = 32
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(
@@ -119,6 +123,9 @@ private class IrModuleToLuaTransformer(
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val fileInitializers = LuaFileInitializers()
+    private val classCache = LuaName("classReferences")
+    private val classFactories = mutableSetOf<IrClassSymbol>()
+    private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
     private val scriptProperties = LuaName("scriptProperties")
@@ -200,6 +207,21 @@ private class IrModuleToLuaTransformer(
             }
             statements += references.methods(classes, equals, hash)
         }
+        classes.interfaceMethodKey(StandardClassIds.Iterable, OperatorNameConventions.ITERATOR)?.let { key ->
+            for ([kind, intrinsic] in symbols.unsignedArrayIterators) {
+                val factory = runtimeFunctions[intrinsic] ?: continue
+                emit(factory.owner)
+                statements += arrays.bindMember(kind, key, names.getValue(factory))
+            }
+        }
+        for ([member, intrinsic] in symbols.unsignedArrayMembers) {
+            val function = runtimeFunctions[intrinsic] ?: continue
+            val key = classes.interfaceMethodKey(StandardClassIds.Collection, member) ?: continue
+            emit(function.owner)
+            for (kind in symbols.unsignedArrayIterators.keys) {
+                statements += arrays.bindMember(kind, key, names.getValue(function))
+            }
+        }
         val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         val entry = if (exports == null) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
@@ -212,6 +234,7 @@ private class IrModuleToLuaTransformer(
             addAll(arrays.declarations())
             addAll(runtime.declarations)
             addAll(fileInitializers.declarations())
+            if (classReferences.isNotEmpty()) add(LuaLocalVariable(classCache, LuaEmptyTable))
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (scriptTokens.isNotEmpty()) {
                 add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
@@ -260,7 +283,7 @@ private class IrModuleToLuaTransformer(
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
-            if (parameter.kind == IrParameterKind.Context || !parameter.type.isSupported()) {
+            if (!parameter.type.isSupported()) {
                 unsupported("parameter of ${function.name}")
             }
             val capture = captures.getOrNull(parameter.indexInParameters)
@@ -304,10 +327,10 @@ private class IrModuleToLuaTransformer(
     private fun IrType.isSupported(): Boolean {
         if (classOrNull?.owner?.isNativeBinding() == true) return true
         if (classifierOrNull is IrTypeParameterSymbol || isCallableType() || LuaNativeType.fromClassId(classOrNull?.owner?.classId) != null) return true
-        if (classOrNull in symbols.wordProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
+        if (classOrNull?.owner?.classId in symbols.longProgressions || symbols.isSupportedArray(classOrNull) || classOrNull == throwableClass || isNothing()) return true
         if (this is IrDynamicType || isNullableNothing() || classOrNull in classes.symbols) return true
         val type = makeNotNull()
-        return type.isUnit() || type.isAny() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
+        return type.isUnit() || type.isAny() || type.isNumber() || type.isLong() || type.classOrNull in symbols.unsignedKinds || type.classOrNull in symbols.numberClasses || type.isBoolean() || type.isChar() || type.isString()
     }
 
     private data class ArrayIndex(val array: LuaName, val index: LuaName) {
@@ -496,8 +519,19 @@ private class IrModuleToLuaTransformer(
                     continue
                 }
                 if (statement !is IrReturn) {
+                    val start = output.size
                     output.statement(statement)
                     if (output.lastOrNull() == LuaBreak) break
+                    // Temporaries for a discarded call cannot escape the statement. Release their
+                    // registers before evaluating the next call, leaving coroutine spills to the state machine.
+                    if (completion == null && statement is IrCall && output.size > start + 1 && output.last() is LuaCallStatement) {
+                        val call = output.subList(start, output.size)
+                        if (call.any { it is LuaLocalVariable }) {
+                            val body = LuaBlock(call.toList())
+                            call.clear()
+                            output += LuaDo(body)
+                        }
+                    }
                     continue
                 }
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
@@ -560,9 +594,15 @@ private class IrModuleToLuaTransformer(
         // In particular, a null result from next() is an ordinary Kotlin element.
         private fun IrExpression.hasSpecializedLoop(): Boolean =
             type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
-                    type.classOrNull in symbols.wordProgressions ||
-                    this is IrCall && (isArrayExtension("withIndex") || isArrayExtension("<get-indices>") ||
-                            isTextIndices() || progressionOperation(long = false) != null)
+                    type.classOrNull?.owner?.classId in symbols.longProgressions ||
+                    this is IrCall && (isArrayExtension("withIndex") || isDirectIntProgression())
+
+        // A step or reversal of a stored progression must use its actual first, last and step.
+        private fun IrCall.isDirectIntProgression(): Boolean = when (progressionOperation(long = false)) {
+            ProgressionOperation.STEP, ProgressionOperation.REVERSED -> (arguments[0] as? IrCall)?.isDirectIntProgression() == true
+            null -> isArrayExtension("<get-indices>") || isTextIndices()
+            else -> true
+        }
 
         private fun MutableList<LuaStatement>.forLoop(loop: IrWhileLoop, source: IrExpression) {
             val statements = loop.body.asBodyStatements()
@@ -604,19 +644,14 @@ private class IrModuleToLuaTransformer(
                 return
             }
 
-            if (source.type.classOrNull in symbols.wordProgressions) {
+            if (source.type.classOrNull?.owner?.classId in symbols.longProgressions) {
                 val range = receiver(source)
                 val current = temporary(runtimeCall(LuaRuntimeIntrinsic.START, listOf(range)))
                 val index = names.single()
                 loops.translateFor(loop, this, { block(userStatements) }) { body ->
                     // Bind a fresh value for captured iterations. Advance before entering
                     // user code so every continue path shares the same update.
-                    val value = when (symbols.unsignedKinds[element.type.classOrNull]) {
-                        LuaUnsignedKind.ULong -> runtimeCall(LuaRuntimeIntrinsic.FLIP_SIGN, listOf(current))
-                        LuaUnsignedKind.UInt -> runtimeCall(LuaRuntimeIntrinsic.TO_INT, listOf(current))
-                        else -> current
-                    }
-                    val bind = LuaLocalVariable(index, value)
+                    val bind = LuaLocalVariable(index, current)
                     val advance = LuaAssignment(current, runtimeCall(LuaRuntimeIntrinsic.NEXT, listOf(range, current)))
                     LuaWhile(
                         LuaBinaryOperation(LuaBinaryOperator.NEQ, current, LuaNilLiteral),
@@ -909,6 +944,11 @@ private class IrModuleToLuaTransformer(
                         add(LuaCallStatement(LuaCall(setter, arguments(statement.arguments.drop(1)))))
                         return
                     }
+                    if (statement.symbol == symbols.nullableToString || statement.symbol.owner.isToString()) {
+                        // Inlining can leave a discarded conversion with an observable receiver or override.
+                        temporary(call(statement))
+                        return
+                    }
                     if (statement.isFunctionInvoke()) {
                         add(LuaCallStatement(invokeFunction(statement)))
                         return
@@ -976,7 +1016,7 @@ private class IrModuleToLuaTransformer(
             consume: (MutableList<LuaStatement>.(LuaExpression) -> LuaReturn?)? = null,
         ) {
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
-            val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
+            fun chain(branches: List<IrBranch>, fallback: LuaBlock?) = branches.foldRight(fallback) { branch, otherwise ->
                 val result = branch.result
                 val output = mutableListOf<LuaStatement>()
                 val proof = (branch.condition as? IrCall)?.let { output.arrayMembership(it) }
@@ -998,7 +1038,20 @@ private class IrModuleToLuaTransformer(
                 output.add(LuaIf(condition, body, otherwise))
                 LuaBlock(output)
             }
-            if (chain != null) addAll(chain.statements)
+            // Lua keeps each condition's locals alive through its nested else block.
+            // Bound both the scope of those temporaries and the parser nesting depth.
+            if (value.branches.size <= WHEN_GROUP_SIZE) {
+                chain(value.branches, null)?.let { addAll(it.statements) }
+                return
+            }
+
+            val pending = temporary(LuaBooleanLiteral(true))
+            val matched = LuaAssignment(pending, LuaBooleanLiteral(false))
+            for (group in value.branches.chunked(WHEN_GROUP_SIZE)) {
+                val next = LuaBlock(listOf(LuaAssignment(pending, LuaBooleanLiteral(true))))
+                val block = requireNotNull(chain(group, next))
+                add(LuaIf(pending, LuaBlock(listOf(matched) + block.statements, block.returnStatement)))
+            }
         }
 
         private fun MutableList<LuaStatement>.shortCircuit(
@@ -1227,6 +1280,10 @@ private class IrModuleToLuaTransformer(
                     val entry = value.symbol.owner
                     LuaIndex(temporary(classes.enumValues(entry.parent as IrClass)), classes.entryIndex(entry))
                 }
+                is IrClassReference -> classReference(
+                    value.symbol as? IrClassSymbol ?: unsupported("non-reified class reference"), value.classType
+                )
+                is IrGetClass -> getClass(value)
                 is IrGetObjectValue -> objectValue(value)
                 is IrConstructorCall -> construct(value)
                 is IrGetField -> fieldAccess(value)
@@ -1435,6 +1492,50 @@ private class IrModuleToLuaTransformer(
             return LuaBinaryOperation(LuaBinaryOperator.AND, result, writable)
         }
 
+        // KL-041: a classifier owns one lazy KClass across the linked program. The
+        // predicate shares the ordinary type test, even when two classifiers overlap.
+        private fun MutableList<LuaStatement>.getClass(reference: IrGetClass): LuaExpression {
+            val type = reference.argument.type.classOrNull
+            if (type == null || type !in classes.symbols || type.owner.kind != ClassKind.CLASS) {
+                unsupported("runtime class reference outside the Kotlin class hierarchy")
+            }
+            // getmetatable on a Kotlin instance returns the protected class descriptor.
+            // Index the same lazy cache as T::class, using descriptors for factories and integers for values.
+            for (candidate in classes.symbols) {
+                val klass = candidate.owner
+                if (klass.modality == Modality.ABSTRACT || klass.modality == Modality.SEALED || !klass.isSubclassOf(type.owner)) continue
+                if (!classFactories.add(candidate)) continue
+                val body = mutableListOf<LuaStatement>()
+                val slot = body.classReference(candidate, candidate.defaultType, inFactory = true)
+                statements += LuaFunctionAssignment(
+                    LuaIndex(classCache, classes.classValue(klass)), emptyList(), LuaBlock(body, LuaReturn(slot))
+                )
+            }
+            val descriptor = LuaCall(LuaBuiltIns.getmetatable, listOf(expression(reference.argument)))
+            return LuaCall(temporary(LuaIndex(classCache, descriptor)), emptyList())
+        }
+
+        private fun MutableList<LuaStatement>.classReference(target: IrClassSymbol, type: IrType, inFactory: Boolean = false): LuaExpression {
+            val klass = target.owner
+            if (klass.isExternal && klass.kind == ClassKind.INTERFACE) unsupported("external interface class reference")
+            val slot = classReferences.getOrPut(target) {
+                LuaIndex(classCache, LuaIntegerLiteral(classReferences.size + 1L))
+            }
+            val value = freshName()
+            val predicate = freshName()
+            val body = mutableListOf<LuaStatement>()
+            // Descriptor factories are top-level and cannot capture a function-local runtime helper.
+            val check = if (inFactory) classes.instanceCheck(runtime.isInstance, value, target)
+            else body.typeCheckNonNull(value, type.makeNotNull())
+            val name = if (klass.name.isSpecial) LuaNilLiteral else stringFromBytes(LuaStringLiteral(klass.name.asString().encodeToByteArray()))
+            val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate))
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(listOf(
+                LuaLocalFunction(predicate, listOf(value), LuaBlock(body, LuaReturn(check))),
+                LuaIndexAssignment(slot, create),
+            ))))
+            return slot
+        }
+
         private fun MutableList<LuaStatement>.typeCheckNonNull(value: LuaName, type: IrType, typedChar: Boolean = false): LuaExpression {
             // As in JS TypeOperatorLowering, only the upper bounds survive erasure.
             val parameter = type.classifierOrNull as? IrTypeParameterSymbol
@@ -1463,6 +1564,16 @@ private class IrModuleToLuaTransformer(
                         ?: unsupported("missing K${target.owner.name}. Supply the Lua runtime KLIB with -libraries")
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
                 }
+                target == symbols.builtIns.numberClass -> {
+                    // Both integer and floating representations are Numbers, even under strong checks.
+                    val number = nativeType("number")
+                    val boxedLong = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
+                    if (luaLongAsNumber || boxedLong == null || boxedLong !in classes.symbols) number
+                    else LuaBinaryOperation(
+                        LuaBinaryOperator.OR, number,
+                        classes.instanceCheck((localRuntime ?: runtime).isInstance, value, boxedLong),
+                    )
+                }
                 type.isLong() && !luaLongAsNumber -> {
                     val klass = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
                         ?: unsupported("missing KLong. Supply the Lua runtime KLIB with -libraries")
@@ -1472,6 +1583,14 @@ private class IrModuleToLuaTransformer(
                 type.isBoolean() -> nativeType("boolean")
                 type.isString() && stringClass != null -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, stringClass)
                 type.isString() -> nativeType("string")
+                target.owner.classId == StandardClassIds.Comparable -> LuaBinaryOperation(
+                    LuaBinaryOperator.OR, runtimeCall(LuaRuntimeIntrinsic.ERASED_COMPARABLE, listOf(value)),
+                    classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
+                )
+                target.owner.classId == StandardClassIds.Collection || target.owner.classId == StandardClassIds.Iterable ->
+                    symbols.unsignedArrayIterators.keys.fold<LuaArrayKind, LuaExpression>(
+                        classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
+                    ) { check, kind -> LuaBinaryOperation(LuaBinaryOperator.OR, check, arrays.matches(value, kind)) }
                 target.owner.classId == StandardClassIds.CharSequence && stringClass == null -> LuaBinaryOperation(
                     LuaBinaryOperator.OR, nativeType("string"),
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
@@ -1496,6 +1615,10 @@ private class IrModuleToLuaTransformer(
             if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull
+            // Only the type arguments change when a suspend block is cast to its erased signature.
+            if (call.operator == IrTypeOperator.CAST && call.typeOperand.isSuspendFunctionOrKFunction() &&
+                call.argument.type.classOrNull == target && !call.argument.type.isNullable()
+            ) return expression(call.argument)
             // Typed Char and Char? share the same code unit representation. A safe cast
             // already has the right result for nil. Only a hard narrowing cast can fail.
             val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
@@ -1689,7 +1812,8 @@ private class IrModuleToLuaTransformer(
                 type.classOrNull == symbols.builtIns.longClass -> runtimeCall(LuaRuntimeIntrinsic.TO_STRING, listOf(value))
                 type.isString() -> value
                 type.isPrimitiveType() -> {
-                    val bytes = LuaCall(LuaName("tostring"), listOf(value))
+                    val render = if (type.classOrNull in symbols.floatingClasses) runtime.floatingToString else LuaName("tostring")
+                    val bytes = LuaCall(render, listOf(value))
                     return if (forPrint) bytes else stringLiteral(bytes, false)
                 }
                 forPrint -> return LuaCall(runtime.nullableToString, listOf(value))
@@ -1860,20 +1984,35 @@ private class IrModuleToLuaTransformer(
             return LuaCall(method, listOf(self, values.last()))
         }
 
+        private fun MutableList<LuaStatement>.copyEnumValues(klass: IrClass, entries: LuaName): LuaName {
+            val size = LuaIntegerLiteral(klass.declarations.count { it is IrEnumEntry }.toLong())
+            val copy = temporary(LuaEmptyTable)
+            addAll(arrays.initialize(copy, size))
+            val slot = freshName()
+            val store = LuaIndexAssignment(arrays.slot(copy, slot), LuaIndex(entries, slot))
+            add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
+            return copy
+        }
+
+        private fun MutableList<LuaStatement>.enumEntries(klass: IrClass): LuaExpression {
+            val entries = temporary(classes.enumValues(klass))
+            // The private holder indexes constants by name and by one-based ordinal.
+            // Slot zero caches the read-only list independently of mutable values() copies.
+            val cached = LuaIndex(entries, LuaIntegerLiteral(0))
+            val initialize = buildList<LuaStatement> {
+                val values = copyEnumValues(klass, entries)
+                add(LuaIndexAssignment(cached, runtimeCall(LuaRuntimeIntrinsic.ENUM_ENTRIES, listOf(values))))
+            }
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, cached, LuaNilLiteral), LuaBlock(initialize)))
+            return cached
+        }
+
         private fun MutableList<LuaStatement>.enumOperation(call: IrCall): LuaExpression {
             val function = call.symbol.owner
             val klass = function.parent as IrClass
             return when ((function.body as? IrSyntheticBody)?.kind) {
-                IrSyntheticBodyKind.ENUM_VALUES -> {
-                    val entries = temporary(classes.enumValues(klass))
-                    val size = LuaIntegerLiteral(klass.declarations.count { it is IrEnumEntry }.toLong())
-                    val copy = temporary(LuaEmptyTable)
-                    addAll(arrays.initialize(copy, size))
-                    val slot = freshName()
-                    val store = LuaIndexAssignment(arrays.slot(copy, slot), LuaIndex(entries, slot))
-                    add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
-                    copy
-                }
+                IrSyntheticBodyKind.ENUM_VALUES -> copyEnumValues(klass, temporary(classes.enumValues(klass)))
+                IrSyntheticBodyKind.ENUM_ENTRIES -> enumEntries(klass)
                 IrSyntheticBodyKind.ENUM_VALUEOF -> {
                     val name = temporary(nativeString(expression(requireNotNull(call.arguments.single()))))
                     val entries = temporary(classes.enumValues(klass))
@@ -1897,6 +2036,10 @@ private class IrModuleToLuaTransformer(
                 val [left, right] = arguments(call.arguments)
                 return LuaBinaryOperation(LuaBinaryOperator.CONCAT, left, right)
             }
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RAW_POW]) {
+                val [base, exponent] = arguments(call.arguments)
+                return LuaBinaryOperation(LuaBinaryOperator.POW, base, exponent)
+            }
             if (call.symbol == symbols.memberStringPlus || call.symbol == symbols.extensionStringPlus) {
                 return concatenate(call.arguments.map { requireNotNull(it) })
             }
@@ -1906,6 +2049,11 @@ private class IrModuleToLuaTransformer(
             }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
+            }
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC]) {
+                val klass = call.typeArguments.singleOrNull()?.classOrNull?.owner
+                if (klass == null || !klass.isEnumClass) unsupported("enumEntries requires a concrete enum type")
+                return enumEntries(klass)
             }
             if (call.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) return enumOperation(call)
             if (call.isExternalBinding()) {
@@ -1920,14 +2068,16 @@ private class IrModuleToLuaTransformer(
                 call.arguments[1]?.type?.isInt() == true
             ) {
                 val range = call.dispatchReceiver as? IrCall
-                if (range?.progressionOperation(long = false) == ProgressionOperation.CLOSED) {
+                val operation = range?.progressionOperation(long = false)
+                if (range != null && (operation == ProgressionOperation.CLOSED || operation == ProgressionOperation.OPEN_END)) {
+                    val comparison = if (operation == ProgressionOperation.OPEN_END) LuaBinaryOperator.LT else LuaBinaryOperator.LE
                     val first = receiver(range.arguments[0])
                     val last = receiver(range.arguments[1])
                     val index = receiver(call.arguments[1])
                     return LuaBinaryOperation(
                         LuaBinaryOperator.AND,
                         LuaBinaryOperation(LuaBinaryOperator.GE, index, first),
-                        LuaBinaryOperation(LuaBinaryOperator.LE, index, last),
+                        LuaBinaryOperation(comparison, index, last),
                     )
                 }
                 if (range != null && range.isTextIndices()) {
@@ -1940,9 +2090,9 @@ private class IrModuleToLuaTransformer(
                     )
                 }
             }
-            if (call.type.classOrNull in symbols.wordProgressions) {
-                val kind = symbols.unsignedKinds[call.symbol.owner.parameters.firstOrNull()?.type?.classOrNull]
-                when (val operation = call.progressionOperation(long = true, unsigned = kind)) {
+            primitiveRange(call)?.let { return it }
+            if (call.type.classOrNull?.owner?.classId in symbols.longProgressions) {
+                when (val operation = call.progressionOperation(long = true)) {
                     null -> Unit // A user function can return a range or progression.
                     ProgressionOperation.REVERSED -> return runtimeCall(LuaRuntimeIntrinsic.REVERSED, arguments(call.arguments))
                     ProgressionOperation.STEP -> {
@@ -1953,12 +2103,9 @@ private class IrModuleToLuaTransformer(
                         return runtimeCall(LuaRuntimeIntrinsic.STEP, listOf(values.first(), step))
                     }
                     else -> {
-                        val bounds = arguments(call.arguments).map {
-                            when (kind) {
-                                null -> it
-                                LuaUnsignedKind.ULong -> runtimeCall(LuaRuntimeIntrinsic.FLIP_SIGN, listOf(it))
-                                else -> unsignedLong(it, kind)
-                            }
+                        val bounds = arguments(call.arguments).mapIndexed { index, value ->
+                            if (call.symbol.owner.parameters[index].type.isLong()) value
+                            else runtimeCall(LuaRuntimeIntrinsic.FROM_INT, listOf(value))
                         }
                         return runtimeCall(
                             LuaRuntimeIntrinsic.RANGE,
@@ -1999,6 +2146,8 @@ private class IrModuleToLuaTransformer(
             symbols.unsignedConstants[call.symbol]?.let {
                 return if (call.type.isULong()) longConstant(it.toLong()) else integerConstant(it)
             }
+            // Unsigned values already use the signed storage of their corresponding width.
+            if (call.symbol in symbols.unsignedDataGetters) return expression(requireNotNull(call.dispatchReceiver))
             if (call.symbol in symbols.unsignedConversions) return unsignedConversion(call)
             symbols.unsignedOperators[call.symbol]?.let { operator ->
                 val kind = symbols.unsignedKinds.getValue(requireNotNull(call.symbol.owner.dispatchReceiverParameter?.type?.classOrNull))
@@ -2022,17 +2171,6 @@ private class IrModuleToLuaTransformer(
                 val operands = arguments(call.arguments)
                 if (call.arguments.first()?.type?.makeNotNull()?.isULong() == true) return runtimeCall(LuaRuntimeIntrinsic.EQUALS, operands)
                 return LuaBinaryOperation(LuaBinaryOperator.EQ, operands.first(), operands.last())
-            }
-            symbols.unsignedParsers[call.symbol]?.let { throwing ->
-                val kind = symbols.unsignedKinds.getValue(requireNotNull(call.type.classOrNull))
-                val values = arguments(call.arguments)
-                val radix = values.getOrElse(1) { LuaIntegerLiteral(10) }
-                val width = LuaIntegerLiteral(kind.width.toLong())
-                val bits = runtimeCall(
-                    LuaRuntimeIntrinsic.PARSE_UNSIGNED,
-                    listOf(values.first(), radix, width, LuaBooleanLiteral(throwing)),
-                )
-                return if (kind == LuaUnsignedKind.ULong) bits else runtimeCall(LuaRuntimeIntrinsic.NARROW_UNSIGNED, listOf(bits, width))
             }
             if (call.symbol == symbols.stringToLong || call.symbol == symbols.stringToLongOrNull) {
                 val throwing = LuaBooleanLiteral(call.symbol == symbols.stringToLong)
@@ -2078,8 +2216,8 @@ private class IrModuleToLuaTransformer(
             }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
-                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classifierOrNull is IrTypeParameterSymbol ||
-                                it?.type?.isCallableType() == true
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull == symbols.builtIns.numberClass ||
+                                it?.type?.classifierOrNull is IrTypeParameterSymbol || it?.type?.isCallableType() == true
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
                     call.dispatchReceiver?.type?.classOrNull !in classes.symbols
@@ -2142,6 +2280,16 @@ private class IrModuleToLuaTransformer(
                 }
                 OperatorNameConventions.COMPARE_TO -> return intrinsics.compareIntegers(receiver(call.arguments[0]), receiver(call.arguments[1]))
             }
+            val booleanOperator = when (symbols.booleanOperators[call.symbol]) {
+                OperatorNameConventions.AND -> LuaBinaryOperator.AND
+                OperatorNameConventions.OR -> LuaBinaryOperator.OR
+                OperatorNameConventions.XOR -> LuaBinaryOperator.NEQ
+                else -> null
+            }
+            if (booleanOperator != null) {
+                // Kotlin's infix functions evaluate both operands before Lua can short-circuit.
+                return LuaBinaryOperation(booleanOperator, receiver(call.arguments[0]), receiver(call.arguments[1]))
+            }
             when (call.symbol) {
                 symbols.builtIns.intAndSymbol, symbols.intOr, symbols.builtIns.intXorSymbol -> {
                     val left = receiver(call.arguments[0])
@@ -2150,10 +2298,17 @@ private class IrModuleToLuaTransformer(
                 }
                 in symbols.arrayFactories -> return arrayOfElements(call)
                 symbols.builtIns.arrayOfNulls -> return newArray(receiver(call.arguments.single()))
+                in symbols.unsignedArrayStorage -> return arrayView(requireNotNull(call.dispatchReceiver), call.type.arrayKind())
                 in symbols.arraySizes -> return arrays.length(receiver(call.dispatchReceiver))
                 in symbols.arrayGets -> return arrayAccess(call)
-                symbols.arrayIterator -> return runtimeCall(LuaRuntimeIntrinsic.ARRAY_ITERATOR, listOf(receiver(call.dispatchReceiver)))
+                in symbols.arrayIterators -> return runtimeCall(symbols.arrayIterators.getValue(call.symbol), listOf(receiver(call.dispatchReceiver)))
                 symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
+            }
+            if (symbols.isUnsignedArrayMember(call.symbol.owner)) {
+                symbols.unsignedArrayMembers[call.symbol.owner.name]?.let { intrinsic ->
+                    // LuaBoxingLowering already adapts contains to the erased Collection contract.
+                    return runtimeCall(intrinsic, call.arguments.map { receiver(it) })
+                }
             }
             classes.directField(call.symbol)?.let { return LuaIndex(receiver(call.dispatchReceiver), it) }
             classCall(call)?.let { return it }
@@ -2178,10 +2333,59 @@ private class IrModuleToLuaTransformer(
             }
         }
 
+        // Direct loops and membership consume the operands before this point.
+        // Escaping ranges use the same stdlib classes as explicit constructor calls.
+        private fun MutableList<LuaStatement>.primitiveRange(call: IrCall): LuaExpression? {
+            val callee = call.symbol.owner
+            val exclusive = when (callee.name) {
+                OperatorNameConventions.RANGE_TO -> false
+                OperatorNameConventions.RANGE_UNTIL -> true
+                else -> return null
+            }
+            // Keep unsigned ranges as their actual classifiers. They can escape
+            // into a library call, which must see unsigned first/last and iterator.
+            val unsigned = symbols.unsignedKinds[callee.dispatchReceiverParameter?.type?.classOrNull]
+            if (unsigned != null && callee.parent == callee.dispatchReceiverParameter?.type?.classOrNull?.owner) {
+                val factory = if (unsigned == LuaUnsignedKind.ULong) LuaRuntimeIntrinsic.ULONG_RANGE else LuaRuntimeIntrinsic.UINT_RANGE
+                val bounds = arguments(call.arguments).map { if (unsigned.width < 32) magnitude(it, unsigned) else it }
+                return runtimeCall(factory, bounds + LuaBooleanLiteral(exclusive))
+            }
+            when (callee.parent) {
+                symbols.builtIns.byteClass.owner, symbols.builtIns.shortClass.owner,
+                symbols.builtIns.intClass.owner, symbols.builtIns.charClass.owner -> Unit
+                else -> return null
+            }
+            val klass = call.type.classOrNull?.owner ?: return null
+            val minimum = when (klass.classId) {
+                StandardClassIds.CharRange -> 0
+                StandardClassIds.IntRange -> Int.MIN_VALUE
+                else -> return null
+            }
+            if (klass.symbol !in classes.symbols) return null
+            val first = receiver(call.arguments[0])
+            val bound = receiver(call.arguments[1])
+            val constructor = classes.classValue(klass)
+            if (!exclusive) return LuaCall(constructor, listOf(first, bound))
+
+            // The predecessor of MIN_VALUE cannot be represented.
+            val atMinimum = LuaBinaryOperation(LuaBinaryOperator.EQ, bound, integerConstant(minimum))
+            val empty = LuaCall(constructor, listOf(LuaIntegerLiteral(1), LuaIntegerLiteral(0)))
+            val last = LuaBinaryOperation(LuaBinaryOperator.SUB, bound, LuaIntegerLiteral(1))
+            return LuaBinaryOperation(
+                LuaBinaryOperator.OR,
+                LuaBinaryOperation(LuaBinaryOperator.AND, atMinimum, empty),
+                LuaCall(constructor, listOf(first, last)),
+            )
+        }
+
+        private fun MutableList<LuaStatement>.arrayView(source: IrExpression, target: LuaArrayKind): LuaCall =
+            runtimeCall(LuaRuntimeIntrinsic.ARRAY_VIEW, listOf(receiver(source), arrays.metatable(target)))
+
         private fun MutableList<LuaStatement>.construct(call: IrConstructorCall): LuaExpression {
             val constructor = call.symbol.owner
             val kind = symbols.arrayKinds[constructor.constructedClass.symbol]
             if (kind != null && kind != LuaArrayKind.GENERIC) {
+                if (symbols.isUnsignedArrayView(call)) return arrayView(requireNotNull(call.arguments.single()), kind)
                 val size = receiver(call.arguments.single())
                 return newArray(size, kind, zeroFill = call.origin != LuaStatementOrigin.ARRAY_INITIALIZATION)
             }
@@ -2252,11 +2456,18 @@ private class IrModuleToLuaTransformer(
             val method = classes.method(call) ?: return null
             val self = receiver(call.dispatchReceiver)
             val args = arguments(call.arguments.drop(1), call.symbol.owner.parameters.drop(1), self)
-            // A qualified super call selects a body statically but retains the actual receiver.
-            if (call.superQualifierSymbol != null || method.isPrivate) {
+            // Statically selected bodies still receive the actual receiver.
+            if (call.superQualifierSymbol != null || method.isStaticallyBound) {
                 val target = classes.implementation(call.symbol)
                 val callee = if (target is LuaName) target else temporary(target)
                 return LuaCall(callee, listOf(self) + args)
+            }
+            // Comparable receivers can also be native numbers and booleans, or erased primitive boxes.
+            if ((call.symbol.owner.parent as? IrClass)?.classId == StandardClassIds.Comparable && method == classes.compareMethod) {
+                val operands = listOf(self) + args
+                val fallback = runtimeCall(LuaRuntimeIntrinsic.ERASED_COMPARE_TO, operands)
+                val target = temporary(classes.lookup(self, method, fallback.callee))
+                return LuaCall(target, operands)
             }
             if (method.name != null) return LuaCall(self, args, method.name)
             // Non-identifiers and Lua keywords cannot appear after a colon.

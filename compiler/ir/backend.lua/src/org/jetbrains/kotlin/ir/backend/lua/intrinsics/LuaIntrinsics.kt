@@ -49,7 +49,8 @@ internal class LuaIntrinsics(
     fun floatingConstant(value: Double): LuaExpression {
         val zero = LuaIntegerLiteral(0)
         val magnitude = when {
-            value.isNaN() -> LuaBinaryOperation(DIV, zero, zero)
+            // Invalid division may produce a negative NaN. Apply the Kotlin sign only once below.
+            value.isNaN() -> LuaCall(LuaName("abs"), listOf(LuaBinaryOperation(DIV, zero, zero)), qualifier = LuaName("math"))
             value.isInfinite() -> LuaBinaryOperation(DIV, LuaIntegerLiteral(1), zero)
             else -> LuaNumberLiteral(kotlin.math.abs(value))
         }
@@ -143,6 +144,13 @@ internal class LuaIntrinsics(
                 val charEquality = call.arguments.all { it?.type?.classOrNull == symbols.builtIns.charClass }
                 if (!nullCheck && !integerEquality && !stringEquality && !booleanEquality && !charEquality) return null
                 LuaBinaryOperation(EQ, arguments[0], arguments[1])
+            }
+            symbols.booleanCompareTo -> {
+                // Lua does not order booleans. Map false to 0 and true to 1 without skipping either operand.
+                fun ordinal(value: LuaExpression) = LuaBinaryOperation(
+                    OR, LuaBinaryOperation(AND, value, LuaIntegerLiteral(1)), LuaIntegerLiteral(0),
+                )
+                LuaBinaryOperation(SUB, ordinal(arguments[0]), ordinal(arguments[1]))
             }
             symbols.builtIns.booleanNotSymbol -> {
                 val operand = arguments.single()

@@ -167,9 +167,9 @@ class LuaCompilerInvocationTest {
         }
         for (target in LuaTarget.entries) {
             val program = linkProgram(target, listOf(metadata, library, runtime), listOf(main))
-            // Emission must succeed even if a VM cannot load the entire script in one scope.
             val whole = program.generate(JsGenerationGranularity.WHOLE_PROGRAM).single()
-            assertTrue(whole.code.isNotBlank())
+            val wholeScript = directory.resolve("$target-whole.lua").apply { writeText(whole.code) }
+            checkScript(target, wholeScript, listOf("125250", "init", "500", "true", "false"))
             for (mode in listOf(JsGenerationGranularity.PER_MODULE, JsGenerationGranularity.PER_FILE)) {
                 val output = program.generate(mode)
                 val expected = if (mode == JsGenerationGranularity.PER_MODULE) {
@@ -1908,10 +1908,7 @@ class LuaCompilerInvocationTest {
     private fun compileRuntime(directory: File): File = compileStandardLibrary(directory)
 
     private fun compileDialectStdlib(directory: File, target: LuaTarget): File {
-        val sources = buildList {
-            if (target == LuaTarget.LUAU) add("libraries/stdlib/lua/luau")
-        }
-        return compileStandardLibrary(directory, *sources.toTypedArray(), target = target)
+        return compileStandardLibrary(directory, target = target)
     }
 
     private fun compileStandardLibrary(
@@ -1921,18 +1918,21 @@ class LuaCompilerInvocationTest {
     ): File {
         val library = directory.resolve("lua-runtime-${target.description}.klib")
         val stdlib = File("libraries/stdlib")
-        val [common, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
-            .partition { it.startsWith("src/") || it.startsWith("lua/common/") }
+        val [commonByDirectory, platform] = stdlib.resolve("lua/sharedSources.txt").readLines()
+            .partition { it.startsWith("src/") || it.startsWith("common/src/") || it.startsWith("lua/common/") }
+        val common = commonByDirectory + stdlib.resolve("lua/additionalCommonSources.txt").readLines()
         val sources = common.map { stdlib.resolve(it).path }
         checkInvocation(
             ExitCode.OK, "", "-lua-target", target.description, "-Xallow-kotlin-package", "-Xverify-ir=error",
             "-libraries", ForTestCompileRuntime.stdlibCommonForTests().path,
-            "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts",
+            "-Xstdlib-compilation", "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform",
+            "-Xcompanion-blocks", "-Xcollection-literals",
             "-Xdont-warn-on-error-suppression", "-Xmulti-platform", "-Xexpect-actual-classes",
             "-Xcommon-sources=${sources.joinToString(",")}", *sources.toTypedArray(),
             *platform.map { stdlib.resolve(it).path }.toTypedArray(),
             "-output", library.path, "libraries/stdlib/lua/builtins", "libraries/stdlib/lua/runtime",
-            "libraries/stdlib/lua/generated", *additionalSources,
+            "libraries/stdlib/lua/generated", if (target == LuaTarget.LUAU) "libraries/stdlib/lua/luau" else "libraries/stdlib/lua/puc",
+            *additionalSources,
         )
         return library
     }
@@ -2305,6 +2305,60 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun releasesConditionTemporariesInLargeWhen(@TempDir directory: File) {
+        val source = directory.resolve("Conditions.kt").apply {
+            writeText(buildString {
+                appendLine("fun next(counter: IntArray): Int {")
+                appendLine("    counter[0] = counter[0] + 1")
+                appendLine("    return counter[0]")
+                appendLine("}")
+                appendLine("fun select(key: Int, counter: IntArray) = when (key) {")
+                repeat(240) { appendLine("    next(counter) -> $it") }
+                appendLine("    else -> -1")
+                appendLine("}")
+                appendLine("fun main() {")
+                for (key in listOf(1, 32, 33, 240, 241)) {
+                    appendLine("    val c$key = intArrayOf(0)")
+                    appendLine("    println(select($key, c$key))")
+                    appendLine("    println(c$key[0])")
+                }
+                appendLine("}")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("conditions.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("0", "1", "31", "32", "32", "33", "239", "240", "-1", "240"))
+        }
+    }
+
+    @Test
+    fun releasesCallTemporariesBetweenStatements(@TempDir directory: File) {
+        val source = directory.resolve("Calls.kt").apply {
+            writeText(buildString {
+                appendLine("fun consume(values: IntArray, vararg value: Int) { values[0] = values[0] + value[0] }")
+                appendLine("fun next(value: Int) = value + 1")
+                appendLine("fun main() {")
+                appendLine("    val counter = intArrayOf(0)")
+                repeat(220) { appendLine("    consume(counter, next($it))") }
+                appendLine("    println(counter[0])")
+                appendLine("}")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("calls.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("24310"))
+        }
+    }
+
+    @Test
     fun emitsOversizedClosureIntact(@TempDir directory: File) {
         // Code generation remains independent of whether a particular VM can load this closure.
         val source = directory.resolve("Wide.kt").apply {
@@ -2606,11 +2660,13 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Meter.kt").apply {
             writeText("""
                 package library
-                class Meter(start: Int) {
-                    var value = start
+                private class Reading(val initial: Int)
+                open class Meter(start: Int) {
+                    var value = Reading(start).initial
                         set(n) { field = n + 1 }
                     val doubled get() = value + value
-                    fun read() = doubled
+                    internal fun reading() = doubled
+                    fun read() = reading()
                 }
             """.trimIndent())
         }
@@ -2622,12 +2678,15 @@ class LuaCompilerInvocationTest {
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 import library.Meter
+                class Consumer : Meter(5) {
+                    fun reading() = -1
+                }
                 fun advance(meter: Meter): Meter {
                     meter.value++
                     return meter
                 }
                 fun main() {
-                    val meter = Meter(5)
+                    val meter = Consumer()
                     println(meter.value)
                     println(advance(meter).read())
                     println(meter.doubled)

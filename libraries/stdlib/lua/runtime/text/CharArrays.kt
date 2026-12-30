@@ -13,9 +13,12 @@ private fun checkBounds(startIndex: Int, endIndex: Int, size: Int) {
     if (startIndex > endIndex) throw IllegalArgumentException()
 }
 
-public fun CharArray.concatToString(): String = concatToString(0, size)
+@SinceKotlin("1.4")
+public actual fun CharArray.concatToString(): String = concatToString(0, size)
 
-public fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = size): String {
+@SinceKotlin("1.4")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = this.size): String {
     checkBounds(startIndex, endIndex, size)
     if (startIndex == endIndex) return ""
     var wide = false
@@ -34,14 +37,20 @@ public fun CharArray.concatToString(startIndex: Int = 0, endIndex: Int = size): 
     return String(concat(parts, "".bytes, 1, count), wide)
 }
 
-public fun String.toCharArray(): CharArray = toCharArray(0, length)
+@SinceKotlin("1.4")
+public actual fun String.toCharArray(): CharArray = toCharArray(0, length)
 
-public fun String.toCharArray(startIndex: Int = 0, endIndex: Int = length): CharArray {
+@SinceKotlin("1.4")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+public actual fun String.toCharArray(startIndex: Int = 0, endIndex: Int = length): CharArray {
     checkBounds(startIndex, endIndex, length)
     return toCharArray(CharArray(endIndex - startIndex), 0, startIndex, endIndex)
 }
 
-public fun String.toCharArray(
+@SinceKotlin("2.0")
+@Suppress("ACTUAL_FUNCTION_WITH_DEFAULT_ARGUMENTS")
+@IgnorableReturnValue
+public actual fun String.toCharArray(
     destination: CharArray, destinationOffset: Int = 0, startIndex: Int = 0, endIndex: Int = length,
 ): CharArray {
     checkBounds(startIndex, endIndex, length)
@@ -49,4 +58,27 @@ public fun String.toCharArray(
     if (destinationOffset < 0 || destinationOffset > destination.size - count) throw IndexOutOfBoundsException()
     for (i in 0 until count) destination[destinationOffset + i] = codeUnit(startIndex + i).toChar()
     return destination
+}
+
+/**
+ * Converts the characters in the specified array to a string.
+ */
+@SinceKotlin("1.2")
+@Deprecated("Use CharArray.concatToString() instead", ReplaceWith("chars.concatToString()"))
+@DeprecatedSinceKotlin(warningSince = "1.4", errorSince = "1.5")
+public actual fun String(chars: CharArray): String =
+    chars.concatToString()
+
+/**
+ * Converts the characters from a portion of the specified array to a string.
+ *
+ * @throws IndexOutOfBoundsException if either [offset] or [length] are less than zero
+ * or `offset + length` is out of [chars] array bounds.
+ */
+@SinceKotlin("1.2")
+@Deprecated("Use CharArray.concatToString(startIndex, endIndex) instead", ReplaceWith("chars.concatToString(offset, offset + length)"))
+@DeprecatedSinceKotlin(warningSince = "1.4", errorSince = "1.5")
+public actual fun String(chars: CharArray, offset: Int, length: Int): String {
+    if (offset < 0 || length < 0 || offset > chars.size - length) throw IndexOutOfBoundsException()
+    return chars.concatToString(offset, offset + length)
 }

@@ -12,11 +12,13 @@ import org.jetbrains.kotlin.backend.common.serialization.*
 import org.jetbrains.kotlin.backend.common.serialization.encodings.BinarySymbolData
 import org.jetbrains.kotlin.builtins.DefaultBuiltIns
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.impl.ModuleDescriptorImpl
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
@@ -35,6 +37,7 @@ import org.jetbrains.kotlin.ir.util.IdSignature
 import org.jetbrains.kotlin.ir.util.SimpleTypeRemapper
 import org.jetbrains.kotlin.ir.util.SymbolRemapper
 import org.jetbrains.kotlin.ir.util.SymbolTable
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.remapTypes
@@ -83,7 +86,9 @@ class LuaIrLinker(
     // FIR already owns the symbols for compiler-provided types. Loading a
     // second copy from the runtime KLIB breaks symbol-based intrinsic lookup.
     private val intrinsicDeclarations = with(StandardClassIds) {
-        (primitiveTypes + elementTypeByPrimitiveArrayType.keys + listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction))
+        (primitiveTypes + unsignedTypes + elementTypeByPrimitiveArrayType.keys + elementTypeByUnsignedArrayType.keys +
+                listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction) +
+                listOf(KProperty, KProperty0, KProperty1, KProperty2, KMutableProperty, KMutableProperty0, KMutableProperty1, KMutableProperty2))
             .mapTo(mutableSetOf<IdSignature>()) { it.toIdSignature() } + intrinsicFunctions.map { signature(it.owner) }
     }
 
@@ -209,6 +214,7 @@ class LuaIrLinker(
             val symbol = getSymbolAndPutIntoQueue(signature(stub.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
             if (symbol is IrSimpleFunctionSymbol) runtimeSymbols[stub] = symbol
         }
+        linkPrimitiveCompanions(dependencies + main)
         deserializeAllReachableTopLevels()
         postProcess(builtIns, inOrAfterLinkageStep = true)
         // Nested declarations share the enclosing class's top-level KLIB record.
@@ -224,6 +230,35 @@ class LuaIrLinker(
         }
         bindClassMembers(module, dependencies, classes)
         return LinkedModules(main, dependencies)
+    }
+
+    // As in JS PrimitiveCompanionLowering, the compiler-owned primitive and its
+    // companion value have different implementations. Remap only the companion
+    // in both source and reachable library bodies, keeping intrinsic accessors intact.
+    private fun linkPrimitiveCompanions(modules: List<IrModuleFragment>) {
+        val companions = mutableMapOf<IrClassSymbol, IrClassSymbol>()
+        val remapper = SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+            override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
+                if (!symbol.owner.isCompanion) return symbol
+                val primitive = (symbol.owner.parent as? IrClass)?.classId ?: return symbol
+                if (primitive != StandardClassIds.Float && primitive != StandardClassIds.Double && primitive != StandardClassIds.Char) return symbol
+                return companions.getOrPut(symbol) {
+                    val name = Name.identifier(primitive.shortClassName.asString() + "CompanionObject")
+                    val id = ClassId(FqName("kotlin.lua.internal"), name)
+                    getSymbolAndPutIntoQueue(id.toIdSignature(), TopLevelSymbolKind.CLASS_SYMBOL) as? IrClassSymbol ?: symbol
+                }
+            }
+        })
+        for (module in modules) module.remapTypes(remapper)
+        if (companions.isEmpty()) return
+        val visitor = object : IrVisitorVoid() {
+            override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitGetObjectValue(expression: IrGetObjectValue) {
+                expression.symbol = companions[expression.symbol] ?: expression.symbol
+            }
+        }
+        for (module in modules) module.acceptChildrenVoid(visitor)
     }
 
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
@@ -261,6 +296,9 @@ class LuaIrLinker(
             .flatMap { it.files }
             .flatMap { it.declarations }
             .filterIsInstance<IrClass>()
+            // Members of private top-level classes are local to their KLIB file.
+            // Their signatures cannot be used to match external stubs.
+            .filterNot { it.visibility == DescriptorVisibilities.PRIVATE }
             .flatMap { sequenceOf(it) + it.nestedClasses() }
         for (klass in linkedClasses) {
             for (declaration in klass.declarations) {
@@ -308,6 +346,11 @@ class LuaIrLinker(
                 declaration.acceptChildrenVoid(this)
             }
 
+            override fun visitClassReference(expression: IrClassReference) {
+                // remapTypes updates classType but not the independent class literal symbol.
+                expression.symbol = classes[expression.symbol] ?: expression.symbol
+            }
+
             override fun visitGetEnumValue(expression: IrGetEnumValue) {
                 expression.symbol = linked(expression.symbol.owner) as? IrEnumEntrySymbol ?: expression.symbol
             }
@@ -351,7 +394,7 @@ class LuaIrLinker(
             val name = Name.guessByFirstCharacter(public.nameSegments.first())
             val pkg = public.packageFqName()
             val type = finder.findClass(ClassId(pkg, name))
-            if (type != null) {
+            if (type != null && type.owner.visibility != DescriptorVisibilities.PRIVATE) {
                 // Companion constants such as Long.MIN_VALUE share the outer class's
                 // top-level signature, but their getters belong to the nested class.
                 for (klass in sequenceOf(type.owner) + type.owner.nestedClasses()) {
@@ -374,10 +417,10 @@ class LuaIrLinker(
             } else {
                 val callableId = CallableId(pkg, name)
                 for (property in finder.findProperties(callableId)) {
-                    symbols.registerProperty(property.owner)
+                    if (property.owner.visibility != DescriptorVisibilities.PRIVATE) symbols.registerProperty(property.owner)
                 }
                 for (function in finder.findFunctions(callableId)) {
-                    symbols[signature(function.owner)] = function
+                    if (function.owner.visibility != DescriptorVisibilities.PRIVATE) symbols[signature(function.owner)] = function
                 }
             }
             // Libraries built against common metadata can retain an expect owner

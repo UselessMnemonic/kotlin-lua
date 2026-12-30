@@ -27,7 +27,7 @@ internal enum class LuaArrayKind(val metatable: LuaName) {
 internal class LuaArrayRuntime {
     private val used = mutableSetOf<LuaName>()
 
-    private fun metatable(kind: LuaArrayKind): LuaName = kind.metatable.also { used += it }
+    fun metatable(kind: LuaArrayKind): LuaName = kind.metatable.also { used += it }
 
     fun matches(value: LuaName, kind: LuaArrayKind): LuaExpression =
         LuaCall(LuaBuiltIns.rawequal, listOf(LuaCall(LuaBuiltIns.getmetatable, listOf(value)), metatable(kind)))
@@ -68,6 +68,14 @@ internal class LuaArrayRuntime {
 
     fun packResults(value: LuaExpression): LuaCall = LuaCall(pack.value.name, listOf(value))
 
+    private val memberKeys = mutableMapOf<LuaName, MutableList<LuaExpression>>()
+
+    fun bindMember(kind: LuaArrayKind, key: LuaExpression, function: LuaName): LuaStatement {
+        val table = metatable(kind)
+        memberKeys.getOrPut(table) { mutableListOf() } += key
+        return LuaIndexAssignment(LuaIndex(table, key), function)
+    }
+
     fun declarations(): List<LuaStatement> =
         used.flatMap(::declareMetatable) + if (pack.isInitialized()) listOf(pack.value) else emptyList()
 
@@ -76,14 +84,20 @@ internal class LuaArrayRuntime {
         val key = LuaName("key")
         val value = LuaName("value")
         val isSize = LuaBinaryOperation(LuaBinaryOperator.EQ, key, size)
-        val read = LuaIf(isSize, LuaBlock(emptyList(), LuaReturn(length(self))))
+        val read = buildList {
+            add(LuaIf(isSize, LuaBlock(emptyList(), LuaReturn(length(self)))))
+            memberKeys[metatable]?.forEach { member ->
+                val isMember = LuaBinaryOperation(LuaBinaryOperator.EQ, key, member)
+                add(LuaIf(isMember, LuaBlock(emptyList(), LuaReturn(LuaIndex(metatable, key)))))
+            }
+        }
         val error = LuaCall(LuaBuiltIns.error, listOf(LuaStringLiteral("Array size is read-only".encodeToByteArray())))
         val reject = LuaIf(isSize, LuaBlock(listOf(LuaCallStatement(error))))
         val write = LuaCallStatement(LuaCall(LuaBuiltIns.rawset, listOf(self, key, value)))
         fun slot(name: String) = LuaIndex(metatable, LuaStringLiteral(name.encodeToByteArray()))
         return listOf(
             LuaLocalVariable(metatable, LuaEmptyTable),
-            LuaFunctionAssignment(slot("__index"), listOf(self, key), LuaBlock(listOf(read))),
+            LuaFunctionAssignment(slot("__index"), listOf(self, key), LuaBlock(read)),
             LuaFunctionAssignment(slot("__newindex"), listOf(self, key, value), LuaBlock(listOf(reject, write))),
         )
     }
