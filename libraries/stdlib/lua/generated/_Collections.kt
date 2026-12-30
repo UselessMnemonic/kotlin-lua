@@ -11,6 +11,7 @@ package kotlin.collections
 //
 
 import kotlin.contracts.*
+import kotlin.random.Random
 
 /**
  * Returns a new [MutableList] filled with all elements of this collection.
@@ -25,6 +26,61 @@ public fun <T> Collection<T>.toMutableList(): MutableList<T> {
 @kotlin.internal.InlineOnly
 public inline fun <T> Collection<T>.count(): Int {
     return size
+}
+
+/**
+ * Returns a random element from this collection.
+ *
+ * @throws NoSuchElementException if this collection is empty.
+ */
+@SinceKotlin("1.3")
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>.random(): T {
+    return random(Random)
+}
+
+/**
+ * Returns a random element from this collection using the specified source of randomness.
+ *
+ * @throws NoSuchElementException if this collection is empty.
+ */
+@SinceKotlin("1.3")
+public fun <T> Collection<T>.random(random: Random): T {
+    if (isEmpty())
+        throw NoSuchElementException("Collection is empty.")
+    return elementAt(random.nextInt(size))
+}
+
+/**
+ * Returns a random element from this collection, or `null` if this collection is empty.
+ */
+@SinceKotlin("1.4")
+@kotlin.internal.InlineOnly
+public inline fun <T> Collection<T>.randomOrNull(): T? {
+    return randomOrNull(Random)
+}
+
+/**
+ * Returns a random element from this collection using the specified source of randomness, or `null` if this collection is empty.
+ */
+@SinceKotlin("1.4")
+public fun <T> Collection<T>.randomOrNull(random: Random): T? {
+    if (isEmpty())
+        return null
+    return elementAt(random.nextInt(size))
+}
+
+/**
+ * Randomly shuffles elements in this list in-place using the specified [random] instance as the source of randomness.
+ *
+ * See: [A modern version of Fisher-Yates shuffle algorithm](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle#The_modern_algorithm).
+ */
+@SinceKotlin("1.3")
+public fun <T> MutableList<T>.shuffle(random: Random): Unit {
+    for (i in lastIndex downTo 1) {
+        val j = random.nextInt(i + 1)
+        this[j] = this.set(i, this[j])
+    }
 }
 
 /**

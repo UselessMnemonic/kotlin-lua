@@ -71,3 +71,17 @@ public expect fun <T, K> Grouping<T, K>.eachCount(): Map<K, Int>
  * @sample samples.collections.Collections.Collections.collectionToTypedArray
  */
 public expect inline fun <reified T> Collection<T>.toTypedArray(): Array<T>
+
+/**
+ * Randomly shuffles elements in this list in-place.
+ *
+ * See: [A modern version of Fisher-Yates shuffle algorithm](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle#The_modern_algorithm).
+ */
+@SinceKotlin("1.2")
+public expect fun <T> MutableList<T>.shuffle(): Unit
+
+/**
+ * Returns a new list with the elements of this collection randomly shuffled.
+ */
+@SinceKotlin("1.2")
+public expect fun <T> Iterable<T>.shuffled(): List<T>
