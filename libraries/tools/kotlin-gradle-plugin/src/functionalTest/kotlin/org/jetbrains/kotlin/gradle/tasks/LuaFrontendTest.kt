@@ -671,6 +671,11 @@ class LuaFrontendTest {
                     import reservations.inventoryName
 
                     actual fun reservationCount(): Int = reservations.reserved()
+                    @LuaExport fun recordSeats(t: dynamic, capacity: Int, key: Int, offset: Int) {
+                        reservations.record(t, seatsLeft(capacity))
+                        t[key + offset] = t.count
+                        t.recordedSeats = t.count
+                    }
                     @LuaExport fun checkInventory() {
                         val stock = ::remainingSeats
                         val label = ::inventoryName
@@ -685,7 +690,12 @@ class LuaFrontendTest {
                         check(reservations.InventoryLog.starts == 1)
                     }
                 """,
-                "api.checkInventory()",
+                """
+                    api.checkInventory()
+                    local t = {}
+                    api.recordSeats(t, 12, -1, 0)
+                    assert(t[0] == 7 and t[-1] == 7 and t.recordedSeats == 7)
+                """,
             )
 
             source(
@@ -700,11 +710,6 @@ class LuaFrontendTest {
                     actual fun reservationCount(): Int = reservations.reserved()
                     class Group : reservations.Reservation(reservationCount()) {
                         override fun remaining(capacity: Int) = super.remaining(capacity) - 2
-                    }
-                    fun recordSeats(t: dynamic, capacity: Int, key: Int, offset: Int) {
-                        reservations.record(t, seatsLeft(capacity))
-                        t[key + offset] = t.count
-                        t.recordedSeats = t.count
                     }
                     fun checked(value: Any?): Int = try {
                         (value as reservations.Reservation).count
@@ -862,20 +867,8 @@ class LuaFrontendTest {
             assertTrue(script.isFile)
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
-                // Linked runtime helpers can have the same arity as recordSeats.
-                val code = script.readText()
-                val entry = Regex("""(?ms)^local function (f\d+)\(.*?^end$""").findAll(code)
-                    .single { "recordedSeats" in it.value }.groupValues[1]
-                val runner = project.file("build/$name-run.lua")
-                // The generated chunk can already use all 200 locals on Lua 5.1.
-                runner.writeText(code + """
-                    assert((function(t)
-                        $entry(t, 12, -1, 0)
-                        return t[0] == 7 and t[-1] == 7 and t.recordedSeats == 7
-                    end)({}))
-                """.trimIndent())
                 exec.exec {
-                    it.commandLine(interpreter, runner.absolutePath)
+                    it.commandLine(interpreter, script.absolutePath)
                     it.standardOutput = stdout
                 }
                 assertEquals(listOf("a", "b", "c", "d", "7", "8", "9", "5", "-1", "bc", "2:3:9"), stdout.toString().trim().lines())
