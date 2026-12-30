@@ -91,6 +91,7 @@ fun generateLuaProgram(
 }
 
 private const val MAX_LOCALS = 200
+private const val WHEN_GROUP_SIZE = 32
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private class IrModuleToLuaTransformer(
@@ -1015,7 +1016,7 @@ private class IrModuleToLuaTransformer(
             consume: (MutableList<LuaStatement>.(LuaExpression) -> LuaReturn?)? = null,
         ) {
             if (destination != null && !isElseBranch(value.branches.last())) unsupported("conditional without else")
-            val chain = value.branches.foldRight<IrBranch, LuaBlock?>(null) { branch, otherwise ->
+            fun chain(branches: List<IrBranch>, fallback: LuaBlock?) = branches.foldRight(fallback) { branch, otherwise ->
                 val result = branch.result
                 val output = mutableListOf<LuaStatement>()
                 val proof = (branch.condition as? IrCall)?.let { output.arrayMembership(it) }
@@ -1037,7 +1038,20 @@ private class IrModuleToLuaTransformer(
                 output.add(LuaIf(condition, body, otherwise))
                 LuaBlock(output)
             }
-            if (chain != null) addAll(chain.statements)
+            // Lua keeps each condition's locals alive through its nested else block.
+            // Bound both the scope of those temporaries and the parser nesting depth.
+            if (value.branches.size <= WHEN_GROUP_SIZE) {
+                chain(value.branches, null)?.let { addAll(it.statements) }
+                return
+            }
+
+            val pending = temporary(LuaBooleanLiteral(true))
+            val matched = LuaAssignment(pending, LuaBooleanLiteral(false))
+            for (group in value.branches.chunked(WHEN_GROUP_SIZE)) {
+                val next = LuaBlock(listOf(LuaAssignment(pending, LuaBooleanLiteral(true))))
+                val block = requireNotNull(chain(group, next))
+                add(LuaIf(pending, LuaBlock(listOf(matched) + block.statements, block.returnStatement)))
+            }
         }
 
         private fun MutableList<LuaStatement>.shortCircuit(
