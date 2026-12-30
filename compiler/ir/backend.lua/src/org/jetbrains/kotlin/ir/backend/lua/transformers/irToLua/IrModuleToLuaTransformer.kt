@@ -279,7 +279,7 @@ private class IrModuleToLuaTransformer(
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
-            if (parameter.kind == IrParameterKind.Context || !parameter.type.isSupported()) {
+            if (!parameter.type.isSupported()) {
                 unsupported("parameter of ${function.name}")
             }
             val capture = captures.getOrNull(parameter.indexInParameters)

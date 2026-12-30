@@ -40,6 +40,9 @@ src/kotlin/experimental/ExpectRefinement.kt
 src/kotlin/experimental/inferenceMarker.kt
 src/kotlin/contracts/ContractBuilder.kt
 src/kotlin/contracts/Effect.kt
+src/kotlin/contextParameters/ExperimentalContextParameters.kt
+src/kotlin/contextParameters/Context.kt
+src/kotlin/contextParameters/ContextOf.kt
 src/kotlin/collections/AbstractIterator.kt
 src/kotlin/collections/Grouping.kt
 src/kotlin/collections/IndexedValue.kt
