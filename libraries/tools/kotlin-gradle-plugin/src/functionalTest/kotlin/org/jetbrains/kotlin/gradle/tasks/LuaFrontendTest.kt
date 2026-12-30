@@ -233,7 +233,30 @@ class LuaFrontendTest {
             }
         }
         app.evaluate()
-        val files = listOf("commonMain" to "fun answer() = 42", "luaMain" to "fun main() = println(answer())").map { (name, body) ->
+        // Link the same coroutine KLIB twice after removing the Kotlin sources.
+        val files = listOf(
+            "commonMain" to """
+                import kotlin.coroutines.*
+
+                lateinit var pending: Continuation<Int>
+                suspend fun answer(): Int {
+                    val value = suspendCoroutine<Int> { pending = it }
+                    return value + 1
+                }
+            """.trimIndent(),
+            "luaMain" to """
+                import kotlin.coroutines.*
+
+                fun main() {
+                    var result = 0
+                    val block: suspend () -> Int = { answer() }
+                    block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it.getOrThrow() })
+                    check(result == 0)
+                    pending.resume(41)
+                    println(result)
+                }
+            """.trimIndent(),
+        ).map { (name, body) ->
             app.file("src/$name/kotlin/App.kt").apply {
                 parentFile.mkdirs()
                 writeText(body)
