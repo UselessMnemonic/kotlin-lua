@@ -15,7 +15,7 @@ internal object EmptySet : Set<Nothing> {
     override fun contains(element: Nothing): Boolean = false
     override fun containsAll(elements: Collection<Nothing>): Boolean = elements.isEmpty()
 
-    override fun iterator(): Iterator<Nothing> = emptyList<Nothing>().iterator()
+    override fun iterator(): Iterator<Nothing> = EmptyIterator
 }
 
 /**
