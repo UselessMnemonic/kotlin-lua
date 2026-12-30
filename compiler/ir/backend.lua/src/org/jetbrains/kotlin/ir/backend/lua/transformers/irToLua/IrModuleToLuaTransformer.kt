@@ -515,8 +515,19 @@ private class IrModuleToLuaTransformer(
                     continue
                 }
                 if (statement !is IrReturn) {
+                    val start = output.size
                     output.statement(statement)
                     if (output.lastOrNull() == LuaBreak) break
+                    // Temporaries for a discarded call cannot escape the statement. Release their
+                    // registers before evaluating the next call, leaving coroutine spills to the state machine.
+                    if (completion == null && statement is IrCall && output.size > start + 1 && output.last() is LuaCallStatement) {
+                        val call = output.subList(start, output.size)
+                        if (call.any { it is LuaLocalVariable }) {
+                            val body = LuaBlock(call.toList())
+                            call.clear()
+                            output += LuaDo(body)
+                        }
+                    }
                     continue
                 }
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")

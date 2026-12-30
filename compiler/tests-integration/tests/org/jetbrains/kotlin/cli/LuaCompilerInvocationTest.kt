@@ -2307,6 +2307,29 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun releasesCallTemporariesBetweenStatements(@TempDir directory: File) {
+        val source = directory.resolve("Calls.kt").apply {
+            writeText(buildString {
+                appendLine("fun consume(values: IntArray, vararg value: Int) { values[0] = values[0] + value[0] }")
+                appendLine("fun next(value: Int) = value + 1")
+                appendLine("fun main() {")
+                appendLine("    val counter = intArrayOf(0)")
+                repeat(220) { appendLine("    consume(counter, next($it))") }
+                appendLine("    println(counter[0])")
+                appendLine("}")
+            })
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("calls.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                "-output", script.path, source.path,
+            )
+            checkScript(target, script, listOf("24310"))
+        }
+    }
+
+    @Test
     fun emitsOversizedClosureIntact(@TempDir directory: File) {
         // Code generation remains independent of whether a particular VM can load this closure.
         val source = directory.resolve("Wide.kt").apply {
