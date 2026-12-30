@@ -13,3 +13,6 @@ internal object DoubleCompanionObject
 
 @UsedFromCompilerGeneratedCode
 internal object FloatCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object CharCompanionObject
