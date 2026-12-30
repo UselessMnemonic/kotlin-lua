@@ -24,6 +24,7 @@ src/kotlin/collections/Grouping.kt
 src/kotlin/collections/IndexedValue.kt
 src/kotlin/collections/Iterators.kt
 src/kotlin/collections/SequenceBuilder.kt
+src/kotlin/collections/SlidingWindow.kt
 src/kotlin/collections/AbstractCollection.kt
 src/kotlin/collections/AbstractList.kt
 src/kotlin/collections/AbstractMap.kt

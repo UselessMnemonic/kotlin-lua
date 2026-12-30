@@ -2210,6 +2210,85 @@ public inline fun <T> Sequence<T>.plusElement(element: T): Sequence<T> {
 }
 
 /**
+ * Splits this sequence into a sequence of lists each not exceeding the given [size].
+ *
+ * The last list in the resulting sequence may have fewer elements than the given [size].
+ *
+ * @param size the number of elements to take in each list, must be positive and can be greater than the number of elements in this sequence.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ *
+ * @sample samples.collections.Collections.Transformations.chunked
+ */
+@SinceKotlin("1.2")
+public fun <T> Sequence<T>.chunked(size: Int): Sequence<List<T>> {
+    return windowed(size, size, partialWindows = true)
+}
+
+/**
+ * Splits this sequence into several lists each not exceeding the given [size]
+ * and applies the given [transform] function to an each.
+ *
+ * @return sequence of results of the [transform] applied to an each list.
+ *
+ * Note that the list passed to the [transform] function is ephemeral and is valid only inside that function.
+ * You should not store it or allow it to escape in some way, unless you made a snapshot of it.
+ * The last list may have fewer elements than the given [size].
+ *
+ * @param size the number of elements to take in each list, must be positive and can be greater than the number of elements in this sequence.
+ *
+ * The operation is _intermediate_ and _stateful_.
+ *
+ * @sample samples.text.Strings.chunkedTransform
+ */
+@SinceKotlin("1.2")
+public fun <T, R> Sequence<T>.chunked(size: Int, transform: (List<T>) -> R): Sequence<R> {
+    return windowed(size, size, partialWindows = true, transform = transform)
+}
+
+/**
+ * Returns a sequence of snapshots of the window of the given [size]
+ * sliding along this sequence with the given [step], where each
+ * snapshot is a list.
+ *
+ * Several last lists may have fewer elements than the given [size].
+ *
+ * Both [size] and [step] must be positive and can be greater than the number of elements in this sequence.
+ * @param size the number of elements to take in each window
+ * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param partialWindows controls whether or not to keep partial windows in the end if any,
+ * by default `false` which means partial windows won't be preserved
+ *
+ * @sample samples.collections.Sequences.Transformations.takeWindows
+ */
+@SinceKotlin("1.2")
+public fun <T> Sequence<T>.windowed(size: Int, step: Int = 1, partialWindows: Boolean = false): Sequence<List<T>> {
+    return windowedSequence(size, step, partialWindows, reuseBuffer = false)
+}
+
+/**
+ * Returns a sequence of results of applying the given [transform] function to
+ * an each list representing a view over the window of the given [size]
+ * sliding along this sequence with the given [step].
+ *
+ * Note that the list passed to the [transform] function is ephemeral and is valid only inside that function.
+ * You should not store it or allow it to escape in some way, unless you made a snapshot of it.
+ * Several last lists may have fewer elements than the given [size].
+ *
+ * Both [size] and [step] must be positive and can be greater than the number of elements in this sequence.
+ * @param size the number of elements to take in each window
+ * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param partialWindows controls whether or not to keep partial windows in the end if any,
+ * by default `false` which means partial windows won't be preserved
+ *
+ * @sample samples.collections.Sequences.Transformations.averageWindows
+ */
+@SinceKotlin("1.2")
+public fun <T, R> Sequence<T>.windowed(size: Int, step: Int = 1, partialWindows: Boolean = false, transform: (List<T>) -> R): Sequence<R> {
+    return windowedSequence(size, step, partialWindows, reuseBuffer = true).map(transform)
+}
+
+/**
  * Splits the original sequence into a pair of lists,
  * where *first* list contains elements for which [predicate] yielded `true`,
  * while *second* list contains elements for which [predicate] yielded `false`.

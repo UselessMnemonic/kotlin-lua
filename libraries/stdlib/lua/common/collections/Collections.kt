@@ -20,6 +20,8 @@ internal fun checkIndexOverflow(index: Int): Int {
     return index
 }
 
+internal expect fun <T> terminateCollectionToArray(collectionSize: Int, array: Array<T>): Array<T>
+
 internal fun collectionToArray(collection: Collection<*>): Array<Any?> =
     collectionToArray(collection, arrayOfNulls<Any?>(collection.size))
 

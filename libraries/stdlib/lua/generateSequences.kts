@@ -48,6 +48,7 @@ val templates = with(Filtering) {
         Guards.f_requireNoNulls,
         Generators.f_minus, Generators.f_minus_array, Generators.f_minus_iterable, Generators.f_minus_sequence, Generators.f_minusElement,
         Generators.f_plus, Generators.f_plus_array, Generators.f_plus_iterable, Generators.f_plus_sequence, Generators.f_plusElement,
+        Generators.f_chunked, Generators.f_chunked_transform, Generators.f_windowed, Generators.f_windowed_transform,
         Generators.f_partition,
         Generators.f_zip_sequence, Generators.f_zip_sequence_transform,
         Generators.f_zipWithNext, Generators.f_zipWithNext_transform,

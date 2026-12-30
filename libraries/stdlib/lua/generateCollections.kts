@@ -61,6 +61,7 @@ val templates = mapOf(
         Aggregates.f_reduceIndexedSuper, Aggregates.f_reduceIndexedOrNullSuper,
         Aggregates.f_runningFold, Aggregates.f_runningFoldIndexed, Aggregates.f_scan, Aggregates.f_scanIndexed,
         Aggregates.f_runningReduceSuper, Aggregates.f_runningReduceIndexedSuper,
+        Generators.f_chunked, Generators.f_chunked_transform, Generators.f_windowed, Generators.f_windowed_transform,
         Generators.f_partition, Generators.f_zip, Generators.f_zip_transform, Generators.f_zip_array,
         Generators.f_zip_array_transform, Generators.f_zipWithNext, Generators.f_zipWithNext_transform,
         Mapping.f_flatMap, Mapping.f_flatMapSequence, Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
