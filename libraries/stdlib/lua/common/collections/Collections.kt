@@ -62,3 +62,12 @@ internal fun checkCountOverflow(count: Int): Int {
  */
 @SinceKotlin("1.1")
 public expect fun <T, K> Grouping<T, K>.eachCount(): Map<K, Int>
+
+/**
+ * Returns a *typed* array containing all the elements of this collection.
+ *
+ * Allocates an array of runtime type `T` having its size equal to the size of this collection
+ * and populates the array with the elements of this collection.
+ * @sample samples.collections.Collections.Collections.collectionToTypedArray
+ */
+public expect inline fun <reified T> Collection<T>.toTypedArray(): Array<T>
