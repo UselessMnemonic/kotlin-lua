@@ -105,13 +105,26 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol> by lazy {
         LuaRuntimeIntrinsic.entries.mapNotNull { intrinsic ->
-            finder.findFunctions(luaInternal(intrinsic.functionName)).singleOrNull()?.let { intrinsic to it }
+            val function = when (intrinsic) {
+                LuaRuntimeIntrinsic.ENUM_ENTRIES, LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC -> {
+                    val id = CallableId(StandardClassIds.BASE_ENUMS_PACKAGE, Name.identifier(intrinsic.functionName))
+                    // The common metadata and platform KLIB can both supply this signature.
+                    finder.findFunctions(id).firstOrNull { symbol ->
+                        val parameters = symbol.owner.parameters
+                        if (intrinsic == LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC) parameters.isEmpty()
+                        else parameters.singleOrNull()?.type?.classOrNull == builtIns.arrayClass
+                    }
+                }
+                else -> finder.findFunctions(luaInternal(intrinsic.functionName)).singleOrNull()
+            }
+            function?.let { intrinsic to it }
         }.toMap()
     }
 
     // Linking a factory also brings in its class, metatable and methods.
     // Avoid these locals when the program does not need the corresponding object.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
+        var needsEnumEntries = false
         var needsCoroutines = false
         var needsChar = false
         var needsClassReferences = false
@@ -139,6 +152,10 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                         }
                     }
                 }
+                if (!needsEnumEntries) {
+                    val result = expression.type.classOrNull
+                    needsEnumEntries = result != null && result.isBound && result.owner.classId == StandardClassIds.EnumEntries
+                }
                 if (expression.origin != IrStatementOrigin.FOR_LOOP_ITERATOR) {
                     arrayIterators[expression.symbol]?.let { requiredIterators += it }
                 }
@@ -156,6 +173,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         if (erasedIteration) requiredIterators += unsignedIterators
         return runtimeFunctions.filterKeys { intrinsic ->
             when (intrinsic) {
+                LuaRuntimeIntrinsic.ENUM_ENTRIES, LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC -> needsEnumEntries
                 LuaRuntimeIntrinsic.COROUTINE_FRAME, LuaRuntimeIntrinsic.START_FRAME,
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,

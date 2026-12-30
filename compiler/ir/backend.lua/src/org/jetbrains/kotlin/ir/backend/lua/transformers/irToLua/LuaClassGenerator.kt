@@ -512,8 +512,15 @@ internal class LuaClassGenerator(
                     val field = member.backingField
                     val exportedKey = scope.field(member)
                     if (member.usesFieldStorage && field != null) {
-                        val storage = exportedKey ?: freshKey(if (scope.exported) "_$property" else property)
-                        val key = LuaStringLiteral(storage.encodeToByteArray())
+                        // Reads through Enum<*> must use the same slots as concrete enum constants.
+                        val key = when {
+                            klass.classId == StandardClassIds.Enum && property == "name" -> enumName
+                            klass.classId == StandardClassIds.Enum && property == "ordinal" -> enumOrdinal
+                            else -> {
+                                val storage = exportedKey ?: freshKey(if (scope.exported) "_$property" else property)
+                                LuaStringLiteral(storage.encodeToByteArray())
+                            }
+                        }
                         fields[field.symbol] = key
                         member.getter?.let { directAccessors[it.symbol] = key }
                         member.setter?.let { directAccessors[it.symbol] = key }

@@ -9,6 +9,7 @@ src/kotlin/CharSequence.kt
 src/kotlin/Collections.kt
 src/kotlin/Comparable.kt
 src/kotlin/Enum.kt
+src/kotlin/enums/EnumEntries.kt
 src/kotlin/Function.kt
 src/kotlin/Iterator.kt
 src/kotlin/Library.kt
@@ -131,6 +132,7 @@ native-wasm/src/kotlin/collections/Maps.kt
 native-wasm/src/kotlin/collections/MutableCollections.kt
 native-wasm/src/kotlin/collections/Set.kt
 native-wasm/src/kotlin/collections/Sets.kt
+native-wasm/src/kotlin/enums/EnumEntriesSerializationProxy.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/io/encoding/Base64.kt
 native-wasm/src/kotlin/text/Appendable.kt
@@ -144,6 +146,7 @@ wasm/src/kotlin/time/DurationUnit.kt
 wasm/src/kotlin/reflect/KCallable.kt
 common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
 wasm/src/kotlin/collections/ArraysWasm.kt
+wasm/src/kotlin/enums/EnumEntriesWasm.kt
 wasm/src/kotlin/Sequences.kt
 wasm/src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Lazy.kt

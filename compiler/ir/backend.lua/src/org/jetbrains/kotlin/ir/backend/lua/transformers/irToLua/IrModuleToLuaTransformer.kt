@@ -1904,20 +1904,35 @@ private class IrModuleToLuaTransformer(
             return LuaCall(method, listOf(self, values.last()))
         }
 
+        private fun MutableList<LuaStatement>.copyEnumValues(klass: IrClass, entries: LuaName): LuaName {
+            val size = LuaIntegerLiteral(klass.declarations.count { it is IrEnumEntry }.toLong())
+            val copy = temporary(LuaEmptyTable)
+            addAll(arrays.initialize(copy, size))
+            val slot = freshName()
+            val store = LuaIndexAssignment(arrays.slot(copy, slot), LuaIndex(entries, slot))
+            add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
+            return copy
+        }
+
+        private fun MutableList<LuaStatement>.enumEntries(klass: IrClass): LuaExpression {
+            val entries = temporary(classes.enumValues(klass))
+            // The private holder indexes constants by name and by one-based ordinal.
+            // Slot zero caches the read-only list independently of mutable values() copies.
+            val cached = LuaIndex(entries, LuaIntegerLiteral(0))
+            val initialize = buildList<LuaStatement> {
+                val values = copyEnumValues(klass, entries)
+                add(LuaIndexAssignment(cached, runtimeCall(LuaRuntimeIntrinsic.ENUM_ENTRIES, listOf(values))))
+            }
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, cached, LuaNilLiteral), LuaBlock(initialize)))
+            return cached
+        }
+
         private fun MutableList<LuaStatement>.enumOperation(call: IrCall): LuaExpression {
             val function = call.symbol.owner
             val klass = function.parent as IrClass
             return when ((function.body as? IrSyntheticBody)?.kind) {
-                IrSyntheticBodyKind.ENUM_VALUES -> {
-                    val entries = temporary(classes.enumValues(klass))
-                    val size = LuaIntegerLiteral(klass.declarations.count { it is IrEnumEntry }.toLong())
-                    val copy = temporary(LuaEmptyTable)
-                    addAll(arrays.initialize(copy, size))
-                    val slot = freshName()
-                    val store = LuaIndexAssignment(arrays.slot(copy, slot), LuaIndex(entries, slot))
-                    add(LuaNumericFor(slot, LuaIntegerLiteral(1), size, null, LuaBlock(listOf(store))))
-                    copy
-                }
+                IrSyntheticBodyKind.ENUM_VALUES -> copyEnumValues(klass, temporary(classes.enumValues(klass)))
+                IrSyntheticBodyKind.ENUM_ENTRIES -> enumEntries(klass)
                 IrSyntheticBodyKind.ENUM_VALUEOF -> {
                     val name = temporary(nativeString(expression(requireNotNull(call.arguments.single()))))
                     val entries = temporary(classes.enumValues(klass))
@@ -1954,6 +1969,11 @@ private class IrModuleToLuaTransformer(
             }
             if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
+            }
+            if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC]) {
+                val klass = call.typeArguments.singleOrNull()?.classOrNull?.owner
+                if (klass == null || !klass.isEnumClass) unsupported("enumEntries requires a concrete enum type")
+                return enumEntries(klass)
             }
             if (call.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) return enumOperation(call)
             if (call.isExternalBinding()) {
