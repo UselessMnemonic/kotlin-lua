@@ -22,11 +22,14 @@ val templates = with(Filtering) {
         Snapshots.f_associateByTo_key, Snapshots.f_associateByTo_key_value, Snapshots.f_associateTo,
         Snapshots.f_associateWith, Snapshots.f_associateWithTo,
         Snapshots.f_toCollection, Snapshots.f_toHashSet, Snapshots.f_toList, Snapshots.f_toMutableList, Snapshots.f_toSet,
+        Mapping.f_flatMap, Mapping.f_flatMapSequence,
+        *Mapping.f_flatMapIndexed.toTypedArray(), *Mapping.f_flatMapIndexedTo.toTypedArray(),
+        Mapping.f_flatMapTo, Mapping.f_flatMapToSequence,
         Mapping.f_groupBy_key, Mapping.f_groupBy_key_value, Mapping.f_groupByTo_key, Mapping.f_groupByTo_key_value,
         Mapping.f_groupingBy,
         Mapping.f_map, Mapping.f_mapIndexedNotNullTo, Mapping.f_mapIndexedTo,
         Mapping.f_mapNotNull, Mapping.f_mapNotNullTo, Mapping.f_mapTo,
-        SetOps.f_toMutableSet,
+        SetOps.f_distinct, SetOps.f_distinctBy, SetOps.f_toMutableSet,
         Mapping.f_withIndex,
         Aggregates.f_all, Aggregates.f_any, Aggregates.f_any_predicate,
         Aggregates.f_count, Aggregates.f_count_predicate, Aggregates.f_none, Aggregates.f_none_predicate,
@@ -54,7 +57,7 @@ val source = buildString {
         }
     }
 }
-// Numeric templates emit JVM overload names even for the common target.
+// Some templates emit JVM overload names even for the common target.
 // Optional JVM expectations are unavailable in Lua platform sources.
 File(args.single()).writeText(source.trimEnd().lines()
     .filterNot { it.startsWith("@kotlin.jvm.JvmName(") }
