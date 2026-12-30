@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.backend.common.serialization.*
 import org.jetbrains.kotlin.backend.common.serialization.encodings.BinarySymbolData
 import org.jetbrains.kotlin.builtins.DefaultBuiltIns
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.impl.ModuleDescriptorImpl
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
@@ -261,6 +262,9 @@ class LuaIrLinker(
             .flatMap { it.files }
             .flatMap { it.declarations }
             .filterIsInstance<IrClass>()
+            // Members of private top-level classes are local to their KLIB file.
+            // Their signatures cannot be used to match external stubs.
+            .filterNot { it.visibility == DescriptorVisibilities.PRIVATE }
             .flatMap { sequenceOf(it) + it.nestedClasses() }
         for (klass in linkedClasses) {
             for (declaration in klass.declarations) {
@@ -351,7 +355,7 @@ class LuaIrLinker(
             val name = Name.guessByFirstCharacter(public.nameSegments.first())
             val pkg = public.packageFqName()
             val type = finder.findClass(ClassId(pkg, name))
-            if (type != null) {
+            if (type != null && type.owner.visibility != DescriptorVisibilities.PRIVATE) {
                 // Companion constants such as Long.MIN_VALUE share the outer class's
                 // top-level signature, but their getters belong to the nested class.
                 for (klass in sequenceOf(type.owner) + type.owner.nestedClasses()) {
@@ -374,10 +378,10 @@ class LuaIrLinker(
             } else {
                 val callableId = CallableId(pkg, name)
                 for (property in finder.findProperties(callableId)) {
-                    symbols.registerProperty(property.owner)
+                    if (property.owner.visibility != DescriptorVisibilities.PRIVATE) symbols.registerProperty(property.owner)
                 }
                 for (function in finder.findFunctions(callableId)) {
-                    symbols[signature(function.owner)] = function
+                    if (function.owner.visibility != DescriptorVisibilities.PRIVATE) symbols[signature(function.owner)] = function
                 }
             }
             // Libraries built against common metadata can retain an expect owner

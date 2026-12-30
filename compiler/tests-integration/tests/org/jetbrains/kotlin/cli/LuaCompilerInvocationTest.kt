@@ -2606,8 +2606,9 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Meter.kt").apply {
             writeText("""
                 package library
+                private class Reading(val initial: Int)
                 open class Meter(start: Int) {
-                    var value = start
+                    var value = Reading(start).initial
                         set(n) { field = n + 1 }
                     val doubled get() = value + value
                     internal fun reading() = doubled
