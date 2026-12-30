@@ -53,3 +53,26 @@ public fun String.toCharArray(
     for (i in 0 until count) destination[destinationOffset + i] = codeUnit(startIndex + i).toChar()
     return destination
 }
+
+/**
+ * Converts the characters in the specified array to a string.
+ */
+@SinceKotlin("1.2")
+@Deprecated("Use CharArray.concatToString() instead", ReplaceWith("chars.concatToString()"))
+@DeprecatedSinceKotlin(warningSince = "1.4", errorSince = "1.5")
+public actual fun String(chars: CharArray): String =
+    chars.concatToString()
+
+/**
+ * Converts the characters from a portion of the specified array to a string.
+ *
+ * @throws IndexOutOfBoundsException if either [offset] or [length] are less than zero
+ * or `offset + length` is out of [chars] array bounds.
+ */
+@SinceKotlin("1.2")
+@Deprecated("Use CharArray.concatToString(startIndex, endIndex) instead", ReplaceWith("chars.concatToString(offset, offset + length)"))
+@DeprecatedSinceKotlin(warningSince = "1.4", errorSince = "1.5")
+public actual fun String(chars: CharArray, offset: Int, length: Int): String {
+    if (offset < 0 || length < 0 || offset > chars.size - length) throw IndexOutOfBoundsException()
+    return chars.concatToString(offset, offset + length)
+}

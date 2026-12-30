@@ -114,6 +114,7 @@ jvm/builtins/Any.kt
 jvm/builtins/Library.kt
 jvm/builtins/Nothing.kt
 jvm/builtins/Number.kt
+src/kotlin/text/Typography.kt
 src/kotlin/text/Char.kt
 common/src/generated/_OneToManyTitlecaseMappings.kt
 src/kotlin/text/CharCategory.kt
@@ -177,6 +178,7 @@ common-non-jvm/src/kotlin/internal/DoNotInlineOnFirstStage.kt
 wasm/src/kotlin/collections/ArraysWasm.kt
 wasm/src/kotlin/enums/EnumEntriesWasm.kt
 wasm/src/kotlin/Sequences.kt
+wasm/src/generated/_StringsWasm.kt
 wasm/src/kotlin/reflect/KFunction.kt
 src/kotlin/util/Lazy.kt
 common/src/kotlin/KotlinH.kt

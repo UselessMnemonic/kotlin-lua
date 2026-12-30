@@ -262,3 +262,18 @@ public fun String.takeLast(n: Int): String = substring(length - checkedCount(n),
 public fun String.drop(n: Int): String = substring(checkedCount(n), length)
 
 public fun String.dropLast(n: Int): String = substring(0, length - checkedCount(n))
+
+/**
+ * Returns a subsequence of this char sequence.
+ *
+ * This extension is chosen only for invocation with old-named parameters.
+ * Replace parameter names with the same as those of [CharSequence.subSequence].
+ */
+@kotlin.internal.InlineOnly
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER") // false warning
+@Deprecated("Use parameters named startIndex and endIndex.", ReplaceWith("subSequence(startIndex = start, endIndex = end)"))
+@DeprecatedSinceKotlin(warningSince = "1.0", errorSince = "2.3")
+public inline fun String.subSequence(start: Int, end: Int): CharSequence = subSequence(start, end)
+
+@SinceKotlin("1.4")
+public actual fun String?.toBoolean(): Boolean = equals("true", ignoreCase = true)
