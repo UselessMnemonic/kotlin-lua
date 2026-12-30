@@ -29,3 +29,13 @@ internal fun <T> collectionToArray(collection: Collection<*>, array: Array<T>): 
  */
 public val <T> List<T>.lastIndex: Int
     get() = this.size - 1
+
+/**
+ * Checks if all elements in the specified collection are contained in this collection.
+ *
+ * Allows to overcome type-safety restriction of `containsAll` that requires to pass a collection of type `Collection<E>`.
+ * @sample samples.collections.Collections.Collections.collectionContainsAll
+ */
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER") // false warning, extension takes precedence in some cases
+@kotlin.internal.InlineOnly
+public inline fun <@kotlin.internal.OnlyInputTypes T> Collection<T>.containsAll(elements: Collection<T>): Boolean = this.containsAll(elements)

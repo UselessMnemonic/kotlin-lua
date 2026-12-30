@@ -37,6 +37,14 @@ public inline fun <T> List<T>.indexOfLast(predicate: (T) -> Boolean): Int {
 }
 
 /**
+ * Returns the first element matching the given [predicate], or `null` if element was not found.
+ */
+public inline fun <T> Iterable<T>.firstOrNull(predicate: (T) -> Boolean): T? {
+    for (element in this) if (predicate(element)) return element
+    return null
+}
+
+/**
  * Returns `true` if all elements match the given [predicate].
  *
  * Note that if the collection contains no elements, the function returns `true`
