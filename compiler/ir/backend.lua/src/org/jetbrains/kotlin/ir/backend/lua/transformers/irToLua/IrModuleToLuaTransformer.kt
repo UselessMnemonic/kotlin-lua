@@ -522,10 +522,11 @@ private class IrModuleToLuaTransformer(
                     val start = output.size
                     output.statement(statement)
                     if (output.lastOrNull() == LuaBreak) break
-                    // Discarded call arguments and for-loop headers cannot escape their statement.
+                    // Preserve lexical block scopes, including inlined bodies. Transparent composites
+                    // can introduce names used later, so only scope the complete for-loop form.
                     // Release their registers between statements, leaving coroutine spills to the state machine.
                     val scoped = statement is IrCall && output.lastOrNull() is LuaCallStatement ||
-                            statement is IrContainerExpression && statement.origin == IrStatementOrigin.FOR_LOOP
+                            statement is IrBlock || statement is IrContainerExpression && statement.origin == IrStatementOrigin.FOR_LOOP
                     if (completion == null && scoped && output.size > start + 1) {
                         val emitted = output.subList(start, output.size)
                         if (emitted.any { it is LuaLocalVariable }) {
