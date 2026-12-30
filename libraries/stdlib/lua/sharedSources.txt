@@ -63,6 +63,7 @@ src/kotlin/reflect/KClass.kt
 src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
+src/kotlin/text/CharacterCodingException.kt
 src/kotlin/text/StringBuilder.kt
 src/kotlin/util/Preconditions.kt
 src/kotlin/util/HashCode.kt
@@ -121,6 +122,8 @@ native-wasm/src/kotlin/collections/Sets.kt
 native-wasm/src/kotlin/internal/serializationUtil.kt
 native-wasm/src/kotlin/text/Appendable.kt
 wasm/src/kotlin/Serializable.kt
+wasm/src/kotlin/text/CharacterCodingExceptionWasm.kt
+wasm/src/kotlin/text/utf8Encoding.kt
 wasm/src/generated/_ComparisonsWasm.kt
 wasm/src/kotlin/Comparator.kt
 wasm/src/kotlin/reflect/KCallable.kt
