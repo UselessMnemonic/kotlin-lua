@@ -25625,6 +25625,102 @@ public inline fun ShortArray.asUShortArray(): UShortArray {
 }
 
 /**
+ * Returns an array of type [IntArray], which is a copy of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UIntArray.toIntArray(): IntArray {
+    val result = IntArray(size)
+    for (i in 0 until size) result[i] = this[i].toInt()
+    return result
+}
+
+/**
+ * Returns an array of type [LongArray], which is a copy of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ULongArray.toLongArray(): LongArray {
+    val result = LongArray(size)
+    for (i in 0 until size) result[i] = this[i].toLong()
+    return result
+}
+
+/**
+ * Returns an array of type [ByteArray], which is a copy of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UByteArray.toByteArray(): ByteArray {
+    val result = ByteArray(size)
+    for (i in 0 until size) result[i] = this[i].toByte()
+    return result
+}
+
+/**
+ * Returns an array of type [ShortArray], which is a copy of this array where each element is a signed reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun UShortArray.toShortArray(): ShortArray {
+    val result = ShortArray(size)
+    for (i in 0 until size) result[i] = this[i].toShort()
+    return result
+}
+
+/**
+ * Returns an array of type [UIntArray], which is a copy of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun IntArray.toUIntArray(): UIntArray {
+    val result = UIntArray(size)
+    for (i in 0 until size) result[i] = this[i].toUInt()
+    return result
+}
+
+/**
+ * Returns an array of type [ULongArray], which is a copy of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun LongArray.toULongArray(): ULongArray {
+    val result = ULongArray(size)
+    for (i in 0 until size) result[i] = this[i].toULong()
+    return result
+}
+
+/**
+ * Returns an array of type [UByteArray], which is a copy of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ByteArray.toUByteArray(): UByteArray {
+    val result = UByteArray(size)
+    for (i in 0 until size) result[i] = this[i].toUByte()
+    return result
+}
+
+/**
+ * Returns an array of type [UShortArray], which is a copy of this array where each element is an unsigned reinterpretation
+ * of the corresponding element of this array.
+ */
+@ExperimentalUnsignedTypes
+@kotlin.internal.InlineOnly
+public inline fun ShortArray.toUShortArray(): UShortArray {
+    val result = UShortArray(size)
+    for (i in 0 until size) result[i] = this[i].toUShort()
+    return result
+}
+
+/**
  * Copies this array or its subrange into the [destination] array and returns that array.
  *
  * It's allowed to pass the same array in the [destination] and even specify the subrange so that it overlaps with the destination range.

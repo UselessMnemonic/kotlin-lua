@@ -164,6 +164,23 @@ val source = buildString {
             }
         }
 
+        // Lua stores unsigned elements directly, so a copy must convert each element.
+        for (template in listOf(f_toSignedArray, f_toUnsignedArray)) {
+            for (member in template.instantiate(listOf(KotlinTarget.Common))) {
+                val unsigned = member.primitive!!.name
+                val target = if (template == f_toSignedArray) unsigned.removePrefix("U") else unsigned
+                member.annotation("@ExperimentalUnsignedTypes")
+                member.body {
+                    """
+                    val result = ${target}Array(size)
+                    for (i in 0 until size) result[i] = this[i].to$target()
+                    return result
+                    """
+                }
+                member.build(this@buildString)
+            }
+        }
+
         for (template in listOf(f_copyInto, f_fill, f_copyOf.last(), f_copyOf_newSize.last(), f_copyOfRange.last())) {
             for (common in template.instantiate(listOf(KotlinTarget.Common))) {
                 // Use the common signature and documentation with a Lua implementation.
