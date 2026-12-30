@@ -110,25 +110,13 @@ val source = buildString {
                     val body = requireNotNull(member.body).replace("get(", "elementAt(")
                     member.body { body }
                 }
-                Filtering.f_slice_range -> if (member.family != Family.ArraysOfObjects) {
-                    // Primitive Lua arrays have no asList view. Copy directly into the result.
-                    member.body {
-                        """
-                        if (indices.isEmpty()) return emptyList()
-                        val start = indices.first
-                        val end = indices.last + 1
-                        checkArrayRange(start, end, size)
-                        return List(end - start) { get(start + it) }
-                        """
-                    }
-                }
                 in indexedQueries -> if (member.family == Family.ArraysOfUnsigned) {
                     val signed = members.single {
                         it.family == Family.ArraysOfPrimitives && it.primitive?.name == member.primitive!!.name.removePrefix("U")
                     }
                     member.body { requireNotNull(signed.body) }
                 }
-                in queries, in transformations, Elements.f_getOrNull -> Unit
+                in queries, in transformations, Elements.f_getOrNull, Filtering.f_slice_range -> Unit
                 else -> member.inline()
             }
             if (template == Filtering.f_sliceArray) {
@@ -156,6 +144,28 @@ val source = buildString {
                 member.body { "return sumOf { $selector }" }
             }
             member.build(this)
+        }
+    }
+
+    // Keep the array live and let AbstractList perform erased element comparisons.
+    for (common in ArrayOps.f_asList.instantiate(listOf(KotlinTarget.Common))) {
+        if (common.family == Family.ArraysOfObjects) continue
+        with(MemberBuilder(common.allowedPlatforms, common.target, common.family, primitive = common.primitive)) {
+            keyword = common.keyword
+            signature = common.signature
+            doc { requireNotNull(common.doc) }
+            common.since?.let { since(it) }
+            if (family == Family.ArraysOfUnsigned) annotation("@ExperimentalUnsignedTypes")
+            returns("List<T>")
+            body {
+                """
+                return object : AbstractList<T>(), RandomAccess {
+                    override val size: Int get() = this@asList.size
+                    override fun get(index: Int): T = this@asList.elementAt(index)
+                }
+                """
+            }
+            build(this@buildString)
         }
     }
 
