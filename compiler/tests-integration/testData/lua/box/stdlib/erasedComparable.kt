@@ -1,3 +1,5 @@
+private class Unordered
+
 private enum class Suit { HEARTS, CLUBS }
 private class Rank(val value: Int) : Comparable<Rank> {
     override fun compareTo(other: Rank) = other.value.compareTo(value)
@@ -26,6 +28,6 @@ fun box(): String {
     check(('x' as Any) is Comparable<*>)
     check((1u as Any) is Comparable<*>)
     check((Suit.HEARTS as Any) is Comparable<*>)
-    check((Any() as Any) !is Comparable<*>)
+    check((Unordered() as Any) !is Comparable<*>)
     return "OK"
 }
