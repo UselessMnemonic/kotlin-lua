@@ -31,7 +31,8 @@ val templates = with(Elements) {
         f_groupBy_key, f_groupBy_key_value, f_groupByTo_key, f_groupByTo_key_value, f_groupingBy,
         f_map, f_mapIndexed, f_mapIndexedNotNull, f_mapIndexedNotNullTo,
         f_mapIndexedTo, f_mapNotNull, f_mapNotNullTo, f_mapTo, Generators.f_partition, SequenceOps.f_asSequence,
-    )
+        f_flatMap, f_flatMapTo, f_withIndex, SequenceOps.f_asIterable,
+    ) + f_flatMapIndexed + f_flatMapIndexedTo
 } + with(Aggregates) {
     listOf(
         f_all, f_any, f_any_predicate, f_none, f_none_predicate, f_count, f_count_predicate,
@@ -39,7 +40,10 @@ val templates = with(Elements) {
         f_forEach, f_forEachIndexed, f_onEach, f_onEachIndexed,
         f_reduce, f_reduceIndexed, f_reduceIndexedOrNull, f_reduceOrNull,
         f_reduceRight, f_reduceRightIndexed, f_reduceRightIndexedOrNull, f_reduceRightOrNull,
+        f_runningFold, f_runningFoldIndexed, f_runningReduce, f_runningReduceIndexed, f_scan, f_scanIndexed,
     )
+} + with(Generators) {
+    listOf(f_zip_charSequence, f_zip_charSequence_transform, f_zipWithNext, f_zipWithNext_transform)
 }
 val source = buildString {
     appendLine(COPYRIGHT_NOTICE)
@@ -51,7 +55,10 @@ val source = buildString {
     appendLine()
     for (template in templates) {
         for (member in template.instantiate(listOf(KotlinTarget.Common))) {
-            if (member.family == Family.CharSequences || member.family == Family.Strings) member.build(this)
+            if (member.family != Family.CharSequences && member.family != Family.Strings) continue
+            // These are Lua platform sources. Optional JVM expectations only apply to common sources.
+            member.annotations.removeAll { it.startsWith("@kotlin.jvm.JvmName(") }
+            member.build(this)
         }
     }
 }
