@@ -26,6 +26,7 @@ val queries = with(Elements) {
 val transformations = with(Aggregates) {
     listOf(
         Numeric.f_sum, Numeric.f_average, *Aggregates.f_sumOf().toTypedArray(),
+        Aggregates.f_sumBy, Aggregates.f_sumByDouble,
         Ordering.f_shuffle, Ordering.f_shuffleRandom,
         Ordering.f_sortBy, Ordering.f_sortByDescending, Ordering.f_sortDescending, ArrayOps.f_sortDescending_range,
         Ordering.f_sorted, Ordering.f_sortedBy, Ordering.f_sortedByDescending, Ordering.f_sortedDescending, Ordering.f_sortedWith,
