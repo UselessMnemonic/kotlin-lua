@@ -258,86 +258,11 @@ class LuaCompilerInvocationTest {
         val cases = root.walkTopDown().filter { it.extension == "kt" }.sorted().toList()
         check(cases.isNotEmpty()) { "No Lua box tests in $root" }
         val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
-        val packagedRunner = directory.resolve("PackagedMain.kt").apply { writeText("package test\nfun main() = println(box())") }
-        val fooRunner = directory.resolve("FooMain.kt").apply { writeText("package foo\nfun main() = println(box())") }
-        val upstream = File("compiler/testData/codegen/box/lazyCodegen/optimizations")
-        val negationCases = listOf(
-            "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
-            "negateTrue.kt", "negateTrueVar.kt",
-        ).map { upstream.resolve(it) }
-        val jumps = File("compiler/testData/codegen/box/controlStructures/breakContinueInExpressions")
-        val closures = File("compiler/testData/codegen/box/closures")
-        val closureCases = listOf(
-            "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
-            "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
-            "kt4106.kt", "kt3523.kt",
-        ).map { closures.resolve(it) }
-        val enumCases = listOf(
-            "asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt",
-            "innerClassInEnumEntryClass.kt", "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
-        ).map { File("compiler/testData/codegen/box/enum", it) }
-        val lateinitCase = File("compiler/testData/codegen/box/lateinit/lateinitIsInitializedTopLevelFromClass.kt")
-        val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
-        val anonymousCases = listOf(
-            "ir/anonymousObjectInGenericFun.kt",
-            "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
-            "innerNested/superConstructorCall/objectExtendsInner.kt",
-        ).map { File("compiler/testData/codegen/box", it) }
-        val localFunctionName = File("compiler/testData/codegen/box/callableReference/function/local/localFunctionName.kt")
-        val propertyCases = listOf(
-            "overriddenInSubclass.kt", "accessViaSubclass.kt", "nullableExtensionProperty.kt",
-            "delegatedMutable.kt", "inReceiverOfAnother.kt",
-        ).map {
-            File("compiler/testData/codegen/box/callableReference/property", it)
-        }
-        val delegateCases = listOf(
-            "delegateAsInnerClass.kt", "delegateByOtherProperty.kt", "local/kt21085.kt",
-            "delegateByTopLevelProperty.kt", "delegateByTopLevelFun.kt",
-        ).map {
-            File("compiler/testData/codegen/box/delegatedProperty", it)
-        }
-        val localDelegateCases = listOf("localVal.kt", "localVar.kt", "localValNoExplicitType.kt", "localVarNoExplicitType.kt").map {
-            File("compiler/testData/codegen/box/delegatedProperty/local", it)
-        }
-        val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
-            "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
-        ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
-        val stringCases = listOf(
-            "strings/surrogatePair.kt", "jdk/noStringToCharArray.kt", "ranges/forInStringVarUpdatedInLoopBody.kt",
-        ).map { File("compiler/testData/codegen/box", it) }
-        val booleanArrayLoop = File("compiler/testData/codegen/box/arrays/forEachBooleanArray.kt")
-        val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
-        val coroutineCase = File("compiler/testData/codegen/box/coroutines/kt42554.kt")
-        val dataClasses = File("compiler/testData/codegen/box/dataClasses")
-        val dataClassCases = listOf(
-            "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
-            "copy/withGenericParameter.kt",
-            "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
-            "hashCode/boolean.kt", "hashCode/char.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
-            "toString/genericParam.kt", "toString/mixedParams.kt",
-            "equals/intarray.kt", "equals/null.kt", "toString/arrayParams.kt",
-        ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         val runtime by lazy { compileRuntime(directory) }
-        val runtimeSuites = setOf(
-            "exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses",
-            "binaryOp", "strings", "coroutines",
-        )
-        val allCases = cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars +
-                stringCases + lateinitCase + coroutineCase
-        return allCases.flatMap { source ->
-            val name = when (source) {
-                in upstreamCases -> "upstream/${source.name}"
-                in enumCases -> "enum/${source.name}"
-                in sealedCases -> "sealed/${source.name}"
-                lateinitCase -> "lateinit/${source.name}"
-                in stringCases -> "strings/${source.name}"
-                booleanArrayLoop -> "stdlib/${source.name}"
-                boxedChars -> "binaryOp/${source.name}"
-                coroutineCase -> "coroutines/${source.name}"
-                in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
-                else -> source.relativeTo(root).invariantSeparatorsPath
-            }
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "coroutines", "stdlib")
+        return cases.flatMap { source ->
+            val name = source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
             val modes = when (name.substringBefore('/')) {
@@ -350,22 +275,13 @@ class LuaCompilerInvocationTest {
                     val mode = if (checked) "-checked" else ""
                     DynamicTest.dynamicTest("$name [${target.description}$mode]") {
                         val script = directory.resolve("$name.$target$mode.lua")
-                        val libraries = when (name.substringBefore('/')) {
-                            "stdlib" -> listOf(metadata, runtime)
-                            in runtimeSuites -> listOf(metadata, runtime)
-                            else -> listOf(metadata)
-                        }
+                        val libraries = if (name.substringBefore('/') in runtimeSuites) listOf(metadata, runtime) else listOf(metadata)
                         script.parentFile.mkdirs()
-                        val entry = when {
-                            source in localDelegateCases -> fooRunner
-                            name == "enum/emptyConstructor.kt" -> packagedRunner
-                            else -> runner
-                        }
                         checkInvocation(
                             ExitCode.OK, "",
                             "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
                             *if (checked) arrayOf("-Xlua-enable-array-range-checks") else emptyArray(),
-                            "-Xverify-ir=error", "-output", script.path, source.path, entry.path,
+                            "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
                         )
                         assertTrue(script.isFile)
                         checkScript(target, script, listOf(expected))

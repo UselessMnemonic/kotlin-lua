@@ -1683,29 +1683,52 @@ dist/kotlinc/bin/kotlinc -classpath libraries/tools/kotlin-stdlib-gen/build/libs
     -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt libraries/stdlib/lua/common/generated/_Arrays.kt
 ```
 
-### Adding a box test
+### Shared box tests
 
-Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
-`LuaCompilerInvocationTest.boxTests` discovers subdirectories, adds a
-separate `main` that prints `box()`, and compiles each case for both dialects
-with IR verification. It also runs selected unmodified Kotlin negation
-and jump cases from `compiler/testData/codegen/box/`. Each interpreter
-invocation has a ten-second timeout to catch non-terminating loops.
-Use a package-free, parameterless `fun box(): String`
-returning `"OK"`. For numeric cases use a line such as `// EXPECTED: 7`
-and return the integer directly. Each case has its own script and test name.
-Supply `-PluaTestTools` to check execution. Without it the checks cover
-compilation and script creation only.
+`:lua:lua.tests:generateTests` uses the Kotlin JUnit 5 generator for
+`compiler/testData/codegen/box` and `boxInline`. Generated suites live in
+the build directory. Each dialect has a separate runner. To run one shared
+case, select the generated nested class and method from the repository root.
 
-To execute both compiler paths on both interpreters, use the tools directory
-described above and run from the repository root.
+```bash
+./gradlew :lua:lua.tests:test -PluaTestTools=/absolute/path/to/tools \
+  --tests 'org.jetbrains.kotlin.lua.test.FirLua51BoxTestGenerated$Box$Arrays.testForEachBooleanArray'
+```
+
+Use `FirLua51BoxTestGenerated`, `FirLua53BoxTestGenerated` or
+`FirLuauBoxTestGenerated` to select one runtime. The tools directory
+contains `lua5.1`, `lua5.3` and `luau`. Without the property, the shared
+suite runs the commands from PATH. A missing interpreter fails the test.
+
+All three runners use `TargetBackend.LUA` for backend directives. The test
+task builds assertion KLIBs from the common `kotlin.test` sources and the
+portable Kotlin actuals used by Wasm. These libraries are private to the
+test task and link against the corresponding Lua or Luau standard library.
+
+The shared compiler test infrastructure splits files and modules, preprocesses
+sources and finds the package of `box()`. The Lua facade compiles regular
+dependencies to KLIBs and the module containing `box()` to a script with
+IR verification. Like Wasm, the shared suite enables array range checks to
+exercise the Kotlin bounds contract. The CLI default stays unchecked.
+The runner executes the script with a ten-second timeout.
+Friend and dependsOn modules still require additional wiring.
+
+### Lua-specific tests
+
+Keep Lua-specific execution and emission regressions under
+`compiler/tests-integration/testData/lua/box/`. Prefer an existing shared
+box case for portable Kotlin semantics. `LuaCompilerInvocationTest.boxTests`
+adds a separate `main` to each package-free file. Use a parameterless
+`fun box(): String` returning `"OK"`. For numeric cases use a line such
+as `// EXPECTED: 7` and return the integer directly.
 
 ```bash
 ./gradlew -PluaTestTools=/absolute/path/to/tools :compiler:tests-integration:test --tests '*LuaCompilerInvocationTest' \
   :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'
 ```
 
-Without this property the tests check compilation and diagnostics only.
+Without this property the CLI and Gradle integration tests check compilation
+and diagnostics only.
 
 ## Module layout
 
@@ -1728,7 +1751,7 @@ Gradle type.
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Lower actualized IR and verify it. Future dialect-specific transformations follow shared lowering and precede AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
-| `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
+| `lua/lua.tests` | Generate and execute shared Kotlin box tests for Lua 5.1, Lua 5.3 and Luau. |
 
 `WebCliPipeline` illustrates phase composition. Its frontend selects JS or
 Wasm sessions, its FIR-to-IR path uses JS platform descriptors and its KLIB
