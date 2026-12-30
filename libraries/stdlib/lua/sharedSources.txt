@@ -53,6 +53,8 @@ src/kotlin/properties/Interfaces.kt
 src/kotlin/properties/ObservableProperty.kt
 src/kotlin/properties/PropertyReferenceDelegates.kt
 src/kotlin/reflect/KCallable.kt
+src/kotlin/reflect/KClass.kt
+src/kotlin/reflect/KClassifier.kt
 src/kotlin/reflect/KFunction.kt
 src/kotlin/text/Appendable.kt
 src/kotlin/text/StringBuilder.kt
