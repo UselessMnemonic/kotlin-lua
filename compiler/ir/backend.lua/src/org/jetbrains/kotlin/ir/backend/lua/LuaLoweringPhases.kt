@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaEnumIntrinsicsLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
@@ -24,6 +25,7 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSingleAbstractMethodLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTypeOfLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.RemoveInlineDeclarationsWithReifiedTypeParametersLowering
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -73,6 +75,8 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaPropertyLazyInitLowering(this),
         LuaArrayConstructorLowering(this),
         LuaFunctionInlining(this, modules),
+        RemoveInlineDeclarationsWithReifiedTypeParametersLowering(),
+        LuaEnumIntrinsicsLowering(),
         LuaTypeOfLowering(this, modules),
         LuaReturnableBlockLowering(this),
         LuaSharedVariablesLowering(this),
