@@ -183,7 +183,8 @@ internal class LuaClassGenerator(
     val enumName by lazy { LuaStringLiteral(freshKey("name").encodeToByteArray()) }
     val enumOrdinal by lazy { LuaStringLiteral(freshKey("ordinal").encodeToByteArray()) }
 
-    fun enumValues(klass: IrClass): LuaCall = LuaCall(getObject, listOf(enumHolders.getValue(klass)))
+    fun enumValues(klass: IrClass): LuaCall =
+        LuaCall(getObject, listOf(enumHolders.getValue(klass), LuaStringLiteral(klass.name.asString().encodeToByteArray())))
 
     fun entryIndex(entry: IrEnumEntry): LuaIntegerLiteral = entryIndices.getValue(entry)
 
@@ -233,7 +234,8 @@ internal class LuaClassGenerator(
         val ok = LuaName("ok")
         val error = LuaName("err")
         val failed = LuaBooleanLiteral(false)
-        fun rethrow() = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(failure, LuaIntegerLiteral(0))))
+        val enumName = LuaName("enumClassName")
+        fun rethrow(repeated: Boolean) = initializers.propagate(failure, repeated, enumName, enumOnly = true)
         // Native static calls may reach the companion before Kotlin has requested its owner.
         val companionGuards = companions.mapNotNull { companion ->
             val owner = companion.parent as IrClass
@@ -244,7 +246,7 @@ internal class LuaClassGenerator(
         val body = companionGuards + listOf(
             LuaLocalVariable(self, state),
             LuaIf(self, LuaBlock(emptyList(), LuaReturn(self))),
-            LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, self, failed), LuaBlock(listOf(rethrow()))),
+            LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, self, failed), LuaBlock(rethrow(true))),
             LuaAssignment(self, LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, LuaIndex(klass, metatableKey)))),
             LuaIndexAssignment(state, self),
             LuaLocalVariable(ok, LuaNilLiteral),
@@ -253,8 +255,7 @@ internal class LuaClassGenerator(
             LuaIf(LuaUnaryOperation(LuaUnaryOperator.NOT, ok), LuaBlock(listOf(
                 LuaIndexAssignment(state, failed),
                 LuaIndexAssignment(failure, error),
-                rethrow(),
-            ))),
+            ) + rethrow(false))),
         ) + companions.map { companion ->
             // Only publish a fully initialized instance. Recursive reads above see the internal allocation.
             val owner = companion.parent as IrClass
@@ -265,7 +266,7 @@ internal class LuaClassGenerator(
                 LuaCallStatement(LuaCall(LuaBuiltIns.setmetatable, listOf(target, normal))),
             )))
         }
-        declarations += LuaLocalFunction(getObject, listOf(klass), LuaBlock(body, LuaReturn(self)))
+        declarations += LuaLocalFunction(getObject, listOf(klass, enumName), LuaBlock(body, LuaReturn(self)))
     }
 
     private fun IrClass.companionKey(): String = explicitLuaName() ?: name.asString()

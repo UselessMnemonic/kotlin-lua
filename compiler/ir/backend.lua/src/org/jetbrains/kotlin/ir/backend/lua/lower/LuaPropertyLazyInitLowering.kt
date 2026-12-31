@@ -17,7 +17,10 @@ import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.types.isUnit
+import org.jetbrains.kotlin.ir.util.companionObject
+import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.name.Name
 
@@ -44,7 +47,9 @@ internal class LuaPropertyLazyInitLowering(private val context: LoweringContext)
         val staticFunctions = members.filterIsInstance<IrSimpleFunction>().filter {
             it.dispatchReceiverParameter == null && !it.isFakeOverride && it.origin != IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER
         }
-        if (fields.isEmpty() && (owner is IrFile || properties.isEmpty() && staticFunctions.isEmpty())) return
+        if (fields.isEmpty() && (owner is IrFile ||
+                properties.isEmpty() && staticFunctions.isEmpty() && !owner.hasCompanionInitializer())
+        ) return
 
         val init = context.irFactory.buildFun {
             name = Name.special("<init properties>")
@@ -79,5 +84,15 @@ internal class LuaPropertyLazyInitLowering(private val context: LoweringContext)
             property.setter?.let(::guard)
         }
         members += init
+    }
+
+    // Like WebStaticInitializersDeclarationLowering, include observable companion initialization.
+    // At this point Lua properties still own their backing fields. Enums have a separate guard.
+    private fun IrDeclarationContainer.hasCompanionInitializer(): Boolean {
+        if (this !is IrClass || isEnumClass) return false
+        val companion = companionObject()?.takeUnless { it.isExternal } ?: return false
+        return companion.superTypes.any { !it.isAny() } || companion.declarations.any {
+            it is IrAnonymousInitializer || it is IrField || it is IrProperty && it.backingField != null
+        }
     }
 }
