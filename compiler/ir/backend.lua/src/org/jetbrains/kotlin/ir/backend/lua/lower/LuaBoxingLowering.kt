@@ -148,7 +148,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     }
 
     override fun IrExpression.useAsValueArgument(expression: IrFunctionAccessExpression, parameter: IrValueParameter): IrExpression {
-        if (expression.symbol in symbols.printlnSymbols) return this
+        if (expression.symbol == symbols.nullableToString || expression.symbol in symbols.printlnSymbols) return this
         if (expression.symbol == irBuiltIns.eqeqSymbol) {
             // Boxing a nullable payload for its own null check would recurse into the box factory.
             if (expression.arguments.any { it?.isNullConst() == true }) return this
