@@ -136,6 +136,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsChar = false
         var needsArrayView = false
         var needsClassReferences = false
+        var needsWhenSubject = false
         var needsTypeOf = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
@@ -164,6 +165,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
             override fun visitCall(expression: IrCall) {
                 if (expression.symbol.isTypeOfIntrinsic()) needsTypeOf = true
+                if (expression.symbol == throwNoWhenBranchMatchedException) needsWhenSubject = true
                 if (expression.symbol == builtIns.dataClassArrayMemberToStringSymbol &&
                     expression.arguments.single()?.type?.classOrNull == builtIns.charArray
                 ) needsChar = true
@@ -209,7 +211,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
-                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf
+                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf || needsWhenSubject
+                LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH -> needsWhenSubject
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView
                 in arrayIterators.values -> intrinsic in requiredIterators
