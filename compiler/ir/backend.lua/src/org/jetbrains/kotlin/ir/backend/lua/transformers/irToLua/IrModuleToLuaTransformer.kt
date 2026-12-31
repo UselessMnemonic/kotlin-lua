@@ -1679,6 +1679,13 @@ private class IrModuleToLuaTransformer(
                 statement(argument)
                 return classReference(type, argument.type)
             }
+            // The reference type already accounts for bound receivers and excludes the hidden continuation.
+            if (type != symbols.builtIns.kFunctionClass && (argument.type.isKFunction() || argument.type.isKSuspendFunction())) {
+                val arity = (argument.type as IrSimpleType).arguments.size - 1
+                val classifier = symbols.builtIns.functionN(arity).symbol
+                statement(argument)
+                return classReference(classifier, classifier.defaultType)
+            }
             if (type == symbols.builtIns.anyClass) return erasedClass(receiver(argument))
             if (type == null || type !in classes.symbols || type.owner.isExternal) {
                 unsupported("runtime class reference outside the Kotlin class hierarchy")
