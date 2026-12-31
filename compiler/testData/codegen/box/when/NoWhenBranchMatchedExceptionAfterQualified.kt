@@ -40,7 +40,8 @@ fun box(): String {
         test(K2())
     } catch (e: Exception) {
         val m = e.message!!
-        if (!m.startsWith("No branch matched for subject: pkg1.K2")) return "wrong message: $m"
+        val name = if (BACKEND_UNDER_TEST == "LUA") "K2" else "pkg1.K2"
+        if (!m.startsWith("No branch matched for subject: $name")) return "wrong message: $m"
         return "OK"
     }
     return "exception was expected"

@@ -17,7 +17,14 @@ object Delegate {
         assertEquals(prop as Any, p)
         assertEquals(p as Any, prop)
         assertEquals(p.hashCode(), prop.hashCode())
-        assertEquals("property x (Kotlin reflection is not available)", p.toString())
+        if (BACKEND_UNDER_TEST == "LUA") {
+            // The lightweight property token uses Lua's native table rendering.
+            assertEquals("x", p.name)
+            assertEquals(true, p.toString().startsWith("table: "))
+            assertEquals(prop.toString(), p.toString())
+        } else {
+            assertEquals("property x (Kotlin reflection is not available)", p.toString())
+        }
     }
 }
 

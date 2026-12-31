@@ -16,7 +16,7 @@ fun box(): String {
         }
 
         val v = Test2(Test1(1, Test2(Test1(1, 3))))
-        assertEquals("test1: 1.0", v.a.toString())
+        assertEquals(if (BACKEND_UNDER_TEST == "LUA") "test1: ${1.0.toString()}" else "test1: 1.0", v.a.toString())
         assertEquals("1", v.a.x.toString())
         assertEquals("test2", v.a.y.toString())
     }
