@@ -38,7 +38,11 @@ internal class LuaLoopTranslator(
     fun activeLoops(): Set<IrLoop> = active.mapTo(mutableSetOf()) { it.loop }
 
     init {
-        function.acceptChildrenVoid(object : IrVisitorVoid() {
+        analyze(function)
+    }
+
+    fun analyze(container: IrElement) {
+        container.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
 
             override fun visitVariable(declaration: IrVariable) {
