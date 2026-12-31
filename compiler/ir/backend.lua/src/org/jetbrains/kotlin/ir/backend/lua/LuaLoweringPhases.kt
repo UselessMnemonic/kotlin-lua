@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.config.disableIrCheckers
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaEnumIntrinsicsLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLocalDelegatedPropertiesLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
@@ -90,6 +91,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         // Inlining may introduce new local classes that capture mutable variables from the call site.
         LuaSharedVariablesLowering(this),
         TailrecLowering(this),
+        LuaLocalDelegatedPropertiesLowering(this),
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
         LuaSingleAbstractMethodLowering(this),
