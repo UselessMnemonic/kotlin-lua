@@ -65,7 +65,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
     }
 
     private fun compile(module: TestModule, sources: Map<TestModule, List<TestFile>>, libraries: List<File>, output: File) {
-        val friends = sources.keys.flatMap { it.transitiveFriendDependencies(reverseOrder = true) }.distinct().map(::libraryFile)
+        val friends = module.transitiveFriendDependencies(reverseOrder = true).map(::libraryFile)
         val args = buildList {
             add("-lua-target")
             add(target.description)
