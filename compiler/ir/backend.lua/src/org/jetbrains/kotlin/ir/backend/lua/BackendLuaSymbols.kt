@@ -264,7 +264,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.singleBuiltin()
     }
     internal val scalarHashCodes by lazy {
-        (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.anyClass).mapTo(mutableSetOf()) {
+        (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.unitClass + builtIns.anyClass).mapTo(mutableSetOf()) {
             requireNotNull(it.getSimpleFunction("hashCode"))
         }
     }
