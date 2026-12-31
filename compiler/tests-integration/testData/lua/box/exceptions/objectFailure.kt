@@ -31,15 +31,13 @@ private fun fail(value: dynamic): Nothing {
 
 private fun checkFailure(name: String, cause: Any?, access: () -> Any) {
     try {
-        access()
-        error("Expected failure for $name")
+        error("Expected failure for $name, got ${access()}")
     } catch (e: Error) {
         check(e::class.simpleName == "ExceptionInInitializerError")
         check(e.cause === cause)
     }
     try {
-        access()
-        error("Unexpected retry for $name")
+        error("Unexpected retry for $name returned ${access()}")
     } catch (e: Error) {
         check(e::class.simpleName == "NoClassDefFoundError")
         check(e.message == "Could not initialize class $name")
