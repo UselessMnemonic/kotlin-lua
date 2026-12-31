@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaConstEvaluationLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaEnumIntrinsicsLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLocalDelegatedPropertiesLowering
@@ -84,6 +85,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaFunctionInlining(this, modules, InlineMode.PRIVATE_INLINE_FUNCTIONS),
         OuterThisInInlineFunctionsSpecialAccessorLowering(this),
         LuaFunctionInlining(this, modules, InlineMode.ALL_INLINE_FUNCTIONS),
+        LuaConstEvaluationLowering(this),
         RemoveInlineDeclarationsWithReifiedTypeParametersLowering(),
         LuaEnumIntrinsicsLowering(),
         LuaTypeOfLowering(this, modules),
