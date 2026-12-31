@@ -416,7 +416,7 @@ internal class LuaClassGenerator(
             ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
             else -> unsupported("class ${klass.name}")
         }
-        if (klass.isExternal || klass.isFullValueClass) unsupported("class ${klass.name}")
+        if (klass.isExternal) unsupported("class ${klass.name}")
         if (klass.isInner) outerFields[klass] = LuaStringLiteral(freshKey("_outer").encodeToByteArray())
         val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED
         val name = LuaName("c${classes.size}")
