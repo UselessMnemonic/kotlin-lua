@@ -27,7 +27,7 @@ class LuaBackendContext(
     override val symbols: BackendLuaSymbols,
     override val diagnosticReporter: IrDiagnosticReporter,
     dependencies: List<IrModuleFragment>,
-    lateinitThrower: IrSimpleFunctionSymbol?,
+    internal val lateinitThrower: IrSimpleFunctionSymbol?,
 ) : LoweringContext {
     override val irBuiltIns: IrBuiltIns get() = symbols.builtIns
     override val irFactory: IrFactory get() = irBuiltIns.irFactory

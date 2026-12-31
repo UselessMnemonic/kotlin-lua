@@ -39,7 +39,8 @@ internal class LuaNothingValueExceptionLowering(private val backend: LuaBackendC
     private inner class Transformer : IrElementTransformerVoidWithContext() {
         override fun visitCall(expression: IrCall): IrExpression {
             val call = super.visitCall(expression)
-            if (!expression.type.isNothing()) return call
+            // LateinitLowering inserts this unconditional throw after runtime dependencies have been linked.
+            if (!expression.type.isNothing() || expression.symbol == backend.lateinitThrower) return call
             val fail = thrower ?: compilationException("Missing throwKotlinNothingValueException in the Kotlin/Lua standard library", expression)
             val builder = backend.createIrBuilder(currentScope!!.scope.scopeOwnerSymbol, expression.startOffset, expression.endOffset)
             return builder.irBlock(resultType = expression.type) {
