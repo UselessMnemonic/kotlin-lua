@@ -324,7 +324,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     }
 
     internal val longOperators by lazy {
-        val types = numberClasses + builtIns.longClass
+        val types = numberClasses + builtIns.longClass + builtIns.charClass
         types.flatMap { it.functions.toList() }.filter { function ->
             val parameters = function.owner.parameters
             parameters.all { it.type.classOrNull in types } &&

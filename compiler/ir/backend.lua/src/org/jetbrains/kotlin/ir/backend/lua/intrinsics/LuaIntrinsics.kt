@@ -99,6 +99,8 @@ internal class LuaIntrinsics(
         if (symbol == symbols.charCode) return arguments.single()
         when (symbols.charOperators[symbol]) {
             OperatorNameConventions.TO_INT, OperatorNameConventions.TO_CHAR, OperatorNameConventions.HASH_CODE -> return arguments.single()
+            OperatorNameConventions.TO_BYTE -> return normalizeInt(arguments.single(), Byte.SIZE_BITS)
+            OperatorNameConventions.TO_SHORT -> return normalizeInt(arguments.single(), Short.SIZE_BITS)
             OperatorNameConventions.INC -> return codeUnit(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
             OperatorNameConventions.DEC -> return codeUnit(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
             OperatorNameConventions.PLUS -> return codeUnit(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
