@@ -21,6 +21,7 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     UNSUPPORTED_LOCAL_PROPERTY_ACCESS("unsupportedLocalPropertyAccess"),
     CREATE_KCLASS("createKClass"),
     THROW_NO_WHEN_BRANCH("throwNoWhenBranchMatchedException"),
+    THROW_NOTHING_VALUE("throwKotlinNothingValueException"),
     STATIC_INITIALIZATION_FAILURE("staticInitializationFailure"),
     ARRAY_VIEW("arrayView"),
     ARRAY_ITERATOR("arrayIterator"),

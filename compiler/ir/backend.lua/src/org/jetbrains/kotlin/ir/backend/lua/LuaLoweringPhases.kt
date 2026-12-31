@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaConstEvaluationLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaEnumIntrinsicsLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLateinitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaLocalDelegatedPropertiesLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaNothingValueExceptionLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaPropertyLazyInitLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
@@ -101,6 +102,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
         LuaSingleAbstractMethodLowering(this),
+        LuaNothingValueExceptionLowering(this, modules),
         LuaBoxingLowering(symbols, boxLong = configuration.luaIntegerWidth == 64 && !configuration.luaLongAsNumber),
         LuaValueClassLowering(),
     )
