@@ -132,6 +132,17 @@ private class IrModuleToLuaTransformer(
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
     private val fileInitializers = LuaFileInitializers()
     private val classCache = LuaName("classReferences")
+    // A box owns the Lua descriptor, but its Kotlin classifier is the scalar it carries.
+    private val boxedClassifiers by lazy {
+        buildMap {
+            fun bind(factory: LuaRuntimeIntrinsic, classifier: IrClassSymbol) {
+                runtimeFunctions[factory]?.owner?.returnType?.classOrNull?.let { put(it, classifier) }
+            }
+            bind(LuaRuntimeIntrinsic.BOX_CHAR, symbols.builtIns.charClass)
+            bind(LuaRuntimeIntrinsic.FROM_BITS, symbols.builtIns.longClass)
+            for ((classifier, kind) in symbols.unsignedKinds) bind(kind.box, classifier)
+        }
+    }
     private val classFactories = mutableSetOf<IrClassSymbol>()
     private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
     private val topLevelStorage = LuaName("topLevelStorage")
@@ -1585,6 +1596,7 @@ private class IrModuleToLuaTransformer(
                 statement(argument)
                 return classReference(type, argument.type)
             }
+            if (type == symbols.builtIns.anyClass) return erasedClass(receiver(argument))
             if (type == null || type !in classes.symbols || type.owner.isExternal) {
                 unsupported("runtime class reference outside the Kotlin class hierarchy")
             }
@@ -1609,24 +1621,61 @@ private class IrModuleToLuaTransformer(
             return runtimeCall(LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH, listOf(value, classifier))
         }
 
+        // KL-041: native numbers lose their declared width across Any. As in getKClassFromExpression
+        // in Kotlin/JS, only integral numbers in the signed Int range acquire the Int classifier.
+        private fun MutableList<LuaStatement>.erasedClass(value: LuaName): LuaName {
+            val result = temporary(LuaNilLiteral)
+            val tag = temporary(LuaCall(LuaBuiltIns.type, listOf(value)))
+            fun tagged(name: String) = LuaBinaryOperation(LuaBinaryOperator.EQ, tag, LuaStringLiteral(name.encodeToByteArray()))
+            fun assign(target: IrClassSymbol) = LuaBlock(buildList {
+                val slot = classReference(target, target.defaultType)
+                add(LuaAssignment(result, slot))
+            })
+            val range = LuaBinaryOperation(
+                LuaBinaryOperator.AND,
+                LuaBinaryOperation(LuaBinaryOperator.GE, value, integerConstant(Int.MIN_VALUE)),
+                LuaBinaryOperation(LuaBinaryOperator.LE, value, integerConstant(Int.MAX_VALUE)),
+            )
+            val integral = LuaBinaryOperation(
+                LuaBinaryOperator.EQ, LuaBinaryOperation(LuaBinaryOperator.MOD, value, LuaIntegerLiteral(1)), LuaIntegerLiteral(0)
+            )
+            val number = LuaIf(
+                LuaBinaryOperation(LuaBinaryOperator.AND, range, integral),
+                assign(symbols.builtIns.intClass), assign(symbols.builtIns.doubleClass)
+            )
+            val instance = mutableListOf<LuaStatement>()
+            val actual = instance.runtimeClass(symbols.builtIns.anyClass, value)
+            instance += LuaAssignment(result, actual)
+            val other = LuaIf(tagged("boolean"), assign(symbols.builtIns.booleanClass), LuaBlock(instance))
+            add(LuaIf(tagged("number"), LuaBlock(listOf(number)), LuaBlock(listOf(other))))
+            return result
+        }
+
         private fun MutableList<LuaStatement>.runtimeClass(type: IrClassSymbol, value: LuaExpression): LuaExpression {
             // getmetatable on a Kotlin instance returns the protected class descriptor.
             // Index the same lazy cache as T::class, using descriptors for factories and integers for values.
+            fun register(candidate: IrClassSymbol, descriptor: LuaName, classifier: IrClassSymbol = candidate) {
+                if (!classFactories.add(candidate)) return
+                val body = mutableListOf<LuaStatement>()
+                val slot = body.classReference(classifier, classifier.defaultType, factoryOwner = candidate)
+                statements += LuaFunctionAssignment(LuaIndex(classCache, descriptor), emptyList(), LuaBlock(body, LuaReturn(slot)))
+            }
+            if (type == symbols.builtIns.anyClass) {
+                register(type, classes.anyDescriptor)
+                for ((array, kind) in symbols.arrayKinds) register(array, arrays.metatable(kind))
+            }
             for (candidate in classes.symbols) {
                 val klass = candidate.owner
                 if (klass.modality == Modality.ABSTRACT || klass.modality == Modality.SEALED || !klass.isSubclassOf(type.owner)) continue
-                if (!classFactories.add(candidate)) continue
-                val body = mutableListOf<LuaStatement>()
-                val slot = body.classReference(candidate, candidate.defaultType, inFactory = true)
-                statements += LuaFunctionAssignment(
-                    LuaIndex(classCache, classes.classValue(klass)), emptyList(), LuaBlock(body, LuaReturn(slot))
-                )
+                register(candidate, classes.classValue(klass), boxedClassifiers[candidate] ?: candidate)
             }
             val descriptor = LuaCall(LuaBuiltIns.getmetatable, listOf(value))
             return LuaCall(temporary(LuaIndex(classCache, descriptor)), emptyList())
         }
 
-        private fun MutableList<LuaStatement>.classReference(target: IrClassSymbol, type: IrType, inFactory: Boolean = false): LuaExpression {
+        private fun MutableList<LuaStatement>.classReference(
+            target: IrClassSymbol, type: IrType, factoryOwner: IrClassSymbol? = null,
+        ): LuaExpression {
             val klass = target.owner
             if (klass.isExternal && klass.kind == ClassKind.INTERFACE) unsupported("external interface class reference")
             val slot = classReferences.getOrPut(target) {
@@ -1636,8 +1685,11 @@ private class IrModuleToLuaTransformer(
             val predicate = freshName()
             val body = mutableListOf<LuaStatement>()
             // Descriptor factories are top-level and cannot capture a function-local runtime helper.
-            val check = if (inFactory) classes.instanceCheck(runtime.isInstance, value, target)
-            else body.typeCheckNonNull(value, type.makeNotNull())
+            val check = if (factoryOwner != null && !type.isAny() && !symbols.isSupportedArray(target)) {
+                classes.instanceCheck(runtime.isInstance, value, factoryOwner)
+            } else {
+                body.typeCheckNonNull(value, type.makeNotNull())
+            }
             val name = if (klass.name.isSpecial) LuaNilLiteral else stringFromBytes(LuaStringLiteral(klass.name.asString().encodeToByteArray()))
             val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate))
             add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(listOf(
