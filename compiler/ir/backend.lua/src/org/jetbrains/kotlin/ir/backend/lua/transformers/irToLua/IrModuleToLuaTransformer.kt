@@ -620,7 +620,8 @@ private class IrModuleToLuaTransformer(
                 return
             }
             val names = mutableListOf<LuaName>()
-            val start = if (element.name == SpecialNames.DESTRUCT) {
+            // Only native generic-for binds multiple results. Typed loops retain their componentN calls.
+            val start = if (source.type is IrDynamicType && element.name == SpecialNames.DESTRUCT) {
                 componentNames(element, statements, 1, names)
             } else {
                 names += declare(element.symbol)
