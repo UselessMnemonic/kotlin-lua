@@ -78,6 +78,7 @@ internal class LuaClassGenerator(
     private val delegateTokens = mutableMapOf<IrPropertySymbol, LuaIndex>()
     private val directAccessors = mutableMapOf<IrSimpleFunctionSymbol, LuaExpression>()
     private val dispatchSlots = mutableMapOf<IrSimpleFunctionSymbol, List<Method>>()
+    private val internalMethods = mutableMapOf<IrClassSymbol, Map<Method, LuaIndex>>()
     private val functions = mutableMapOf<IrFunction, LuaIndex>()
     val declarations = mutableListOf<LuaStatement>()
     val localCount: Int get() = declarations.count { it is LuaLocalVariable || it is LuaLocalFunction }
@@ -167,6 +168,12 @@ internal class LuaClassGenerator(
     // holder uses the object guard independently of the enum instance constructor.
     val compareMethod by lazy { Method(freshKey("compareTo")) }
     private val enumText = LuaName("enumToString")
+    private val enumGetOrdinal by lazy {
+        val self = LuaName("self")
+        val getter = LuaName("enumGetOrdinal")
+        declarations += LuaLocalFunction(getter, listOf(self), LuaBlock(emptyList(), LuaReturn(LuaIndex(self, enumOrdinal))))
+        getter
+    }
     private val enumOrder = LuaName("enumCompareTo")
     private val enumHolders = mutableMapOf<IrClass, LuaName>()
     private val exportedEnums = mutableMapOf<IrClass, List<IrEnumEntry>>()
@@ -423,6 +430,10 @@ internal class LuaClassGenerator(
             declarations += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
         }
 
+        // An internal virtual member may have no fake override outside its declaring KLIB.
+        // Keep its dispatch slot even when a subclass declares an unrelated member with the same name.
+        val pending = klass.superTypes.firstNotNullOfOrNull { internalMethods[it.classOrNull] }.orEmpty().toMutableMap()
+        val declaredInternal = mutableMapOf<Method, LuaIndex>()
         val scope = exports.Scope(klass)
         fun method(function: IrSimpleFunction, hint: String) {
             // Keep all inherited dispatch operations, including those joined by a fake override.
@@ -439,9 +450,18 @@ internal class LuaClassGenerator(
                     target.isEquals() -> dispatchSlots[function.symbol] = listOf(equalsMethod)
                     target.isHashCode() -> dispatchSlots[function.symbol] = listOf(hashMethod)
                     target.isToString() -> dispatchSlots[function.symbol] = listOf(stringMethod)
-                    else -> when (target.correspondingPropertySymbol?.owner?.name?.asString()) {
-                        "name" -> directAccessors[function.symbol] = enumName
-                        "ordinal" -> directAccessors[function.symbol] = enumOrdinal
+                    else -> {
+                        val field = when (target.correspondingPropertySymbol?.owner?.name?.asString()) {
+                            "name" -> enumName
+                            "ordinal" -> enumOrdinal
+                            else -> return
+                        }
+                        directAccessors[function.symbol] = field
+                        // Enum properties use direct storage, but an interface receiver calls its getter.
+                        dispatchSlots[function.symbol] = overridden
+                        for (slot in overridden) {
+                            inherited += LuaIndexAssignment(LuaIndex(mt, slot.key), if (field == enumName) enumText else enumGetOrdinal)
+                        }
                     }
                 }
                 return
@@ -471,6 +491,7 @@ internal class LuaClassGenerator(
                 listOf(anyMethod ?: Method(freshKey(if (scope.exported) "_$hint" else hint), direct))
             }
             dispatchSlots[function.symbol] = slots
+            for (slot in slots) pending.remove(slot)
             if (target.modality == Modality.ABSTRACT) return
 
             // A final field can acquire an interface obligation in a subclass. Emit its original
@@ -493,6 +514,9 @@ internal class LuaClassGenerator(
                 inherited += LuaIndexAssignment(mt.member("__tostring"), runtime.toStringDispatcher)
             }
             for (slot in slots) {
+                if (function.visibility == DescriptorVisibilities.INTERNAL && !slot.isStaticallyBound) {
+                    declaredInternal[slot] = body
+                }
                 val destination = LuaIndex(mt, slot.key)
                 if (destination != body) inherited += LuaIndexAssignment(destination, body)
             }
@@ -551,6 +575,10 @@ internal class LuaClassGenerator(
                 else -> unsupported("member of ${klass.name}")
             }
         }
+        for ((slot, body) in pending) {
+            inherited += LuaIndexAssignment(LuaIndex(mt, slot.key), body)
+        }
+        if (declaredInternal.isNotEmpty() || pending.isNotEmpty()) internalMethods[klass.symbol] = declaredInternal + pending
     }
 
     // Lua 5.1 compares handler identities. Share each pair across the override chain,
