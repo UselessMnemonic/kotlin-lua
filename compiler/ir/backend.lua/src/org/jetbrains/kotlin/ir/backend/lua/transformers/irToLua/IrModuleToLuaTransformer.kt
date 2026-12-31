@@ -133,7 +133,7 @@ private class IrModuleToLuaTransformer(
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
-    private val fileInitializers = LuaFileInitializers()
+    private val fileInitializers = LuaFileInitializers(LuaRuntimeIntrinsic.STATIC_INITIALIZATION_FAILURE in runtimeFunctions)
     private val classCache = LuaName("classReferences")
     // A box owns the Lua descriptor, but its Kotlin classifier is the scalar it carries.
     private val boxedClassifiers by lazy {
@@ -215,6 +215,9 @@ private class IrModuleToLuaTransformer(
             FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
         }
         statements += classes.generate(::translateFunction, ::defaultProvider)
+        if (fileInitializers.hasHandler) {
+            statements += fileInitializers.bindFailureHandler(runtimeFunction(LuaRuntimeIntrinsic.STATIC_INITIALIZATION_FAILURE))
+        }
         for (symbol in fileInitializers.symbols) {
             val body = translateFunction(symbol.owner).second
             statements += LuaFunctionAssignment(fileInitializers.target(symbol), emptyList(), body).also { record(symbol.owner, it) }
