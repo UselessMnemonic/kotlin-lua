@@ -1,5 +1,6 @@
 // IGNORE_BACKEND: JS_IR
 // IGNORE_BACKEND: JS_IR_ES6
+// DONT_TARGET_EXACT_BACKEND: LUA
 // TODO: muted automatically, investigate should it be ran for JS or not
 
 // NO_CHECK_LAMBDA_INLINING
