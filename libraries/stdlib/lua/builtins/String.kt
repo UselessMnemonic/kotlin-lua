@@ -13,6 +13,9 @@ public actual class String internal constructor(
     internal val bytes: LuaString,
     internal val wide: Boolean,
 ) : Comparable<String>, CharSequence {
+    /** Creates an empty string. */
+    public constructor() : this("".bytes, false)
+
     public actual companion object {}
 
     internal fun utf8(): LuaString = if (wide) encodeUtf8(this) else bytes
