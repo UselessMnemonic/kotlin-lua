@@ -31,3 +31,15 @@ internal object ByteCompanionObject
 
 @UsedFromCompilerGeneratedCode
 internal object BooleanCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object ULongCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object UIntCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object UShortCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object UByteCompanionObject
