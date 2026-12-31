@@ -27,7 +27,7 @@ import kotlin.reflect.typeOf
 
 fun box(): String {
     val s = g("").toString()
-    if (s != "kotlin.collections.List<K>") return "Fail: $s"
+    if (s != if (BACKEND_UNDER_TEST == "LUA") "List<K>" else "kotlin.collections.List<K>") return "Fail: $s"
 
     return "OK"
 }

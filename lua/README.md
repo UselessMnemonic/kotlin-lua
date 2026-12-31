@@ -1628,7 +1628,10 @@ to one `KClass` per classifier in the linked program (KL-041). The class
 reference is separate from the native descriptor. Its `isInstance` method
 rejects null and reuses ordinary type checks. Classifiers remain distinct
 even when their numeric predicates overlap. The runtime retains simple
-names and returns null for `qualifiedName`. For a receiver statically
+names. As in Kotlin/JS, FIR diagnoses direct platform access to
+`KClass.qualifiedName`. Calls from common code return null. Numbered
+callable references use their effective source signature for class tokens,
+excluding bound receivers and the continuation. For a receiver statically
 typed as a class in the emitted Kotlin hierarchy, `value::class` evaluates
 the receiver once and looks up its concrete class in the same cache.
 
@@ -1636,8 +1639,9 @@ After inlining, `LuaTypeOfLowering` builds a `KType` for `typeOf<T>()`.
 A class classifier is the same `KClass` as its literal. Type arguments retain
 nullability, variance and star projections, even though ordinary runtime
 casts erase them. A dynamic argument has no classifier. Non-reified
-parameters in nested arguments carry their upper bounds. Recursive bounds
-and class references to external interfaces are unsupported.
+parameters in nested arguments carry their upper bounds. Rendering uses
+simple names. Reflecting recursive bounds and callable return types is
+unsupported. Generic declarations with recursive bounds remain legal.
 
 ### Default arguments (1C.29)
 

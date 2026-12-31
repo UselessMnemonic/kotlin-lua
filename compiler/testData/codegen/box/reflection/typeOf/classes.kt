@@ -11,7 +11,11 @@ import kotlin.test.assertEquals
 class C
 
 fun check(expected: String, actual: KType) {
-    assertEquals(expected, actual.toString())
+    val rendered = if (BACKEND_UNDER_TEST == "LUA")
+        expected.replace("kotlin.collections.", "").replace("kotlin.annotation.", "")
+            .replace("kotlin.", "").replace("test.", "")
+    else expected
+    assertEquals(rendered, actual.toString())
 }
 
 fun box(): String {

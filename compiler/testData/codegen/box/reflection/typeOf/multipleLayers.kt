@@ -20,7 +20,7 @@ package test
 import kotlin.test.assertEquals
 
 fun box(): String {
-    assertEquals("kotlin.collections.Map<in test.C?, kotlin.Array<test.C>>?", get2<C>().toString())
-    assertEquals("kotlin.collections.Map<in kotlin.collections.List<test.C>?, kotlin.Array<kotlin.collections.List<test.C>>>?", get2<List<C>>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "Map<in C?, Array<C>>?" else "kotlin.collections.Map<in test.C?, kotlin.Array<test.C>>?", get2<C>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "Map<in List<C>?, Array<List<C>>>?" else "kotlin.collections.Map<in kotlin.collections.List<test.C>?, kotlin.Array<kotlin.collections.List<test.C>>>?", get2<List<C>>().toString())
     return "OK"
 }

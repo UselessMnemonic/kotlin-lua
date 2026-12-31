@@ -31,12 +31,12 @@ class Outer<T> {
 object Object
 
 fun box(): String {
-    assertEquals("C<kotlin.Int?>", kType<C<Int?>>().toString())
-    assertEquals("C<C<kotlin.Any>>", kType<C<C<Any>>>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "C<Int?>" else "C<kotlin.Int?>", kType<C<Int?>>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "C<C<Any>>" else "C<C<kotlin.Any>>", kType<C<C<Any>>>().toString())
 
     assertEquals("C<T>", kTypeForCWithTypeParameter<D>().toString())
     assertEquals("Object", kType<Object>().toString())
-    assertEquals("Outer.Friend", kType<Outer.Friend>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "Friend" else "Outer.Friend", kType<Outer.Friend>().toString())
 
     return "OK"
 }
