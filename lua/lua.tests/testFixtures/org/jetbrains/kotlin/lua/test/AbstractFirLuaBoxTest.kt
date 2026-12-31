@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.lua.test
 
+import org.jetbrains.kotlin.cli.common.arguments.allowTestsOnlyLanguageFeatures
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.jetbrains.kotlin.test.TargetBackend
@@ -22,6 +23,7 @@ import org.jetbrains.kotlin.test.services.sourceProviders.CoroutineHelpersSource
 @OptIn(UnspecifiedTargetBackend::class)
 abstract class AbstractFirLuaBoxTest(private val target: LuaTarget) : AbstractKotlinCompilerWithTargetBackendTest(TargetBackend.LUA) {
     override fun configure(builder: TestConfigurationBuilder) {
+        allowTestsOnlyLanguageFeatures()
         with(builder) {
             globalDefaults {
                 frontend = FrontendKinds.FIR
