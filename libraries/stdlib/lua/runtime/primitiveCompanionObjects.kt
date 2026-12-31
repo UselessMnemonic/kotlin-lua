@@ -16,3 +16,18 @@ internal object FloatCompanionObject
 
 @UsedFromCompilerGeneratedCode
 internal object CharCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object LongCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object IntCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object ShortCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object ByteCompanionObject
+
+@UsedFromCompilerGeneratedCode
+internal object BooleanCompanionObject
