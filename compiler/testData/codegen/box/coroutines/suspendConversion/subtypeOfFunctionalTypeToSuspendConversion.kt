@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua permits one effective function signature per class (KL-014).
 // WITH_STDLIB
 // WITH_COROUTINES
 // IGNORE_BACKEND: JS_IR, JS_IR_ES6
