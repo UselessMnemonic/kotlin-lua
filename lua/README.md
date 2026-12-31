@@ -1572,6 +1572,11 @@ input arity.
 
 ### Lexical captures (1C.21)
 
+As in Kotlin/JS, lift a non-suspending lambda with no captures to a
+single function per expression. Keep lambdas that read or write an outer
+binding inside their lexical scope, including captures used only by nested
+functions. Callable references retain their own adapters and metadata.
+
 Resolve captured values by IR symbol in enclosing function bodies. Nested
 functions share a name allocator, so parameters and temporaries cannot
 shadow a captured local. Lua upvalues preserve writes across sibling
