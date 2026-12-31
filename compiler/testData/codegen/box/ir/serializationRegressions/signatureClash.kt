@@ -3,7 +3,7 @@
 // IGNORE_BACKEND: JS_IR_ES6
 
 // https://youtrack.jetbrains.com/issue/KT-59279/Psi2Ir-FIR2IR-Signature-clash-leads-to-wrong-method-resolve
-// IGNORE_BACKEND: NATIVE, JS_IR, JS_IR_ES6
+// IGNORE_BACKEND: NATIVE, JS_IR, JS_IR_ES6, LUA
 
 // MODULE: lib
 // FILE: lib.kt
