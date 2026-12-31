@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
+import org.jetbrains.kotlin.ir.util.isSuspendFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.isToString
@@ -141,11 +142,12 @@ internal class LuaClassGenerator(
         return if (function.isEquals() && function.resolveFakeOverride()?.parent == anyClass.owner) equalsMethod else null
     }
 
-    // Only the operation overriding FunctionN.invoke supplies the hook. An unrelated
+    // Only the override of FunctionN.invoke or SuspendFunctionN.invoke supplies the hook. An unrelated
     // operator overload with the same Kotlin name remains an ordinary method.
     private fun IrSimpleFunction.implementsFunctionInvoke(): Boolean =
         name == OperatorNameConventions.INVOKE && overriddenSymbols.any {
-            it.owner.dispatchReceiverParameter?.type?.isFunction() == true || it.owner.implementsFunctionInvoke()
+            val receiver = it.owner.dispatchReceiverParameter?.type
+            (receiver != null && (receiver.isFunction() || receiver.isSuspendFunction())) || it.owner.implementsFunctionInvoke()
         }
 
     fun registerCallableMetatable(mt: LuaName): LuaStatement = LuaIndexAssignment(LuaIndex(mt, metatableKey), mt)
@@ -308,7 +310,7 @@ internal class LuaClassGenerator(
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
-                if (type.isAny() || type.isFunction()) continue
+                if (type.isAny() || type.isFunction() || type.isSuspendFunction()) continue
                 if (klass.isAnnotationClass && type.classOrNull?.owner?.classId == StandardClassIds.Annotation) continue
                 if (klass.isEnumClass && type.classOrNull?.owner?.classId == StandardClassIds.Enum) continue
                 val parent = type.classOrNull?.owner

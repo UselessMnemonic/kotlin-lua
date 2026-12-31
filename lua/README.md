@@ -1481,8 +1481,7 @@ or call `coroutine.yield`. Dispatchers, scheduling and cancellation
 belong to libraries.
 
 The supported entry point is an ordinary Kotlin function starting a
-suspend block. Export bridges and custom implementations of suspend
-function interfaces remain outside this subset. Suspension does not
+suspend block. Export bridges for suspend functions remain outside this subset. Suspension does not
 guarantee preservation of multiple native results.
 Pass an explicit container when the number of values matters.
 
@@ -1503,24 +1502,19 @@ Emit native Lua functions directly. Invocation evaluates the receiver
 before its arguments and preserves dynamic result lists (KL-016).
 
 Typed calls check the signature at compile time. At runtime, `Function<*>`
-and ordinary star-projected `FunctionN` checks accept native functions and
-values with a function-valued `__call` on their exposed metatable (KL-014).
-Use raw lookup without invoking the value or consulting `__index`. A
-successful cast preserves the value and makes no guarantee about arity.
+and numbered ordinary and suspend function checks accept native functions
+and values with a function-valued `__call` on their exposed metatable
+(KL-014). Use raw lookup without invoking the value or consulting `__index`.
+A successful cast preserves the value and guarantees neither arity nor
+support for the continuation protocol. Reflective function checks still
+distinguish callable references from lambdas.
 
-**Open question for the community (KL-014).** Should numbered function
-checks enforce the effective arity of a callable reference when the compiler
-knows it? For example, a bound reference and a forwarding lambda could then
-give different answers to the same cast. For now, both follow Kotlin/JS
-and erase arity consistently for ordinary function checks. Reference
-identity and reflection remain separate concerns.
-
-A class can implement one effective ordinary function signature (1C.95).
+A class can implement one effective ordinary or suspending function signature.
 FIR counts distinct signatures after substitution, rejecting direct marker
-inheritance and conflicting signatures. Suspend implementations remain
-unsupported. Only the override of `FunctionN.invoke` supplies the instance
-`__call` hook. Share its body with the exposed class table for membership
-checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
+inheritance and conflicting signatures. Only an override of the functional
+interface's `invoke` supplies the instance `__call` hook. Suspend implementations
+receive the continuation after the declared arguments. Share its body with the
+exposed class table for membership checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
 
 Use `kotlin.lua.LuaFunction` from the runtime KLIB for native-only callbacks
 (1C.98). This intrinsic subtype of `Function<dynamic>` accepts only a native
