@@ -897,7 +897,7 @@ private class IrModuleToLuaTransformer(
                 return LuaBlock(this)
             }
             if (value is IrBlock) {
-                return consumeResults(blockResult(value), consume)
+                return consumeResults(blockResult(value) ?: return LuaBlock(this), consume)
             }
             val result = consume(expression(value))
             return LuaBlock(this, result)
@@ -1188,13 +1188,20 @@ private class IrModuleToLuaTransformer(
             return result
         }
 
-        private fun MutableList<LuaStatement>.blockResult(value: IrContainerExpression): IrExpression {
+        private fun MutableList<LuaStatement>.blockResult(value: IrContainerExpression): IrExpression? {
             // An inlined lambda can jump before its syntactic result. Translate
             // the jump as the terminal expression and skip the unreachable tail.
             val jump = value.statements.indexOfFirst { it is IrReturn || it is IrBreakContinue }
             val end = if (jump < 0) value.statements.lastIndex else jump
             val result = value.statements.getOrNull(end) as? IrExpression ?: unsupported("empty block")
-            addAll(block(value.statements.take(end)).statements)
+            val prefix = block(value.statements.take(end))
+            // A nested inline body can also end the enclosing block. Keep the jump
+            // terminal in Lua and avoid evaluating the unreachable result.
+            if (prefix.statements.lastOrNull() == LuaBreak) {
+                add(LuaDo(prefix))
+                return null
+            }
+            addAll(prefix.statements)
             return result
         }
 
@@ -1382,7 +1389,7 @@ private class IrModuleToLuaTransformer(
                         runtimeCall(conversion, listOf(scalar))
                     }
                     LuaStatementOrigin.DYNAMIC_SPREAD -> unsupported("dynamic spread outside an argument list")
-                    else -> expression(blockResult(value))
+                    else -> blockResult(value)?.let { expression(it) } ?: LuaNilLiteral
                 }
                 is IrStringConcatenation -> concatenate(value.arguments)
                 is IrVararg -> packVararg(value.elements, value.type.arrayKind())
@@ -1406,7 +1413,7 @@ private class IrModuleToLuaTransformer(
                     add(LuaDo(block(listOf(value))))
                     LuaNilLiteral
                 }
-                is IrBlock -> expression(blockResult(value))
+                is IrBlock -> blockResult(value)?.let { expression(it) } ?: LuaNilLiteral
                 is IrWhen -> whenExpression(value)
                 is IrThrow -> throwCall(value)
                 is IrTry -> protectedCall(value, discard = false)
