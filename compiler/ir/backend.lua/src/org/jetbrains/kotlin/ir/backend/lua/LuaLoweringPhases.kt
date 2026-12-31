@@ -36,6 +36,7 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.inline.FunctionInlining
 import org.jetbrains.kotlin.ir.inline.InlineFunctionResolverReplacingCoroutineIntrinsics
 import org.jetbrains.kotlin.ir.inline.InlineMode
+import org.jetbrains.kotlin.ir.inline.OuterThisInInlineFunctionsSpecialAccessorLowering
 import org.jetbrains.kotlin.ir.validation.IrValidatorConfig
 import org.jetbrains.kotlin.ir.validation.checkers.IrNestedOffsetRangeChecker
 import org.jetbrains.kotlin.ir.validation.validateIr
@@ -44,8 +45,8 @@ import org.jetbrains.kotlin.lua.config.luaIntegerWidth
 import org.jetbrains.kotlin.lua.config.luaLongAsNumber
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private class LuaInlineFunctionResolver(context: LuaBackendContext, modules: List<IrModuleFragment>) :
-    InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, InlineMode.ALL_INLINE_FUNCTIONS) {
+private class LuaInlineFunctionResolver(context: LuaBackendContext, modules: List<IrModuleFragment>, mode: InlineMode) :
+    InlineFunctionResolverReplacingCoroutineIntrinsics<LuaBackendContext>(context, mode) {
     // The common resolver selects FIR stubs. Inlining needs the actual linked KLIB bodies.
     private val replacements = modules.flatMap { it.files }.flatMap { it.declarations }
         .filterIsInstance<IrSimpleFunction>().filter { it.isInline && it.kotlinFqName.parent().asString() == "kotlin.lua.internal" }
@@ -63,8 +64,8 @@ private class LuaInlineFunctionResolver(context: LuaBackendContext, modules: Lis
     }
 }
 
-private class LuaFunctionInlining(context: LuaBackendContext, modules: List<IrModuleFragment>) :
-    FunctionInlining(context, LuaInlineFunctionResolver(context, modules))
+private class LuaFunctionInlining(context: LuaBackendContext, modules: List<IrModuleFragment>, mode: InlineMode) :
+    FunctionInlining(context, LuaInlineFunctionResolver(context, modules, mode))
 
 fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
     val phases = listOf<ModuleLoweringPass>(
@@ -74,7 +75,10 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaLateinitLowering(this),
         LuaPropertyLazyInitLowering(this),
         LuaArrayConstructorLowering(this),
-        LuaFunctionInlining(this, modules),
+        // As in JS, expose outer receiver reads from private helpers before creating accessors for non-private inline bodies.
+        LuaFunctionInlining(this, modules, InlineMode.PRIVATE_INLINE_FUNCTIONS),
+        OuterThisInInlineFunctionsSpecialAccessorLowering(this),
+        LuaFunctionInlining(this, modules, InlineMode.ALL_INLINE_FUNCTIONS),
         RemoveInlineDeclarationsWithReifiedTypeParametersLowering(),
         LuaEnumIntrinsicsLowering(),
         LuaTypeOfLowering(this, modules),
