@@ -1,4 +1,4 @@
-// DONT_TARGET_EXACT_BACKEND: JVM
+// DONT_TARGET_EXACT_BACKEND: JVM, LUA
 // ^EagerInitialization is not supported
 
 @OptIn(kotlin.ExperimentalStdlibApi::class)
