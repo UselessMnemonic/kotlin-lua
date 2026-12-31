@@ -57,6 +57,7 @@ import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isReal
 import org.jetbrains.kotlin.ir.util.isSubclassOf
+import org.jetbrains.kotlin.ir.util.isSubtypeOfClass
 import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -1853,9 +1854,10 @@ private class IrModuleToLuaTransformer(
             if (call.operator == IrTypeOperator.IMPLICIT_DYNAMIC_CAST) return fromDynamic(call)
             if (call.operator == IrTypeOperator.IMPLICIT_CAST) return expression(call.argument)
             val target = call.typeOperand.classOrNull
-            // Only the type arguments change when a suspend block is cast to its erased signature.
+            // A suspend reference also implements its corresponding SuspendFunctionN.
+            // Casting to that erased supertype only changes the type arguments.
             if (call.operator == IrTypeOperator.CAST && call.typeOperand.isSuspendFunctionOrKFunction() &&
-                call.argument.type.classOrNull == target && !call.argument.type.isNullable()
+                target != null && call.argument.type.isSubtypeOfClass(target) && !call.argument.type.isNullable()
             ) return expression(call.argument)
             // Char and unsigned scalars keep their unboxed representation across nullability changes. A safe cast
             // already has the right result for nil. Only a hard narrowing cast can fail.
