@@ -45,8 +45,8 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             val platform = if (target == LuaTarget.LUAU) "luau" else "lua"
             val classpath = requireNotNull(System.getProperty("lua.test.libraries.$platform"))
             addAll(classpath.split(File.pathSeparatorChar).map(::File))
-            for (dependency in module.regularDependencies) {
-                val artifact = testServices.artifactsProvider.getArtifact(dependency.dependencyModule, LuaArtifact.Kind)
+            for (dependency in module.transitiveRegularDependencies(reverseOrder = true)) {
+                val artifact = testServices.artifactsProvider.getArtifact(dependency, LuaArtifact.Kind)
                 require(!artifact.isExecutable) { "Cannot depend on an executable module" }
                 add(artifact.file)
             }
