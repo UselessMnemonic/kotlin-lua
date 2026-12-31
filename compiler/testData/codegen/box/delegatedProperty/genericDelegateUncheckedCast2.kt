@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua leaves implicit generic narrowing unchecked (KL-048).
 // See the end of KT-8135 description: The same problem appears when using delegating properties with unchecked casts inside
 // Test fail reason: ClassCastException is not thrown when using delegating properties with unchecked casts inside
 // IGNORE_BACKEND: NATIVE

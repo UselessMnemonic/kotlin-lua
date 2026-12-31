@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua leaves implicit generic narrowing unchecked (KL-048).
 // FREE_COMPILER_ARGS: -Xbinary=genericSafeCasts=true
 // WITH_STDLIB
 // KT-65402
