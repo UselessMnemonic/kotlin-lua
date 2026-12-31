@@ -33,6 +33,7 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.util.classId
@@ -147,6 +148,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsClassReferences = false
         var needsLocalPropertyAccess = false
         var needsWhenSubject = false
+        var needsNothingValue = false
         var needsTypeOf = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
@@ -195,6 +197,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             override fun visitCall(expression: IrCall) {
                 if (expression.symbol.isTypeOfIntrinsic()) needsTypeOf = true
                 if (expression.symbol == throwNoWhenBranchMatchedException) needsWhenSubject = true
+                if (expression.type.isNothing()) needsNothingValue = true
                 if (expression.symbol == builtIns.dataClassArrayMemberToStringSymbol &&
                     expression.arguments.single()?.type?.classOrNull == builtIns.charArray
                 ) needsChar = true
@@ -243,6 +246,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf || needsWhenSubject
                 LuaRuntimeIntrinsic.UNSUPPORTED_LOCAL_PROPERTY_ACCESS -> needsLocalPropertyAccess
                 LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH -> needsWhenSubject
+                LuaRuntimeIntrinsic.THROW_NOTHING_VALUE -> needsNothingValue
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView
                 in arrayIterators.values -> intrinsic in requiredIterators

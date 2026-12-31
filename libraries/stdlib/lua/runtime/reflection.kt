@@ -27,3 +27,7 @@ internal fun throwNoWhenBranchMatchedException(subject: Any, classifier: KClass<
 @UsedFromCompilerGeneratedCode
 internal fun unsupportedLocalPropertyAccess(): Nothing =
     throw UnsupportedOperationException("Not supported for local property reference.")
+
+@UsedFromCompilerGeneratedCode
+internal fun throwKotlinNothingValueException(): Nothing =
+    throw KotlinNothingValueException()
