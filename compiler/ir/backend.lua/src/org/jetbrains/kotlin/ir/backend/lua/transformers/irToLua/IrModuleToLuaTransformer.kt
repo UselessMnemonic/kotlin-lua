@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.dce.eliminateDeadDeclarations
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
-import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_FILE_INITIALIZER
+import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_PROPERTY_INITIALIZER
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
@@ -176,11 +176,12 @@ private class IrModuleToLuaTransformer(
         val declarations = if (dce) {
             eliminateDeadDeclarations(allDeclarations, source, mains, runtimeFunctions.values, appendResults)
         } else allDeclarations
-        classes.declareAll(declarations.filterIsInstance<IrClass>().filterNot {
-            it.isExternal || LuaNativeType.fromClassId(it.classId) != null
-        })
-        val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_FILE_INITIALIZER }
+        val [initializers, ordinary] = declarations.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }.partition { it.origin == LUA_PROPERTY_INITIALIZER }
         initializers.forEach(fileInitializers::register)
+        val classDeclarations = declarations.filterIsInstance<IrClass>().filterNot {
+            it.isExternal || LuaNativeType.fromClassId(it.classId) != null
+        }
+        classes.declareAll(classDeclarations, fileInitializers)
         val functions = ordinary.toMutableList()
         for (property in declarations.filterIsInstance<IrProperty>()) {
             if (property.isExternal) continue
@@ -213,9 +214,9 @@ private class IrModuleToLuaTransformer(
             FunctionBody(klass.constructors.first(), null).initializeEnum(klass, entries)
         }
         statements += classes.generate(::translateFunction, ::defaultProvider)
-        for (initializer in initializers) {
-            val body = translateFunction(initializer).second
-            statements += LuaFunctionAssignment(fileInitializers.target(initializer.symbol), emptyList(), body).also { record(initializer, it) }
+        for (symbol in fileInitializers.symbols) {
+            val body = translateFunction(symbol.owner).second
+            statements += LuaFunctionAssignment(fileInitializers.target(symbol), emptyList(), body).also { record(symbol.owner, it) }
         }
         for ([symbol, slot] in topLevelFields) {
             val value = symbol.owner.initializer?.expression ?: continue
@@ -490,14 +491,20 @@ private class IrModuleToLuaTransformer(
                 val binding = if (klass.isCompanion && parent is IrClass) parent else klass
                 return externalSlot(binding, null)
             }
-            if (klass.isCompanion && parent is IrClass && parent.isEnumClass) {
-                add(LuaCallStatement(classes.enumValues(parent)))
+            if (klass.isCompanion && parent is IrClass) {
+                if (parent.isEnumClass) add(LuaCallStatement(classes.enumValues(parent)))
+                fileInitializers.guard(parent)?.let {
+                    if (!parent.isEnumClass) add(LuaCallStatement(it))
+                    // During initialization, reads before the companion declaration must
+                    // observe the current slot without forcing construction out of order.
+                    return classes.objectInstance(klass)
+                }
             }
             return classes.objectValue(value.symbol)
         }
 
         fun initializeEnum(klass: IrClass, entries: LuaName): LuaBlock {
-            val body = mutableListOf<LuaStatement>()
+            val body = classInitializers(klass, dependenciesOnly = true).toMutableList()
             for ([ordinal, entry] in klass.declarations.filterIsInstance<IrEnumEntry>().withIndex()) {
                 val statements = mutableListOf<LuaStatement>()
                 val expression = requireNotNull(entry.initializerExpression).expression
@@ -514,7 +521,8 @@ private class IrModuleToLuaTransformer(
                 statements += LuaCallStatement(LuaCall(init, listOf(self) + args))
                 body += LuaDo(LuaBlock(statements))
             }
-            klass.companionObject()?.let { body += LuaCallStatement(classes.objectValue(it.symbol)) }
+            val guard = fileInitializers.guard(klass) ?: klass.companionObject()?.let { classes.objectValue(it.symbol) }
+            if (guard != null) body += LuaCallStatement(guard)
             return LuaBlock(localRuntime?.declarations.orEmpty() + body)
         }
 
@@ -535,8 +543,13 @@ private class IrModuleToLuaTransformer(
                 val store = LuaIndexAssignment(LuaIndex(self, classes.outerField(klass)), outer)
                 return translated.copy(statements = localRuntime?.declarations.orEmpty() + store + translated.statements)
             }
-            val klass = (function as? IrConstructor)?.constructedClass
-            val initialize = if (klass == null || klass.isEnumClass) emptyList() else classInitializers(klass)
+            val klass = when {
+                function is IrConstructor -> function.constructedClass
+                function.origin == LUA_PROPERTY_INITIALIZER -> function.parent as? IrClass
+                else -> null
+            }
+            val initialize = if (klass == null || klass.isEnumClass) emptyList()
+            else classInitializers(klass, dependenciesOnly = function.origin == LUA_PROPERTY_INITIALIZER)
             val declarations = localRuntime?.declarations.orEmpty()
             if (initialize.isEmpty() && declarations.isEmpty()) return translated
             return translated.copy(statements = initialize + declarations + translated.statements)
@@ -545,7 +558,7 @@ private class IrModuleToLuaTransformer(
         // Like WebStaticInitializersDeclarationLowering, initialize the superclass before
         // default-bearing interfaces. A companion constructor runs its owner's dependencies
         // inside the existing first-access guard, including when no instance is constructed.
-        private fun classInitializers(klass: IrClass): List<LuaStatement> = buildList {
+        private fun classInitializers(klass: IrClass, dependenciesOnly: Boolean = false): List<LuaStatement> = buildList {
             val visited = mutableSetOf<IrClass>()
             fun initialize(companion: IrClass) {
                 add(LuaCallStatement(classes.objectValue(companion.symbol)))
@@ -557,12 +570,25 @@ private class IrModuleToLuaTransformer(
                     val companion = parent.companionObject()
                     // A superclass with a companion guards its own dependencies. Interfaces
                     // without default members may still inherit one from a parent interface.
-                    if (companion == null || parent.isInterface && parent.declarations.none { it.isNonAbstractInstanceMember() }) {
+                    val guard = fileInitializers.guard(parent)
+                    if (parent.isInterface && parent.declarations.none { it.isNonAbstractInstanceMember() }) {
+                        dependencies(parent)
+                    } else if (guard != null) {
+                        add(LuaCallStatement(guard))
+                    } else if (companion == null) {
                         dependencies(parent)
                     } else {
                         initialize(companion)
                     }
                 }
+            }
+            if (dependenciesOnly) {
+                dependencies(klass)
+                return@buildList
+            }
+            fileInitializers.guard(klass)?.let {
+                add(LuaCallStatement(it))
+                return@buildList
             }
             if (klass.isCompanion) dependencies(klass.parent as IrClass)
             klass.companionObject()?.let(::initialize) ?: dependencies(klass)
@@ -977,7 +1003,9 @@ private class IrModuleToLuaTransformer(
                 is IrClassReference -> Unit
                 is IrGetEnumValue -> add(LuaCallStatement(classes.enumValues(statement.symbol.owner.parent as IrClass)))
                 is IrGetObjectValue -> if (!statement.type.isUnit()) {
-                    val value = objectValue(statement)
+                    val value = if (function.origin == LUA_PROPERTY_INITIALIZER && statement.symbol.owner.isCompanion &&
+                        statement.symbol.owner.parent == function.parent
+                    ) classes.objectValue(statement.symbol) else objectValue(statement)
                     if (value is LuaCall) add(LuaCallStatement(value)) else temporary(value)
                 }
                 is IrDynamicOperatorExpression -> when (statement.operator) {
@@ -999,7 +1027,8 @@ private class IrModuleToLuaTransformer(
                         return
                     }
                     fileInitializers.call(statement.symbol)?.let {
-                        add(LuaCallStatement(it))
+                        val owner = statement.symbol.owner.parent
+                        add(LuaCallStatement(if (owner is IrClass && owner.isEnumClass) classes.enumValues(owner) else it))
                         return
                     }
                     if (statement.symbol.owner.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) {
@@ -2738,6 +2767,11 @@ private class IrModuleToLuaTransformer(
         }
 
         private fun MutableList<LuaStatement>.fieldAccess(access: IrFieldAccessExpression): LuaIndex {
+            val owner = access.symbol.owner.parent
+            if (access.receiver == null && owner is IrClass) {
+                if (function.parent != owner) fileInitializers.guard(owner)?.let { add(LuaCallStatement(it)) }
+                return LuaIndex(classes.classValue(owner), classes.field(access.symbol))
+            }
             val slot = topLevelFields[access.symbol] ?: return LuaIndex(receiver(access.receiver), classes.field(access.symbol))
             // A member can probe a top-level lateinit field directly, bypassing the getter.
             val file = access.symbol.owner.parent
