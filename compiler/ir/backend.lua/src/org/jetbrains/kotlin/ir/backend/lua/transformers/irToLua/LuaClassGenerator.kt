@@ -19,6 +19,8 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructedClass
+import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.isAnnotationClass
 import org.jetbrains.kotlin.ir.util.isEnumEntry
 import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -272,14 +274,14 @@ internal class LuaClassGenerator(
     private fun IrClass.companionKey(): String = explicitLuaName() ?: name.asString()
 
     private fun IrClass.hasCallableConstructor(): Boolean =
-        kind == ClassKind.CLASS && modality != Modality.ABSTRACT && modality != Modality.SEALED &&
+        (kind == ClassKind.CLASS || isAnnotationClass) && modality != Modality.ABSTRACT && modality != Modality.SEALED &&
                 primaryConstructor?.isCallablePrimary() == true
 
     fun declareAll(declarations: List<IrClass>, initializers: LuaFileInitializers) {
         val available = mutableSetOf<IrClass>()
         fun collect(klass: IrClass) {
             // Annotation metadata needs no class table. Nested ordinary classes still do.
-            if (klass.kind != ClassKind.ANNOTATION_CLASS) available += klass
+            if (!klass.isAnnotationClass || klass.functions.any { it.isEquals() && !it.isFakeOverride }) available += klass
             klass.declarations.filterIsInstance<IrClass>().forEach(::collect)
             klass.declarations.filterIsInstance<IrEnumEntry>().forEach { it.correspondingClass?.let(::collect) }
         }
@@ -305,7 +307,9 @@ internal class LuaClassGenerator(
         fun visit(klass: IrClass) {
             if (klass.symbol in classes) return
             for (type in klass.superTypes) {
-                if (type.isAny() || type.isFunction() || klass.isEnumClass && type.classOrNull?.owner?.classId == StandardClassIds.Enum) continue
+                if (type.isAny() || type.isFunction()) continue
+                if (klass.isAnnotationClass && type.classOrNull?.owner?.classId == StandardClassIds.Annotation) continue
+                if (klass.isEnumClass && type.classOrNull?.owner?.classId == StandardClassIds.Enum) continue
                 val parent = type.classOrNull?.owner
                 if (parent == null || parent !in available) unsupported("supertype of ${klass.name}")
                 visit(parent)
@@ -420,10 +424,6 @@ internal class LuaClassGenerator(
     }
 
     private fun declare(klass: IrClass) {
-        when (klass.kind) {
-            ClassKind.CLASS, ClassKind.INTERFACE, ClassKind.OBJECT, ClassKind.ENUM_CLASS, ClassKind.ENUM_ENTRY -> Unit
-            else -> unsupported("class ${klass.name}")
-        }
         if (klass.isExternal) unsupported("class ${klass.name}")
         if (klass.isInner) outerFields[klass] = LuaStringLiteral(freshKey("_outer").encodeToByteArray())
         val concrete = klass.kind != ClassKind.INTERFACE && klass.modality != Modality.ABSTRACT && klass.modality != Modality.SEALED

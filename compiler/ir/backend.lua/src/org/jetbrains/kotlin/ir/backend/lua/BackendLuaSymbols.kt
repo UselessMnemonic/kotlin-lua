@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrLocalDelegatedProperty
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -36,10 +37,14 @@ import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
+import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
+import org.jetbrains.kotlin.ir.util.isAnnotationClass
+import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.ir.util.isKSuspendFunction
 import org.jetbrains.kotlin.ir.util.isTypeOfIntrinsic
@@ -133,6 +138,8 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     // Linking a factory also brings in its class, metatable and methods.
     // Avoid these locals when the program does not need the corresponding object.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
+        val annotations = mutableSetOf<IrClass>()
+        val annotationArrays = mutableSetOf<IrClassSymbol>()
         var needsEnumEntries = false
         var needsCoroutines = false
         var needsChar = false
@@ -166,7 +173,21 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 super.visitClassReference(expression)
             }
 
+            override fun visitConstructor(declaration: IrConstructor) {
+                // Only instantiated annotations need their default arguments.
+                if (!declaration.constructedClass.isAnnotationClass) super.visitConstructor(declaration)
+            }
+
             override fun visitConstructorCall(expression: IrConstructorCall) {
+                val klass = expression.symbol.takeIf { it.isBound }?.owner?.constructedClass
+                if (klass?.isAnnotationClass == true && annotations.add(klass)) {
+                    klass.primaryConstructor?.acceptChildrenVoid(this)
+                    for (property in klass.properties) {
+                        val type = property.getter?.returnType?.classOrNull ?: continue
+                        if (type in arrayKinds) annotationArrays += type
+                        if (arrayKinds[type] in unsignedArrayIterators) needsArrayView = true
+                    }
+                }
                 if (isUnsignedArrayView(expression)) needsArrayView = true
                 super.visitConstructorCall(expression)
             }
@@ -228,7 +249,18 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
-        }.values
+        }.values.toMutableList()
+        if (annotationArrays.isNotEmpty()) {
+            fun retain(name: String, arrays: Collection<IrClassSymbol>) {
+                if (arrays.isEmpty()) return
+                val id = CallableId(FqName("kotlin.collections"), Name.identifier(name))
+                required += finder.findFunctions(id).filter {
+                    !it.owner.isExpect && it.owner.parameters.firstOrNull()?.type?.classOrNull in arrays
+                }
+            }
+            retain("contentEquals", annotationArrays)
+            retain("contentHashCode", annotationArrays.filter { arrayKinds[it] in unsignedArrayIterators })
+        }
         if (!needsTypeOf) return required
         return required + LuaTypeFactory.entries.mapNotNull { finder.findFunctions(luaInternal(it.functionName)).singleOrNull() }
     }

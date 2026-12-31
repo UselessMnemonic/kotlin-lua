@@ -5,6 +5,8 @@
 // WASM_STANDALONE
 
 // WITH_STDLIB
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua uses the VM numeric rendering and short class names. See lua/box/stdlib/annotationRendering.kt.
 
 package test
 
