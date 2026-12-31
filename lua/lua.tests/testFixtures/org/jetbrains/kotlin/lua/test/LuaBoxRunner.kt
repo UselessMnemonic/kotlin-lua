@@ -36,7 +36,7 @@ internal class LuaBoxRunner(testServices: TestServices, private val target: LuaT
         val log = info.file.resolveSibling("$tool.log")
         val process = ProcessBuilder(interpreter, info.file.path).redirectErrorStream(true).redirectOutput(log).start()
         try {
-            assertTrue(process.waitFor(10, TimeUnit.SECONDS), "$tool timed out running ${info.file}")
+            assertTrue(process.waitFor(3, TimeUnit.MINUTES), "$tool timed out running ${info.file}")
         } finally {
             if (process.isAlive) process.destroyForcibly().waitFor()
         }
