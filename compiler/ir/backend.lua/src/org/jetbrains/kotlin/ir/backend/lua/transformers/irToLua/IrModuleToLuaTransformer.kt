@@ -1568,11 +1568,17 @@ private class IrModuleToLuaTransformer(
         // KL-041: a classifier owns one lazy KClass across the linked program. The
         // predicate shares the ordinary type test, even when two classifiers overlap.
         private fun MutableList<LuaStatement>.getClass(reference: IrGetClass): LuaExpression {
-            val type = reference.argument.type.classOrNull
-            if (type == null || type !in classes.symbols || type.owner.kind != ClassKind.CLASS) {
+            val argument = reference.argument
+            val type = argument.type.classOrNull
+            // KL-041: a typed primitive keeps its classifier even when multiple types share a Lua number.
+            if (type != null && (argument.type.isPrimitiveType() || symbols.isSupportedArray(type))) {
+                statement(argument)
+                return classReference(type, argument.type)
+            }
+            if (type == null || type !in classes.symbols || type.owner.isExternal) {
                 unsupported("runtime class reference outside the Kotlin class hierarchy")
             }
-            return runtimeClass(type, expression(reference.argument))
+            return runtimeClass(type, expression(argument))
         }
 
         private fun MutableList<LuaStatement>.unmatchedSubject(call: IrCall): LuaCall {
