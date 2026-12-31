@@ -3220,6 +3220,36 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun exportedCollectionOverride(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport
+            class CountingMap : LinkedHashMap<Int?, Int?>() {
+                private var writes = 0
+                fun count() = writes
+                override fun put(key: Int?, value: Int?): Int? {
+                    writes++
+                    return super.put(key, value)
+                }
+            }
+
+            @LuaExport fun write(map: MutableMap<Int?, Int?>) = map.put(1, 7)
+            @LuaExport fun verify(map: CountingMap): Boolean {
+                if (map[1] != 8 || map.size != 3 || map.keys.toList() != listOf(1, null, 0)) return false
+                if (map.entries.any { it.key != 1 && it.value != null }) return false
+                map.remove(null)
+                return !map.containsKey(null) && map.containsKey(0) && map[0] == null
+            }
+        """, """
+            local counts = api.CountingMap()
+            assert(api.write(counts) == nil and counts:count() == 1)
+            assert(counts:put(1, 8) == 7 and counts:count() == 2)
+            counts:put(nil, nil)
+            counts:put(0, nil)
+            assert(counts:count() == 4 and api.verify(counts))
+        """)
+    }
+
+    @Test
     fun sharedArrayStorage(@TempDir directory: File) {
         checkLuaLibrary(directory, """
             @LuaExport fun adopt(t: LuaTable) = t.asArray()

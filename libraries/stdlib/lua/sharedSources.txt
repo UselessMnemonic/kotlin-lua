@@ -216,12 +216,10 @@ native-wasm/src/kotlin/text/unicode/CodePointCasing.kt
 native-wasm/src/kotlin/text/StringCasing.kt
 native-wasm/src/kotlin/collections/AbstractMutableCollection.kt
 native-wasm/src/kotlin/collections/AbstractMutableList.kt
-native-wasm/src/kotlin/collections/ArrayList.kt
 native-wasm/src/kotlin/collections/ArraySorting.kt
 native-wasm/src/kotlin/collections/AbstractMutableMap.kt
 src/kotlin/collections/UArraySorting.kt
 native-wasm/src/kotlin/collections/AbstractMutableSet.kt
-native-wasm/src/kotlin/collections/HashMap.kt
 native-wasm/src/kotlin/collections/Collection.kt
 native-wasm/src/kotlin/collections/Iterator.kt
 native-wasm/src/kotlin/collections/List.kt
