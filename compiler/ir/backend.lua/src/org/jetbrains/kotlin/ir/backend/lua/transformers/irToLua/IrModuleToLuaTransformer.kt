@@ -116,6 +116,10 @@ private class IrModuleToLuaTransformer(
     private val numberClass by lazy {
         classes.symbols.singleOrNull { it.owner.classId == StandardClassIds.Number } ?: symbols.builtIns.numberClass
     }
+    // Both types admit native Lua scalars and user-defined Kotlin implementations.
+    private fun IrClassSymbol?.admitsNativeNumbers(): Boolean =
+        this == numberClass || this?.owner?.classId == StandardClassIds.Comparable
+
     private val numberConversions by lazy { symbols.numberConversions(numberClass) }
     private val runtimeStringPlus by lazy { stringClass?.getSimpleFunction("plus") }
     private val throwableClass = symbols.builtIns.throwableClass
@@ -2493,7 +2497,7 @@ private class IrModuleToLuaTransformer(
                 return runtimeCall(LuaRuntimeIntrinsic.EQUALS, operands)
             }
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.first()?.type?.classOrNull in classes.symbols &&
-                call.arguments.first()?.type?.classOrNull != numberClass &&
+                !call.arguments.first()?.type?.classOrNull.admitsNativeNumbers() &&
                 call.arguments.none { it?.isNullConst() == true }
             ) {
                 val values = arguments(call.arguments)
@@ -2506,7 +2510,7 @@ private class IrModuleToLuaTransformer(
                 val left = call.arguments[0]?.type?.classOrNull
                 val values = arguments(call.arguments)
                 return when {
-                    left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left == numberClass || left == null ->
+                    left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left.admitsNativeNumbers() || left == null ->
                         objectEquals(values, erased = true)
                     else -> LuaCall(LuaBuiltIns.rawequal, values)
                 }
@@ -2516,7 +2520,7 @@ private class IrModuleToLuaTransformer(
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull in symbols.floatingClasses }) {
                 return runtimeCall(LuaRuntimeIntrinsic.ERASED_EQUALS, arguments(call.arguments))
             }
-            if (call.dispatchReceiver?.type?.classOrNull == numberClass && call.superQualifierSymbol == null) {
+            if (call.dispatchReceiver != null && call.dispatchReceiver?.type?.classOrNull.admitsNativeNumbers() && call.superQualifierSymbol == null) {
                 when {
                     call.symbol.owner.isEquals() -> return objectEquals(arguments(call.arguments), erased = true)
                     call.symbol.owner.isHashCode() -> return erasedHashCode(receiver(call.dispatchReceiver))
@@ -2535,7 +2539,7 @@ private class IrModuleToLuaTransformer(
             }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
-                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull == numberClass ||
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull.admitsNativeNumbers() ||
                                 it?.type?.classifierOrNull is IrTypeParameterSymbol || it?.type?.isCallableType() == true
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
