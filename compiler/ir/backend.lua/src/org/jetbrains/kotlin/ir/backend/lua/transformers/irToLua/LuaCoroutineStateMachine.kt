@@ -86,6 +86,7 @@ internal class LuaCoroutineStateMachine(
     private val points: Map<LuaLocalVariable, LuaStatement?>,
     private val helpers: LuaCoroutineHelpers,
     private val regions: LuaCoroutineRegions,
+    private val bindings: LuaBindings,
 ) {
     private val handler = name("Handler")
     private val failure = name("Failure")
@@ -152,7 +153,15 @@ internal class LuaCoroutineStateMachine(
         val declarations = buildList {
             add(LuaLocalVariable(state, entry.id))
             add(LuaLocalVariable(frame, LuaNilLiteral))
-            for (slot in spills) add(LuaLocalVariable(slot, LuaNilLiteral))
+            // Lua 5.1 allows only 60 upvalues per closure. Leave room for the state,
+            // frame, captured arguments and runtime helpers in large suspend functions.
+            if (spills.size > 32) {
+                val slots = name("Spills")
+                add(LuaLocalVariable(slots, LuaEmptyTable))
+                bindings.bind(slots, spills)
+            } else {
+                for (slot in spills) add(LuaLocalVariable(slot, LuaNilLiteral))
+            }
             if (handler in spills) {
                 val run = name("Run")
                 add(LuaLocalFunction(run, listOf(result), LuaBlock(listOf(loop))))
