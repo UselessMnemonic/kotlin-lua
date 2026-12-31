@@ -2503,6 +2503,7 @@ private class IrModuleToLuaTransformer(
                     is IrProperty -> member.backingField ?: continue
                     is IrField -> member // Includes interface delegation storage.
                     is IrAnonymousInitializer -> {
+                        loops.analyze(member.body)
                         addAll(block(member.body.statements).statements)
                         continue
                     }
@@ -2510,6 +2511,7 @@ private class IrModuleToLuaTransformer(
                 }
                 if (field.isStatic) continue
                 val initializer = field.initializer ?: continue
+                loops.analyze(initializer)
                 add(LuaIndexAssignment(LuaIndex(self, classes.field(field.symbol)), expression(initializer.expression)))
             }
         }
