@@ -39,7 +39,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     override fun lower(irFile: IrFile): Unit = irFile.transformChildrenVoid(this)
 
     private fun IrType.erased(): Boolean =
-        classOrNull == irBuiltIns.anyClass || classOrNull == irBuiltIns.numberClass || classifierOrNull is IrTypeParameterSymbol ||
+        classOrNull == irBuiltIns.anyClass || classOrNull?.owner?.classId == StandardClassIds.Number || classifierOrNull is IrTypeParameterSymbol ||
                 classOrNull?.owner?.kind == ClassKind.INTERFACE
 
     private fun IrType.boxAtDynamicBoundary(): Boolean =

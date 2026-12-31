@@ -109,6 +109,11 @@ private class IrModuleToLuaTransformer(
     private val nativeLong = integerWidth == 64
     private val boxLong = nativeLong && !luaLongAsNumber
     private val stringClass = runtimeFunctions[LuaRuntimeIntrinsic.STRING_LITERAL]?.owner?.returnType?.classOrNull
+    // Number, unlike the primitive classes, can also have user-defined subtypes.
+    private val numberClass by lazy {
+        classes.symbols.singleOrNull { it.owner.classId == StandardClassIds.Number } ?: symbols.builtIns.numberClass
+    }
+    private val numberConversions by lazy { symbols.numberConversions(numberClass) }
     private val runtimeStringPlus by lazy { stringClass?.getSimpleFunction("plus") }
     private val throwableClass = symbols.builtIns.throwableClass
     private val luaFunction = LuaNativeType.FUNCTION.classId
@@ -1591,9 +1596,12 @@ private class IrModuleToLuaTransformer(
                         ?: unsupported("missing K${target.owner.name}. Supply the Lua runtime KLIB with -libraries")
                     classes.instanceCheck((localRuntime ?: runtime).isInstance, value, klass)
                 }
-                target == symbols.builtIns.numberClass -> {
+                target == numberClass -> {
                     // Both integer and floating representations are Numbers, even under strong checks.
-                    val number = nativeType("number")
+                    val nativeNumber = nativeType("number")
+                    val number = if (target !in classes.symbols) nativeNumber else LuaBinaryOperation(
+                        LuaBinaryOperator.OR, nativeNumber, classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target),
+                    )
                     val boxedLong = runtimeFunctions[LuaRuntimeIntrinsic.FROM_BITS]?.owner?.returnType?.classOrNull
                     if (luaLongAsNumber || boxedLong == null || boxedLong !in classes.symbols) number
                     else LuaBinaryOperation(
@@ -2266,6 +2274,7 @@ private class IrModuleToLuaTransformer(
                 return runtimeCall(LuaRuntimeIntrinsic.EQUALS, operands)
             }
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.first()?.type?.classOrNull in classes.symbols &&
+                call.arguments.first()?.type?.classOrNull != numberClass &&
                 call.arguments.none { it?.isNullConst() == true }
             ) {
                 val values = arguments(call.arguments)
@@ -2278,7 +2287,7 @@ private class IrModuleToLuaTransformer(
                 val left = call.arguments[0]?.type?.classOrNull
                 val values = arguments(call.arguments)
                 return when {
-                    left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left == null ->
+                    left in symbols.unsignedKinds || left == symbols.builtIns.longClass || left == symbols.builtIns.anyClass || left == numberClass || left == null ->
                         objectEquals(values, erased = true)
                     else -> LuaCall(LuaBuiltIns.rawequal, values)
                 }
@@ -2287,6 +2296,13 @@ private class IrModuleToLuaTransformer(
             // Source-level IEEE comparisons have distinct built-in symbols.
             if (call.symbol == symbols.builtIns.eqeqSymbol && call.arguments.all { it?.type?.classOrNull in symbols.floatingClasses }) {
                 return runtimeCall(LuaRuntimeIntrinsic.ERASED_EQUALS, arguments(call.arguments))
+            }
+            if (call.dispatchReceiver?.type?.classOrNull == numberClass && call.superQualifierSymbol == null) {
+                when {
+                    call.symbol.owner.isEquals() -> return objectEquals(arguments(call.arguments), erased = true)
+                    call.symbol.owner.isHashCode() -> return erasedHashCode(receiver(call.dispatchReceiver))
+                    call.symbol.owner.isToString() -> return kotlinText(receiver(call.dispatchReceiver))
+                }
             }
             // Callable fake overrides can resolve to a common metadata stub of Any.
             if (call.superQualifierSymbol == null && call.dispatchReceiver?.type?.classOrNull !in classes.symbols &&
@@ -2300,7 +2316,7 @@ private class IrModuleToLuaTransformer(
             }
             val structural = call.symbol == symbols.builtIns.eqeqSymbol &&
                     call.arguments.none { it?.isNullConst() == true } && call.arguments.any {
-                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull == symbols.builtIns.numberClass ||
+                        it?.type?.classOrNull == symbols.builtIns.anyClass || it?.type?.classOrNull == numberClass ||
                                 it?.type?.classifierOrNull is IrTypeParameterSymbol || it?.type?.isCallableType() == true
                     }
             val explicit = call.symbol in symbols.erasedEquals && call.superQualifierSymbol == null &&
@@ -2336,7 +2352,15 @@ private class IrModuleToLuaTransformer(
             intrinsics.longComparisons[call.symbol]?.let { op ->
                 return LuaBinaryOperation(op, runtimeCall(LuaRuntimeIntrinsic.COMPARE, arguments(call.arguments)), LuaIntegerLiteral(0))
             }
-            symbols.numberConversions[call.symbol]?.let { return numberConversion(receiver(call.dispatchReceiver), it) }
+            numberConversions[call.symbol]?.let { target ->
+                val self = receiver(call.dispatchReceiver)
+                val scalar = numberConversion(self, target)
+                val method = classes.method(call) ?: return scalar
+                val custom = classes.instanceCheck((localRuntime ?: runtime).isInstance, self, numberClass)
+                val invoke = LuaCall(self, emptyList(), requireNotNull(method.name))
+                // All conversion results are truthy, including zero.
+                return LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.AND, custom, invoke), scalar)
+            }
             symbols.longOperators[call.symbol]?.let { return longOperation(call, it) }
             symbols.floatingConstants[call.symbol]?.let { return intrinsics.floatingConstant(it) }
             symbols.floatingPredicates[call.symbol]?.let { predicate ->
