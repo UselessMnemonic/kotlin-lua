@@ -2979,10 +2979,20 @@ private class IrModuleToLuaTransformer(
             val lastEffect = arguments.indexOfLast { !it.isPure(anyVariable = true) }
             return arguments.mapIndexed { index, argument ->
                 requireNotNull(argument)
+                val start = size
                 val value = ordinaryArgument(argument)
                 // Later arguments can emit statements that mutate an earlier argument's source.
                 if (index < lastEffect && !argument.isPure(anyVariable = false)) {
-                    temporary(value)
+                    // Only the argument result must stay live across the remaining arguments.
+                    // Keep inlined loops and their temporaries in a lexical scope.
+                    val emitted = subList(start, size)
+                    if (emitted.none { it is LuaLocalVariable }) return@mapIndexed temporary(value)
+                    val result = freshName()
+                    val body = LuaBlock(emitted + LuaAssignment(result, value))
+                    emitted.clear()
+                    add(LuaLocalVariable(result, LuaNilLiteral))
+                    add(LuaDo(body))
+                    result
                 } else value
             }
         }
