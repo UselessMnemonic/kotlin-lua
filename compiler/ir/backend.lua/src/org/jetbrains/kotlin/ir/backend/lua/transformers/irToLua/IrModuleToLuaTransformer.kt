@@ -532,17 +532,9 @@ private class IrModuleToLuaTransformer(
                     if (output.lastOrNull() == LuaBreak) break
                     // Preserve lexical block scopes, including inlined bodies. Transparent composites
                     // can introduce names used later, so only scope the complete for-loop form.
-                    // Release their registers between statements, leaving coroutine spills to the state machine.
                     val scoped = statement is IrCall && output.lastOrNull() is LuaCallStatement ||
                             statement is IrBlock || statement is IrContainerExpression && statement.origin == IrStatementOrigin.FOR_LOOP
-                    if (completion == null && scoped && output.size > start + 1) {
-                        val emitted = output.subList(start, output.size)
-                        if (emitted.any { it is LuaLocalVariable }) {
-                            val body = LuaBlock(emitted.toList())
-                            emitted.clear()
-                            output += LuaDo(body)
-                        }
-                    }
+                    if (scoped) output.scopeTemporaries(start)
                     continue
                 }
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
@@ -1352,6 +1344,17 @@ private class IrModuleToLuaTransformer(
         private fun storedElement(kind: LuaArrayKind, value: LuaExpression): LuaExpression =
             if (kind == LuaArrayKind.FLOAT) LuaCall((localRuntime ?: runtime).roundFloat, listOf(value)) else value
 
+        // Release registers after a statement or an individual vararg store.
+        // Coroutine locals are managed by the state machine instead.
+        private fun MutableList<LuaStatement>.scopeTemporaries(start: Int) {
+            if (completion != null || size <= start + 1) return
+            val emitted = subList(start, size)
+            if (emitted.none { it is LuaLocalVariable }) return
+            val body = LuaBlock(emitted.toList())
+            emitted.clear()
+            add(LuaDo(body))
+        }
+
         private fun MutableList<LuaStatement>.packVararg(elements: List<IrVarargElement>, kind: LuaArrayKind): LuaName {
             if (elements.any { it is IrSpreadElement }) {
                 val buffer = LuaArgumentBuffer(arrays, ::freshName)
@@ -1371,7 +1374,9 @@ private class IrModuleToLuaTransformer(
                 if (element !is IrExpression) unsupported("array spread")
                 if (!element.isNullConst()) {
                     val slot = arrays.element(array, LuaIntegerLiteral(index.toLong()))
+                    val start = size
                     add(LuaIndexAssignment(slot, storedElement(kind, expression(element))))
+                    scopeTemporaries(start)
                 }
             }
             addAll(arrays.initialize(array, LuaIntegerLiteral(elements.size.toLong()), kind))
