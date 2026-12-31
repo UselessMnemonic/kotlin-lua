@@ -6,12 +6,16 @@
 package org.jetbrains.kotlin.lua.ast
 
 /** Generated references share the declaration's LuaName. Unrelated scopes may reuse its spelling. */
-class LuaBindings(table: LuaName, names: Collection<LuaName>) {
-    private val slots = java.util.IdentityHashMap<LuaName, String>(names.size)
+class LuaBindings(private val parent: LuaBindings? = null) {
+    private val slots = java.util.IdentityHashMap<LuaName, String>()
 
-    init {
+    constructor(table: LuaName, names: Collection<LuaName>) : this() {
+        bind(table, names)
+    }
+
+    fun bind(table: LuaName, names: Collection<LuaName>) {
         for (name in names) slots[name] = "${table.identifier}.${name.identifier}"
     }
 
-    operator fun get(name: LuaName): String? = slots[name]
+    operator fun get(name: LuaName): String? = slots[name] ?: parent?.get(name)
 }

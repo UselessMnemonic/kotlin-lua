@@ -145,6 +145,7 @@ private class IrModuleToLuaTransformer(
             for ((classifier, kind) in symbols.unsignedKinds) bind(kind.box, classifier)
         }
     }
+    private val coroutineBindings = LuaBindings()
     private val classFactories = mutableSetOf<IrClassSymbol>()
     private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
     private val topLevelStorage = LuaName("topLevelStorage")
@@ -278,7 +279,7 @@ private class IrModuleToLuaTransformer(
             })
         }
         return LuaProgram(
-            target, setup.retained(), statements.retained(), modules, entry, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
+            target, setup.retained(), statements.retained(), modules, entry, coroutineBindings, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
         )
     }
 
@@ -411,7 +412,7 @@ private class IrModuleToLuaTransformer(
                 override fun start(frame: LuaName, resume: LuaName) = runtimeCall(LuaRuntimeIntrinsic.START_FRAME, listOf(frame, resume))
                 override fun unit() = unitValue()
             }
-            return LuaCoroutineStateMachine(frame, points, helpers, coroutineRegions).lower(body.copy(returnStatement = result))
+            return LuaCoroutineStateMachine(frame, points, helpers, coroutineRegions, coroutineBindings).lower(body.copy(returnStatement = result))
         }
 
         private fun MutableList<LuaStatement>.suspendCall(call: IrCall): LuaName {
