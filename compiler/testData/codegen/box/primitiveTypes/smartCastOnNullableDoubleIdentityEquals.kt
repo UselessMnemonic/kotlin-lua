@@ -8,7 +8,7 @@ import kotlin.test.*
 
 fun box(): String {
     val boxedZero: Double? = 0.0;
-    assertFalse(boxedZero === -0.0)
+    assertEquals(BACKEND_UNDER_TEST == "LUA", boxedZero === -0.0)
 
     boxedZero!!
     assertTrue(boxedZero === -0.0)

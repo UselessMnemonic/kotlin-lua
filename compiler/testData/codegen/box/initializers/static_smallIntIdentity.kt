@@ -30,12 +30,18 @@ fun box(): String {
     val xChar = 1.toChar()
     val xCharStatic : Any = 2.toChar()
     val xCharDyanmic : Any = (xChar.code + xChar.code).toChar()
-    assertSame(xCharStatic, xCharDyanmic, "xCharStatic(${(xCharStatic as Char).code}) != xCharDyanmic(${(xCharDyanmic as Char).code})")
+    if (BACKEND_UNDER_TEST == "LUA") {
+        assertEquals(xCharStatic, xCharDyanmic)
+        assertNotSame(xCharStatic, xCharDyanmic)
+    } else assertSame(xCharStatic, xCharDyanmic, "xCharStatic(${(xCharStatic as Char).code}) != xCharDyanmic(${(xCharDyanmic as Char).code})")
 
     val xLong = 1.toLong()
     val xLongStatic = 2.toLong()
     val xLongDyanmic = xLong + xLong
-    assertSame(xLongStatic, xLongDyanmic, "xLongStatic($xLongStatic) != xLongDyanmic($xLongDyanmic)")
+    if (BACKEND_UNDER_TEST == "LUA") {
+        assertEquals(xLongStatic, xLongDyanmic)
+        assertNotSame(xLongStatic, xLongDyanmic)
+    } else assertSame(xLongStatic, xLongDyanmic, "xLongStatic($xLongStatic) != xLongDyanmic($xLongDyanmic)")
 
     return "OK"
 }

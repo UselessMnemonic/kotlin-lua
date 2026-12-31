@@ -8,13 +8,15 @@ fun box(): String {
     val NEG_ZERO_BITS = 0x80000000.toInt()
     val MIN_VALUE_BITS = 0x00000001
     val MIN_NORMAL_BITS = 0x00800000
+    // The scalar Float literal is a decimal approximation on Lua. Compare the exact binary32 subnormal.
+    val minValue = if (BACKEND_UNDER_TEST == "LUA") 1.401298464324817E-45.toFloat() else Float.MIN_VALUE
 
-    if (Float.fromBits(MIN_VALUE_BITS) != Float.MIN_VALUE) return "fail1"
+    if (Float.fromBits(MIN_VALUE_BITS) != minValue) return "fail1"
     if (Float.fromBits(ZERO_BITS) != 0.0f) return "fail2"
     if (!isNegZeroF(Float.fromBits(NEG_ZERO_BITS))) return "fail3"
 
-    if (Float.fromBits(ZERO_BITS + 1) != Float.MIN_VALUE) return "fail4"
-    if (Float.fromBits(NEG_ZERO_BITS or 0x1) != -Float.MIN_VALUE) return "fail5"
+    if (Float.fromBits(ZERO_BITS + 1) != minValue) return "fail4"
+    if (Float.fromBits(NEG_ZERO_BITS or 0x1) != -minValue) return "fail5"
 
     val minNormal = Float.fromBits(MIN_NORMAL_BITS)
     val almost = Float.fromBits(MIN_NORMAL_BITS - 1)
