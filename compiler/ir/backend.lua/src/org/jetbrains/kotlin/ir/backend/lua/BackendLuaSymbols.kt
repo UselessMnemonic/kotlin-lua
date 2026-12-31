@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.ir.util.isKFunction
+import org.jetbrains.kotlin.ir.util.isKSuspendFunction
 import org.jetbrains.kotlin.ir.util.isTypeOfIntrinsic
 import org.jetbrains.kotlin.ir.visitors.IrTypeVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -382,7 +383,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         val function = symbol.owner
         if (function.correspondingPropertySymbol?.owner?.name != StandardNames.NAME) return false
         val type = function.dispatchReceiverParameter?.type ?: return false
-        return type.classOrNull == builtIns.kCallableClass || type.isKFunction() ||
+        return type.classOrNull == builtIns.kCallableClass || type.isKFunction() || type.isKSuspendFunction() ||
                 isPropertyClass(type.classOrNull)
     }
     internal val propertyReads by lazy {
