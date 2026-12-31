@@ -164,6 +164,9 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
             override fun visitCall(expression: IrCall) {
                 if (expression.symbol.isTypeOfIntrinsic()) needsTypeOf = true
+                if (expression.symbol == builtIns.dataClassArrayMemberToStringSymbol &&
+                    expression.arguments.single()?.type?.classOrNull == builtIns.charArray
+                ) needsChar = true
                 if (expression.symbol in unsignedArrayStorage) needsArrayView = true
                 if (expression.symbol.isBound) {
                     val callee = expression.symbol.owner
