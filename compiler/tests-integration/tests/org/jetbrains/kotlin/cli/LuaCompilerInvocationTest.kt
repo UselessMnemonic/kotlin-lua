@@ -2723,6 +2723,7 @@ class LuaCompilerInvocationTest {
                 interface Second : (Int) -> Int
                 abstract class Inherited : First, Second
                 interface Async : suspend () -> Unit
+                abstract class Mixed : Async, Second
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
@@ -2735,8 +2736,7 @@ class LuaCompilerInvocationTest {
             assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
             val errors = output.toString().lines()
             assertEquals(2, errors.count { "inheriting the Function marker directly" in it }, output.toString())
-            assertEquals(2, errors.count { "implementing multiple function signatures" in it }, output.toString())
-            assertEquals(1, errors.count { "implementing a suspend function type" in it }, output.toString())
+            assertEquals(3, errors.count { "implementing multiple function signatures" in it }, output.toString())
         }
     }
 

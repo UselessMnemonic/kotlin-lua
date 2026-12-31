@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// I2 requires two incompatible functional signatures (KL-014).
 // DIAGNOSTICS: -IMPLEMENTING_SUSPEND_FUNCTION_INTERFACE
 // ^^^ Kotlin/JS partially forbids implementing suspend function interfaces and report this diagnostic
 // KJS_WITH_FULL_RUNTIME

@@ -46,6 +46,7 @@ import org.jetbrains.kotlin.ir.util.isEnumClass
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.isEquals
 import org.jetbrains.kotlin.ir.util.isFunction
+import org.jetbrains.kotlin.ir.util.isSuspendFunction
 import org.jetbrains.kotlin.ir.util.isSuspendFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
@@ -53,6 +54,7 @@ import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isImmutable
 import org.jetbrains.kotlin.ir.util.isInterface
 import org.jetbrains.kotlin.ir.util.isKFunction
+import org.jetbrains.kotlin.ir.util.isKSuspendFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isReal
@@ -1656,7 +1658,7 @@ private class IrModuleToLuaTransformer(
             val family = if (mutable) symbols.mutablePropertyClasses else symbols.readOnlyPropertyClasses
             val count = family.indexOf(target)
             val kind = when {
-                type.isKFunction() -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaNilLiteral)
+                type.isKFunction() || type.isKSuspendFunction() -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaNilLiteral)
                 count >= 0 -> LuaBinaryOperation(LuaBinaryOperator.EQ, receivers, LuaIntegerLiteral(count.toLong()))
                 else -> LuaBinaryOperation(LuaBinaryOperator.NEQ, receivers, LuaNilLiteral)
             }
@@ -1883,10 +1885,10 @@ private class IrModuleToLuaTransformer(
                         LuaBinaryOperation(LuaBinaryOperator.EQ, subtype, LuaStringLiteral(category.encodeToByteArray()))
                     }
                 }
-                target == symbols.builtIns.kCallableClass || type.isKFunction() || symbols.isPropertyClass(target) ->
+                target == symbols.builtIns.kCallableClass || type.isKFunction() || type.isKSuspendFunction() || symbols.isPropertyClass(target) ->
                     callableCheck(value, type)
                 native != null -> nativeType(native.tag)
-                type.isFunctionMarker() || type.isFunction() -> LuaCall(runtime.isFunction, listOf(value))
+                type.isFunctionMarker() || type.isFunction() || type.isSuspendFunction() -> LuaCall(runtime.isFunction, listOf(value))
                 else -> classes.instanceCheck((localRuntime ?: runtime).isInstance, value, target)
             }
         }

@@ -44,14 +44,15 @@ internal object FirLuaInheritanceClassChecker : FirClassChecker(MppCheckerKind.P
         // A diamond may inherit the same signature through different generic interfaces.
         val supertypes = lookupSuperTypes(declaration, lookupInterfaces = true, deep = true, session, substituteTypes = true)
         val native = supertypes.firstOrNull { LuaNativeType.fromClassId(it.classId) != null }
-        val signatures = supertypes.filter { it.functionTypeKind(session) == FunctionTypeKind.Function }.toSet()
+        val signatures = supertypes.filter {
+            val kind = it.functionTypeKind(session)
+            kind == FunctionTypeKind.Function || kind == FunctionTypeKind.SuspendFunction
+        }.toSet()
         when {
             native != null ->
                 reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Inheriting ${native.lookupTag.classId.shortClassName} is prohibited in Kotlin/Lua.")
             signatures.size > 1 ->
                 reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Implementing multiple function signatures is prohibited in Kotlin/Lua.")
-            supertypes.any { it.functionTypeKind(session) == FunctionTypeKind.SuspendFunction } ->
-                reporter.reportOn(declaration.source, FirErrors.UNSUPPORTED, "Implementing a suspend function type is not supported in Kotlin/Lua.")
         }
     }
 }
