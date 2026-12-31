@@ -115,7 +115,31 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         val result = super.visitSimpleFunction(declaration)
         val body = declaration.body as? IrBlockBody ?: return result
         if (declaration.overriddenSymbols.isEmpty()) return result
-        val parameter = declaration.parameters.singleOrNull { it.kind == IrParameterKind.Regular } ?: return result
+        if (addSpecialBridgeGuard(declaration, body)) return result
+
+        // Like K/JS BridgesConstruction, cast erased parameters to the implementation signature.
+        // Lua shares one dispatch slot, so check the incoming value before any unboxing reads.
+        val builder = DeclarationIrBuilder(IrGeneratorContextBase(irBuiltIns), declaration.symbol)
+        var index = 0
+        for (parameter in declaration.parameters) {
+            if (parameter.kind != IrParameterKind.Regular || parameter.type.isNullableAny()) continue
+            val target = parameter.type.classifierOrNull ?: continue
+            if (target is IrTypeParameterSymbol && target.owner.superTypes.all { it.isNullableAny() }) continue
+            if (declaration.overriddenSymbols.none {
+                    val inherited = it.owner.parameters[parameter.indexInParameters].type.classifierOrNull
+                    inherited is IrTypeParameterSymbol && inherited != target
+                }
+            ) continue
+            with(builder) {
+                val argument = irImplicitCast(irGet(parameter), irBuiltIns.anyNType)
+                body.statements.add(index++, irAs(argument, parameter.type))
+            }
+        }
+        return result
+    }
+
+    private fun addSpecialBridgeGuard(declaration: IrSimpleFunction, body: IrBlockBody): Boolean {
+        val parameter = declaration.parameters.singleOrNull { it.kind == IrParameterKind.Regular } ?: return false
         // Match the single-argument contracts in SpecialBridgeMethods. The guard also applies
         // to unboxed parameters and type parameters with a checkable upper bound.
         val name = declaration.name.asString()
@@ -124,16 +148,16 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
             "remove" -> StandardClassIds.MutableCollection
             "indexOf", "lastIndexOf" -> StandardClassIds.List
             "containsKey", "containsValue", "get" -> StandardClassIds.Map
-            else -> return result
+            else -> return false
         }
         val type = parameter.type
-        if (type.isNullableAny()) return result
+        if (type.isNullableAny()) return false
         val typeParameter = type.classifierOrNull as? IrTypeParameterSymbol
-        if (typeParameter != null && type.isNullable() && typeParameter.owner.superTypes.all { it.isNullableAny() }) return result
+        if (typeParameter != null && type.isNullable() && typeParameter.owner.superTypes.all { it.isNullableAny() }) return false
 
         val overridden = declaration.allOverridden()
         val mapRemove = name == "remove" && overridden.any { it.parentAsClass.classId == StandardClassIds.MutableMap }
-        if (!mapRemove && overridden.none { it.parentAsClass.classId == contract }) return result
+        if (!mapRemove && overridden.none { it.parentAsClass.classId == contract }) return false
 
         // Insert after visiting the body so the argument stays boxed for the type check.
         with(DeclarationIrBuilder(IrGeneratorContextBase(irBuiltIns), declaration.symbol)) {
@@ -145,7 +169,7 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
             }
             body.statements.add(0, irIfThen(irBuiltIns.unitType, irNotIs(argument, parameter.type), irReturn(fallback)))
         }
-        return result
+        return true
     }
 
     override fun visitGetValue(expression: IrGetValue): IrExpression {
