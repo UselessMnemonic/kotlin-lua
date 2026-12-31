@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.ir.backend.lua.lower.LuaBoxingLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaValueClassLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaReturnableBlockLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSharedVariablesLowering
+import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTailrecCapturesLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaSingleAbstractMethodLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTypeOfLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.RemoveInlineDeclarationsWithReifiedTypeParametersLowering
@@ -92,6 +93,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaReturnableBlockLowering(this),
         // Inlining may introduce new local classes that capture mutable variables from the call site.
         LuaSharedVariablesLowering(this),
+        LuaTailrecCapturesLowering(this),
         TailrecLowering(this),
         LuaLocalDelegatedPropertiesLowering(this),
         LocalDeclarationsLowering(this),
