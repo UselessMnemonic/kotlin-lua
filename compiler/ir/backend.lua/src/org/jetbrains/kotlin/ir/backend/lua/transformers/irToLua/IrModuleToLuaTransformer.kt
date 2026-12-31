@@ -607,10 +607,28 @@ private class IrModuleToLuaTransformer(
 
         // Otherwise keep the FIR-to-IR iterator variable and while (hasNext()) loop.
         // In particular, a null result from next() is an ordinary Kotlin element.
-        private fun IrExpression.hasSpecializedLoop(): Boolean =
+        private fun IrExpression.hasSpecializedLoop(loop: IrWhileLoop): Boolean =
             type is IrDynamicType || type.isString() || symbols.isSupportedArray(type.classOrNull) ||
                     type.classOrNull?.owner?.classId in symbols.longProgressions ||
-                    this is IrCall && (isArrayExtension("withIndex") || isDirectIntProgression())
+                    this is IrCall && (isDirectIntProgression() || isArrayExtension("withIndex") && loop.hasIndexedComponents())
+
+        // Materialized IndexedValues and name-based destructuring use the ordinary iterator.
+        private fun IrWhileLoop.hasIndexedComponents(): Boolean {
+            val statements = body.asBodyStatements()
+            val element = statements.firstOrNull() as? IrVariable ?: return false
+            val first = statements.getOrNull(1) as? IrVariable ?: return false
+            return element.name == SpecialNames.DESTRUCT && first.indexedComponent(element) != null
+        }
+
+        private fun IrVariable.indexedComponent(element: IrVariable): Int? {
+            // IndexedValue.component2 returns a type parameter. Replace the entire read, including unboxing.
+            val value = initializer
+            val call = if (value is IrComposite && value.origin == LuaStatementOrigin.UNBOX_SCALAR) {
+                value.statements.single() as? IrCall
+            } else value as? IrCall
+            if ((call?.dispatchReceiver as? IrGetValue)?.symbol != element.symbol) return null
+            return (call.origin as? IrStatementOrigin.COMPONENT_N)?.index
+        }
 
         // A step or reversal of a stored progression must use its actual first, last and step.
         private fun IrCall.isDirectIntProgression(): Boolean = when (progressionOperation(long = false)) {
@@ -738,25 +756,17 @@ private class IrModuleToLuaTransformer(
             var proof: ArrayIndex? = null
             var start = 1
             if (indexed) {
-                if (element.name != SpecialNames.DESTRUCT) unsupported("materialized IndexedValue")
                 // As in ForLoopsLowering, consume only synthetic component calls on this loop element.
                 while (start < statements.size) {
                     val variable = statements[start] as? IrVariable ?: break
-                    // IndexedValue.component2 returns a type parameter. We
-                    // replace the entire read, including its unboxing marker.
-                    val initializer = variable.initializer
-                    val call = if (initializer is IrComposite && initializer.origin == LuaStatementOrigin.UNBOX_SCALAR) {
-                        initializer.statements.single() as? IrCall ?: break
-                    } else initializer as? IrCall ?: break
-                    val component = call.origin as? IrStatementOrigin.COMPONENT_N ?: break
-                    if ((call.dispatchReceiver as? IrGetValue)?.symbol != element.symbol) break
-                    val value = when (component.index) {
+                    val component = variable.indexedComponent(element) ?: break
+                    val value = when (component) {
                         1 -> LuaBinaryOperation(LuaBinaryOperator.SUB, slot, one)
                         2 -> read(variable.type)
                         else -> unsupported("IndexedValue component")
                     }
                     val name = declare(variable.symbol)
-                    if (component.index == 1) proof = ArrayIndex(array, name)
+                    if (component == 1) proof = ArrayIndex(array, name)
                     bindings += LuaLocalVariable(name, value)
                     start++
                 }
@@ -904,9 +914,9 @@ private class IrModuleToLuaTransformer(
                         return initializeArray(statement.statements.last() as IrWhileLoop)
                     }
                     val source = statement.forLoopSource()
-                    if (source != null && source.hasSpecializedLoop()) {
+                    if (source != null) {
                         val loop = statement.statements.last() as? IrWhileLoop ?: unsupported("loop header")
-                        return forLoop(loop, source)
+                        if (source.hasSpecializedLoop(loop)) return forLoop(loop, source)
                     }
                     val nested = block(statement.statements)
                     if (nested.returnStatement != null) {
