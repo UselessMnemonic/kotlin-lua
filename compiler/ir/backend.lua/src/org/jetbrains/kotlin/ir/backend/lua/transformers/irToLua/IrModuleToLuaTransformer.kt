@@ -1840,7 +1840,12 @@ private class IrModuleToLuaTransformer(
             }
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
-            val check = typeCheckNonNull(value, call.typeOperand.makeNotNull(), typedScalar)
+            // A typed unsigned value or Char can share a native number with Int, but
+            // checked casts must give the same answer as after boxing through Any.
+            val source = call.argument.type.classOrNull
+            val distinctScalar = (source in symbols.unsignedKinds || source == symbols.builtIns.charClass) &&
+                    (target in symbols.numberClasses || target == symbols.builtIns.longClass)
+            val check = if (distinctScalar) LuaBooleanLiteral(false) else typeCheckNonNull(value, call.typeOperand.makeNotNull(), typedScalar)
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
             } else check
