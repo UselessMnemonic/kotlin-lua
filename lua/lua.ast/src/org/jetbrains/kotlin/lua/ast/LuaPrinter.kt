@@ -15,6 +15,36 @@ class LuaPrinter @JvmOverloads constructor(private val target: LuaTarget, privat
     fun print(block: LuaBlock): String = buildString { appendBlock(block, "") }
 
     private fun StringBuilder.appendFunctionBody(parameters: List<LuaName>, isVararg: Boolean, body: LuaBlock, indent: String) {
+        if (parameters.size + body.statements.size > MAX_LOCALS) {
+            val locals = body.statements.mapNotNull { statement ->
+                val name = when (statement) {
+                    is LuaLocalVariable -> statement.name
+                    is LuaLocalFunction if !statement.forwardDeclared -> statement.name
+                    else -> return@mapNotNull null
+                }
+                name.takeIf { bindings?.get(it) == null }
+            }
+            if (parameters.size + locals.size > MAX_LOCALS) {
+                // Keep a single activation. A fixed signature can receive its positional
+                // arguments through {...}, including holes. An existing vararg function
+                // must keep its named prefix so its own ... still denotes just the tail.
+                val slots = LuaBindings(bindings)
+                val frame = LuaName("localFrame${slots.depth}")
+                slots.bind(frame, locals)
+                val pack = !isVararg && parameters.isNotEmpty()
+                if (pack) slots.bindParameters(frame, parameters)
+                val init = if (pack) LuaTableLiteral(listOf(LuaVararg)) else LuaEmptyTable
+                val block = body.copy(statements = listOf(LuaLocalVariable(frame, init)) + body.statements)
+                with(LuaPrinter(target, slots)) {
+                    appendFunction(if (pack) emptyList() else parameters, isVararg || pack, block, indent)
+                }
+                return
+            }
+        }
+        appendFunction(parameters, isVararg, body, indent)
+    }
+
+    private fun StringBuilder.appendFunction(parameters: List<LuaName>, isVararg: Boolean, body: LuaBlock, indent: String) {
         parameters.joinTo(this, prefix = "(") { it.identifier }
         if (isVararg) {
             if (parameters.isNotEmpty()) append(", ")
@@ -196,6 +226,7 @@ class LuaPrinter @JvmOverloads constructor(private val target: LuaTarget, privat
     }
 
     private companion object {
+        const val MAX_LOCALS = 200
         const val UNARY_PRECEDENCE = 7
     }
 }
