@@ -1829,8 +1829,14 @@ either `lua/puc` or `lua/luau`. The internal `kotlin.io.Serializable`
 marker comes from `common/src/kotlin/ioH.kt` and has an empty Wasm
 actual. It does not provide serialization.
 
-The collection implementations include the shared `ArrayDeque`, Native/Wasm
-`ArrayList` and `HashMap`, and the Lua adaptation of `HashSet`.
+Lua shares `ArrayDeque` and the abstract mutable collection implementations.
+Its `ArrayList`, `HashMap` and `HashSet` adapt the Native/Wasm implementations
+to support subclassing and ordinary virtual dispatch (KL-024). List iterators
+use indexed access and logical size, including for null elements. The map
+uses Kotlin hashes and equality for probing. Its private tables encode null
+keys and values with a single identity token and decode them on reads,
+including through entries and collection views.
+
 `lua/runtime/arrayIterator.kt` supplies iterators for generic, primitive
 and unsigned arrays. The generated collection, sequence and array
 extensions live in `lua/generated`.
