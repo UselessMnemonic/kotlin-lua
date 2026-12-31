@@ -2594,6 +2594,7 @@ private class IrModuleToLuaTransformer(
                 symbols.builtIns.checkNotNullSymbol -> return checkedNotNull(call.arguments.single())
             }
             if (symbols.isUnsignedArrayMember(call.symbol.owner)) {
+                if (call.symbol.owner.isHashCode()) return erasedHashCode(receiver(call.dispatchReceiver))
                 symbols.unsignedArrayMembers[call.symbol.owner.name]?.let { intrinsic ->
                     // LuaBoxingLowering already adapts contains to the erased Collection contract.
                     return runtimeCall(intrinsic, call.arguments.map { receiver(it) })
