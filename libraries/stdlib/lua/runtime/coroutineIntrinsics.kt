@@ -16,7 +16,7 @@ public actual inline fun <T> (suspend () -> T).startCoroutineUninterceptedOrRetu
 ): Any? {
     val block: dynamic = this
     val invoke: (Continuation<T>) -> Any? = block
-    return invoke(completion)
+    return invoke(interceptable(completion))
 }
 
 @InlineOnly
@@ -26,7 +26,7 @@ public actual inline fun <R, T> (suspend R.() -> T).startCoroutineUninterceptedO
 ): Any? {
     val block: dynamic = this
     val invoke: (R, Continuation<T>) -> Any? = block
-    return invoke(receiver, completion)
+    return invoke(receiver, interceptable(completion))
 }
 
 @InlineOnly
@@ -37,8 +37,16 @@ internal actual inline fun <R, P, T> (suspend R.(P) -> T).startCoroutineUninterc
 ): Any? {
     val block: dynamic = this
     val invoke: (R, P, Continuation<T>) -> Any? = block
-    return invoke(receiver, param, completion)
+    return invoke(receiver, param, interceptable(completion))
 }
+
+// A tail call may suspend without creating its own frame. As on JS (KT-55869),
+// give it an interceptable continuation without intercepting the initial call.
+@PublishedApi
+@Suppress("UNCHECKED_CAST")
+internal fun <T> interceptable(completion: Continuation<T>): Continuation<T> =
+    if (completion is CoroutineFrame) completion
+    else CoroutineFrame(completion as Continuation<Any?>) { it.getOrThrow() }
 
 public actual fun <T> (suspend () -> T).createCoroutineUnintercepted(
     completion: Continuation<T>
