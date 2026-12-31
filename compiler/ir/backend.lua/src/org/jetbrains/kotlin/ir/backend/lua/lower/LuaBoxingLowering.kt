@@ -47,14 +47,16 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
 
     private fun IrType.requiresBox(): Boolean = classOrNull == irBuiltIns.charClass || boxAtDynamicBoundary()
 
-    private fun IrExpression.wrap(origin: IrStatementOrigin): IrExpression =
-        IrCompositeImpl(startOffset, endOffset, type, origin, listOf(this))
+    private fun IrExpression.wrap(origin: IrStatementOrigin, resultType: IrType = type): IrExpression =
+        IrCompositeImpl(startOffset, endOffset, resultType, origin, listOf(this))
 
     private fun IrExpression.useAsDynamic(): IrExpression =
         if (type.boxAtDynamicBoundary()) wrap(LuaStatementOrigin.BOX_SCALAR) else this
 
     override fun IrExpression.useAs(type: IrType): IrExpression = when {
         type is IrDynamicType -> useAsDynamic()
+        // A final upper bound (e.g. T : Char) allows a typed use without a cast in IR.
+        this.type.classifierOrNull is IrTypeParameterSymbol && type.requiresBox() -> wrap(LuaStatementOrigin.UNBOX_SCALAR, type)
         this.type.requiresBox() && type.erased() -> wrap(LuaStatementOrigin.BOX_SCALAR)
         else -> this
     }
@@ -73,8 +75,12 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
     }
 
     override fun IrExpression.useInTypeOperator(operator: IrTypeOperator, typeOperand: IrType): IrExpression =
-        if (operator == IrTypeOperator.CAST || operator == IrTypeOperator.SAFE_CAST || operator == IrTypeOperator.IMPLICIT_CAST)
-            useAs(typeOperand) else this
+        when (operator) {
+            // visitTypeOperator unboxes the result after the cast has checked the boxed value.
+            IrTypeOperator.CAST, IrTypeOperator.SAFE_CAST, IrTypeOperator.IMPLICIT_CAST ->
+                if (typeOperand.requiresBox()) this else useAs(typeOperand)
+            else -> this
+        }
 
     // FunctionN.invoke receives and returns erased values. A reference adapter's
     // leading bound arguments are captures, not arguments supplied by invoke.

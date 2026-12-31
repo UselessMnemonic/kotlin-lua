@@ -2021,11 +2021,13 @@ private class IrModuleToLuaTransformer(
                 val conversion = if (unsigned) LuaRuntimeIntrinsic.UNSIGNED_TO_NUMBER else LuaRuntimeIntrinsic.TO_NUMBER
                 return intrinsics.toFloatingPoint(runtimeCall(conversion, arguments(call.arguments)))
             }
-            if (call.arguments.any { it?.type?.classOrNull in symbols.floatingClasses }) {
+            // The resolved overload determines the operand widths even for T : Long.
+            val parameters = call.symbol.owner.parameters
+            if (parameters.any { it.type.classOrNull in symbols.floatingClasses }) {
                 val values = arguments(call.arguments)
                 if (operator == OperatorNameConventions.TO_LONG) return runtimeCall(LuaRuntimeIntrinsic.FROM_NUMBER, values)
                 val numbers = values.mapIndexed { index, value ->
-                    if (call.arguments[index]?.type?.isLong() == true) runtimeCall(LuaRuntimeIntrinsic.TO_NUMBER, listOf(value)) else value
+                    if (parameters[index].type.isLong()) runtimeCall(LuaRuntimeIntrinsic.TO_NUMBER, listOf(value)) else value
                 }
                 if (operator == OperatorNameConventions.COMPARE_TO) return LuaCall((localRuntime ?: runtime).compareNumbers, numbers)
                 return intrinsics.floatingOperation(operator, numbers) ?: unsupported("mixed Long operation $operator")
@@ -2037,7 +2039,7 @@ private class IrModuleToLuaTransformer(
                 OperatorNameConventions.USHR -> return runtimeCall(LuaRuntimeIntrinsic.USHR, arguments(call.arguments))
             }
             val operands = arguments(call.arguments).mapIndexed { index, value ->
-                val type = requireNotNull(call.arguments[index]).type
+                val type = parameters[index].type
                 when {
                     type.isLong() || type.isULong() -> value
                     unsigned -> unsignedLong(value, symbols.unsignedKinds.getValue(requireNotNull(type.classOrNull)))
