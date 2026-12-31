@@ -67,6 +67,7 @@ import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.config.LuaNativeType
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -94,6 +95,7 @@ fun generateLuaProgram(
     return transformer.generate(module, dependencies, dce)
 }
 
+private val associatedObjectKey = FqName("kotlin.reflect.AssociatedObjectKey")
 private const val MAX_LOCALS = 200
 private const val WHEN_GROUP_SIZE = 32
 
@@ -1752,29 +1754,61 @@ private class IrModuleToLuaTransformer(
             return LuaCall(temporary(LuaIndex(classCache, descriptor)), emptyList())
         }
 
+        private fun classSlot(target: IrClassSymbol): LuaIndex = classReferences.getOrPut(target) {
+            LuaIndex(classCache, LuaIntegerLiteral(classReferences.size + 1L))
+        }
+
+        // Like JS class metadata, keep references to object accessors. Only a matching lookup
+        // enters the accessor, including for a companion with a static initialization guard.
+        private fun MutableList<LuaStatement>.associatedObjects(klass: IrClass): LuaExpression {
+            if (klass.annotations.isEmpty()) return LuaNilLiteral
+            val key = freshName()
+            val branches = klass.annotations.mapNotNull { annotation ->
+                val marker = annotation.classSymbol
+                if (!marker.owner.hasAnnotation(associatedObjectKey)) return@mapNotNull null
+                val reference = annotation.argumentMapping.values.singleOrNull() as? IrClassReference ?: return@mapNotNull null
+                val target = reference.symbol as? IrClassSymbol ?: return@mapNotNull null
+                if (target.owner.kind != ClassKind.OBJECT) return@mapNotNull null
+                val body = mutableListOf<LuaStatement>()
+                val owner = target.owner.parent
+                if (target.owner.isCompanion && owner is IrClass) {
+                    val guard = if (owner.isEnumClass) classes.enumValues(owner) else fileInitializers.guard(owner)
+                    if (guard != null) body += LuaCallStatement(guard)
+                }
+                LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, key, classSlot(marker)),
+                    LuaBlock(body, LuaReturn(classes.objectValue(target))))
+            }
+            if (branches.isEmpty()) return LuaNilLiteral
+            val lookup = freshName()
+            add(LuaLocalFunction(lookup, listOf(key), LuaBlock(branches, LuaReturn(LuaNilLiteral))))
+            return lookup
+        }
+
         private fun MutableList<LuaStatement>.classReference(
             target: IrClassSymbol, type: IrType, factoryOwner: IrClassSymbol? = null,
         ): LuaExpression {
             val klass = target.owner
             if (klass.isExternal && klass.kind == ClassKind.INTERFACE) unsupported("external interface class reference")
-            val slot = classReferences.getOrPut(target) {
-                LuaIndex(classCache, LuaIntegerLiteral(classReferences.size + 1L))
-            }
+            val slot = classSlot(target)
             val value = freshName()
             val predicate = freshName()
             val body = mutableListOf<LuaStatement>()
             // Descriptor factories are top-level and cannot capture a function-local runtime helper.
-            val check = if (factoryOwner != null && !type.isAny() && !symbols.isSupportedArray(target)) {
+            val check = if (klass.kind == ClassKind.ANNOTATION_CLASS && target !in classes.symbols) {
+                // A binary-only annotation has a classifier but no runtime instances.
+                LuaBooleanLiteral(false)
+            } else if (factoryOwner != null && !type.isAny() && !symbols.isSupportedArray(target)) {
                 classes.instanceCheck(runtime.isInstance, value, factoryOwner)
             } else {
                 body.typeCheckNonNull(value, type.makeNotNull())
             }
             val name = if (klass.name.isSpecial) LuaNilLiteral else stringFromBytes(LuaStringLiteral(klass.name.asString().encodeToByteArray()))
-            val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate))
-            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(listOf(
-                LuaLocalFunction(predicate, listOf(value), LuaBlock(body, LuaReturn(check))),
-                LuaIndexAssignment(slot, create),
-            ))))
+            val initialize = mutableListOf<LuaStatement>()
+            initialize += LuaLocalFunction(predicate, listOf(value), LuaBlock(body, LuaReturn(check)))
+            val lookup = initialize.associatedObjects(klass)
+            val create = runtimeCall(LuaRuntimeIntrinsic.CREATE_KCLASS, listOf(name, predicate, lookup))
+            initialize += LuaIndexAssignment(slot, create)
+            add(LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, slot, LuaNilLiteral), LuaBlock(initialize)))
             return slot
         }
 

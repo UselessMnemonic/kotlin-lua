@@ -8,6 +8,7 @@ package kotlin.reflect
 internal class KClassImpl<T : Any>(
     override val simpleName: String?,
     private val predicate: (Any?) -> Boolean,
+    val associatedObject: ((KClass<*>) -> Any?)?,
 ) : KClass<T> {
     override val qualifiedName: String?
         get() = null

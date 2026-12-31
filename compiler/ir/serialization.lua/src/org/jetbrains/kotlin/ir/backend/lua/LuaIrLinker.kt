@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.ir.util.SymbolTable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.toIdSignature
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -180,6 +181,15 @@ class LuaIrLinker(
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
 
+            override fun visitClass(declaration: IrClass) {
+                for (annotation in declaration.associatedObjectAnnotations()) {
+                    classRemapper.getReferencedClass(annotation.classSymbol)
+                    val reference = annotation.argumentMapping.values.singleOrNull() as? IrClassReference ?: continue
+                    (reference.symbol as? IrClassSymbol)?.let(classRemapper::getReferencedClass)
+                }
+                super.visitClass(declaration)
+            }
+
             // Reflection targets are independent of the calls inside reference adapters.
             override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
                 val target = expression.reflectionTargetSymbol?.owner
@@ -265,6 +275,11 @@ class LuaIrLinker(
         for (module in modules) module.acceptChildrenVoid(visitor)
     }
 
+    // Annotations are outside IrClass.acceptChildren. Link both the key and the object
+    // so class literals from a dependency use the same symbols as the annotation.
+    private fun IrClass.associatedObjectAnnotations() =
+        annotations.filter { it.classSymbol.owner.hasAnnotation(FqName("kotlin.reflect.AssociatedObjectKey")) }
+
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
 
     private fun IrClass.nestedClasses(): Sequence<IrClass> = sequence {
@@ -348,6 +363,11 @@ class LuaIrLinker(
             override fun visitProperty(declaration: IrProperty) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
                 declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitClass(declaration: IrClass) {
+                for (annotation in declaration.associatedObjectAnnotations()) annotation.accept(this, null)
+                super.visitClass(declaration)
             }
 
             override fun visitClassReference(expression: IrClassReference) {
