@@ -96,6 +96,20 @@ internal class LuaBoxingLowering(private val symbols: BackendLuaSymbols, private
         }
     }
 
+    // KProperty.get and KMutableProperty.set have the same erased boundaries as invoke.
+    override fun visitRichPropertyReference(expression: IrRichPropertyReference): IrExpression {
+        val getter = expression.getterFunction
+        val setter = expression.setterFunction
+        adapters[getter] = expression.boundValues.size
+        if (setter != null) adapters[setter] = expression.boundValues.size
+        try {
+            return super.visitRichPropertyReference(expression)
+        } finally {
+            adapters.remove(getter)
+            if (setter != null) adapters.remove(setter)
+        }
+    }
+
     // The concrete implementation and its generic callers share a dispatch slot.
     // For example Grouping<Char, K>.keyOf receives a boxed character even when
     // the implementation uses the character as a primitive code unit.
