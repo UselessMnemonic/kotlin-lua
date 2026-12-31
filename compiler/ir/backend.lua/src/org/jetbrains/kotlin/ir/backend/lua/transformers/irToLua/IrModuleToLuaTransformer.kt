@@ -715,11 +715,21 @@ private class IrModuleToLuaTransformer(
             val slot = freshName()
             val item = if (loops.canUseIpairs(source)) freshName() else null
             val one = LuaIntegerLiteral(1)
-            // The synthetic next() is bypassed for indexed traversal. Restore
-            // the unboxing that an ordinary generic Array.get() would perform.
+            // Indexed traversal bypasses next(). Adapt between the array's storage
+            // representation and the declared loop variable, including upcasts to Any.
+            val kind = source.type.arrayKind()
             fun read(type: IrType): LuaExpression {
                 val value = item ?: arrays.slot(array, slot)
-                if (source.type.arrayKind() != LuaArrayKind.GENERIC) return value
+                if (kind != LuaArrayKind.GENERIC) {
+                    if (kind == LuaArrayKind.CHAR && type.classOrNull != symbols.builtIns.charClass) {
+                        return runtimeCall(LuaRuntimeIntrinsic.BOX_CHAR, listOf(value))
+                    }
+                    if (kind == LuaArrayKind.LONG && boxLong && type.classOrNull != symbols.builtIns.longClass) return boxLong(value)
+                    val unsigned = LuaUnsignedKind.entries.firstOrNull { it.array == kind }
+                    return if (unsigned != null && symbols.unsignedKinds[type.classOrNull] != unsigned) {
+                        runtimeCall(unsigned.box, listOf(value))
+                    } else value
+                }
                 if (boxLong && type.classOrNull == symbols.builtIns.longClass) return unboxLong(value)
                 val unbox = if (type.classOrNull == symbols.builtIns.charClass) LuaRuntimeIntrinsic.UNBOX_CHAR else symbols.unsignedKinds[type.classOrNull]?.unbox
                 return if (unbox == null) value else runtimeCall(unbox, listOf(value))
