@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.lua.ast.*
 
-/** KL-039. A file has a pending initializer, no entry while running or complete, or a persistent failure. */
+/** KL-039. A file or class has a pending initializer, no entry while running or complete, or a persistent failure. */
 internal class LuaFileInitializers {
     private val pending = LuaName("pendingFiles")
     private val failures = LuaName("fileFailures")
@@ -19,13 +19,15 @@ internal class LuaFileInitializers {
     private val guards = mutableMapOf<IrDeclarationParent, LuaCall>()
     private val ids = mutableMapOf<IrSimpleFunctionSymbol, LuaIntegerLiteral>()
 
+    val symbols: Set<IrSimpleFunctionSymbol> get() = ids.keys
+
     fun register(function: IrSimpleFunction) {
         val id = LuaIntegerLiteral(ids.size + 1L)
         ids[function.symbol] = id
         guards[function.parent] = LuaCall(ensure, listOf(id))
     }
 
-    fun guard(file: IrDeclarationParent): LuaCall? = guards[file]
+    fun guard(owner: IrDeclarationParent): LuaCall? = guards[owner]
 
     fun target(symbol: IrSimpleFunctionSymbol): LuaIndex = LuaIndex(pending, ids.getValue(symbol))
 

@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_PROPERTY_INITIALIZER
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaExceptionClass
@@ -58,6 +59,7 @@ internal class LuaClassGenerator(
     fun lookup(value: LuaName, method: Method, fallback: LuaName): LuaExpression =
         LuaBinaryOperation(LuaBinaryOperator.OR, LuaCall(objectMethod, listOf(value, method.key)), fallback)
 
+    private val instanceKey by lazy { freshKey("_instance") }
     private val getObject = LuaName("getObject")
     private val classMT = LuaName("classMT")
     private val inherited = mutableListOf<LuaStatement>()
@@ -216,28 +218,30 @@ internal class LuaClassGenerator(
         }
     }
 
+    fun objectInstance(klass: IrClass): LuaIndex = classValue(klass).member(instanceKey)
+
     fun objectValue(symbol: IrClassSymbol): LuaCall =
         LuaCall(getObject, listOf(classes[symbol] ?: unsupported("object ${symbol.owner.name}")))
 
     // KL-039. Publish the allocation internally before calling the initializer so
     // recursive access reuses it. A failed initializer must never run again.
-    private fun declareObjectAccessor(companions: List<IrClass>) {
+    private fun declareObjectAccessor(companions: List<IrClass>, initializers: LuaFileInitializers) {
         val klass = LuaName("class")
-        val state = klass.member(freshKey("_instance"))
+        val state = klass.member(instanceKey)
         val failure = klass.member(freshKey("_failure"))
         val self = LuaName("self")
         val ok = LuaName("ok")
         val error = LuaName("err")
         val failed = LuaBooleanLiteral(false)
         fun rethrow() = LuaCallStatement(LuaCall(LuaBuiltIns.error, listOf(failure, LuaIntegerLiteral(0))))
-        // Native static calls may reach the companion before Kotlin has requested the entries.
-        val enumGuards = companions.mapNotNull { companion ->
+        // Native static calls may reach the companion before Kotlin has requested its owner.
+        val companionGuards = companions.mapNotNull { companion ->
             val owner = companion.parent as IrClass
-            if (!owner.isEnumClass) return@mapNotNull null
+            val guard = if (owner.isEnumClass) enumValues(owner) else initializers.guard(owner) ?: return@mapNotNull null
             LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, klass, classValue(companion)),
-                LuaBlock(listOf(LuaCallStatement(enumValues(owner)))))
+                LuaBlock(listOf(LuaCallStatement(guard))))
         }
-        val body = enumGuards + listOf(
+        val body = companionGuards + listOf(
             LuaLocalVariable(self, state),
             LuaIf(self, LuaBlock(emptyList(), LuaReturn(self))),
             LuaIf(LuaBinaryOperation(LuaBinaryOperator.EQ, self, failed), LuaBlock(listOf(rethrow()))),
@@ -270,7 +274,7 @@ internal class LuaClassGenerator(
         kind == ClassKind.CLASS && modality != Modality.ABSTRACT && modality != Modality.SEALED &&
                 primaryConstructor?.isCallablePrimary() == true
 
-    fun declareAll(declarations: List<IrClass>) {
+    fun declareAll(declarations: List<IrClass>, initializers: LuaFileInitializers) {
         val available = mutableSetOf<IrClass>()
         fun collect(klass: IrClass) {
             // Annotation metadata needs no class table. Nested ordinary classes still do.
@@ -307,8 +311,11 @@ internal class LuaClassGenerator(
             }
             declare(klass)
         }
-        available.forEach(::visit)
-        if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor(companions)
+        for (klass in available) {
+            visit(klass)
+            klass.declarations.filterIsInstance<IrSimpleFunction>().singleOrNull { it.origin == LUA_PROPERTY_INITIALIZER }?.let(initializers::register)
+        }
+        if (available.any { it.kind == ClassKind.OBJECT || it.isEnumClass }) declareObjectAccessor(companions, initializers)
         if (companions.isNotEmpty() || exportedEnums.isNotEmpty()) declareClassLookup(companions)
         for (companion in companions) {
             inherited += exports.staticForwarders(companion, classValue(companion.parent as IrClass), objectValue(companion.symbol))
@@ -442,6 +449,9 @@ internal class LuaClassGenerator(
             // Keep all inherited dispatch operations, including those joined by a fake override.
             val overridden = function.overriddenSymbols.flatMap { dispatchSlots[it].orEmpty() }.distinct()
             val target = function.resolveFakeOverride() ?: function.resolveFakeOverrideMaybeAbstract() ?: return
+            // KT-86953: a deserialized companion member may acquire an instance
+            // fake override. Its static implementation has no virtual dispatch slot.
+            if (target.isStaticMethodOfClass) return
             if ((target.parent as? IrClass)?.classId == StandardClassIds.Comparable && target.name == OperatorNameConventions.COMPARE_TO) {
                 dispatchSlots[function.symbol] = listOf(compareMethod)
                 overriddenMethods += compareMethod
@@ -526,7 +536,7 @@ internal class LuaClassGenerator(
         }
 
         for (member in klass.declarations) {
-            if (member.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER) continue
+            if (member.origin == IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER || member.origin == LUA_PROPERTY_INITIALIZER) continue
             when (member) {
                 is IrField -> fields[member.symbol] = LuaStringLiteral(freshKey(member.name.asString()).encodeToByteArray())
                 is IrEnumEntry -> Unit // Initialized by the shared enum guard.
@@ -552,6 +562,13 @@ internal class LuaClassGenerator(
                         val token = name.member(freshKey("_property_$property"))
                         delegateTokens[member.symbol] = token
                         declarations += LuaIndexAssignment(token, runtime.delegateToken(property))
+                    }
+                    if (member.getter?.isStaticMethodOfClass == true) {
+                        if (member.isFakeOverride) continue
+                        member.backingField?.let { fields[it.symbol] = LuaStringLiteral(freshKey(property).encodeToByteArray()) }
+                        member.getter?.let { functions[it] = name.member(freshKey("get_$property")) }
+                        member.setter?.let { functions[it] = name.member(freshKey("set_$property")) }
+                        continue
                     }
                     val field = member.backingField
                     val exportedKey = scope.field(member)
