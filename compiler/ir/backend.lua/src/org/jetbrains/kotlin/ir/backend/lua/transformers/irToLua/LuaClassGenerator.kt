@@ -380,12 +380,15 @@ internal class LuaClassGenerator(
 
     // Any is a built-in without an emitted initializer. Its instances still use
     // the same protected metatable and identity methods as ordinary objects.
-    private val anyMetatable by lazy {
+    private val anyTables by lazy {
         if (classes.isEmpty()) declareSharedDispatch()
-        declareTables(LuaName("anyClass"), concrete = true, callable = false)
+        val descriptor = LuaName("anyClass")
+        descriptor to declareTables(descriptor, concrete = true, callable = false)
     }
 
-    fun newAny(): LuaCall = LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, anyMetatable))
+    val anyDescriptor: LuaName get() = anyTables.first
+
+    fun newAny(): LuaCall = LuaCall(LuaBuiltIns.setmetatable, listOf(LuaEmptyTable, anyTables.second))
 
     private fun declareTables(name: LuaName, concrete: Boolean, callable: Boolean): LuaName {
         val mt = LuaName("${name.identifier}MT")
