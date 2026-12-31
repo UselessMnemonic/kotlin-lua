@@ -43,6 +43,19 @@ val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.lua
 
     @OptIn(ExperimentalArgumentApi::class)
     compilerArgument {
+        name = "Xfriend-modules"
+        description = "Paths to friend modules.".asReleaseDependent()
+        valueType = StringType.defaultNull
+        valueDescription = "<path>".asReleaseDependent()
+        argumentType = SearchPathType.defaultNull
+
+        lifecycle(
+            introducedVersion = KotlinReleaseVersion.v2_5_0,
+        )
+    }
+
+    @OptIn(ExperimentalArgumentApi::class)
+    compilerArgument {
         name = "Xinclude"
         compilerName = "includes"
         description = "Link the specified Kotlin/Lua KLIB as the main module without source files.".asReleaseDependent()

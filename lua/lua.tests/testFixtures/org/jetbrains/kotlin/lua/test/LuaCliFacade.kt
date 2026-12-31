@@ -35,7 +35,6 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
 
     override fun transform(module: TestModule, inputArtifact: ResultingArtifact.Source): LuaArtifact {
         val fragments = module.transitiveDependsOnDependencies(includeSelf = true, reverseOrder = true)
-        require(fragments.all { it.friendDependencies.isEmpty() }) { "Lua CLI does not support friend modules" }
         val sources = fragments.associateWith { it.files }
         val files = sources.values.flatten()
         val executable = files.any { !it.isAdditional && containsBoxMethod(it.originalContent) }
@@ -45,11 +44,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             val platform = if (target == LuaTarget.LUAU) "luau" else "lua"
             val classpath = requireNotNull(System.getProperty("lua.test.libraries.$platform"))
             addAll(classpath.split(File.pathSeparatorChar).map(::File))
-            for (dependency in module.transitiveRegularDependencies(reverseOrder = true)) {
-                val artifact = testServices.artifactsProvider.getArtifact(dependency, LuaArtifact.Kind)
-                require(!artifact.isExecutable) { "Cannot depend on an executable module" }
-                add(artifact.file)
-            }
+            module.transitiveRegularDependencies(reverseOrder = true).mapTo(this, ::libraryFile)
         }
         // A fixture can exercise its own main via box(). Only the launcher should be an entry point.
         if (executable && files.any { !it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }) {
@@ -63,12 +58,20 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
         return LuaArtifact(output, executable)
     }
 
+    private fun libraryFile(module: TestModule): File {
+        val artifact = testServices.artifactsProvider.getArtifact(module, LuaArtifact.Kind)
+        require(!artifact.isExecutable) { "Cannot depend on an executable module" }
+        return artifact.file
+    }
+
     private fun compile(module: TestModule, sources: Map<TestModule, List<TestFile>>, libraries: List<File>, output: File) {
+        val friends = sources.keys.flatMap { it.transitiveFriendDependencies(reverseOrder = true) }.distinct().map(::libraryFile)
         val args = buildList {
             add("-lua-target")
             add(target.description)
             add("-libraries")
-            add(libraries.joinToString(File.pathSeparator))
+            add((libraries + friends).distinct().joinToString(File.pathSeparator))
+            if (friends.isNotEmpty()) add("-Xfriend-modules=" + friends.joinToString(File.pathSeparator))
             add("-Xverify-ir=error")
             // Use the same checker selection as CompilerConfigurationProviderImpl.
             val disabled = IrCheckersDisabledByTestDirectives.filterKeys { it.isApplicableTo(module, testServices) }.values

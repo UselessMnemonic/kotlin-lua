@@ -1733,7 +1733,8 @@ the generated launcher separately.
 The shared suite enables array range checks and integer division checks to
 exercise Kotlin exception behavior. The CLI defaults stay unchecked.
 The runner executes the script with a ten-second timeout.
-Friend modules still require CLI support.
+The facade includes friend KLIBs in `-libraries` and passes their paths to
+`-Xfriend-modules` for FIR visibility checks, as in Kotlin/JS and Kotlin/Wasm.
 
 ### Lua-specific tests
 

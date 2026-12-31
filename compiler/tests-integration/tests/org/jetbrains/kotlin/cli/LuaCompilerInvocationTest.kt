@@ -3969,6 +3969,25 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun friendModuleVisibility(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val library = directory.resolve("library.klib")
+        val source = directory.resolve("Library.kt").apply { writeText("internal fun answer() = 42") }
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+
+        val consumer = directory.resolve("Consumer.kt").apply { writeText("fun read() = answer()") }
+        val args = arrayOf(
+            "-lua-target", "luau", "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+            "-output", directory.resolve("consumer.klib").path, consumer.path,
+        )
+        checkInvocation(ExitCode.COMPILATION_ERROR, "internal", *args)
+        checkInvocation(ExitCode.OK, "", "-Xfriend-modules=${library.path}", *args)
+    }
+
+    @Test
     fun linksTransitiveDependencies(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
         fun compile(name: String, source: String, vararg dependencies: File): File {
