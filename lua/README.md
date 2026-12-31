@@ -1725,10 +1725,15 @@ test task and link against the corresponding Lua or Luau standard library.
 The shared compiler test infrastructure splits files and modules, preprocesses
 sources and finds the package of `box()`. The Lua facade compiles regular
 dependencies to KLIBs and the module containing `box()` to a script with
-IR verification. The shared suite enables array range checks and integer division checks to
+IR verification. Each platform leaf compiles with its transitive `dependsOn`
+sources using the CLI fragment graph. If the fixture declares its own
+parameterless `main`, the facade compiles the fixture to a KLIB and links
+the generated launcher separately.
+
+The shared suite enables array range checks and integer division checks to
 exercise Kotlin exception behavior. The CLI defaults stay unchecked.
 The runner executes the script with a ten-second timeout.
-Friend and dependsOn modules still require additional wiring.
+Friend modules still require CLI support.
 
 ### Lua-specific tests
 
