@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrLocalDelegatedProperty
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -136,6 +137,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         var needsChar = false
         var needsArrayView = false
         var needsClassReferences = false
+        var needsLocalPropertyAccess = false
         var needsWhenSubject = false
         var needsTypeOf = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
@@ -146,6 +148,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
                 super.visitSimpleFunction(declaration)
+            }
+
+            override fun visitLocalDelegatedProperty(declaration: IrLocalDelegatedProperty) {
+                needsLocalPropertyAccess = true
+                super.visitLocalDelegatedProperty(declaration)
             }
 
             override fun visitGetClass(expression: IrGetClass) {
@@ -212,6 +219,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
                 LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf || needsWhenSubject
+                LuaRuntimeIntrinsic.UNSUPPORTED_LOCAL_PROPERTY_ACCESS -> needsLocalPropertyAccess
                 LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH -> needsWhenSubject
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView

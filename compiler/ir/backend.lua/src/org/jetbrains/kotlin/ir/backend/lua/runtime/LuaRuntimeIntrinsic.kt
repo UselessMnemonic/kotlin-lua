@@ -18,6 +18,7 @@ enum class LuaRuntimeIntrinsic(val functionName: String) {
     ENUM_ENTRIES("enumEntries"),
     ENUM_ENTRIES_INTRINSIC("enumEntriesIntrinsic"),
     UNIT_VALUE("unitValue"),
+    UNSUPPORTED_LOCAL_PROPERTY_ACCESS("unsupportedLocalPropertyAccess"),
     CREATE_KCLASS("createKClass"),
     THROW_NO_WHEN_BRANCH("throwNoWhenBranchMatchedException"),
     ARRAY_VIEW("arrayView"),

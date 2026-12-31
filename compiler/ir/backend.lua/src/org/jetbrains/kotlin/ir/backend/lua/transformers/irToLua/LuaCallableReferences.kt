@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
+import org.jetbrains.kotlin.ir.declarations.IrLocalDelegatedProperty
 import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -40,6 +41,12 @@ internal class LuaCallableReferences(private val runtime: LuaRuntime) {
 
     fun property(symbol: IrPropertySymbol, getter: LuaName, setter: LuaName?, receivers: Int, captures: List<LuaName>): LuaCall =
         reference(Shape(symbol, receivers, captures.size), symbol.owner.name.asString(), getter, captures, setter, LuaIntegerLiteral(receivers.toLong()))
+
+    fun localProperty(property: IrLocalDelegatedProperty, accessor: LuaName): LuaCall =
+        reference(
+            Shape(property.symbol, 0, 0), property.name.asString(), accessor, emptyList(),
+            setter = accessor.takeIf { property.isVar }, receivers = LuaIntegerLiteral(0),
+        )
 
     private fun reference(
         shape: Shape, name: String, invoke: LuaName, captures: List<LuaName>,
