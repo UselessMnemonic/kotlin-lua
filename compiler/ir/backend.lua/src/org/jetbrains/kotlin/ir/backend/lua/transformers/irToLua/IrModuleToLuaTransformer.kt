@@ -2999,6 +2999,18 @@ private class IrModuleToLuaTransformer(
             parameters: List<IrValueParameter> = emptyList(),
             dispatchReceiver: LuaName? = null,
         ): List<LuaExpression> {
+            // A wide fixed-arity call can exhaust both the local and register limits.
+            // Evaluate into numbered slots in order. The explicit end keeps trailing nils.
+            if (arguments.size > MAX_LOCALS && null !in arguments) {
+                val values = temporary(LuaEmptyTable)
+                arguments.forEachIndexed { index, argument ->
+                    val body = mutableListOf<LuaStatement>()
+                    val value = body.ordinaryArgument(requireNotNull(argument))
+                    val store = LuaIndexAssignment(LuaIndex(values, LuaIntegerLiteral(index + 1L)), value)
+                    add(if (body.isEmpty()) store else LuaDo(LuaBlock(body + store)))
+                }
+                return listOf(runtime.unpack(values, LuaIntegerLiteral(arguments.size.toLong())))
+            }
             if (null in arguments) {
                 // FIR has already reordered named arguments with temporaries. Freeze
                 // all supplied values before evaluating defaults in parameter order.
