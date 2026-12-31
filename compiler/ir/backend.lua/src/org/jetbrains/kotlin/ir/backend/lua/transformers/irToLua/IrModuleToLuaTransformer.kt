@@ -368,7 +368,7 @@ private class IrModuleToLuaTransformer(
 
         val completion = if (function is IrSimpleFunction && function.isSuspend) freshName() else null
         private val frame by lazy { freshName() }
-        private val points = linkedSetOf<LuaLocalVariable>()
+        private val points = linkedMapOf<LuaLocalVariable, LuaStatement?>()
 
         private fun lowerSuspensions(body: LuaBlock): LuaBlock {
             val caller = completion ?: return body
@@ -376,7 +376,7 @@ private class IrModuleToLuaTransformer(
             if (points.isEmpty() && coroutineRegions.isEmpty()) return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements, result)
             // The caller already owns completion when a suspend call is returned directly.
             val last = body.statements.lastOrNull() as? LuaLocalVariable
-            if (last != null && coroutineRegions.isEmpty() && points.singleOrNull() === last && result.value == last.name) {
+            if (last != null && coroutineRegions.isEmpty() && points.keys.singleOrNull() === last && result.value == last.name) {
                 return LuaBlock(listOf(LuaLocalVariable(frame, caller)) + body.statements.dropLast(1), LuaReturn(last.initializer))
             }
             val helpers = object : LuaCoroutineHelpers {
@@ -391,7 +391,9 @@ private class IrModuleToLuaTransformer(
 
         private fun MutableList<LuaStatement>.suspendCall(call: IrCall): LuaName {
             if (completion == null) unsupported("suspend call outside a suspend function")
-            val value = if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED]) {
+            val intrinsic = call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED]
+            val start = size
+            val value = if (intrinsic) {
                 ordinaryArgument(requireNotNull(call.arguments.single()))
             } else {
                 val invocation = when {
@@ -402,8 +404,8 @@ private class IrModuleToLuaTransformer(
                 invocation.copy(arguments = invocation.arguments + frame)
             }
             val point = LuaLocalVariable(freshName(), value)
+            points[point] = if (intrinsic) getOrNull(start) else null
             add(point)
-            points += point
             return point.name
         }
 
