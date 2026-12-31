@@ -1631,7 +1631,7 @@ private class IrModuleToLuaTransformer(
             return slot
         }
 
-        private fun MutableList<LuaStatement>.typeCheckNonNull(value: LuaName, type: IrType, typedChar: Boolean = false): LuaExpression {
+        private fun MutableList<LuaStatement>.typeCheckNonNull(value: LuaName, type: IrType, typedScalar: Boolean = false): LuaExpression {
             // As in JS TypeOperatorLowering, only the upper bounds survive erasure.
             val parameter = type.classifierOrNull as? IrTypeParameterSymbol
             if (parameter != null) {
@@ -1653,7 +1653,7 @@ private class IrModuleToLuaTransformer(
             return when {
                 target.owner.isExternal && target.owner.kind == ClassKind.INTERFACE -> LuaBooleanLiteral(true)
                 symbols.isSupportedArray(target) -> arrays.matches(value, symbols.arrayKinds.getValue(target))
-                typedChar -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
+                typedScalar -> LuaBinaryOperation(LuaBinaryOperator.NEQ, value, LuaNilLiteral)
                 target == symbols.builtIns.charClass || target in symbols.unsignedKinds -> {
                     val factory = if (target == symbols.builtIns.charClass) LuaRuntimeIntrinsic.BOX_CHAR else symbols.unsignedKinds.getValue(target).box
                     val klass = runtimeFunctions[factory]?.owner?.returnType?.classOrNull
@@ -1718,10 +1718,11 @@ private class IrModuleToLuaTransformer(
             if (call.operator == IrTypeOperator.CAST && call.typeOperand.isSuspendFunctionOrKFunction() &&
                 call.argument.type.classOrNull == target && !call.argument.type.isNullable()
             ) return expression(call.argument)
-            // Typed Char and Char? share the same code unit representation. A safe cast
+            // Char and unsigned scalars keep their unboxed representation across nullability changes. A safe cast
             // already has the right result for nil. Only a hard narrowing cast can fail.
-            val typedChar = target == symbols.builtIns.charClass && call.argument.type.classOrNull == target
-            if (typedChar && (call.operator == IrTypeOperator.SAFE_CAST || call.operator == IrTypeOperator.CAST)) {
+            val typedScalar = (target == symbols.builtIns.charClass || target in symbols.unsignedKinds) &&
+                    call.argument.type.classOrNull == target
+            if (typedScalar && (call.operator == IrTypeOperator.SAFE_CAST || call.operator == IrTypeOperator.CAST)) {
                 if (call.operator == IrTypeOperator.CAST && !call.typeOperand.isNullable() && call.argument.type.isNullable()) {
                     return checkedNotNull(call.argument)
                 }
@@ -1729,7 +1730,7 @@ private class IrModuleToLuaTransformer(
             }
             // Like K/JS TypeOperatorLowering, evaluate once and reuse the operand on success.
             val value = receiver(call.argument)
-            val check = typeCheckNonNull(value, call.typeOperand.makeNotNull(), typedChar)
+            val check = typeCheckNonNull(value, call.typeOperand.makeNotNull(), typedScalar)
             val matches = if (call.typeOperand.isNullable()) {
                 LuaBinaryOperation(LuaBinaryOperator.OR, LuaBinaryOperation(LuaBinaryOperator.EQ, value, LuaNilLiteral), check)
             } else check
