@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Reflecting recursive type parameter bounds requires JVM-specific typeOf support.
 // IGNORE_BACKEND: NATIVE, JS_IR, JS_IR_ES6, WASM_JS, WASM_WASI
 // ^^^ This test fails during the second phase of compilation. Yet it's still used in first phase-only
 //     tests such as *IrDeserializationTest*generated.

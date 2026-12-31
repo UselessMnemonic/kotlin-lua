@@ -46,7 +46,7 @@ object LuaExpressionCheckers : ExpressionCheckers() {
     override val propertyAccessExpressionCheckers: Set<FirPropertyAccessExpressionChecker> = setOf(FirLuaDefinedExternallyChecker)
 
     override val basicExpressionCheckers: Set<FirBasicExpressionChecker> =
-        setOf(object : FirAbstractNativeRttiChecker(LuaCheckerUtils) {})
+        setOf(object : FirAbstractNativeRttiChecker(LuaCheckerUtils) {}, FirLuaReflectionApiCallChecker)
 
     override val functionCallCheckers: Set<FirFunctionCallChecker> = setOf(
         object : FirAbstractReifiedOnDeclarationWithoutRuntimeChecker(

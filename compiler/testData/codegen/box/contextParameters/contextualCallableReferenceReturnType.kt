@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua does not retain callable return types.
 // LANGUAGE: +ContextParameters +CallableReferencesToContextual
 // DONT_TARGET_EXACT_BACKEND: JS_IR, JS_IR_ES6, WASM_JS, WASM_WASI
 // WITH_REFLECT

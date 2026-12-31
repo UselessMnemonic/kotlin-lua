@@ -21,7 +21,7 @@ public actual interface KClass<T : Any> : KClassifier {
     public actual val simpleName: String?
 
     /**
-     * Kotlin/Lua does not retain fully qualified class names. This property returns `null`.
+     * Direct access is unsupported in Kotlin/Lua. Common code receives `null`.
      */
     public actual val qualifiedName: String?
 

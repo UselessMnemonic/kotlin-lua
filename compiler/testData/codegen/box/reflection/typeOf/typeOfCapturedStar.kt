@@ -40,7 +40,7 @@ fun box(): String {
     }
     val [w, f] = bar(q) // T should be inferred to KFunction<Captured(*)> and should be approximated to KFunction<Any>, not KFunction<*>
 
-    val expected = "test.KFunction<kotlin.Any>"
+    val expected = if (BACKEND_UNDER_TEST == "LUA") "KFunction<Any>" else "test.KFunction<kotlin.Any>"
     if (w.toString() != expected) return "Fail 1: $w"
     if (typeOfValue(f).toString() != expected) return "Fail 2: $f"
     return "OK"

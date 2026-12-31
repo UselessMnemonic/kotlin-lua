@@ -13,7 +13,7 @@ class C<T> {
 
 fun box(): String {
     // Should be `List<T & Any>` (KT-77299).
-    assertEquals("kotlin.collections.List<T>", C<Any>().f().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "List<T>" else "kotlin.collections.List<T>", C<Any>().f().toString())
 
     return "OK"
 }

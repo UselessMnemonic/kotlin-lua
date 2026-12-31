@@ -53,8 +53,10 @@ class App(testQualified: Boolean) {
 
     init {
         assertTrue(type.simpleName == "TestClass")
-        if (testQualified)
-            assertTrue(type.qualifiedName == "codegen.kclass.kclass1.TestClass") // This is not really necessary, but always better :).
+        if (testQualified) {
+            @Suppress("UNSUPPORTED_REFLECTION_API")
+            assertEquals(if (BACKEND_UNDER_TEST == "LUA") null else "codegen.kclass.kclass1.TestClass", type.qualifiedName)
+        }
 
         assertTrue(String::class == String::class)
         assertTrue(String::class != Int::class)
