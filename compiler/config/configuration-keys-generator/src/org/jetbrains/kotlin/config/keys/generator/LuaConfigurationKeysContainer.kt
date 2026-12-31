@@ -20,4 +20,5 @@ object LuaConfigurationKeysContainer : KeysContainer("org.jetbrains.kotlin.lua.c
     val INCLUDES by key<String>("Main Kotlin/Lua KLIB to link")
     val OUTPUT_FILE by key<String>("Lua script output path")
     val LIBRARIES by key<List<String>>()
+    val FRIEND_LIBRARIES by key<List<String>>()
 }

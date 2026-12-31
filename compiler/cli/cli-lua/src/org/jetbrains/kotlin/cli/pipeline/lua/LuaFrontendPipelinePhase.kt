@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.fir.DependencyListForCliModule
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.pipeline.*
 import org.jetbrains.kotlin.ir.backend.lua.loadLuaKlibs
+import org.jetbrains.kotlin.lua.config.friendLibraries
 import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.name.Name
@@ -60,7 +61,10 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
             configuration = configuration,
             rootModuleName = moduleName,
             resolvedLibraries = libraries.all,
-            libraryList = DependencyListForCliModule.build(moduleName) { dependencies(paths) },
+            libraryList = DependencyListForCliModule.build(moduleName) {
+                dependencies(paths)
+                friendDependencies(configuration.friendLibraries)
+            },
             extensionRegistrars = configuration.getCompilerExtensions(FirExtensionRegistrar),
             isCommonSource = sources.isCommonSourceForLt,
             fileBelongsToModule = sources.fileBelongsToModuleForLt,

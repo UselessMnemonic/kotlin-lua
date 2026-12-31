@@ -8,6 +8,8 @@ package org.jetbrains.kotlin.cli.pipeline.lua
 import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_ERROR
 import org.jetbrains.kotlin.cli.common.allowKotlinPackage
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
+import org.jetbrains.kotlin.cli.common.arguments.cliArgument
+import org.jetbrains.kotlin.cli.common.checkForUnexpectedKlibLibraries
 import org.jetbrains.kotlin.cli.common.config.addKotlinSourceRoot
 import org.jetbrains.kotlin.cli.common.kotlinPaths
 import org.jetbrains.kotlin.cli.pipeline.AbstractConfigurationPhase
@@ -18,6 +20,7 @@ import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.dce
+import org.jetbrains.kotlin.lua.config.friendLibraries
 import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.integerDivisionCheck
 import org.jetbrains.kotlin.lua.config.libraries
@@ -86,6 +89,14 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
         // An explicit search path also supports compiling the stdlib itself.
         configuration.libraries = arguments.libraries?.split(File.pathSeparatorChar)?.filter { it.isNotBlank() }
             ?: configuration.distributionLibraries(target)
+        val friends = arguments.friendModules?.split(File.pathSeparatorChar)?.filter { it.isNotBlank() }.orEmpty()
+        configuration.checkForUnexpectedKlibLibraries(
+            librariesToCheck = friends,
+            librariesToCheckArgument = K2LuaCompilerArguments::friendModules.cliArgument,
+            allLibraries = configuration.libraries,
+            allLibrariesArgument = K2LuaCompilerArguments::libraries.cliArgument,
+        )
+        configuration.friendLibraries = friends
         arguments.includes?.let { path ->
             val problem = when {
                 path.isBlank() -> "Specify the path to a Kotlin/Lua KLIB with -Xinclude."
