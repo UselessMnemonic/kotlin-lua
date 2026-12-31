@@ -12,3 +12,10 @@ import kotlin.reflect.KClassImpl
 @UsedFromCompilerGeneratedCode
 internal fun createKClass(simpleName: String?, predicate: (Any?) -> Boolean): KClass<Any> =
     KClassImpl(simpleName, predicate)
+
+// Keep the implementation out of kotlin.internal. FIR looks up a single declaration there,
+// and the common metadata KLIB already supplies it.
+@UsedFromCompilerGeneratedCode
+internal fun throwNoWhenBranchMatchedException(subject: Any, classifier: KClass<*>?): Nothing {
+    throw NoWhenBranchMatchedException("No branch matched for subject: ${classifier?.simpleName ?: subject}")
+}

@@ -993,7 +993,11 @@ private class IrModuleToLuaTransformer(
                             checkedNotNull(statement.arguments.single())
                             return
                         }
-                        symbols.throwNoWhenBranchMatchedException, symbols.builtIns.noWhenBranchMatchedExceptionSymbol -> {
+                        symbols.throwNoWhenBranchMatchedException -> {
+                            add(LuaCallStatement(unmatchedSubject(statement)))
+                            return
+                        }
+                        symbols.builtIns.noWhenBranchMatchedExceptionSymbol -> {
                             add(LuaCallStatement(exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))))
                             return
                         }
@@ -1536,6 +1540,28 @@ private class IrModuleToLuaTransformer(
             if (type == null || type !in classes.symbols || type.owner.kind != ClassKind.CLASS) {
                 unsupported("runtime class reference outside the Kotlin class hierarchy")
             }
+            return runtimeClass(type, expression(reference.argument))
+        }
+
+        private fun MutableList<LuaStatement>.unmatchedSubject(call: IrCall): LuaCall {
+            val argument = requireNotNull(call.arguments.single())
+            // FIR narrows nullable subjects to Any on the synthetic else edge.
+            val subject = if (argument is IrTypeOperatorCall && argument.operator == IrTypeOperator.IMPLICIT_CAST) {
+                argument.argument
+            } else argument
+            val value = receiver(subject)
+            val type = subject.type.classOrNull
+            val classifier = when {
+                type == null -> LuaNilLiteral
+                type in classes.symbols && (type.owner.modality == Modality.SEALED || type.owner.isEnumClass) ->
+                    runtimeClass(type, value)
+                subject.type.isPrimitiveType() -> classReference(type, subject.type)
+                else -> LuaNilLiteral
+            }
+            return runtimeCall(LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH, listOf(value, classifier))
+        }
+
+        private fun MutableList<LuaStatement>.runtimeClass(type: IrClassSymbol, value: LuaExpression): LuaExpression {
             // getmetatable on a Kotlin instance returns the protected class descriptor.
             // Index the same lazy cache as T::class, using descriptors for factories and integers for values.
             for (candidate in classes.symbols) {
@@ -1548,7 +1574,7 @@ private class IrModuleToLuaTransformer(
                     LuaIndex(classCache, classes.classValue(klass)), emptyList(), LuaBlock(body, LuaReturn(slot))
                 )
             }
-            val descriptor = LuaCall(LuaBuiltIns.getmetatable, listOf(expression(reference.argument)))
+            val descriptor = LuaCall(LuaBuiltIns.getmetatable, listOf(value))
             return LuaCall(temporary(LuaIndex(classCache, descriptor)), emptyList())
         }
 
@@ -2145,7 +2171,10 @@ private class IrModuleToLuaTransformer(
                 val callable = receiver(call.dispatchReceiver)
                 return stringFromBytes(LuaIndex(callable, LuaIntegerLiteral(1)))
             }
-            if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol || call.symbol == symbols.throwNoWhenBranchMatchedException) {
+            if (call.symbol == symbols.throwNoWhenBranchMatchedException) {
+                return unmatchedSubject(call)
+            }
+            if (call.symbol == symbols.builtIns.noWhenBranchMatchedExceptionSymbol) {
                 return exceptions.raise(classes.exception(LuaExceptionClass.NO_WHEN_BRANCH_MATCHED))
             }
             if (call.symbol == runtimeFunctions[LuaRuntimeIntrinsic.ENUM_ENTRIES_INTRINSIC]) {
