@@ -126,6 +126,7 @@ private class IrModuleToLuaTransformer(
     private val arrays = LuaArrayRuntime()
     private val names = mutableMapOf<IrSimpleFunctionSymbol, LuaName>()
     private val defaultProviders = mutableMapOf<IrValueParameter, LuaName>()
+    private var liftedLambdaCount = 0
     private val emitted = mutableSetOf<IrSimpleFunctionSymbol>()
     private val visiting = mutableSetOf<IrSimpleFunctionSymbol>()
     private val forwardDeclared = mutableSetOf<IrSimpleFunctionSymbol>()
@@ -285,14 +286,12 @@ private class IrModuleToLuaTransformer(
 
     private fun translateFunction(
         function: IrFunction,
-        parent: FunctionBody? = null,
+        body: FunctionBody = FunctionBody(function, null),
         captures: List<LuaName> = emptyList(),
-        captureScope: MutableList<LuaStatement>? = null,
     ): Pair<List<LuaName>, LuaBlock> {
         if (function.typeParameters.any { it.isReified } ||
             !function.returnType.isSupported()
         ) unsupported("function signature of ${function.name}")
-        val body = FunctionBody(function, parent, captureScope)
         val parameters = mutableListOf<LuaName>()
         if (function is IrConstructor) parameters += body.declare(requireNotNull(function.constructedClass.thisReceiver).symbol)
         for (parameter in function.parameters) {
@@ -305,7 +304,7 @@ private class IrModuleToLuaTransformer(
         }
         body.completion?.let(parameters::add)
         val translated = body.translate()
-        if (parent == null || !boxLong) return parameters to translated
+        if (body.parent == null || !boxLong) return parameters to translated
         // FunctionN.invoke passes erased arguments. Bound receivers are already typed.
         val inputs = function.parameters.drop(captures.size).mapIndexedNotNull { index, parameter ->
             if (parameter.type.classOrNull != symbols.builtIns.longClass) return@mapIndexedNotNull null
@@ -356,7 +355,7 @@ private class IrModuleToLuaTransformer(
 
     private inner class FunctionBody(
         private val function: IrFunction,
-        private val parent: FunctionBody?,
+        val parent: FunctionBody?,
         private val captureScope: MutableList<LuaStatement>? = null,
     ) {
         // At the chunk limit, keep the helper in the consuming function's scope.
@@ -364,6 +363,8 @@ private class IrModuleToLuaTransformer(
         // Only share a proof for the same evaluated array and index. A mutable
         // read receives a fresh temporary, even when its IR symbol is unchanged.
         private val validIndices = mutableListOf<ArrayIndex>()
+        var capturesOuterValue = false
+            private set
         private val locals = mutableMapOf<IrValueSymbol, LuaName>()
         private var protectedRegion: ProtectedRegion? = null
         private val exceptions = LuaExceptionTranslator(::freshName)
@@ -426,14 +427,18 @@ private class IrModuleToLuaTransformer(
 
         fun declare(symbol: IrValueSymbol): LuaName = freshName().also { locals[symbol] = it }
 
-        private fun valueName(symbol: IrValueSymbol): LuaName =
-            locals[symbol] ?: parent?.valueName(symbol) ?: unsupported("unbound local")
+        private fun valueName(symbol: IrValueSymbol): LuaName {
+            locals[symbol]?.let { return it }
+            capturesOuterValue = true
+            return parent?.valueName(symbol) ?: unsupported("unbound local")
+        }
 
         // Follow the same receiver chain as InnerClassesMemberBodyLowering. In a
         // constructor (including its default arguments) the first link is a parameter.
         private fun readValue(symbol: IrValueSymbol, output: MutableList<LuaStatement>): LuaName {
             locals[symbol]?.let { return it }
             if (parent != null) {
+                capturesOuterValue = true
                 val source = parent.readValue(symbol, output)
                 // A split loop reuses spill slots. Capture this iteration's value or
                 // shared-variable box in a lexical local before creating the closure.
@@ -1242,9 +1247,19 @@ private class IrModuleToLuaTransformer(
         }
 
         // UpgradeCallableReferences supplies adapters with bound receivers before ordinary arguments.
-        private fun MutableList<LuaStatement>.adapter(function: IrSimpleFunction, captures: List<LuaName>): LuaName {
+        private fun MutableList<LuaStatement>.adapter(
+            function: IrSimpleFunction, captures: List<LuaName>, isLambda: Boolean = false,
+        ): LuaName {
             val scope = if (completion != null && loops.activeLoops().isNotEmpty()) this else null
-            val [parameters, body] = translateFunction(function, this@FunctionBody, captures, scope)
+            val adapter = FunctionBody(function, this@FunctionBody, scope)
+            val [parameters, body] = translateFunction(function, adapter, captures)
+            // Like Kotlin/JS, lift stateless ordinary lambdas. Nested reads and writes
+            // pass through each enclosing body, including a lambda that only forwards a capture.
+            if (isLambda && !function.isSuspend && captures.isEmpty() && !adapter.capturesOuterValue) {
+                val lifted = LuaName("lambda${liftedLambdaCount++}")
+                statements += LuaLocalFunction(lifted, parameters, body).also { record(function, it) }
+                return lifted
+            }
             val result = freshName()
             add(LuaLocalFunction(result, parameters, body))
             return result
@@ -1279,7 +1294,7 @@ private class IrModuleToLuaTransformer(
             }
             if (value is IrRichFunctionReference && (value.type.isFunctionOrKFunction() || value.type.isSuspendFunctionOrKFunction())) {
                 val captures = value.boundValues.map { temporary(expression(it)) }
-                val function = adapter(value.invokeFunction, captures)
+                val function = adapter(value.invokeFunction, captures, isLambda = value.reflectionTargetSymbol == null)
                 val target = value.reflectionTargetSymbol?.owner ?: return function
                 val name = (target as? IrSimpleFunction)?.customNameInReflection ?: target.name
                 return references.function(value, name.asString(), function, captures)
