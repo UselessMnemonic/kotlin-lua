@@ -7,11 +7,13 @@ package org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua
 
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaBuiltIns
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntime
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrLocalDelegatedProperty
 import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.lua.ast.*
 import org.jetbrains.kotlin.lua.ast.LuaBinaryOperator.*
 
@@ -32,8 +34,13 @@ internal class LuaCallableReferences(private val runtime: LuaRuntime) {
     fun isNotEmpty(): Boolean = shapes.isNotEmpty()
 
     fun function(value: IrRichFunctionReference, name: String, invoke: LuaName, captures: List<LuaName>): LuaCall {
+        // Like WebCallableReferenceLowering.getId, identify a fun interface constructor
+        // by the interface itself. Each reference has a separate synthetic adapter.
+        val declaration = if (value.invokeFunction.origin == IrDeclarationOrigin.ADAPTER_FOR_FUN_INTERFACE_CONSTRUCTOR) {
+            requireNotNull(value.invokeFunction.returnType.classOrNull)
+        } else requireNotNull(value.reflectionTargetSymbol)
         val shape = Shape(
-            requireNotNull(value.reflectionTargetSymbol), value.invokeFunction.parameters.size - captures.size, captures.size,
+            declaration, value.invokeFunction.parameters.size - captures.size, captures.size,
             value.hasUnitConversion, value.hasVarargConversion, value.hasSuspendConversion,
         )
         return reference(shape, name, invoke, captures)
