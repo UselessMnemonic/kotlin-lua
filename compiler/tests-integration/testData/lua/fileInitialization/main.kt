@@ -13,16 +13,19 @@ fun main() {
     writable = "changed"
     if (trace != "ABC" || writable != "changed") return println("write")
     if (invokeNow { trace } != "ABCD") return println("inline")
-    var failure: RuntimeException? = null
     try {
         fail()
-    } catch (e: RuntimeException) {
-        failure = e
+        return println("missing failure")
+    } catch (e: Error) {
+        check(e::class.simpleName == "ExceptionInInitializerError")
+        check(e.cause is RuntimeException && e.cause?.message == "failure")
     }
     try {
         fail()
-    } catch (e: RuntimeException) {
-        if (failure === e && trace == "ABCDF") return println("OK")
+    } catch (e: Error) {
+        check(e::class.simpleName == "NoClassDefFoundError")
+        check(e.message == "Could not initialize file")
+        if (trace == "ABCDF") return println("OK")
     }
     println("failure")
 }

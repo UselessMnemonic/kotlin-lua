@@ -8,15 +8,18 @@ package kotlin.lua.internal
 import kotlin.internal.UsedFromCompilerGeneratedCode
 import kotlin.lua.LuaString
 
-// Like kotlin.internal.staticInitializationFailure on the web backends.
-// The guard rethrows foreign errors unchanged, including nil and false.
+// The common non-JVM helper uses null for a repeated failure. Lua can throw nil
+// on the first attempt, so the guard supplies that state separately.
 @UsedFromCompilerGeneratedCode
-internal fun staticInitializationFailure(reason: Any?, repeated: Boolean, className: LuaString?) {
-    if (reason !is Throwable) return
+internal fun staticInitializationFailure(reason: Any?, repeated: Boolean, className: LuaString?): Nothing {
     if (repeated) {
         val owner = if (className == null) "file" else "class " + stringFromUtf8(className)
         throw NoClassDefFoundError("Could not initialize " + owner)
     }
     if (reason is Error) throw reason
-    throw ExceptionInInitializerError(reason)
+    throw ExceptionInInitializerError(uncheckedCause(reason))
 }
+
+// Preserve the native payload even when it is not a Kotlin Throwable.
+@Suppress("UNCHECKED_CAST")
+private fun <T> uncheckedCause(reason: Any?): T = reason as T

@@ -96,7 +96,7 @@ public open class ConcurrentModificationException(message: String?, cause: Throw
 }
 
 // Match the internal errors used by the common non-JVM initialization helper.
-internal class ExceptionInInitializerError(cause: Throwable) : Error(null, cause)
+internal class ExceptionInInitializerError(cause: Throwable?) : Error(null, cause)
 internal class NoClassDefFoundError(message: String?) : Error(message)
 
 /**
