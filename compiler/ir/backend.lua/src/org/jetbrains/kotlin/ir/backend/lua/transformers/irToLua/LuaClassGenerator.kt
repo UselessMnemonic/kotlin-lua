@@ -113,7 +113,7 @@ internal class LuaClassGenerator(
         functions[symbol.owner] ?: unsupported("superclass constructor")
 
     fun staticFunction(symbol: IrSimpleFunctionSymbol): LuaIndex? =
-        if (symbol.owner.dispatchReceiverParameter == null) functions[symbol.owner] else null
+        if (symbol.owner.dispatchReceiverParameter == null) symbol.owner.resolveFakeOverride()?.let { functions[it] } else null
 
     fun implementation(symbol: IrSimpleFunctionSymbol): LuaExpression {
         val target = symbol.owner.resolveFakeOverride()
@@ -537,6 +537,7 @@ internal class LuaClassGenerator(
                 }
                 is IrSimpleFunction -> {
                     if (member.dispatchReceiverParameter == null) {
+                        if (member.isFakeOverride) continue
                         // LocalDeclarationsLowering lifts local functions into the nearest class or file.
                         functions[member] = name.member(freshKey(member.name.asString()))
                     } else {
