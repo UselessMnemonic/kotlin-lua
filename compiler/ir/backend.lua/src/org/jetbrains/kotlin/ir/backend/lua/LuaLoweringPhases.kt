@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.backend.common.lower.StripTypeAliasDeclarationsLower
 import org.jetbrains.kotlin.backend.common.lower.TailrecLowering
 import org.jetbrains.kotlin.backend.common.lower.UpgradeCallableReferences
 import org.jetbrains.kotlin.backend.common.lower.inline.InlineCallCycleCheckerLowering
+import org.jetbrains.kotlin.backend.common.lower.inline.LocalClassesInInlineLambdasLowering
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
@@ -75,6 +76,8 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         UpgradeCallableReferences(this, upgradeSamConversions = false),
         LuaLateinitLowering(this),
         LuaPropertyLazyInitLowering(this),
+        LuaSharedVariablesLowering(this),
+        LocalClassesInInlineLambdasLowering(this),
         LuaArrayConstructorLowering(this),
         // As in JS, expose outer receiver reads from private helpers before creating accessors for non-private inline bodies.
         LuaFunctionInlining(this, modules, InlineMode.PRIVATE_INLINE_FUNCTIONS),
@@ -84,6 +87,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaEnumIntrinsicsLowering(),
         LuaTypeOfLowering(this, modules),
         LuaReturnableBlockLowering(this),
+        // Inlining may introduce new local classes that capture mutable variables from the call site.
         LuaSharedVariablesLowering(this),
         TailrecLowering(this),
         LocalDeclarationsLowering(this),
