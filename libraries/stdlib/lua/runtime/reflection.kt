@@ -19,3 +19,7 @@ internal fun createKClass(simpleName: String?, predicate: (Any?) -> Boolean): KC
 internal fun throwNoWhenBranchMatchedException(subject: Any, classifier: KClass<*>?): Nothing {
     throw NoWhenBranchMatchedException("No branch matched for subject: ${classifier?.simpleName ?: subject}")
 }
+
+@UsedFromCompilerGeneratedCode
+internal fun unsupportedLocalPropertyAccess(): Nothing =
+    throw UnsupportedOperationException("Not supported for local property reference.")

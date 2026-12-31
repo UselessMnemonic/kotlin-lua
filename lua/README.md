@@ -1037,6 +1037,9 @@ implement general reflection.
 Local delegates use the common declaration passes to lift accessors while
 keeping delegate construction in the original scope. A script-local table
 shares metadata by declaration across accessor calls and escaped closures.
+As in Kotlin/JS, the local reference implements `KProperty0` or
+`KMutableProperty0`. Calling its getter or setter through reflection throws
+`UnsupportedOperationException`. Ordinary access still calls the delegate.
 Top-level delegates use that same table. Their initializer and any
 `provideDelegate` call participate in file initialization.
 
@@ -1563,8 +1566,9 @@ resolved Kotlin accessors, including delegated properties.
 Callable type checks (1C.95) use that metadata to distinguish function
 references, property references and ordinary functions after erasure.
 Property checks use the number of unbound receivers and the presence of
-a visible setter. Delegate tokens support `KCallable` and `KProperty`
-metadata only. Ordinary function checks continue to ignore input arity.
+a visible setter. Member and top-level delegate tokens support `KCallable`
+and `KProperty` metadata only. Ordinary function checks continue to ignore
+input arity.
 
 ### Lexical captures (1C.21)
 

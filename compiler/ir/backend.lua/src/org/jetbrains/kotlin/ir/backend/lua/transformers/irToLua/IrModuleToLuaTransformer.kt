@@ -206,6 +206,13 @@ private class IrModuleToLuaTransformer(
             val value = symbol.owner.initializer?.expression ?: continue
             statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
         }
+        // Local delegate references share the throwing accessor, which must be defined before the table captures it.
+        for ((property, slot) in scriptTokens) {
+            val token = if (property is IrLocalDelegatedProperty) {
+                references.localProperty(property, runtimeFunction(LuaRuntimeIntrinsic.UNSUPPORTED_LOCAL_PROPERTY_ACCESS))
+            } else runtime.delegateToken(property.name.asString())
+            statements += LuaIndexAssignment(slot, token)
+        }
         if (references.isNotEmpty()) {
             val equals = runtimeFunctions[LuaRuntimeIntrinsic.ERASED_EQUALS]?.let { names.getValue(it) }
             val hash = runtimeFunctions[LuaRuntimeIntrinsic.ERASED_HASH_CODE]?.let {
@@ -229,7 +236,6 @@ private class IrModuleToLuaTransformer(
                 statements += arrays.bindMember(kind, key, names.getValue(function))
             }
         }
-        val tokens = scriptTokens.keys.map { runtime.delegateToken(it.name.asString()) }
         val entry = if (exports == null) {
             LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
         } else {
@@ -244,7 +250,7 @@ private class IrModuleToLuaTransformer(
             if (classReferences.isNotEmpty()) add(LuaLocalVariable(classCache, LuaEmptyTable))
             if (topLevelFields.isNotEmpty()) add(LuaLocalVariable(topLevelStorage, LuaEmptyTable))
             if (scriptTokens.isNotEmpty()) {
-                add(LuaLocalVariable(scriptProperties, LuaTableLiteral(tokens)))
+                add(LuaLocalVariable(scriptProperties, LuaEmptyTable))
             }
         }
         val setup = runtimeDeclarations + classes.declarations
