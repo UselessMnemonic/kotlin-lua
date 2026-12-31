@@ -29,7 +29,7 @@ class MixedCompanions {
 
 private fun expectedInitializationFailureMessage(): String =
     when (BACKEND_UNDER_TEST) {
-        "JS_IR", "JS_IR_ES6" -> "Could not initialize class MixedCompanions"
+        "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class MixedCompanions"
         else -> "Could not initialize class foo.MixedCompanions"
     }
 
