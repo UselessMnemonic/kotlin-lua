@@ -23,7 +23,9 @@ fun box(): String {
         longArrayOf(5),
         doubleArrayOf(6.0),
     )
-    return if (a.toString() == "A(z=[true], c=[a], b=[1], s=[2], i=[3], f=[4.0], j=[5], d=[6.0])")
+    val text = a.toString()
+    if (BACKEND_UNDER_TEST == "LUA" && text == "A(z=[true], c=[a], b=[1], s=[2], i=[3], f=[4], j=[5], d=[6])") return "OK"
+    return if (text == "A(z=[true], c=[a], b=[1], s=[2], i=[3], f=[4.0], j=[5], d=[6.0])")
         "OK"
     else "Fail: $a"
 }

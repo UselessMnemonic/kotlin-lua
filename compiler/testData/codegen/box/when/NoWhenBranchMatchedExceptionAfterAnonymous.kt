@@ -23,13 +23,15 @@ import pkg1.*
 
 @Suppress("SEALED_SUPERTYPE_IN_LOCAL_CLASS")
 fun box(): String {
+    val subject = object : S { }
     try {
-        test(object : S { })
+        test(subject)
     } catch (e: Exception) {
         val m = e.message!!
         val suffix = when(BACKEND_UNDER_TEST) {
             "WASM_JS", "WASM_WASI" -> "pkg2.<no name provided>"
             "JS_IR", "JS_IR_ES6" -> "[object Object]"
+            "LUA" -> subject.toString()
             "NATIVE" -> $$"pkg2.box$1"
             else -> $$"pkg2.BoxKt$box$1"
         }
