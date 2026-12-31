@@ -87,7 +87,7 @@ class LuaIrLinker(
     // second copy from the runtime KLIB breaks symbol-based intrinsic lookup.
     private val intrinsicDeclarations = with(StandardClassIds) {
         (primitiveTypes + unsignedTypes + elementTypeByPrimitiveArrayType.keys + elementTypeByUnsignedArrayType.keys +
-                listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction) +
+                listOf(Array, Any, Unit, Nothing, Annotation, KCallable, KFunction) +
                 listOf(KProperty, KProperty0, KProperty1, KProperty2, KMutableProperty, KMutableProperty0, KMutableProperty1, KMutableProperty2))
             .mapTo(mutableSetOf<IdSignature>()) { it.toIdSignature() } + intrinsicFunctions.map { signature(it.owner) }
     }
