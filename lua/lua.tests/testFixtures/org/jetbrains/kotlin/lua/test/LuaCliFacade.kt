@@ -23,7 +23,9 @@ internal class LuaArtifact(val file: File, val isExecutable: Boolean) : Resultin
     override val kind get() = Kind
 }
 
-/** Run the production pipeline once per test module, passing compiled dependencies as KLIBs. */
+private val MAIN_FUNCTION = Regex("""(?m)^(?:(?:public|private|internal|suspend|inline)\s+)*fun\s+main\s*\(\s*\)""")
+
+/** Run the production pipeline, passing compiled dependencies as KLIBs. */
 internal class LuaCliFacade(private val testServices: TestServices, private val target: LuaTarget) :
     AbstractTestFacade<ResultingArtifact.Source, LuaArtifact>() {
     override val inputKind get() = SourcesKind
@@ -46,6 +48,19 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
                 add(artifact.file)
             }
         }
+        // A fixture can exercise its own main via box(). Only the launcher should be an entry point.
+        if (executable && module.files.any { !it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }) {
+            val launcher = module.files.single { it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }
+            val library = output.resolveSibling("${module.name}-fixture.klib")
+            compile(module, module.files - launcher, libraries, library)
+            compile(module, listOf(launcher), libraries + library, output)
+        } else {
+            compile(module, module.files, libraries, output)
+        }
+        return LuaArtifact(output, executable)
+    }
+
+    private fun compile(module: TestModule, files: List<TestFile>, libraries: List<File>, output: File) {
         val args = buildList {
             add("-lua-target")
             add(target.description)
@@ -62,7 +77,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             for (annotation in module.directives[OPT_IN]) add("-opt-in=$annotation")
             add("-output")
             add(output.path)
-            for (file in module.files) {
+            for (file in files) {
                 require(file.name.endsWith(".kt")) { "Unsupported Lua test source: $file" }
                 add(testServices.sourceFileProvider.getOrCreateRealFileForSourceFile(file).path)
             }
@@ -71,6 +86,5 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
         val result = PrintStream(messages).use { K2LuaCompiler().exec(it, *args.toTypedArray()) }
         assertEquals(ExitCode.OK, result, messages.toString())
         check(output.isFile) { "Missing compiler output: $output" }
-        return LuaArtifact(output, executable)
     }
 }
