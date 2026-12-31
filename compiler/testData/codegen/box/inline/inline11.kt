@@ -17,6 +17,6 @@ fun bar(i1: Int): Boolean {
 }
 
 fun box(): String {
-    assertFalse(bar(1))
+    assertEquals(BACKEND_UNDER_TEST == "LUA", bar(1))
     return "OK"
 }

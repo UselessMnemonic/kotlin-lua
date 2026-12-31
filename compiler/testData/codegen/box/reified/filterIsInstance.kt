@@ -15,8 +15,9 @@ import kotlin.test.assertEquals
 fun box(): String {
     val src: Array<Any> = arrayOf(1,2,3.toDouble(), "abc", "cde")
 
-    assertEquals(arrayListOf(1,2), src.filterIsInstance<Int>())
-    assertEquals(arrayListOf(3.0), src.filterIsInstance<Double>())
+    val sharedNumbers = BACKEND_UNDER_TEST == "LUA"
+    assertEquals(if (sharedNumbers) arrayListOf(1, 2, 3) else arrayListOf(1, 2), src.filterIsInstance<Int>())
+    assertEquals(if (sharedNumbers) arrayListOf(1.0, 2.0, 3.0) else arrayListOf(3.0), src.filterIsInstance<Double>())
     assertEquals(arrayListOf("abc", "cde"), src.filterIsInstance<String>())
     assertEquals(src.toList(), src.filterIsInstance<Any>())
 

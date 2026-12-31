@@ -4,7 +4,7 @@ import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
-private const val isKotlinJs: Boolean = BACKEND_UNDER_TEST == "JS_IR" || BACKEND_UNDER_TEST == "JS_IR_ES6"
+private const val hasErasedNumbers: Boolean = BACKEND_UNDER_TEST == "JS_IR" || BACKEND_UNDER_TEST == "JS_IR_ES6" || BACKEND_UNDER_TEST == "LUA"
 
 // Circumvent constant folding —
 // 21::class is always replaced with Int::class by the compiler.
@@ -36,13 +36,13 @@ fun box(): String {
     assertEquals(Short::class.hashCode(), 42.toShort()::class.hashCode())
 
     checkErased(Boolean::class, true)
-    checkErased(if (isKotlinJs) Int::class else Byte::class, 42.toByte())
+    checkErased(if (hasErasedNumbers) Int::class else Byte::class, 42.toByte())
     checkErased(Char::class, 'z')
     checkErased(Double::class, 3.14)
-    checkErased(if (isKotlinJs) Double::class else Float::class, 2.72f)
+    checkErased(if (hasErasedNumbers) Double::class else Float::class, 2.72f)
     checkErased(Int::class, 42)
     checkErased(Long::class, 42L)
-    checkErased(if (isKotlinJs) Int::class else Short::class, 42.toShort())
+    checkErased(if (hasErasedNumbers) Int::class else Short::class, 42.toShort())
 
     return "OK"
 }

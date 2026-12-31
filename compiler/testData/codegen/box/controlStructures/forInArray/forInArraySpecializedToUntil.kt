@@ -58,7 +58,11 @@ fun checkFloatArray(): Boolean {
     for (i in 0..floatArray.size - 1) {
         sum += floatArray[i]
     }
-    if (sum != (1.1f + 2.2f + 3.3f)) return false
+    // Lua rounds at the FloatArray storage boundary, before scalar addition.
+    val expected = if (BACKEND_UNDER_TEST == "LUA") {
+        Float.fromBits(0x3f8ccccd) + Float.fromBits(0x400ccccd) + Float.fromBits(0x40533333)
+    } else 1.1f + 2.2f + 3.3f
+    if (sum != expected) return false
     return true
 }
 

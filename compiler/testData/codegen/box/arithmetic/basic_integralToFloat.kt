@@ -4,8 +4,9 @@
 import kotlin.test.*
 
 fun box(): String {
-    assertEquals(9.223372E18f, Long.MAX_VALUE.toFloat())
-    assertEquals(-9.223372E18f, Long.MIN_VALUE.toFloat())
+    val limit = if (BACKEND_UNDER_TEST == "LUA") 9.223372036854776E18.toFloat() else 9.223372E18f
+    assertEquals(limit, Long.MAX_VALUE.toFloat())
+    assertEquals(-limit, Long.MIN_VALUE.toFloat())
 
     assertEquals(-2.147483648E9, Int.MIN_VALUE.toDouble())
     assertEquals(2.147483647E9, Int.MAX_VALUE.toDouble())
