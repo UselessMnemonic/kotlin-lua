@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.LANGUAGE
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.OPT_IN
+import org.jetbrains.kotlin.test.directives.isApplicableTo
 import org.jetbrains.kotlin.test.model.*
 import org.jetbrains.kotlin.test.services.*
 import org.jetbrains.kotlin.test.services.sourceProviders.MainFunctionForBlackBoxTestsSourceProvider.Companion.containsBoxMethod
@@ -69,6 +70,11 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             add("-libraries")
             add(libraries.joinToString(File.pathSeparator))
             add("-Xverify-ir=error")
+            // Use the same checker selection as CompilerConfigurationProviderImpl.
+            val disabled = IrCheckersDisabledByTestDirectives.filterKeys { it.isApplicableTo(module, testServices) }.values
+            val enabled = IrCheckersEnabledByTestDirectives.filterKeys { it in module.directives }.values
+            if (disabled.isNotEmpty()) add("-Xdisable-ir-checkers=" + disabled.joinToString(","))
+            if (enabled.isNotEmpty()) add("-Xenable-additional-ir-checkers=" + enabled.joinToString(","))
             // Exercise Kotlin bounds and division exceptions without changing production defaults.
             add("-Xlua-enable-array-range-checks")
             add("-Xinteger-division-check")
