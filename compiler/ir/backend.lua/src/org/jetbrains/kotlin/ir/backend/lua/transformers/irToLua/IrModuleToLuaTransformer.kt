@@ -541,6 +541,7 @@ private class IrModuleToLuaTransformer(
                 if (statement.returnTargetSymbol != function.symbol) unsupported("non-local return")
                 val value = if (function.returnType.isUnit()) {
                     output.statement(statement.value)
+                    if (output.lastOrNull() == LuaBreak) break
                     output.returnFromFunction(null)
                 } else if (function.returnType is IrDynamicType) {
                     return output.consumeResults(statement.value) { returnFromFunction(it) }

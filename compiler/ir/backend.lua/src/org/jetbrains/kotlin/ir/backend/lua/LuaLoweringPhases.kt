@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.backend.common.ModuleLoweringPass
 import org.jetbrains.kotlin.backend.common.lower.LocalDeclarationPopupLowering
 import org.jetbrains.kotlin.backend.common.lower.LocalDeclarationsLowering
 import org.jetbrains.kotlin.backend.common.lower.StripTypeAliasDeclarationsLowering
+import org.jetbrains.kotlin.backend.common.lower.TailrecLowering
 import org.jetbrains.kotlin.backend.common.lower.UpgradeCallableReferences
 import org.jetbrains.kotlin.backend.common.lower.inline.InlineCallCycleCheckerLowering
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
@@ -84,6 +85,7 @@ fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
         LuaTypeOfLowering(this, modules),
         LuaReturnableBlockLowering(this),
         LuaSharedVariablesLowering(this),
+        TailrecLowering(this),
         LocalDeclarationsLowering(this),
         LocalDeclarationPopupLowering(this),
         LuaSingleAbstractMethodLowering(this),
