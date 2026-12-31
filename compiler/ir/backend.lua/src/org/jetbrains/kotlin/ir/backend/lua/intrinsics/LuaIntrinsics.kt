@@ -130,7 +130,9 @@ internal class LuaIntrinsics(
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol -> LuaCall(LuaBuiltIns.rawequal, arguments)
             symbols.builtIns.eqeqSymbol -> {
-                if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) }) {
+                if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) } ||
+                    call.arguments.all { it?.type?.classOrNull == symbols.builtIns.unitClass }
+                ) {
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }
