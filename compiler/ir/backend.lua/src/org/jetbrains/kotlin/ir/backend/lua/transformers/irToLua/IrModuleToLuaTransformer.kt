@@ -157,6 +157,7 @@ private class IrModuleToLuaTransformer(
     private val coroutineBindings = LuaBindings()
     private val classFactories = mutableSetOf<IrClassSymbol>()
     private val classReferences = mutableMapOf<IrClassSymbol, LuaIndex>()
+    private val stringConstants = mutableMapOf<String, LuaAssignment>()
     private val topLevelStorage = LuaName("topLevelStorage")
     private val topLevelFields = mutableMapOf<IrFieldSymbol, LuaIndex>()
     private val scriptProperties = LuaName("scriptProperties")
@@ -230,9 +231,10 @@ private class IrModuleToLuaTransformer(
             val body = translateFunction(symbol.owner).second
             statements += LuaFunctionAssignment(fileInitializers.target(symbol), emptyList(), body).also { record(symbol.owner, it) }
         }
+        val constants = mutableListOf<LuaStatement>()
         for ([symbol, slot] in topLevelFields) {
             val value = symbol.owner.initializer?.expression ?: continue
-            statements += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
+            constants += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
         }
         // Local delegate references share the throwing accessor, which must be defined before the table captures it.
         for ((property, slot) in scriptTokens) {
@@ -269,7 +271,11 @@ private class IrModuleToLuaTransformer(
         } else {
             generateLuaExports(exports, classes, { names.getValue(it.symbol) }, ::defaultProvider)
         }
+        // The String constructor must be installed before any literal is materialized.
+        statements += stringConstants.values
+        statements += constants
         val runtimeDeclarations = buildList {
+            for (literal in stringConstants.values) add(LuaLocalVariable(literal.name, LuaNilLiteral))
             if (target == LuaTarget.LUA_5_3) addAll(runtime.checkNumericModel(requireNotNull(integerWidth)))
             addAll(imports.declarations())
             addAll(arrays.declarations())
@@ -282,7 +288,9 @@ private class IrModuleToLuaTransformer(
             }
         }
         val setup = runtimeDeclarations + classes.declarations
-        val live = if (dce) reachableStatements(setup + statements, entry) else null
+        val live = if (dce) {
+            reachableStatements(setup + statements, entry, stringConstants.values.mapTo(mutableSetOf()) { it.name })
+        } else null
         fun List<LuaStatement>.retained(): List<LuaStatement> = if (live == null) this else filter { it in live }
 
         val modules = (dependencies + module).map { fragment ->
@@ -3174,11 +3182,14 @@ private class IrModuleToLuaTransformer(
         null -> LuaNilLiteral
         is Boolean -> LuaBooleanLiteral(literal)
         is Char -> integerConstant(literal.code)
-        is String -> {
-            val wide = stringClass != null && literal.any { it.code >= 128 }
+        // Share IR constants at link time. Runtime-created strings retain their own identity.
+        is String -> if (stringClass == null) LuaStringLiteral(literal.encodeToByteArray()) else stringConstants.getOrPut(literal) {
+            val wide = literal.any { it.code >= 128 }
             val bytes = if (wide) utf16Bytes(literal) else literal.encodeToByteArray()
-            stringLiteral(LuaStringLiteral(bytes), wide)
-        }
+            val initializer = stringLiteral(LuaStringLiteral(bytes), wide)
+            val name = LuaName("s${stringConstants.size}")
+            LuaAssignment(name, initializer)
+        }.name
         // Match K/JS IrElementToJsExpressionTransformer.toDoubleConst for scalar Float literals.
         is Float -> intrinsics.floatingConstant(if (literal.isFinite()) literal.toString().toDouble() else literal.toDouble())
         is Double -> intrinsics.floatingConstant(literal)

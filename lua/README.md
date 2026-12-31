@@ -1911,6 +1911,11 @@ other text stores every UTF-16 code unit as two little-endian bytes without
 a BOM. The compiler writes literal code units directly. No character set
 encoder handles Kotlin literals in linked programs.
 
+The linker shares equal string constants after constant evaluation, including
+folded `trimIndent` and `trimMargin` calls. It emits one binding per live literal
+with DCE enabled. Runtime strings retain object identity under `===`, including
+through nullable and erased types. There is no runtime intern table.
+
 Length and zero-based indexing take constant time. A supplementary
 character occupies two indices. A slice may preserve just one surrogate.
 An ASCII-only slice returns to narrow storage. Equality checks both width
