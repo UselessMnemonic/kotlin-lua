@@ -164,7 +164,7 @@ class LuaIrLinker(
         // before resolving individual constructors, accessors and methods by signature.
         val classes = mutableMapOf<IrClassSymbol, IrClassSymbol>()
         val nested = mutableSetOf<IrClassSymbol>()
-        module.remapTypes(SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+        val classRemapper = object : SymbolRemapper.Empty() {
             override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
                 val root = symbol.owner.outermostClass()
                 if (root.parent !is IrExternalPackageFragment) return symbol
@@ -175,7 +175,8 @@ class LuaIrLinker(
                 nested += symbol
                 return symbol
             }
-        }))
+        }
+        module.remapTypes(SimpleTypeRemapper(classRemapper))
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
 
@@ -203,6 +204,9 @@ class LuaIrLinker(
                 if (target.parent is IrExternalPackageFragment) {
                     val symbol = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.FUNCTION_SYMBOL)
                     if (symbol is IrSimpleFunctionSymbol) expression.symbol = symbol
+                } else if (target.isStaticMethodOfClass) {
+                    // A static call has no receiver type to make its declaring class reachable.
+                    classRemapper.getReferencedClass((target.parent as IrClass).symbol)
                 }
                 expression.acceptChildrenVoid(this)
             }
