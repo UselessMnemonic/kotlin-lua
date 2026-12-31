@@ -30,12 +30,14 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
     AbstractTestFacade<ResultingArtifact.Source, LuaArtifact>() {
     override val inputKind get() = SourcesKind
     override val outputKind get() = LuaArtifact.Kind
-    override fun shouldTransform(module: TestModule) = true
+    override fun shouldTransform(module: TestModule) = module.isLeafModuleInMppGraph(testServices)
 
     override fun transform(module: TestModule, inputArtifact: ResultingArtifact.Source): LuaArtifact {
-        require(module.friendDependencies.isEmpty()) { "Lua CLI does not support friend modules" }
-        require(module.dependsOnDependencies.isEmpty()) { "Lua box tests with dependsOn require fragment compilation" }
-        val executable = module.files.any { !it.isAdditional && containsBoxMethod(it.originalContent) }
+        val fragments = module.transitiveDependsOnDependencies(includeSelf = true, reverseOrder = true)
+        require(fragments.all { it.friendDependencies.isEmpty() }) { "Lua CLI does not support friend modules" }
+        val sources = fragments.associateWith { it.files }
+        val files = sources.values.flatten()
+        val executable = files.any { !it.isAdditional && containsBoxMethod(it.originalContent) }
         val extension = if (executable) "lua" else "klib"
         val output = testServices.getOrCreateTempDirectory("lua").resolve("${module.name}.$extension")
         val libraries = buildList {
@@ -49,18 +51,18 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             }
         }
         // A fixture can exercise its own main via box(). Only the launcher should be an entry point.
-        if (executable && module.files.any { !it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }) {
-            val launcher = module.files.single { it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }
+        if (executable && files.any { !it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }) {
+            val launcher = files.single { it.isAdditional && MAIN_FUNCTION.containsMatchIn(it.originalContent) }
             val library = output.resolveSibling("${module.name}-fixture.klib")
-            compile(module, module.files - launcher, libraries, library)
-            compile(module, listOf(launcher), libraries + library, output)
+            compile(module, sources.mapValues { it.value - launcher }, libraries, library)
+            compile(module, mapOf(module to listOf(launcher)), libraries + library, output)
         } else {
-            compile(module, module.files, libraries, output)
+            compile(module, sources, libraries, output)
         }
         return LuaArtifact(output, executable)
     }
 
-    private fun compile(module: TestModule, files: List<TestFile>, libraries: List<File>, output: File) {
+    private fun compile(module: TestModule, sources: Map<TestModule, List<TestFile>>, libraries: List<File>, output: File) {
         val args = buildList {
             add("-lua-target")
             add(target.description)
@@ -77,9 +79,22 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             for (annotation in module.directives[OPT_IN]) add("-opt-in=$annotation")
             add("-output")
             add(output.path)
-            for (file in files) {
-                require(file.name.endsWith(".kt")) { "Unsupported Lua test source: $file" }
-                add(testServices.sourceFileProvider.getOrCreateRealFileForSourceFile(file).path)
+            if (sources.size > 1) {
+                add("-Xmulti-platform")
+                add("-Xfragments=" + sources.keys.joinToString(",") { it.name })
+            }
+            for ((fragment, files) in sources) {
+                if (sources.size > 1) {
+                    for (dependency in fragment.dependsOnDependencies) {
+                        add("-Xfragment-refines=${fragment.name}:${dependency.dependencyModule.name}")
+                    }
+                }
+                for (file in files) {
+                    require(file.name.endsWith(".kt")) { "Unsupported Lua test source: $file" }
+                    val path = testServices.sourceFileProvider.getOrCreateRealFileForSourceFile(file).path
+                    if (sources.size > 1) add("-Xfragment-sources=${fragment.name}:$path")
+                    add(path)
+                }
             }
         }
         val messages = ByteArrayOutputStream()
