@@ -19,7 +19,11 @@ internal class LuaLauncherSourceProvider(testServices: TestServices) : AbstractL
         """
             fun main() {
                 val result = $boxFqName()
-                if (result != "$expectedResult") throw AssertionError(result)
+                if (result != "$expectedResult") {
+                    // Lua 5.1 and Luau do not render an uncaught Kotlin exception table.
+                    kotlin.io.println("Expected <$expectedResult>, actual <${'$'}result>")
+                    throw AssertionError(result)
+                }
                 kotlin.io.println("OK")
             }
         """.trimIndent()
