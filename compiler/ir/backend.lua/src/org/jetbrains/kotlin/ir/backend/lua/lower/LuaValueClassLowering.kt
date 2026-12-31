@@ -35,7 +35,7 @@ internal class LuaValueClassLowering : FileLoweringPass {
         val klass = receiver.type.classOrNull?.owner ?: return null
         if (!klass.isValue) return null
         val property = symbol.owner.correspondingPropertySymbol?.owner ?: return null
-        if (property.parent != klass || property.getter != symbol.owner) return null
+        if (property.parent != klass || property.getter != symbol.owner || property.backingField == null) return null
         val representation = klass.inlineClassRepresentation(treatCompatibleFullValueClassesAsInline = false)
         return receiver.takeIf { property.name == representation?.underlyingPropertyName }
     }
