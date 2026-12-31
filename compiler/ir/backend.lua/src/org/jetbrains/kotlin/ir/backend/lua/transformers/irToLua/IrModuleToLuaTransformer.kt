@@ -51,9 +51,11 @@ import org.jetbrains.kotlin.ir.util.isFunctionMarker
 import org.jetbrains.kotlin.ir.util.isFunctionOrKFunction
 import org.jetbrains.kotlin.ir.util.isHashCode
 import org.jetbrains.kotlin.ir.util.isImmutable
+import org.jetbrains.kotlin.ir.util.isInterface
 import org.jetbrains.kotlin.ir.util.isKFunction
 import org.jetbrains.kotlin.ir.util.isNullConst
 import org.jetbrains.kotlin.ir.util.isNullable
+import org.jetbrains.kotlin.ir.util.isReal
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.isThrowable
 import org.jetbrains.kotlin.ir.util.isToString
@@ -532,11 +534,43 @@ private class IrModuleToLuaTransformer(
                 val store = LuaIndexAssignment(LuaIndex(self, classes.outerField(klass)), outer)
                 return translated.copy(statements = localRuntime?.declarations.orEmpty() + store + translated.statements)
             }
-            val companion = (function as? IrConstructor)?.constructedClass?.takeUnless { it.isEnumClass }?.companionObject()
+            val klass = (function as? IrConstructor)?.constructedClass
+            val initialize = if (klass == null || klass.isEnumClass) emptyList() else classInitializers(klass)
             val declarations = localRuntime?.declarations.orEmpty()
-            if (companion == null && declarations.isEmpty()) return translated
-            val initialize = companion?.let { LuaCallStatement(classes.objectValue(it.symbol)) }
-            return translated.copy(statements = listOfNotNull(initialize) + declarations + translated.statements)
+            if (initialize.isEmpty() && declarations.isEmpty()) return translated
+            return translated.copy(statements = initialize + declarations + translated.statements)
+        }
+
+        // Like WebStaticInitializersDeclarationLowering, initialize the superclass before
+        // default-bearing interfaces. A companion constructor runs its owner's dependencies
+        // inside the existing first-access guard, including when no instance is constructed.
+        private fun classInitializers(klass: IrClass): List<LuaStatement> = buildList {
+            val visited = mutableSetOf<IrClass>()
+            fun initialize(companion: IrClass) {
+                add(LuaCallStatement(classes.objectValue(companion.symbol)))
+            }
+            fun dependencies(owner: IrClass) {
+                val (interfaces, superclasses) = owner.superTypes.mapNotNull { it.classOrNull?.owner }.partition { it.isInterface }
+                for (parent in superclasses + interfaces) {
+                    if (!visited.add(parent) || parent.symbol !in classes.symbols) continue
+                    val companion = parent.companionObject()
+                    // A superclass with a companion guards its own dependencies. Interfaces
+                    // without default members may still inherit one from a parent interface.
+                    if (companion == null || parent.isInterface && parent.declarations.none { it.isNonAbstractInstanceMember() }) {
+                        dependencies(parent)
+                    } else {
+                        initialize(companion)
+                    }
+                }
+            }
+            if (klass.isCompanion) dependencies(klass.parent as IrClass)
+            klass.companionObject()?.let(::initialize) ?: dependencies(klass)
+        }
+
+        private fun IrDeclaration.isNonAbstractInstanceMember(): Boolean = when (this) {
+            is IrSimpleFunction -> isReal && modality != Modality.ABSTRACT && dispatchReceiverParameter != null
+            is IrProperty -> isReal && modality != Modality.ABSTRACT && (getter ?: setter)?.dispatchReceiverParameter != null
+            else -> false
         }
 
         private fun block(statements: List<IrStatement>): LuaBlock {
