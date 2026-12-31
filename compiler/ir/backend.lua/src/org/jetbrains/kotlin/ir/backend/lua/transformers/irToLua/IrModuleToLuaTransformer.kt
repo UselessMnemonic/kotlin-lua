@@ -1118,7 +1118,7 @@ private class IrModuleToLuaTransformer(
             return result
         }
 
-        private fun MutableList<LuaStatement>.blockResult(value: IrBlock): IrExpression {
+        private fun MutableList<LuaStatement>.blockResult(value: IrContainerExpression): IrExpression {
             // An inlined lambda can jump before its syntactic result. Translate
             // the jump as the terminal expression and skip the unreachable tail.
             val jump = value.statements.indexOfFirst { it is IrReturn || it is IrBreakContinue }
@@ -1301,7 +1301,8 @@ private class IrModuleToLuaTransformer(
                         }
                         runtimeCall(conversion, listOf(scalar))
                     }
-                    else -> unsupported("composite expression")
+                    LuaStatementOrigin.DYNAMIC_SPREAD -> unsupported("dynamic spread outside an argument list")
+                    else -> expression(blockResult(value))
                 }
                 is IrStringConcatenation -> concatenate(value.arguments)
                 is IrVararg -> packVararg(value.elements, value.type.arrayKind())
