@@ -2535,7 +2535,9 @@ private class IrModuleToLuaTransformer(
                 val parts = statements.temporary(LuaTableLiteral(emptyList()))
                 // Join UTF-16 units directly so isolated surrogates survive array rendering.
                 fun separator(text: String) = LuaStringLiteral(if (stringClass == null) text.encodeToByteArray() else utf16Bytes(text))
-                val text = kotlinText(element)
+                val text = if (call.arguments.single()?.type?.classOrNull == symbols.builtIns.charArray) {
+                    runtimeCall(LuaRuntimeIntrinsic.CHAR_TO_STRING, listOf(element))
+                } else kotlinText(element)
                 val bytes = if (stringClass == null) text else runtimeCall(LuaRuntimeIntrinsic.WIDE_BYTES, listOf(text))
                 traverse(LuaIndexAssignment(LuaIndex(parts, slot), bytes))
                 val joined = LuaCall(LuaName("concat"), listOf(parts, separator(", ")), qualifier = LuaName("table"))
