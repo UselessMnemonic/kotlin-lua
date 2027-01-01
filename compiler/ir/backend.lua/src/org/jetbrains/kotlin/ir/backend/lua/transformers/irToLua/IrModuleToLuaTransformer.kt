@@ -2318,7 +2318,12 @@ private class IrModuleToLuaTransformer(
                     val right = if (checked) temporary(operands[1]) else operands[1]
                     if (checked) divisionCheck(runtimeCall(LuaRuntimeIntrinsic.IS_ZERO, listOf(right)))
                     val remainder = LuaBooleanLiteral(operator == OperatorNameConventions.REM)
-                    runtimeCall(if (unsigned) LuaRuntimeIntrinsic.UNSIGNED_DIV_MOD else LuaRuntimeIntrinsic.DIV_MOD, listOf(left, right, remainder))
+                    val result = runtimeCall(if (unsigned) LuaRuntimeIntrinsic.UNSIGNED_DIV_MOD else LuaRuntimeIntrinsic.DIV_MOD, listOf(left, right, remainder))
+                    // ULong.mod returns the divisor's type, which may use a narrower carrier.
+                    val width = symbols.unsignedKinds[call.type.classOrNull]?.width
+                    if (width != null && width < 64) {
+                        intrinsics.normalizeInt(runtimeCall(LuaRuntimeIntrinsic.TO_INT, listOf(result)), width)
+                    } else result
                 }
                 OperatorNameConventions.PLUS -> runtimeCall(LuaRuntimeIntrinsic.ADD, operands)
                 OperatorNameConventions.MINUS -> runtimeCall(LuaRuntimeIntrinsic.SUBTRACT, operands)

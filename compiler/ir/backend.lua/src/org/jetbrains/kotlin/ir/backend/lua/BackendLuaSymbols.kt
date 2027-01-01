@@ -344,7 +344,14 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     }
 
     internal val unsignedOperators by lazy {
-        unsignedKinds.keys.flatMap { it.functions.toList() }.associateWith { it.owner.name }
+        unsignedKinds.keys.flatMap { it.functions.toList() }.associateWith {
+            // Unsigned floor division and modulo have the same arithmetic as div and rem.
+            when (it.owner.name.asString()) {
+                "floorDiv" -> OperatorNameConventions.DIV
+                "mod" -> OperatorNameConventions.REM
+                else -> it.owner.name
+            }
+        }
     }
 
     internal val unsignedConstants by lazy {
