@@ -316,7 +316,9 @@ with custom target names.
 
 Apply `maven-publish` alongside `kotlin("multiplatform")`, set the group and
 version, and configure a Maven repository. The standard KMP publication
-uses the main KLIB of each Lua target. Named executables and test binaries
+uses the main KLIB of each Lua target. The KMP target artifact hook adds
+the main compilation to `assemble` and publishes its packed KLIB directly,
+including for targets without executables. Named executables and test binaries
 are local outputs. Consumers depend on the root coordinate in `commonMain`
 and use Gradle module metadata to select the matching KLIB. PUC Lua 5.1
 and 5.3 share a variant. A producer named `server` and a consumer named

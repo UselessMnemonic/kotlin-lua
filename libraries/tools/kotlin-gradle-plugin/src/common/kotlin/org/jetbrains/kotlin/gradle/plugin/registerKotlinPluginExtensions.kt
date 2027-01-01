@@ -130,7 +130,7 @@ internal fun Project.registerKotlinPluginExtensions() {
     KotlinTargetSideEffect.extensionPoint.apply {
         register(project, CreateDefaultCompilationsSideEffect)
         register(project, CreateTargetConfigurationsSideEffect)
-        register(project, NativeForwardImplementationToApiElementsSideEffect)
+        register(project, ForwardImplementationToApiElementsSideEffect)
         register(project, CreateArtifactsSideEffect)
         register(project, project.buildNeededDependentTasksWiringProvider.wireSideEffect())
         register(project, KotlinNativeConfigureBinariesSideEffect)
@@ -164,6 +164,7 @@ internal fun Project.registerKotlinPluginExtensions() {
         register(project, KotlinMetadataArtifact)
         register(project, KotlinJvmJarArtifact)
         register(project, KotlinJsKlibArtifact)
+        register(project, KotlinLuaKlibArtifact)
         register(project, KotlinNativeKlibArtifact)
         register(project, KotlinNativeHostSpecificMetadataArtifact)
     }
