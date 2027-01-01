@@ -85,7 +85,6 @@ class LuaStdlibTest {
         "test/collections/ContainerBuilderTest.kt",
         "test/collections/MapTest.kt",
         "test/collections/ReversedViewsTest.kt",
-        "test/collections/SequenceTest.kt",
         "test/collections/UnsignedArraysTest.kt",
     ).map { File("libraries/stdlib", it) }
     private val collectionActuals = listOf(File("libraries/stdlib/lua/test/collectionStubs.kt"))
@@ -126,13 +125,13 @@ class LuaStdlibTest {
 
     @Test
     fun lua51Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 245, stdlibActuals = collectionActuals)
 
     @Test
     fun lua53Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 245, stdlibActuals = collectionActuals)
 
     @Test
     fun luauCollections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 245, stdlibActuals = collectionActuals)
 }

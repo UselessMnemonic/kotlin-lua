@@ -16,6 +16,7 @@ internal val arraySources = listOf(
     "collections/ArraysTest.kt",
     "collections/CollectionTest.kt",
     "collections/IterableTests.kt",
+    "collections/SequenceTest.kt",
     "comparisons/OrderingTest.kt",
     "text/CharTest.kt",
     "text/StringTest.kt",
@@ -44,7 +45,7 @@ class LuaStdlibCollectionsTest {
     @ParameterizedTest
     @EnumSource
     fun arrays(target: LuaTarget) {
-        runLuaStdlibTests(target, directory, helpers + arraySources, expectedCount = 755, stdlibActuals = actuals)
+        runLuaStdlibTests(target, directory, helpers + arraySources, expectedCount = 832, stdlibActuals = actuals)
     }
 
     @ParameterizedTest
