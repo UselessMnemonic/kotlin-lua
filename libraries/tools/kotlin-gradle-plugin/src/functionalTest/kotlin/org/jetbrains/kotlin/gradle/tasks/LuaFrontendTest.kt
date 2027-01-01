@@ -60,13 +60,13 @@ class LuaFrontendTest {
 
         val test = game.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
         val main = gameTest.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
-        assertEquals(project.file("build/lua/game/test/main.lua"), test.outputFile.get().asFile)
-        assertEquals(project.file("build/lua/gameTest/main/main.lua"), main.outputFile.get().asFile)
+        assertEquals(project.file("build/lua/game/test/${project.name}-test.klib"), test.outputFile.get().asFile)
+        assertEquals(project.file("build/lua/gameTest/main/${project.name}.klib"), main.outputFile.get().asFile)
     }
 
     @Test
     fun singleTargetHierarchy() {
-        val project = buildProjectWithMPP()
+        val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
         val target = project.registerLuaTarget("game", KotlinLuaTargetType.LUAU)
         assertSame(target, project.registerLuaTarget("game", KotlinLuaTargetType.LUAU))
         assertFailsWith<InvalidUserCodeException> {
@@ -78,6 +78,13 @@ class LuaFrontendTest {
         assertEquals(setOf("commonMain", "luaCommonMain", "gameMain"), main.allKotlinSourceSets.map { it.name }.toSet())
         assertEquals(setOf("commonTest", "luaCommonTest", "gameTest"), test.allKotlinSourceSets.map { it.name }.toSet())
         assertTrue(main in test.associatedCompilations)
+        val compile = main.compileTaskProvider.get() as Kotlin2LuaCompile
+        val testCompile = test.compileTaskProvider.get() as Kotlin2LuaCompile
+        val mainKlib = compile.outputFile.get().asFile.absolutePath
+        assertEquals(null, compile.createCompilerArguments().friendModules)
+        val args = testCompile.createCompilerArguments()
+        assertEquals(mainKlib, args.libraries)
+        assertEquals(mainKlib, args.friendModules)
         assertFalse(target.publishable)
     }
 
@@ -95,10 +102,10 @@ class LuaFrontendTest {
         assertFailsWith<InvalidUserCodeException> { lua.binaries.executable("../other") }
         project.evaluate()
 
-        val entry = project.file("build/lua/lua/main/main.klib")
+        val entry = project.file("build/lua/lua/main/${project.name}.klib")
         assertEquals(entry, legacy.linkTask.entryModule.get().asFile)
         assertEquals(entry, modern.linkTask.entryModule.get().asFile)
-        assertEquals(project.file("build/lua/luau/main/main.klib"), game.linkTask.entryModule.get().asFile)
+        assertEquals(project.file("build/lua/luau/main/${project.name}.klib"), game.linkTask.entryModule.get().asFile)
         assertEquals(project.file("build/bin/lua/modern/modern.lua"), modern.linkTask.outputFile.get().asFile)
         assertEquals(project.file("build/bin/luau/modern/modern.lua"), game.linkTask.outputFile.get().asFile)
         val main = lua.compilations.getByName("main")
@@ -242,7 +249,7 @@ class LuaFrontendTest {
             "commonMain" to """
                 import kotlin.coroutines.*
 
-                lateinit var pending: Continuation<Int>
+                internal lateinit var pending: Continuation<Int>
                 suspend fun answer(): Int {
                     val value = suspendCoroutine<Int> { pending = it }
                     return value + 1
@@ -269,6 +276,13 @@ class LuaFrontendTest {
         val compile = lua.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
         compile.compile()
         files.forEach { assertTrue(it.delete()) }
+        app.file("src/commonTest/kotlin/Test.kt").apply {
+            parentFile.mkdirs()
+            writeText("fun resumePending() = pending")
+        }
+        val testCompile = lua.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
+        testCompile.compile()
+        assertTrue(testCompile.outputFile.get().asFile.isFile)
         for ((task, version) in listOf(legacy.linkTask to "5.1", modern.linkTask to "5.3")) {
             val args = task.createCompilerArguments()
             assertEquals(compile.outputFile.get().asFile.absolutePath, args.includes)
@@ -481,6 +495,8 @@ class LuaFrontendTest {
             assertEquals("${name}Main", leaf.name)
             assertTrue(shared in leaf.dependsOn)
             val task = compilation.compileTaskProvider.get() as Kotlin2LuaCompile
+            // Exercise direct script compilation independently of the KLIB/link pipeline.
+            task.outputFileName.set("main.lua")
             task.exclude("**/Ignored.kt")
             project.file("src/${leaf.name}/kotlin/Ignored.kt").apply {
                 parentFile.mkdirs()

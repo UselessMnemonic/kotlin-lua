@@ -23,6 +23,7 @@ internal class KotlinLuaCompilerArgumentsProducer(
     private val libraries: FileCollection,
     private val outputFile: File? = null,
     private val sourceFileFilter: PatternFilterable? = null,
+    private val friendPaths: FileCollection? = null,
 ) : KotlinCompilerArgumentsProducer {
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext) = context.create<K2LuaCompilerArguments> {
         primitive { args ->
@@ -33,6 +34,9 @@ internal class KotlinLuaCompilerArgumentsProducer(
             args.fragmentRefines = multiplatformStructure.fragmentRefinesCompilerArgs
         }
         dependencyClasspath { args ->
+            args.friendModules = runSafe {
+                friendPaths?.files?.takeIf { it.isNotEmpty() }?.joinToString(File.pathSeparator) { it.absolutePath }
+            }
             args.libraries = runSafe {
                 libraries.files.takeIf { it.isNotEmpty() }?.joinToString(File.pathSeparator) { it.absolutePath }
             }
