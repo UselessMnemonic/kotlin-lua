@@ -9,5 +9,6 @@ object KotlinCompilerClass {
     const val JVM = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler"
     const val JS = "org.jetbrains.kotlin.cli.js.K2JSCompiler"
     const val WASM = "org.jetbrains.kotlin.cli.js.KotlinWasmCompiler"
+    const val LUA = "org.jetbrains.kotlin.cli.lua.K2LuaCompiler"
     const val METADATA = "org.jetbrains.kotlin.cli.metadata.KotlinMetadataCompiler"
 }

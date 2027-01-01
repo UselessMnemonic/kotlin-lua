@@ -172,6 +172,18 @@ internal open class GradleCompilerRunner(
      * Compiler might be executed asynchronously. Do not do anything requiring end of compilation after this function is called.
      * @see [GradleKotlinCompilerWork]
      */
+    fun runLuaCompilerAsync(
+        args: K2LuaCompilerArguments,
+        environment: GradleCompilerEnvironment,
+        taskOutputsBackup: TaskOutputsBackup?,
+    ): WorkQueue? {
+        return runCompilerAsync(KotlinCompilerClass.LUA, args, environment, taskOutputsBackup)
+    }
+
+    /**
+     * Compiler might be executed asynchronously. Do not do anything requiring end of compilation after this function is called.
+     * @see [GradleKotlinCompilerWork]
+     */
     fun runMetadataCompilerAsync(
         args: K2MetadataCompilerArguments,
         environment: GradleCompilerEnvironment,
