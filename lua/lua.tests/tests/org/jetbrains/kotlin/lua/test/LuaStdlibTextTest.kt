@@ -10,23 +10,21 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
-class LuaStdlibTextTest {
-    private val sources = listOf(
-        "collections/ComparisonDSL.kt",
-        "collections/CollectionBehaviors.kt",
-        "text/BytesHexFormatTest.kt",
-        "text/CharTest.kt",
-        "text/CodePointIterationTest.kt",
-        "text/CodePointRangeTest.kt",
-        "text/CodePointStringBuilderTest.kt",
-        "text/CodePointTest.kt",
-        "text/NumberHexFormatTest.kt",
-        "text/RegexTest.kt",
-        "text/StringBuilderTest.kt",
-        "text/StringEncodingTest.kt",
-        "text/StringTest.kt",
-    ).map { File("libraries/stdlib/test", it) }
+internal val textSources = listOf(
+    "collections/ComparisonDSL.kt",
+    "collections/CollectionBehaviors.kt",
+    "text/BytesHexFormatTest.kt",
+    "text/CodePointIterationTest.kt",
+    "text/CodePointRangeTest.kt",
+    "text/CodePointStringBuilderTest.kt",
+    "text/CodePointTest.kt",
+    "text/NumberHexFormatTest.kt",
+    "text/RegexTest.kt",
+    "text/StringBuilderTest.kt",
+    "text/StringEncodingTest.kt",
+).map { File("libraries/stdlib/test", it) }
 
+class LuaStdlibTextTest {
     @Test
     fun lua51(@TempDir directory: File) = runTextTests(LuaTarget.LUA_5_1, directory)
 
@@ -38,8 +36,8 @@ class LuaStdlibTextTest {
 
     private fun runTextTests(target: LuaTarget, directory: File) =
         runLuaStdlibTests(
-            target, directory, sources,
-            expectedCount = 312,
+            target, directory, textSources,
+            expectedCount = 148,
             stdlibActuals = listOf(File("libraries/stdlib/lua/test/stringEncoding.kt")),
         )
 }

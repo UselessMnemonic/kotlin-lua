@@ -50,6 +50,7 @@ fun runLuaTest(
     file: File,
     expectFailure: Boolean = false,
     arguments: List<String> = emptyList(),
+    timeoutMinutes: Long = 3,
 ): List<String> {
     val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
     val interpreter = System.getProperty("lua.test.$tool", tool)
@@ -62,7 +63,7 @@ fun runLuaTest(
     }
     val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
     try {
-        assertTrue(process.waitFor(3, TimeUnit.MINUTES), "$tool timed out running ${file}")
+        assertTrue(process.waitFor(timeoutMinutes, TimeUnit.MINUTES), "$tool timed out running ${file}")
     } finally {
         if (process.isAlive) process.destroyForcibly().waitFor()
     }

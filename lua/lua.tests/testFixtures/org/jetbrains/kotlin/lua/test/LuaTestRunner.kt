@@ -30,6 +30,8 @@ fun compileLuaTestSuite(
             add("-Xmulti-platform")
             add("-Xexpect-actual-classes")
             add("-Xcompanion-blocks")
+            add("-Xcollection-literals")
+            add("-opt-in=kotlin.uuid.ExperimentalUuidApi")
             add("-Xcommon-sources=" + sources.joinToString(",") { it.path })
             add("libraries/stdlib/lua/test/testUtils.kt")
             stdlibActuals.mapTo(this) { it.path }
@@ -54,10 +56,12 @@ fun runLuaStdlibTests(
     sources: List<File>,
     expectedCount: Int,
     stdlibActuals: List<File> = emptyList(),
+    excludedTests: List<String> = emptyList(),
+    timeoutMinutes: Long = 3,
 ) {
     val output = directory.resolve("tests.lua")
     val common = listOf(File("libraries/stdlib/common/test/testUtils.kt"), File("libraries/stdlib/test/testUtils.kt"))
     compileLuaTestSuite(target, output, common + sources, stdlibTest = true, stdlibActuals = stdlibActuals)
-    val lines = runLuaTest(target, output)
+    val lines = runLuaTest(target, output, arguments = excludedTests.map { "--exclude=$it" }, timeoutMinutes = timeoutMinutes)
     assertEquals(expectedCount, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
 }
