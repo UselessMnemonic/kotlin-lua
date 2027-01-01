@@ -7,11 +7,36 @@ package org.jetbrains.kotlin.gradle.mpp
 
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.testbase.*
+import org.jetbrains.kotlin.gradle.uklibs.addPublishedProjectToRepositories
+import org.jetbrains.kotlin.gradle.uklibs.publish
 import org.jetbrains.kotlin.gradle.util.replaceText
 import org.jetbrains.kotlin.test.TestMetadata
+import kotlin.io.path.appendText
 
 @MppGradlePluginTests
 class MppDslLuaIT : KGPBaseTest() {
+    @GradleTest
+    @TestMetadata("new-mpp-lua-library")
+    fun consumePublishedLibrary(gradleVersion: GradleVersion) {
+        val library = project("new-mpp-lua-library", gradleVersion).publish()
+        project("new-mpp-lua", gradleVersion) {
+            addPublishedProjectToRepositories(library)
+            buildGradleKts.replaceText(
+                "sourceSets.commonTest.dependencies",
+                """
+                sourceSets.commonMain.dependencies { implementation("${library.rootCoordinate}") }
+                sourceSets.commonTest.dependencies
+                """.trimIndent()
+            )
+            projectPath.resolve("src/luaMain/kotlin/Puc.kt").appendText("\nfun fromLibrary() = library.serverValue()\n")
+            projectPath.resolve("src/luauMain/kotlin/Luau.kt").appendText("\nfun fromLibrary() = library.clientValue()\n")
+            projectPath.resolve("src/luaCommonMain/kotlin/Main.kt").replaceText("sum()", "library.result()")
+            build("linkLegacyLua", "linkModernLua", "linkGameLuau") {
+                assertTasksExecuted(":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
+            }
+        }
+    }
+
     @GradleTest
     @TestMetadata("new-mpp-lua")
     fun linkCommonTests(gradleVersion: GradleVersion) {

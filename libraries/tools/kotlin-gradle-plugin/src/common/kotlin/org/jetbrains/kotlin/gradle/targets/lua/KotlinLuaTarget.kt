@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.legacyImplementationConfigurationN
 import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
 import org.jetbrains.kotlin.gradle.targets.lua.testing.registerTestTasks
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
-import org.jetbrains.kotlin.gradle.utils.copyAttributesTo
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import org.jetbrains.kotlin.gradle.utils.projectStoredProperty
 import org.jetbrains.kotlin.gradle.utils.registerKlibArtifact
@@ -28,8 +27,6 @@ internal abstract class KotlinLuaTarget @Inject constructor(
     KotlinLuaTargetDsl {
     override val binaries = KotlinLuaBinaryContainer(this)
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
-    override val publishable: Boolean get() = false
-    override val kotlinComponents: Set<KotlinTargetComponent> get() = emptySet()
 }
 
 private class KotlinLuaTargetPreset(
@@ -58,12 +55,6 @@ private class KotlinLuaTargetPreset(
                 val apiElements = target.project.configurations.getByName(target.apiElementsConfigurationName)
                 // Like Native, a Lua link consumes the full KLIB graph through the compile configuration.
                 apiElements.extendsFrom(target.project.configurations.getByName(main.legacyImplementationConfigurationName))
-                // Unpublished targets have no component usages for UserDefinedAttributesSetupAction to visit.
-                target.project.launchInStage(KotlinPluginLifecycle.Stage.AfterEvaluateBuildscript) {
-                    main.copyAttributesTo(target.project.providers, apiElements)
-                    val sources = target.project.configurations.getByName(target.sourcesElementsConfigurationName)
-                    main.copyAttributesTo(target.project.providers, sources)
-                }
                 apiElements.outgoing.registerKlibArtifact(compile.flatMap { it.outputFile }, target.project.name)
                 target.registerTestTasks()
             }
