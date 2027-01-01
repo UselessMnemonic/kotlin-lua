@@ -25,41 +25,20 @@ sourceSets {
     "test" { projectDefault() }
 }
 
-// Compile the common kotlin.test API with Lua actuals for the target KLIB.
-fun registerBoxLibraries(platform: String, dialect: String): FileCollection {
+// Use the same platform KLIBs that are published for KMP consumers.
+fun registerBoxLibraries(platform: String): FileCollection {
     val libraries = configurations.create("box${platform}Libraries") {
         isCanBeConsumed = false
     }
     dependencies { add(libraries.name, project(":kotlin-stdlib", configuration = "commonMainMetadataElements")) }
     dependencies { add(libraries.name, project(":kotlin-stdlib-lua", configuration = "dist${platform}Klib")) }
 
-    val kotlinTest = rootProject.isolated.projectDirectory.dir("libraries/kotlin.test")
-    val common = kotlinTest.dir("common/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") } +
-            files(kotlinTest.file("annotations-common/src/main/kotlin/kotlin.test/Annotations.kt"))
-    val actuals = kotlinTest.dir("lua/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") }
-    val output = layout.buildDirectory.file("libs/kotlin-test-${platform.lowercase()}.klib")
-    val compile = tasks.register<JavaExec>("compile${platform}BoxAssertions") {
-        javaLauncher.set(project.getToolchainLauncherFor(DEFAULT_JAVA_LAUNCHER_FOR_TESTS))
-        val classpathFiles = libraries.incoming.files
-        classpath(sourceSets["testFixtures"].runtimeClasspath)
-        mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
-        inputs.files(classpathFiles).withPathSensitivity(PathSensitivity.NONE)
-        inputs.files(common, actuals).withPathSensitivity(PathSensitivity.RELATIVE)
-        outputs.file(output)
-        args("-lua-target", dialect, "-Xallow-kotlin-package", "-Xmulti-platform", "-Xexpect-actual-classes", "-Xverify-ir=error")
-        args("-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform", "-opt-in=kotlin.ExperimentalUnsignedTypes")
-        args("-Xcommon-sources=${common.files.joinToString(",")}")
-        args(common.files)
-        args(actuals.files)
-        argumentProviders.add {
-            listOf("-libraries", classpathFiles.asPath, "-output", output.get().asFile.path)
-        }
-    }
-    return libraries + files(compile)
+    dependencies { add(libraries.name, project(":kotlin-test", configuration = "dist${platform}Klib")) }
+    return libraries
 }
 
-val luaLibraries = registerBoxLibraries("Lua", "5.1")
-val luauLibraries = registerBoxLibraries("Luau", "luau")
+val luaLibraries = registerBoxLibraries("Lua")
+val luauLibraries = registerBoxLibraries("Luau")
 
 projectTests {
     testGenerator(

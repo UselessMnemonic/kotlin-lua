@@ -329,27 +329,21 @@ Unit methods and a visible no-argument constructor. Top-level test functions
 and test filtering are unsupported.
 
 Build the two local assertion and runner KLIBs with
-`./gradlew :lua:lua.tests:compileLuaBoxAssertions :lua:lua.tests:compileLuauBoxAssertions`.
+`./gradlew :kotlin-test:compileLuaTestLibrary :kotlin-test:compileLuauTestLibrary`.
 For a standalone test, include the matching KLIB in `-libraries` alongside
 common metadata and the platform stdlib. Compile to a script or pass the test
 KLIB to `-Xinclude`. Run the script with the matching interpreter. The runner
 emits TeamCity service messages and fails after reporting all failed cases.
 
-Until the test libraries are published, supply the matching file explicitly
-to each target's test source set. For the default target names:
+In a KMP consumer using this build's published Kotlin artifacts, declare
+the test dependency once. Gradle module metadata selects `kotlin-test-lua`
+for both PUC versions and `kotlin-test-luau` for Luau.
 
 ```kotlin
 kotlin {
     lua()
     luau()
-    sourceSets {
-        getByName("luaTest").dependencies {
-            implementation(files("libs/kotlin-test-lua.klib"))
-        }
-        getByName("luauTest").dependencies {
-            implementation(files("libs/kotlin-test-luau.klib"))
-        }
-    }
+    sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
 }
 ```
 
@@ -1771,7 +1765,7 @@ suite runs the commands from PATH. A missing interpreter fails the test.
 
 All three runners use `TargetBackend.LUA` for backend directives. The test
 task builds `kotlin-test-lua.klib` and `kotlin-test-luau.klib` in
-`lua/lua.tests/build/libs` from common assertions and Lua actuals.
+`libraries/kotlin.test/build/libs` from common assertions and Lua actuals.
 `LuaStdlibTest` compiles unchanged upstream suites with the same generated
 registration path used by standalone programs and KMP tests.
 

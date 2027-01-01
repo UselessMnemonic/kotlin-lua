@@ -574,8 +574,66 @@ publishing {
             variant("legacyElements")
         }
 
+        // The bootstrap plugin cannot declare Lua targets. Use the compiler under development.
+        val luaCompiler = configurations.create("luaCompilerClasspath") {
+            isCanBeConsumed = false
+            attributes {
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+            }
+        }
+        dependencies.add(luaCompiler.name, dependencies.project(":kotlin-compiler"))
+
+        fun luaModule(target: String, dialect: String) = module("${target}Module") {
+            val platform = target.replaceFirstChar { it.uppercase() }
+            val libraries = configurations.detachedConfiguration(
+                dependencies.project(":kotlin-stdlib", configuration = "commonMainMetadataElements"),
+                dependencies.project(":kotlin-stdlib-lua", configuration = "dist${platform}Klib")
+            )
+            val kotlinTest = layout.projectDirectory
+            val common = kotlinTest.dir("common/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") } +
+                    files(kotlinTest.file("annotations-common/src/main/kotlin/kotlin.test/Annotations.kt"))
+            val actuals = kotlinTest.dir("lua/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") }
+            val output = layout.buildDirectory.file("libs/kotlin-test-${platform.lowercase()}.klib")
+            val compile = tasks.register<JavaExec>("compile${platform}TestLibrary") {
+                javaLauncher.set(project.getToolchainLauncherFor(DEFAULT_JAVA_LAUNCHER_FOR_TESTS))
+                val classpathFiles = libraries.incoming.files
+                classpath(luaCompiler)
+                mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
+                inputs.files(classpathFiles).withPathSensitivity(PathSensitivity.NONE)
+                inputs.files(common, actuals).withPathSensitivity(PathSensitivity.RELATIVE)
+                outputs.file(output)
+                args("-lua-target", dialect, "-Xallow-kotlin-package", "-Xmulti-platform", "-Xexpect-actual-classes", "-Xverify-ir=error")
+                args("-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform", "-opt-in=kotlin.ExperimentalUnsignedTypes")
+                args("-Xcommon-sources=${common.files.joinToString(",")}")
+                args(common.files)
+                args(actuals.files)
+                argumentProviders.add {
+                    listOf("-libraries", classpathFiles.asPath, "-output", output.get().asFile.path)
+                }
+            }
+            configurations.consumable("dist${platform}Klib") {
+                outgoing.artifact(output) { builtBy(compile) }
+            }
+            mavenPublication {
+                artifactId = "$artifactBaseName-$target"
+                configureKotlinPomAttributes(project, "Kotlin Test for $platform", packaging = "klib")
+            }
+            variant("${target}ApiElements") {
+                configuration { isCanBeConsumed = false }
+                attributes {
+                    attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                    attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named("non-jvm"))
+                    attribute(Usage.USAGE_ATTRIBUTE, objects.named(KotlinUsages.KOTLIN_API))
+                    attribute(Attribute.of(KotlinPlatformType.attribute.name, String::class.java), "lua")
+                    attribute(Attribute.of("org.jetbrains.kotlin.lua.dialect", String::class.java), target)
+                }
+                artifact(output) { builtBy(compile) }
+            }
+        }
+
         // Makes all variants from accompanying artifacts visible through `available-at`
-        rootModule.include(js, *frameworkModules.toTypedArray(), wasmJs, wasmWasi)
+        rootModule.include(js, *frameworkModules.toTypedArray(), wasmJs, wasmWasi, luaModule("lua", "5.1"), luaModule("luau", "luau"))
     }
 
     publications {
