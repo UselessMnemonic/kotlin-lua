@@ -16,6 +16,7 @@ internal class Kotlin2LuaCompileConfig(
 ) : AbstractKotlinCompileConfig<Kotlin2LuaCompile>(compilation) {
     init {
         configureTask { task ->
+            task.runViaBuildToolsApi.convention(propertiesProvider.runKotlinLuaCompilerViaBuildToolsApi)
             val moduleName = if (compilation.isMain) project.name else "${project.name}-${compilation.compilationName}"
             val target = compilation.tcs.compilation.target
             task.description = "Compiles the Kotlin sources in $compilation to a Lua KLIB."
@@ -31,6 +32,7 @@ internal class KotlinLuaLinkConfig(
 ) : AbstractKotlinCompileConfig<KotlinLuaLink>(KotlinCompilationInfo(compilation)) {
     init {
         configureTask { task ->
+            task.runViaBuildToolsApi.convention(propertiesProvider.runKotlinLuaCompilerViaBuildToolsApi)
             // Like KotlinJsIrLinkConfig, apply compiler plugins only when producing the KLIB.
             task.pluginClasspath.setFrom(objectFactory.fileCollection())
             val compile = compilation.compileTaskProvider

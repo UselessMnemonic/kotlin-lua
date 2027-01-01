@@ -43,8 +43,6 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
     val outputFile = destinationDirectory.file(outputFileName)
 
     init {
-        // Lua has no Build Tools API compilation operation yet.
-        runViaBuildToolsApi.set(false)
         generateCompilerRefIndex.set(false)
         compilerOptions.verbose.convention(logger.isDebugEnabled)
     }

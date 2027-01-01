@@ -28,6 +28,8 @@ import org.jetbrains.kotlin.compilerRunner.btapi.js.JsKlibIncrementalConfigurati
 import org.jetbrains.kotlin.compilerRunner.btapi.js.JsLinkingBuildOperationFactory
 import org.jetbrains.kotlin.compilerRunner.btapi.jvm.JvmBuildOperationFactory
 import org.jetbrains.kotlin.compilerRunner.btapi.jvm.JvmIncrementalConfigurationStrategy
+import org.jetbrains.kotlin.compilerRunner.btapi.lua.LuaKlibBuildOperationFactory
+import org.jetbrains.kotlin.compilerRunner.btapi.lua.LuaLinkingBuildOperationFactory
 import org.jetbrains.kotlin.compilerRunner.btapi.metadata.MetadataKlibBuildOperationFactory
 import org.jetbrains.kotlin.compilerRunner.btapi.wasm.WasmKlibBuildOperationFactory
 import org.jetbrains.kotlin.compilerRunner.btapi.wasm.WasmKlibIncrementalConfigurationStrategy
@@ -313,6 +315,22 @@ private fun createRunner(
         BtaToolchain.WASM_LINKING -> BtaCompilerRunner(
             metrics,
             WasmLinkingBuildOperationFactory(compilerArgs),
+            IncrementalConfigurationStrategy.Default,
+            daemonJvmArgs,
+            compilerArgumentsLogLevel,
+            generateCompilerRefIndex,
+        )
+        BtaToolchain.LUA_COMPILATION -> BtaCompilerRunner(
+            metrics,
+            LuaKlibBuildOperationFactory(compilerArgs),
+            IncrementalConfigurationStrategy.Default,
+            daemonJvmArgs,
+            compilerArgumentsLogLevel,
+            generateCompilerRefIndex,
+        )
+        BtaToolchain.LUA_LINKING -> BtaCompilerRunner(
+            metrics,
+            LuaLinkingBuildOperationFactory(compilerArgs),
             IncrementalConfigurationStrategy.Default,
             daemonJvmArgs,
             compilerArgumentsLogLevel,

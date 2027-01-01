@@ -387,7 +387,7 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 | Frontend and IR | JVM FIR and FIR-to-IR phases | Web FIR and FIR-to-IR phases | Lua FIR and FIR-to-IR phases using KLIB sessions |
 | Library output | Classes packaged into a JAR | KLIB directory, packed for publication | Packed KLIB from `serializeModuleIntoKlib` and `KlibWriter` |
 | Executable | JVM loads classes | `KotlinJsIrLink` | `KotlinLuaLink` loads the entry KLIB and dependencies through `LuaIrLinker` |
-| Output layout | Class files | Whole program, per module or per file | Same granularity choices via `JsGenerationGranularity`, with Lua emission |
+| Output layout | Class files | Whole program, per module or per file | CLI and Gradle write one script. Embedded `LuaProgram.generate` supports all three layouts |
 | Tests | JVM test task | JS test runner | `KotlinLuaTest` runs the linked test script through the KMP test registry |
 
 The shared source-set processor adds the destination directory to
@@ -420,7 +420,9 @@ and `luaLinkingOperationBuilder` for an entry KLIB and a script destination.
 Both use the same generated Lua arguments for dialect and library paths.
 Backend options such as DCE are available on the linking builder. The operation
 owns the output path and entry module. The compiler and Build Tools implementation
-must both include Lua support.
+must both include Lua support. KGP uses these operations by default. As with
+JS and Wasm, `kotlin.lua.runViaBuildToolsApi=false` selects the standard
+Gradle compiler worker without the Build Tools API.
 
 **File-level incremental compilation (planned).** `IncrementalJsCompilerRunner`
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.

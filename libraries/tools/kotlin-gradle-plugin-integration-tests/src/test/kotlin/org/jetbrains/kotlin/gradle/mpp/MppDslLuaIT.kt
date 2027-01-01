@@ -22,7 +22,7 @@ class MppDslLuaIT : KGPBaseTest() {
     @TestMetadata("new-mpp-lua-library")
     fun consumePublishedLibrary(gradleVersion: GradleVersion) {
         val library = project("new-mpp-lua-library", gradleVersion).publish()
-        project("new-mpp-lua", gradleVersion) {
+        project("new-mpp-lua", gradleVersion, buildOptions = defaultBuildOptions.copy(runViaBuildToolsApi = false)) {
             addPublishedProjectToRepositories(library)
             buildGradleKts.replaceText(
                 "sourceSets.commonTest.dependencies",
