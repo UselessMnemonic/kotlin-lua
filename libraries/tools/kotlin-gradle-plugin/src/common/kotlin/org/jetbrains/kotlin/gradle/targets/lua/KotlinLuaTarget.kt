@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinTargetWithBinaries
 import org.jetbrains.kotlin.gradle.plugin.mpp.legacyImplementationConfigurationName
 import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
 import org.jetbrains.kotlin.gradle.targets.lua.testing.registerTestTasks
-import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import org.jetbrains.kotlin.gradle.utils.projectStoredProperty
 import org.jetbrains.kotlin.gradle.utils.registerKlibArtifact
@@ -51,7 +50,7 @@ private class KotlinLuaTargetPreset(
             override fun configureTarget(target: KotlinLuaTarget) {
                 super.configureTarget(target)
                 val main = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
-                val compile = target.project.tasks.named(main.compileKotlinTaskName, Kotlin2LuaCompile::class.java)
+                val compile = main.compileTaskProvider
                 val apiElements = target.project.configurations.getByName(target.apiElementsConfigurationName)
                 // Like Native, a Lua link consumes the full KLIB graph through the compile configuration.
                 apiElements.extendsFrom(target.project.configurations.getByName(main.legacyImplementationConfigurationName))

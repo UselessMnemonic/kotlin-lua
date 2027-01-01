@@ -60,10 +60,26 @@ class LuaFrontendTest {
         project.evaluate()
         project.assertNoDiagnostics(KotlinTargetAlreadyDeclaredError)
 
-        val test = game.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
-        val main = gameTest.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        val test = game.compilations.getByName("test").compileTaskProvider.get()
+        val main = gameTest.compilations.getByName("main").compileTaskProvider.get()
         assertEquals(project.file("build/lua/game/test/${project.name}-test.klib"), test.outputFile.get().asFile)
         assertEquals(project.file("build/lua/gameTest/main/${project.name}.klib"), main.outputFile.get().asFile)
+    }
+
+    @Test
+    fun customCompilationUsesKmpLifecycleAndDependencyInputs() {
+        val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
+        val target = project.registerLuaTarget("game", KotlinLuaTargetType.LUAU)
+        val compilation = target.compilations.create("integration")
+        val compile = compilation.compileTaskProvider.get()
+        val library = project.file("fixture.klib")
+        compilation.compileDependencyFiles = project.files(library)
+        project.evaluate()
+
+        assertEquals(setOf(library), compile.libraries.files)
+        assertEquals(setOf(compile.outputFile.get().asFile), compilation.output.classesDirs.files)
+        val lifecycle = project.tasks.getByName(compilation.compileAllTaskName)
+        assertTrue(compile in lifecycle.taskDependencies.getDependencies(lifecycle))
     }
 
     @Test
@@ -80,8 +96,8 @@ class LuaFrontendTest {
         assertEquals(setOf("commonMain", "luaCommonMain", "gameMain"), main.allKotlinSourceSets.map { it.name }.toSet())
         assertEquals(setOf("commonTest", "luaCommonTest", "gameTest"), test.allKotlinSourceSets.map { it.name }.toSet())
         assertTrue(main in test.associatedCompilations)
-        val compile = main.compileTaskProvider.get() as Kotlin2LuaCompile
-        val testCompile = test.compileTaskProvider.get() as Kotlin2LuaCompile
+        val compile = main.compileTaskProvider.get()
+        val testCompile = test.compileTaskProvider.get()
         val mainKlib = compile.outputFile.get().asFile.absolutePath
         val dependencies = CreateCompilerArgumentsContext(setOf(ArgumentType.DependencyClasspath))
         assertEquals(null, compile.createCompilerArguments(dependencies).friendModules)
@@ -128,7 +144,7 @@ class LuaFrontendTest {
 
         for ((type, target) in targets) {
             val main = target.compilations.getByName("main")
-            val compile = main.compileTaskProvider.get() as Kotlin2LuaCompile
+            val compile = main.compileTaskProvider.get()
             val files = compile.libraries.files
             assertEquals(2, files.size)
             val module = "kotlin-stdlib-${type.targetName}"
@@ -222,7 +238,7 @@ class LuaFrontendTest {
         stdlibSources.getByName("luaMain").kotlin.srcDir(luaSources.resolve("puc"))
         stdlibSources.getByName("luauMain").kotlin.srcDir(luaSources.resolve("luau"))
         val stdlibs = stdlibTargets.mapValues { (type, target) ->
-            val task = target.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+            val task = target.compilations.getByName("main").compileTaskProvider.get()
             task.compilerOptions.freeCompilerArgs.addAll(
                 "-Xallow-kotlin-package", "-Xexpect-actual-classes", "-Xstdlib-compilation",
                 "-Xcompanion-blocks", "-Xcollection-literals",
@@ -276,14 +292,14 @@ class LuaFrontendTest {
                 writeText(body)
             }
         }
-        val compile = lua.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        val compile = lua.compilations.getByName("main").compileTaskProvider.get()
         compile.compile()
         files.forEach { assertTrue(it.delete()) }
         app.file("src/commonTest/kotlin/Test.kt").apply {
             parentFile.mkdirs()
             writeText("fun resumePending() = pending")
         }
-        val testCompile = lua.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
+        val testCompile = lua.compilations.getByName("test").compileTaskProvider.get()
         testCompile.compile()
         assertTrue(testCompile.outputFile.get().asFile.isFile)
         for ((task, version) in listOf(legacy.linkTask to "5.1", modern.linkTask to "5.3")) {
@@ -459,7 +475,7 @@ class LuaFrontendTest {
             fun stock() = remainingSeats
             fun stockReference() = ::remainingSeats
         """.trimIndent())
-        val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
+        val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get()
         libraryTask.outputFileName.set("reservations.klib")
         libraryTask.compile()
         val targets = KotlinLuaTargetType.values().associateWith { type ->
@@ -497,7 +513,7 @@ class LuaFrontendTest {
             val leaf = compilation.defaultSourceSet
             assertEquals("${name}Main", leaf.name)
             assertTrue(shared in leaf.dependsOn)
-            val task = compilation.compileTaskProvider.get() as Kotlin2LuaCompile
+            val task = compilation.compileTaskProvider.get()
             // Exercise direct script compilation independently of the KLIB/link pipeline.
             task.outputFileName.set("main.lua")
             task.exclude("**/Ignored.kt")
