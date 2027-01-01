@@ -85,7 +85,7 @@ class LuaFrontendTest {
         val args = testCompile.createCompilerArguments()
         assertEquals(mainKlib, args.libraries)
         assertEquals(mainKlib, args.friendModules)
-        assertFalse(target.publishable)
+        assertTrue(target.publishable)
     }
 
     @Test

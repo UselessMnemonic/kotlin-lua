@@ -59,12 +59,11 @@ Run the focused regression tests with
 `./gradlew :compiler:tests-integration:test --tests '*CliTestGenerated*Metadata*'`
 and `./gradlew :kotlin-gradle-plugin:test --tests '*LuaAttributesTest'`.
 
-Gradle can match a producer missing a requested attribute. Before enabling
-publication, require explicit attributes on every Lua variant and validate
-the selected manifest and transitive requirements. Reject unverified or
-ambiguous variants. Never infer portability from a missing attribute.
-Use a common metadata variant for shared sources. Publish platform variants
-only when a compatible runtime and linker exist.
+KGP publishes an explicit dialect attribute on each Lua API and sources
+variant. Gradle can also match third-party variants missing an attribute.
+Absence of an attribute is no guarantee of portability. The compiler checks
+the ABI version, platform and required native types of each KLIB on the
+resolved classpath, including transitive dependencies.
 
 ## Compiler invocation (1B.1–1B.4b)
 
@@ -256,9 +255,9 @@ kotlin {
 Run `./gradlew assemble` for all declared executables or select one
 link task such as `linkModernLua`. The `new-mpp-lua` integration test
 project demonstrates shared code, platform actuals and binary-specific
-compiler arguments. Publishing user libraries remains unsupported.
+compiler arguments. Apply `maven-publish` to publish a library.
 
-`registerLuaTarget` creates a non-publishable `KotlinLuaTarget` through
+`registerLuaTarget` creates a `KotlinLuaTarget` through
 `KotlinOnlyTargetPreset`. Following Kotlin/Wasm, `KotlinLuaTargetType` defines
 two target kinds, `lua` and `luau`. Each has one preset and one dependency
 graph. A second target of the same kind triggers the standard duplicate
@@ -310,7 +309,22 @@ from the compilation's `compileDependencyFiles`. In the functional test,
 library and each leaf supplies its own platform stdlib. Named links reuse
 the resulting classpath. This bootstrap fixture explicitly supplies the
 libraries it builds. A separate test uses the default stdlib dependency
-with custom target names. Maven publication of user libraries remains pending.
+with custom target names.
+
+### Publishing KMP libraries
+
+Apply `maven-publish` alongside `kotlin("multiplatform")`, set the group and
+version, and configure a Maven repository. The standard KMP publication
+uses the main KLIB of each Lua target. Named executables and test binaries
+are local outputs. Consumers depend on the root coordinate in `commonMain`
+and use Gradle module metadata to select the matching KLIB. PUC Lua 5.1
+and 5.3 share a variant. A producer named `server` and a consumer named
+`lua` can therefore share a PUC library. The target name contributes to
+the artifact ID, while the dialect attribute controls selection.
+
+Lua links require the transitive KLIB graph, including implementation
+dependencies. Keep Gradle module metadata alongside the Maven POM.
+Kotlin archive (UKLIB) publication remains outside this path.
 
 ### Kotlin test registration
 
