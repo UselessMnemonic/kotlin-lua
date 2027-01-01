@@ -77,6 +77,7 @@ class LuaProgram internal constructor(
     private val statements: List<LuaStatement>,
     private val modules: List<LuaModule>,
     private val entry: LuaBlock,
+    private val passScriptArguments: Boolean,
     private val coroutineBindings: LuaBindings,
     private val integerWidth: Int?,
     private val luaLongAsNumber: Boolean,
@@ -142,7 +143,8 @@ class LuaProgram internal constructor(
             }
             val result = if (index == artifacts.lastIndex) entry.returnStatement else null
             val code = printer.print(LuaBlock(body, result)).trimEnd().prependIndent("    ")
-            output(artifact.name, "return function(chunk)\n$code\nend\n")
+            val parameters = if (index == artifacts.lastIndex && passScriptArguments) "chunk, ..." else "chunk"
+            output(artifact.name, "return function($parameters)\n$code\nend\n")
         }
     }
 }

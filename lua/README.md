@@ -326,7 +326,7 @@ the object. Hooks run in declaration order, with `@AfterTest` in a finally
 block around the test body. Ignored tests and suites report skips without
 constructing fixtures. Use public or internal, non-suspending, parameterless
 Unit methods and a visible no-argument constructor. Top-level test functions
-and test filtering are unsupported.
+are unsupported.
 
 Build the two local assertion and runner KLIBs with
 `./gradlew :kotlin-test:compileLuaTestLibrary :kotlin-test:compileLuauTestLibrary`.
@@ -352,6 +352,13 @@ Put shared cases in `commonTest`. Run `luaTest` or `luauTest`, or use
 independently of any application binaries. The tasks use KGP's `KotlinTest`
 reporting and look for `lua5.1` or `luau` on PATH. Override the executable
 with `-Dlua.test.lua5.1=/path/to/lua5.1` or `-Dlua.test.luau=/path/to/luau`.
+
+Select a class or method with `./gradlew luaTest --tests 'SumTest.*'`.
+Gradle passes filters to the runner at execution time, so changing a filter
+does not require relinking. Standalone scripts accept repeated `--include`
+and `--exclude` patterns, for example `luau tests.lua -a '--include=sample.*'
+'--exclude=*slow*'`. Omit `-a` on PUC-Lua. Only `*` is a wildcard.
+Exclusions take precedence and skipped fixtures never run their hooks.
 
 
 ### Compiler resolution and Build Tools API

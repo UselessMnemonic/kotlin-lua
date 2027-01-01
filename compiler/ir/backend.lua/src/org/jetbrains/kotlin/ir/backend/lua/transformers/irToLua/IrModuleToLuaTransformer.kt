@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.dce.eliminateDeadDeclarations
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_PROPERTY_INITIALIZER
+import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_TEST_MAIN
 import org.jetbrains.kotlin.ir.backend.lua.lower.isLuaMain
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
@@ -267,10 +268,14 @@ private class IrModuleToLuaTransformer(
                 statements += arrays.bindMember(kind, key, names.getValue(function))
             }
         }
-        val entry = if (exports == null) {
-            LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(mains.single().symbol), emptyList()))))
+        val main = mains.singleOrNull()
+        val passScriptArguments = main != null && main.origin == LUA_TEST_MAIN && main.parameters.isNotEmpty()
+        val entry = if (main != null) {
+            // Both PUC-Lua and Luau pass script arguments as chunk varargs.
+            val args = if (passScriptArguments) listOf(LuaTableLiteral(listOf(LuaVararg))) else emptyList()
+            LuaBlock(listOf(LuaCallStatement(LuaCall(names.getValue(main.symbol), args))))
         } else {
-            generateLuaExports(exports, classes, { names.getValue(it.symbol) }, ::defaultProvider)
+            generateLuaExports(requireNotNull(exports), classes, { names.getValue(it.symbol) }, ::defaultProvider)
         }
         // The String constructor must be installed before any literal is materialized.
         statements += stringConstants.values
@@ -301,7 +306,7 @@ private class IrModuleToLuaTransformer(
             })
         }
         return LuaProgram(
-            target, setup.retained(), statements.retained(), modules, entry, coroutineBindings, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
+            target, setup.retained(), statements.retained(), modules, entry, passScriptArguments, coroutineBindings, integerWidth, luaLongAsNumber, luaStrongNumberCheck,
         )
     }
 

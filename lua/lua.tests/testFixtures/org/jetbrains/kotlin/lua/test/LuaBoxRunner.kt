@@ -45,11 +45,22 @@ internal class LuaBoxRunner(testServices: TestServices, private val target: LuaT
     }
 }
 
-fun runLuaTest(target: LuaTarget, file: File, expectFailure: Boolean = false): List<String> {
+fun runLuaTest(
+    target: LuaTarget,
+    file: File,
+    expectFailure: Boolean = false,
+    arguments: List<String> = emptyList(),
+): List<String> {
     val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
     val interpreter = System.getProperty("lua.test.$tool", tool)
     val log = file.resolveSibling("$tool.log")
-    val process = ProcessBuilder(interpreter, file.path).redirectErrorStream(true).redirectOutput(log).start()
+    val command = buildList {
+        add(interpreter)
+        add(file.path)
+        if (target == LuaTarget.LUAU && arguments.isNotEmpty()) add("-a")
+        addAll(arguments)
+    }
+    val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
     try {
         assertTrue(process.waitFor(3, TimeUnit.MINUTES), "$tool timed out running ${file}")
     } finally {

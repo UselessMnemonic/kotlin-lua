@@ -139,7 +139,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     fun testFunctions(module: IrModuleFragment): List<IrSimpleFunctionSymbol> {
         if (!module.needsTestRunner()) return emptyList()
-        return listOf("suite", "test", "finishTests").flatMap { name ->
+        return listOf("configureTests", "suite", "test", "finishTests").flatMap { name ->
             finder.findFunctions(CallableId(FqName("kotlin.test"), Name.identifier(name)))
         }
     }
