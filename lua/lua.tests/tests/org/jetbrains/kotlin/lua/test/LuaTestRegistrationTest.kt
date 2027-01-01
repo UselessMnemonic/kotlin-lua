@@ -85,6 +85,19 @@ class LuaTestRegistrationTest {
         assertEquals(2, lines.count { it == "after" }, log)
         assertEquals(1, lines.count { it == "passed" }, log)
         assertFalse("OK" in lines, log)
+
+        // Reuse the same linked script. Selection must happen before fixture construction and hooks.
+        fun selected(vararg filters: String): List<String> =
+            runLuaTest(target, output, arguments = filters.toList()).filter {
+                it == "before" || it == "after" || it == "passed" || it.startsWith("##teamcity[testIgnored ")
+            }
+
+        val onlyPassing = listOf("before", "passed", "after")
+        assertEquals(onlyPassing, selected("--include=example.Lifecycle.passing"))
+        assertEquals(onlyPassing, selected("--include=Lifecycle", "--exclude=*fail*", "--exclude=*.ignored"))
+        assertEquals(onlyPassing, selected("--include=NoSuchSuite", "--include=*cycle.p*"))
+        assertEquals(emptyList<String>(), selected("--include=Lifecycle.passing", "--exclude=example.*"))
+        assertEquals(listOf("##teamcity[testIgnored name='disabled']"), selected("--include=Disabled"))
     }
 
     @Test

@@ -34,6 +34,15 @@ class LuaTestTaskTest {
             val link = run.taskDependencies.getDependencies(run).filterIsInstance<KotlinLuaLink>().single()
             assertEquals(link.outputFile.get(), run.script.get())
             assertEquals(project.file("build/lua/${target.name}/testExecutable/tests.lua"), run.script.get().asFile)
+            val script = run.script.get().asFile.absolutePath
+            assertEquals(listOf(script), run.createTestExecutionSpec().processArgs)
+            run.filter.includeTestsMatching("sample.Suite.case with spaces, punctuation")
+            run.filter.excludeTestsMatching("*slow*")
+            val prefix = if (tool == "luau") listOf(script, "-a") else listOf(script)
+            assertEquals(
+                prefix + listOf("--include=sample.Suite.case with spaces, punctuation", "--exclude=*slow*"),
+                run.createTestExecutionSpec().processArgs
+            )
             val compile = target.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
             assertEquals(compile.outputFile.get().asFile.absolutePath, link.createCompilerArguments().includes)
             assertEquals(compile.libraries.files, link.libraries.files)

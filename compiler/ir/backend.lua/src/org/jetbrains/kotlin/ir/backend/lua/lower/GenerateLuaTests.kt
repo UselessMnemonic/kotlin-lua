@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
 import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
+import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -30,7 +31,10 @@ private val ignore = FqName("kotlin.test.Ignore")
 private val before = FqName("kotlin.test.BeforeTest")
 private val after = FqName("kotlin.test.AfterTest")
 
-internal fun IrSimpleFunction.isLuaMain(): Boolean = !isExternal && name.asString() == "main" && parameters.isEmpty() && returnType.isUnit()
+internal val LUA_TEST_MAIN by IrDeclarationOriginImpl.Synthetic
+
+internal fun IrSimpleFunction.isLuaMain(): Boolean =
+    origin == LUA_TEST_MAIN || !isExternal && name.asString() == "main" && parameters.isEmpty() && returnType.isUnit()
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrClass.containsTests(): Boolean =
@@ -56,18 +60,26 @@ internal class GenerateLuaTests(private val context: LuaBackendContext, private 
         val suites = irModule.files.flatMap { it.declarations }.filterIsInstance<IrClass>().filter { it.containsTests() }
         val main = context.irFactory.addFunction(suites.first().file) {
             name = Name.identifier("main")
+            origin = LUA_TEST_MAIN
             returnType = unit
             visibility = DescriptorVisibilities.PRIVATE
         }
         main.body = context.createIrBuilder(main.symbol).irBlockBody {
+            // Test libraries predating argument support expose only the registration functions.
+            findRuntime("configureTests")?.let { configure ->
+                val args = main.addValueParameter("args", configure.parameters.single().type)
+                +irCall(configure).apply { arguments[0] = irGet(args) }
+            }
             for (suite in suites) +registerSuite(suite, main, suite.fqNameWhenAvailable!!.asString())
             +irCall(runtime("finishTests"))
         }
     }
 
-    private fun runtime(name: String): IrSimpleFunction = modules.asSequence().flatMap { it.files }
+    private fun findRuntime(name: String): IrSimpleFunction? = modules.asSequence().flatMap { it.files }
         .filter { it.packageFqName.asString() == "kotlin.test" }.flatMap { it.declarations }
         .filterIsInstance<IrSimpleFunction>().singleOrNull { it.name.asString() == name }
+
+    private fun runtime(name: String): IrSimpleFunction = findRuntime(name)
         ?: compilationException("Missing kotlin.test.$name in the Kotlin/Lua test library", null)
 
     private fun registerSuite(klass: IrClass, parent: IrSimpleFunction, name: String): IrExpression =

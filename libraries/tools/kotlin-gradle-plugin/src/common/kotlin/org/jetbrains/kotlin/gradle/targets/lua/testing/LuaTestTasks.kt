@@ -33,7 +33,8 @@ internal fun KotlinLuaTarget.registerTestTasks() {
         task.onlyIf { entry.get().asFile.isFile }
     }
 
-    val interpreter = when (requireNotNull(test.options.luaTarget.get())) {
+    val dialect = requireNotNull(test.options.luaTarget.get())
+    val interpreter = when (dialect) {
         LuaTarget.LUA_5_1 -> "lua5.1"
         LuaTarget.LUA_5_3 -> "lua5.3"
         LuaTarget.LUAU -> "luau"
@@ -45,6 +46,7 @@ internal fun KotlinLuaTarget.registerTestTasks() {
         task.targetName = name
         task.script.set(link.flatMap { it.outputFile })
         task.executable.convention(executable)
+        task.luaTarget.set(dialect)
         // A skipped link can leave a previous script behind when the last test source is removed.
         task.onlyIf { entry.get().asFile.isFile }
         task.configureConventions()

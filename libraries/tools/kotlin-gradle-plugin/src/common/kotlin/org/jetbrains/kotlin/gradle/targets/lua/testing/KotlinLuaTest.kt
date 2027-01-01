@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.gradle.targets.lua.testing
 
-import org.gradle.api.GradleException
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
@@ -15,6 +14,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.internal.testing.TCServiceMessagesClientSettings
 import org.jetbrains.kotlin.gradle.internal.testing.TCServiceMessagesTestExecutionSpec
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
@@ -29,6 +29,9 @@ internal abstract class KotlinLuaTest @Inject constructor(
     @get:Input
     abstract val executable: Property<String>
 
+    @get:Input
+    abstract val luaTarget: Property<LuaTarget>
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val script: RegularFileProperty
@@ -38,13 +41,17 @@ internal abstract class KotlinLuaTest @Inject constructor(
         executable.set(this@KotlinLuaTest.executable)
     }
 
-    override fun createTestExecutionSpec(): TCServiceMessagesTestExecutionSpec {
-        if (includePatterns.isNotEmpty() || excludePatterns.isNotEmpty()) {
-            throw GradleException("Kotlin/Lua does not yet support test filters.")
+    public override fun createTestExecutionSpec(): TCServiceMessagesTestExecutionSpec {
+        val arguments = buildList {
+            add(script.get().asFile.absolutePath)
+            // Luau consumes arguments after the script as interpreter flags until -a.
+            if (luaTarget.get() == LuaTarget.LUAU && (includePatterns.isNotEmpty() || excludePatterns.isNotEmpty())) add("-a")
+            includePatterns.mapTo(this) { "--include=$it" }
+            excludePatterns.mapTo(this) { "--exclude=$it" }
         }
         return TCServiceMessagesTestExecutionSpec(
             processLaunchOptions = processOptions,
-            processArgs = listOf(script.get().asFile.absolutePath),
+            processArgs = arguments,
             checkExitCode = true,
             clientSettings = TCServiceMessagesClientSettings(name, testNameSuffix = targetName, prependSuiteName = true),
         )
