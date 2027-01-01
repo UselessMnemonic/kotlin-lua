@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.lua.test
 
 import org.jetbrains.kotlin.lua.config.LuaTarget
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -24,7 +25,6 @@ class LuaStdlibTest {
         "collections/StoredKeyIdentityTest.kt",
         "collections/UByteValueSetTest.kt",
         "comparisons/BooleanOrderingTest.kt",
-        "comparisons/OrderingTest.kt",
         "coroutines/AbstractCoroutineContextElementTest.kt",
         "coroutines/ContinuationInterceptorKeyTest.kt",
         "coroutines/CoroutineContextTest.kt",
@@ -83,7 +83,6 @@ class LuaStdlibTest {
         "test/collections/ComparisonDSL.kt",
         "test/collections/ConcurrentModificationTest.kt",
         "test/collections/ContainerBuilderTest.kt",
-        "test/collections/IterableTests.kt",
         "test/collections/MapTest.kt",
         "test/collections/ReversedViewsTest.kt",
         "test/collections/SequenceTest.kt",
@@ -92,16 +91,26 @@ class LuaStdlibTest {
     private val collectionActuals = listOf(File("libraries/stdlib/lua/test/collectionStubs.kt"))
 
     @Test
+    fun allSharedSourcesPresent() {
+        val root = File("libraries/stdlib/test")
+        val shared = root.walkTopDown().filter { it.extension == "kt" }.toSet()
+        val registered = sources + generated + collections + textSources + arraySources +
+                mutableCollectionSources + collectionFactorySources + languageAndConversionSources + numbersAndTimeSources
+        val covered = registered.toSet() + root.resolve("testUtils.kt")
+        assertEquals(emptySet<File>(), shared - covered, "Assign new shared stdlib sources to a Lua test group")
+    }
+
+    @Test
     fun lua51(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, sources, expectedCount = 578)
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, sources, expectedCount = 558)
 
     @Test
     fun lua53(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, sources, expectedCount = 578)
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, sources, expectedCount = 558)
 
     @Test
     fun luau(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUAU, directory, sources, expectedCount = 578)
+        runLuaStdlibTests(LuaTarget.LUAU, directory, sources, expectedCount = 558)
 
     @Test
     fun lua51Generated(@TempDir directory: File) =
@@ -117,13 +126,13 @@ class LuaStdlibTest {
 
     @Test
     fun lua51Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
 
     @Test
     fun lua53Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
 
     @Test
     fun luauCollections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 322, stdlibActuals = collectionActuals)
 }
