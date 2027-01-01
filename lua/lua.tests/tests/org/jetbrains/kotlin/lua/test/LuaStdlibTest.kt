@@ -82,6 +82,7 @@ class LuaStdlibTest {
         "test/collections/CollectionBehaviors.kt",
         "test/collections/ComparisonDSL.kt",
         "test/collections/ConcurrentModificationTest.kt",
+        "test/collections/ContainerBuilderTest.kt",
         "test/collections/IterableTests.kt",
         "test/collections/MapTest.kt",
         "test/collections/ReversedViewsTest.kt",
@@ -116,13 +117,13 @@ class LuaStdlibTest {
 
     @Test
     fun lua51Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
 
     @Test
     fun lua53Collections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
 
     @Test
     fun luauCollections(@TempDir directory: File) =
-        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
+        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 639, stdlibActuals = collectionActuals)
 }
