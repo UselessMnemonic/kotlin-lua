@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsDefault
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
-import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
 import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
 import org.jetbrains.kotlin.gradle.utils.newInstance
@@ -49,7 +48,7 @@ class KotlinLuaBinaryContainer internal constructor(
         }
         val project = target.project
         val main = target.compilations.getByName("main")
-        val compile = project.tasks.named(main.compileKotlinTaskName, Kotlin2LuaCompile::class.java)
+        val compile = main.compileTaskProvider
 
         val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
         KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)

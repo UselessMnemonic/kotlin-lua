@@ -9,7 +9,6 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
-import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
 import org.jetbrains.kotlin.gradle.tasks.registerTask
 import org.jetbrains.kotlin.gradle.testing.internal.configureConventions
@@ -18,7 +17,7 @@ import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
 
 internal fun KotlinLuaTarget.registerTestTasks() {
     val test = compilations.getByName(KotlinCompilation.TEST_COMPILATION_NAME)
-    val compile = project.tasks.named(test.compileKotlinTaskName, Kotlin2LuaCompile::class.java)
+    val compile = test.compileTaskProvider
     val entry = compile.flatMap { it.outputFile }
     val output = project.layout.buildDirectory.dir("lua/$name/testExecutable")
     val link = project.registerTask(
