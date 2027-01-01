@@ -62,5 +62,6 @@ projectTests {
     testData(project(":compiler").isolated, "testData/codegen")
     testData(rootProject.isolated, "libraries/stdlib/test")
     testData(rootProject.isolated, "libraries/stdlib/common/test")
+    testData(rootProject.isolated, "libraries/stdlib/js/test/collections/ArraysJsTest.kt")
     testData(rootProject.isolated, "libraries/stdlib/lua/test")
 }

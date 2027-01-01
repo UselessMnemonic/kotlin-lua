@@ -1803,8 +1803,25 @@ suite runs the commands from PATH. A missing interpreter fails the test.
 All three runners use `TargetBackend.LUA` for backend directives. The test
 task builds `kotlin-test-lua.klib` and `kotlin-test-luau.klib` in
 `libraries/kotlin.test/build/libs` from common assertions and Lua actuals.
-`LuaStdlibTest` compiles unchanged upstream suites with the same generated
-registration path used by standalone programs and KMP tests.
+The stdlib suites use the same generated registration as standalone programs
+and KMP tests. Run all groups on the three VMs with
+
+```bash
+./gradlew :lua:lua.tests:test -PluaTestTools=/absolute/path/to/tools \
+  --tests '*LuaStdlib*Test' --tests '*LuaTestRegistrationTest'
+```
+
+`LuaStdlibTest.allSharedSourcesPresent` checks that every Kotlin file in
+`libraries/stdlib/test` belongs to a group. Keep tests together with the
+files defining their helpers. Each group checks the number of completed
+tests. The collection stress and random tests allow up to 15 minutes per VM.
+
+Prefer shared assertions. The portable Kotlin/JS array classifier test also
+runs unchanged. `LuaStdlibCommonTest` filters individual methods where the
+shared expectations require binary32 scalar parsing, specific number
+spellings, secure UUID generation or subsecond wall-clock resolution.
+`libraries/stdlib/lua/test/PlatformContractsTest.kt` checks the corresponding
+Lua behavior, including numeric rendering against the executing VM.
 
 The shared compiler test infrastructure splits files and modules, preprocesses
 sources and finds the package of `box()`. The Lua facade compiles regular
