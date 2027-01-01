@@ -42,6 +42,11 @@ class LuaStdlibTest {
         "ranges/ProgressionLastElementTest.kt",
         "ranges/RangeTest.kt",
         "ranges/URangeTest.kt",
+        "unsigned/UComparisonsTest.kt",
+        "unsigned/UIntTest.kt",
+        "unsigned/ULongTest.kt",
+        "unsigned/UMathTest.kt",
+        "unsigned/UNumbersTest.kt",
         "utils/BooleanTest.kt",
         "utils/HashCodeTest.kt",
         "utils/KotlinVersionTest.kt",
@@ -64,6 +69,6 @@ class LuaStdlibTest {
         val output = directory.resolve("tests.lua")
         compileLuaTestSuite(target, output, sources, stdlibTest = true)
         val lines = runLuaTest(target, output)
-        assertEquals(323, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
+        assertEquals(359, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
     }
 }
