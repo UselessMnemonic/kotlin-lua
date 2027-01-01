@@ -57,14 +57,16 @@ class LuaStdlibCommonTest {
     @ParameterizedTest
     @EnumSource
     fun languageAndConversions(target: LuaTarget) {
+        // The JS array test checks runtime type identity without using JS APIs.
+        val arrayTest = File("libraries/stdlib/js/test/collections/ArraysJsTest.kt")
         // PlatformContractsTest checks binary64 scalar Float parsing and native tostring.
-        val excluded = buildList {
-            add("StringNumberConversionTest.toFloat")
-            add("FpNumberToStringTest.doubleTest")
-            if (target != LuaTarget.LUA_5_3) add("FpNumberToStringTest.floatTest")
-        }
+        val excluded = listOf(
+            "StringNumberConversionTest.toFloat",
+            "FpNumberToStringTest.doubleTest",
+            "FpNumberToStringTest.floatTest",
+        )
         runLuaStdlibTests(
-            target, directory, languageAndConversionSources, expectedCount = 194 + 4 - excluded.size,
+            target, directory, languageAndConversionSources + arrayTest, expectedCount = 200 - excluded.size,
             stdlibActuals = listOf(File("libraries/stdlib/lua/test/PlatformContractsTest.kt")),
             excludedTests = excluded,
         )
