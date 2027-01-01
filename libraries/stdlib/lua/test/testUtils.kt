@@ -5,4 +5,31 @@
 
 package test
 
+import kotlin.test.assertEquals
+
 public actual val TestPlatform.Companion.current: TestPlatform get() = TestPlatform.Lua
+
+public actual fun assertTypeEquals(expected: Any?, actual: Any?) {
+    assertEquals(expected?.let { it::class }, actual?.let { it::class })
+}
+
+// Lua stores scalar floats as native numbers.
+public actual val isFloat32RangeEnforced: Boolean = false
+
+// Kotlin/Lua uses the same regex implementation as Kotlin/Wasm.
+public actual val supportsOctalLiteralInRegex: Boolean get() = true
+
+public actual val supportsEscapeAnyCharInRegex: Boolean get() = true
+
+public actual val regexSplitUnicodeCodePointHandling: Boolean get() = false
+
+public actual object BackReferenceHandling {
+    actual val captureLargestValidIndex: Boolean get() = true
+
+    actual val notYetDefinedGroup: HandlingOption = HandlingOption.THROW
+    actual val notYetDefinedNamedGroup: HandlingOption = HandlingOption.THROW
+    actual val enclosingGroup: HandlingOption = HandlingOption.MATCH_NOTHING
+    actual val nonExistentGroup: HandlingOption = HandlingOption.THROW
+    actual val nonExistentNamedGroup: HandlingOption = HandlingOption.THROW
+    actual val groupZero: HandlingOption = HandlingOption.THROW
+}

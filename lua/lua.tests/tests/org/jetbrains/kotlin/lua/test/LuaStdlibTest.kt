@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.lua.test
 
 import org.jetbrains.kotlin.lua.config.LuaTarget
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -58,7 +57,6 @@ class LuaStdlibTest {
         "ranges/ProgressionLastElementTest.kt",
         "ranges/RangeTest.kt",
         "ranges/URangeTest.kt",
-        "testUtils.kt",
         "unsigned/UComparisonsTest.kt",
         "unsigned/UIntTest.kt",
         "unsigned/ULongTest.kt",
@@ -73,19 +71,58 @@ class LuaStdlibTest {
         "utils/TuplesTest.kt",
     ).map { File("libraries/stdlib/test", it) }
 
-    @Test
-    fun lua51(@TempDir directory: File) = runLuaStdlibTests(LuaTarget.LUA_5_1, directory)
-
-    @Test
-    fun lua53(@TempDir directory: File) = runLuaStdlibTests(LuaTarget.LUA_5_3, directory)
-
-    @Test
-    fun luau(@TempDir directory: File) = runLuaStdlibTests(LuaTarget.LUAU, directory)
-
-    private fun runLuaStdlibTests(target: LuaTarget, directory: File) {
-        val output = directory.resolve("tests.lua")
-        compileLuaTestSuite(target, output, sources, stdlibTest = true)
-        val lines = runLuaTest(target, output)
-        assertEquals(578, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
+    private val generated = listOf("alldistinct", "allequal", "issorted").flatMap { group ->
+        val directory = File("libraries/stdlib/test/generated", group)
+        requireNotNull(directory.listFiles()).filter { it.extension == "kt" }.sortedBy { it.name }
     }
+
+    private val collections = listOf(
+        "common/test/jsCollectionFactories.kt",
+        "test/collections/AbstractCollectionsTest.kt",
+        "test/collections/CollectionBehaviors.kt",
+        "test/collections/ComparisonDSL.kt",
+        "test/collections/ConcurrentModificationTest.kt",
+        "test/collections/IterableTests.kt",
+        "test/collections/MapTest.kt",
+        "test/collections/ReversedViewsTest.kt",
+        "test/collections/SequenceTest.kt",
+        "test/collections/UnsignedArraysTest.kt",
+    ).map { File("libraries/stdlib", it) }
+    private val collectionActuals = listOf(File("libraries/stdlib/lua/test/collectionStubs.kt"))
+
+    @Test
+    fun lua51(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, sources, expectedCount = 578)
+
+    @Test
+    fun lua53(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, sources, expectedCount = 578)
+
+    @Test
+    fun luau(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUAU, directory, sources, expectedCount = 578)
+
+    @Test
+    fun lua51Generated(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, generated, expectedCount = 300)
+
+    @Test
+    fun lua53Generated(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, generated, expectedCount = 300)
+
+    @Test
+    fun luauGenerated(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUAU, directory, generated, expectedCount = 300)
+
+    @Test
+    fun lua51Collections(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_1, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
+
+    @Test
+    fun lua53Collections(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUA_5_3, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
+
+    @Test
+    fun luauCollections(@TempDir directory: File) =
+        runLuaStdlibTests(LuaTarget.LUAU, directory, collections, expectedCount = 632, stdlibActuals = collectionActuals)
 }
