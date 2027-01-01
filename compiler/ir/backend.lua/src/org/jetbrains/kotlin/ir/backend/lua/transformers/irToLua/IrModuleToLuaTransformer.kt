@@ -151,7 +151,7 @@ private class IrModuleToLuaTransformer(
             }
             bind(LuaRuntimeIntrinsic.BOX_CHAR, symbols.builtIns.charClass)
             bind(LuaRuntimeIntrinsic.FROM_BITS, symbols.builtIns.longClass)
-            for ((classifier, kind) in symbols.unsignedKinds) bind(kind.box, classifier)
+            for ([classifier, kind] in symbols.unsignedKinds) bind(kind.box, classifier)
         }
     }
     private val coroutineBindings = LuaBindings()
@@ -237,7 +237,7 @@ private class IrModuleToLuaTransformer(
             constants += LuaIndexAssignment(slot, constant(value as? IrConst ?: unsupported("non-literal constant")))
         }
         // Local delegate references share the throwing accessor, which must be defined before the table captures it.
-        for ((property, slot) in scriptTokens) {
+        for ([property, slot] in scriptTokens) {
             val token = if (property is IrLocalDelegatedProperty) {
                 references.localProperty(property, runtimeFunction(LuaRuntimeIntrinsic.UNSUPPORTED_LOCAL_PROPERTY_ACCESS))
             } else runtime.delegateToken(property.name.asString())
@@ -584,7 +584,7 @@ private class IrModuleToLuaTransformer(
                 add(LuaCallStatement(classes.objectValue(companion.symbol)))
             }
             fun dependencies(owner: IrClass) {
-                val (interfaces, superclasses) = owner.superTypes.mapNotNull { it.classOrNull?.owner }.partition { it.isInterface }
+                val [interfaces, superclasses] = owner.superTypes.mapNotNull { it.classOrNull?.owner }.partition { it.isInterface }
                 for (parent in superclasses + interfaces) {
                     if (!visited.add(parent) || parent.symbol !in classes.symbols) continue
                     val companion = parent.companionObject()
@@ -1760,7 +1760,7 @@ private class IrModuleToLuaTransformer(
             }
             if (type == symbols.builtIns.anyClass) {
                 register(type, classes.anyDescriptor)
-                for ((array, kind) in symbols.arrayKinds) register(array, arrays.metatable(kind))
+                for ([array, kind] in symbols.arrayKinds) register(array, arrays.metatable(kind))
             }
             for (candidate in classes.symbols) {
                 val klass = candidate.owner

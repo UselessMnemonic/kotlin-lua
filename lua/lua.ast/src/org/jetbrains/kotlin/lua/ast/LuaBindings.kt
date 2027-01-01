@@ -19,7 +19,7 @@ class LuaBindings(private val parent: LuaBindings? = null) {
     }
 
     internal fun bindParameters(table: LuaName, parameters: List<LuaName>) {
-        for ((index, parameter) in parameters.withIndex()) slots[parameter] = "${table.identifier}[${index + 1}]"
+        for ([index, parameter] in parameters.withIndex()) slots[parameter] = "${table.identifier}[${index + 1}]"
     }
 
     operator fun get(name: LuaName): String? = slots[name] ?: parent?.get(name)

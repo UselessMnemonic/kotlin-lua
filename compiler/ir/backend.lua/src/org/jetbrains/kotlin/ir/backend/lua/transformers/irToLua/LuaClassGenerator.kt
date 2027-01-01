@@ -600,7 +600,7 @@ internal class LuaClassGenerator(
                 else -> unsupported("member of ${klass.name}")
             }
         }
-        for ((slot, body) in pending) {
+        for ([slot, body] in pending) {
             inherited += LuaIndexAssignment(LuaIndex(mt, slot.key), body)
         }
         if (declaredInternal.isNotEmpty() || pending.isNotEmpty()) internalMethods[klass.symbol] = declaredInternal + pending
