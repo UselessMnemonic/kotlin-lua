@@ -1035,6 +1035,17 @@ spell null as `"null"`. Numeric boxes use their own exact formatters.
 A qualified call to `Any.toString()` bypasses the override and uses an
 identity label. This spelling is internal to the current implementation.
 
+**Question for the Kotlin community.** Should the shared standard library
+use `Duration.toString()` to format infinity in the unit overload on
+every platform, independently of how `Double.toString()` spells it?
+KL-022 lets native numbers use the VM’s `tostring`, which can produce
+`inf` and `-inf`. Both duration overloads promise `Infinity` and
+`-Infinity` without a unit. In this fork the shared implementation in
+`libraries/stdlib/src/kotlin/time/Duration.kt` delegates infinite values
+to the no-argument overload. This keeps the result parseable on Lua
+and leaves finite rounding and native number formatting unchanged.
+`DurationTest.parseAndFormatInUnits` checks both signs and the round trip.
+
 ### Data classes (1C.71–72)
 
 Ordinary data classes use the same constructors, storage and dispatch as

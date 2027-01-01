@@ -914,7 +914,7 @@ internal constructor(private val rawValue: Long) :
     public fun toString(unit: DurationUnit, decimals: Int = 0): String {
         require(decimals >= 0) { "decimals must be not negative, but was $decimals" }
         val number = toDouble(unit)
-        if (number.isInfinite()) return number.toString()
+        if (number.isInfinite()) return toString()
         return formatToExactDecimals(number, decimals.coerceAtMost(12)) + unit.shortName()
     }
 
