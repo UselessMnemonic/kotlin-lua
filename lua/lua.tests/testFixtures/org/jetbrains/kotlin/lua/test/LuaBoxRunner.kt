@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.sourceProviders.AbstractLauncherAdditionalSourceProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 internal class LuaLauncherSourceProvider(testServices: TestServices) : AbstractLauncherAdditionalSourceProvider(testServices) {
@@ -35,22 +36,26 @@ internal class LuaBoxRunner(testServices: TestServices, private val target: LuaT
 
     override fun processModule(module: TestModule, info: LuaArtifact) {
         if (!info.isExecutable) return
-        val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
-        val interpreter = System.getProperty("lua.test.$tool", tool)
-        val log = info.file.resolveSibling("$tool.log")
-        val process = ProcessBuilder(interpreter, info.file.path).redirectErrorStream(true).redirectOutput(log).start()
-        try {
-            assertTrue(process.waitFor(3, TimeUnit.MINUTES), "$tool timed out running ${info.file}")
-        } finally {
-            if (process.isAlive) process.destroyForcibly().waitFor()
-        }
-        val lines = log.readLines()
-        assertEquals(0, process.exitValue(), lines.joinToString("\n"))
-        assertEquals("OK", lines.lastOrNull(), lines.joinToString("\n"))
+        runLuaTest(target, info.file)
         executed = true
     }
 
     override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
         if (!someAssertionWasFailed) assertTrue(executed, "No module executed box()")
     }
+}
+
+internal fun runLuaTest(target: LuaTarget, file: File) {
+    val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
+    val interpreter = System.getProperty("lua.test.$tool", tool)
+    val log = file.resolveSibling("$tool.log")
+    val process = ProcessBuilder(interpreter, file.path).redirectErrorStream(true).redirectOutput(log).start()
+    try {
+        assertTrue(process.waitFor(3, TimeUnit.MINUTES), "$tool timed out running ${file}")
+    } finally {
+        if (process.isAlive) process.destroyForcibly().waitFor()
+    }
+    val lines = log.readLines()
+    assertEquals(0, process.exitValue(), lines.joinToString("\n"))
+    assertEquals("OK", lines.lastOrNull(), lines.joinToString("\n"))
 }
