@@ -188,6 +188,9 @@ public actual constructor(initialCapacity: Int) : MutableList<E>, RandomAccess, 
         return retainOrRemoveAllInternal(0, length, elements, true) > 0
     }
 
+    actual override fun subList(fromIndex: Int, toIndex: Int): MutableList<E> =
+        ArraySubList(this, this, fromIndex, toIndex)
+
     @Suppress("UNCHECKED_CAST")
     override fun <T> toArray(array: Array<T>): Array<T> {
         if (array.size < length) {
@@ -316,5 +319,112 @@ public actual constructor(initialCapacity: Int) : MutableList<E>, RandomAccess, 
         if (removed > 0) registerModification()
         length -= removed
         return removed
+    }
+
+    // Like AbstractMutableList.SubList, keep parent sizes and modification counts in sync.
+    // A view retained from buildList must also reject mutations that would make no changes.
+    private class ArraySubList<E>(
+        private val root: ArrayList<E>,
+        private val list: AbstractMutableList<E>,
+        private val fromIndex: Int,
+        toIndex: Int,
+    ) : AbstractMutableList<E>(), RandomAccess {
+        private var _size: Int = 0
+
+        init {
+            AbstractList.checkRangeIndexes(fromIndex, toIndex, list.size)
+            this._size = toIndex - fromIndex
+            this.modCount = root.modCount
+        }
+
+        override fun subList(fromIndex: Int, toIndex: Int): MutableList<E> =
+            ArraySubList(root, this, fromIndex, toIndex)
+
+        override fun addAll(elements: Collection<E>): Boolean = addAll(size, elements)
+
+        override fun addAll(index: Int, elements: Collection<E>): Boolean {
+            root.checkIsMutable()
+            checkForComodification()
+            AbstractList.checkPositionIndex(index, _size)
+            val oldSize = list.size
+            val changed = list.addAll(fromIndex + index, elements)
+            _size += list.size - oldSize
+            modCount = root.modCount
+            return changed
+        }
+
+        override fun remove(element: E): Boolean {
+            root.checkIsMutable()
+            return super.remove(element)
+        }
+
+        override fun removeAll(elements: Collection<E>): Boolean {
+            root.checkIsMutable()
+            return super.removeAll(elements)
+        }
+
+        override fun retainAll(elements: Collection<E>): Boolean {
+            root.checkIsMutable()
+            return super.retainAll(elements)
+        }
+
+        override fun add(index: Int, element: E) {
+            checkForComodification()
+            AbstractList.checkPositionIndex(index, _size)
+
+            list.add(fromIndex + index, element)
+            _size++
+            modCount = root.modCount
+        }
+
+        override fun get(index: Int): E {
+            checkForComodification()
+            AbstractList.checkElementIndex(index, _size)
+
+            return list[fromIndex + index]
+        }
+
+        override fun removeAt(index: Int): E {
+            checkForComodification()
+            AbstractList.checkElementIndex(index, _size)
+
+            val result = list.removeAt(fromIndex + index)
+            _size--
+            modCount = root.modCount
+            return result
+        }
+
+        override fun set(index: Int, element: E): E {
+            checkForComodification()
+            AbstractList.checkElementIndex(index, _size)
+
+            return list.set(fromIndex + index, element)
+        }
+
+        override fun clear() {
+            root.checkIsMutable()
+            super.clear()
+        }
+
+        override val size: Int
+            get() {
+                checkForComodification()
+                return _size
+            }
+
+        override fun iterator(): MutableIterator<E> {
+            checkForComodification()
+            return super.iterator()
+        }
+
+        override fun listIterator(index: Int): MutableListIterator<E> {
+            checkForComodification()
+            return super.listIterator(index)
+        }
+
+        private fun checkForComodification() {
+            if (root.modCount != modCount)
+                throw ConcurrentModificationException()
+        }
     }
 }
