@@ -9,6 +9,7 @@ import kotlin.lua.LuaString
 import kotlin.lua.decodeUtf8
 import kotlin.test.*
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Instant
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 import kotlin.uuid.Uuid
@@ -28,13 +29,23 @@ class PlatformContractsTest {
     }
 
     @Test
-    fun finiteNumberFormatting() {
-        for (value in listOf(0.5, -0.5, 0.0, -0.0, 1.234123412431233E107)) {
+    fun nativeNumberFormatting() {
+        fun render(value: Any?): String = value.toString()
+
+        val values = listOf(
+            0.5, -0.5, 0.0, -0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY,
+            1.234123412431233E107, 1.2341234124312331E107, 1.2341234124312332E107,
+        )
+        for (value in values) {
             val expected = tostring(value).decodeUtf8()
             assertEquals(expected, value.toString())
             assertEquals(expected, value.toFloat().toString())
             assertEquals(expected, "$value")
+            assertEquals(expected, "${value.toFloat()}")
+            assertEquals(expected, render(value))
+            assertEquals(expected, render(value.toFloat()))
         }
+        assertEquals("null", render(null))
     }
 
     @Test
@@ -50,6 +61,8 @@ class PlatformContractsTest {
     @Test
     fun uuidGenerationRequiresSecureRandomness() {
         assertFailsWith<UnsupportedOperationException> { Uuid.random() }
+        assertFailsWith<UnsupportedOperationException> { Uuid.generateV4() }
         assertFailsWith<UnsupportedOperationException> { Uuid.generateV7() }
+        assertFailsWith<UnsupportedOperationException> { Uuid.generateV7NonMonotonicAt(Instant.fromEpochMilliseconds(0)) }
     }
 }

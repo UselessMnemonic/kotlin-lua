@@ -305,25 +305,6 @@ internal class LuaRuntime(private val target: LuaTarget) {
         name
     }
 
-    // Native tostring uses VM-specific spellings such as inf and -nan.
-    val floatingToString: LuaName by lazy {
-        val name = LuaName("floatingToString")
-        val value = LuaName("value")
-        val infinity = LuaIndex(LuaName("math"), LuaStringLiteral("huge".encodeToByteArray()))
-        fun special(condition: LuaExpression, text: String) =
-            LuaIf(condition, LuaBlock(emptyList(), LuaReturn(LuaStringLiteral(text.encodeToByteArray()))))
-        val body = LuaBlock(
-            listOf(
-                special(LuaBinaryOperation(NEQ, value, value), "NaN"),
-                special(LuaBinaryOperation(EQ, value, infinity), "Infinity"),
-                special(LuaBinaryOperation(EQ, value, LuaUnaryOperation(LuaUnaryOperator.NEGATE, infinity)), "-Infinity"),
-            ),
-            LuaReturn(LuaCall(LuaName("tostring"), listOf(value))),
-        )
-        functions += LuaLocalFunction(name, listOf(value), body)
-        name
-    }
-
     val nullableToString: LuaName by lazy {
         val name = LuaName("nullableToString")
         val value = LuaName("value")
@@ -337,9 +318,7 @@ internal class LuaRuntime(private val target: LuaTarget) {
         val overridden = LuaBinaryOperation(AND, method, LuaBinaryOperation(NEQ, method, objectToString))
         val absent = LuaBinaryOperation(EQ, value, LuaNilLiteral)
         val text = LuaBinaryOperation(AND, absent, LuaStringLiteral("null".encodeToByteArray()))
-        val isNumber = LuaBinaryOperation(EQ, LuaCall(LuaBuiltIns.type, listOf(value)), LuaStringLiteral("number".encodeToByteArray()))
-        val number = LuaBinaryOperation(AND, isNumber, LuaCall(floatingToString, listOf(value)))
-        val bytes = LuaBinaryOperation(OR, number, LuaCall(LuaName("tostring"), listOf(value)))
+        val bytes = LuaCall(LuaName("tostring"), listOf(value))
         val body = LuaBlock(
             listOf(
                 LuaLocalVariable(method, LuaBinaryOperation(AND, lookup, slot)),

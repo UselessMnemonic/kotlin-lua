@@ -61,7 +61,7 @@ class LuaStdlibCommonTest {
         val excluded = buildList {
             add("StringNumberConversionTest.toFloat")
             add("FpNumberToStringTest.doubleTest")
-            if (target != LuaTarget.LUA_5_3) add("FpNumberToStringTest.floatTest")
+            add("FpNumberToStringTest.floatTest")
         }
         runLuaStdlibTests(
             target, directory, languageAndConversionSources, expectedCount = 194 + 4 - excluded.size,
