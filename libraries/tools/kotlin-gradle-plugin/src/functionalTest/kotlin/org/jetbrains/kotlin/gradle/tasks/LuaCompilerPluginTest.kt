@@ -58,7 +58,7 @@ class LuaCompilerPluginTest {
         for (target in targets) {
             val main = target.compilations.getByName("main").compileTaskProvider.get() as Kotlin2LuaCompile
             val test = target.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
-            main.compile()
+            main.compileWithCli()
             assertTrue(main.outputFile.get().asFile.isFile)
             assertTrue(option in main.createCompilerArguments().pluginOptions)
             val testArgs = test.createCompilerArguments()

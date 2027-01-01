@@ -32,6 +32,7 @@ class LuaTestTaskTest {
             assertEquals(target.name, run.targetName)
             assertEquals(System.getProperty("lua.test.$tool", tool), run.executable.get())
             val link = run.taskDependencies.getDependencies(run).filterIsInstance<KotlinLuaLink>().single()
+            assertTrue(link.pluginClasspath.isEmpty)
             assertEquals(link.outputFile.get(), run.script.get())
             assertEquals(project.file("build/lua/${target.name}/testExecutable/tests.lua"), run.script.get().asFile)
             val script = run.script.get().asFile.absolutePath

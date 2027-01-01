@@ -6,6 +6,8 @@
 package org.jetbrains.kotlin.gradle.mpp
 
 import org.gradle.util.GradleVersion
+import org.jetbrains.kotlin.gradle.internals.asFinishLogMessage
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilerExecutionStrategy
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.gradle.uklibs.addPublishedProjectToRepositories
 import org.jetbrains.kotlin.gradle.uklibs.publish
@@ -41,8 +43,10 @@ class MppDslLuaIT : KGPBaseTest() {
     @GradleTest
     @TestMetadata("new-mpp-lua")
     fun linkCommonTests(gradleVersion: GradleVersion) {
-        project("new-mpp-lua", gradleVersion) {
+        val options = defaultBuildOptions.copy(compilerExecutionStrategy = KotlinCompilerExecutionStrategy.IN_PROCESS)
+        project("new-mpp-lua", gradleVersion, buildOptions = options) {
             build("linkTestKotlinLua", "linkTestKotlinLuau") {
+                assertOutputContains(KotlinCompilerExecutionStrategy.IN_PROCESS.asFinishLogMessage)
                 assertTasksExecuted(":compileTestKotlinLua", ":compileTestKotlinLuau", ":linkTestKotlinLua", ":linkTestKotlinLuau")
                 assertFileExists(projectPath.resolve("build/lua/lua/testExecutable/tests.lua"))
                 assertFileExists(projectPath.resolve("build/lua/luau/testExecutable/tests.lua"))
@@ -53,13 +57,15 @@ class MppDslLuaIT : KGPBaseTest() {
     @GradleTest
     @TestMetadata("new-mpp-lua")
     fun assembleNamedBinaries(gradleVersion: GradleVersion) {
-        project("new-mpp-lua", gradleVersion, buildOptions = defaultBuildOptions.copy(buildCacheEnabled = true)) {
+        val options = defaultBuildOptions.copy(buildCacheEnabled = true, compilerExecutionStrategy = KotlinCompilerExecutionStrategy.DAEMON)
+        project("new-mpp-lua", gradleVersion, buildOptions = options) {
             enableLocalBuildCache(workingDir.resolve("lua-build-cache"))
             val compilations = listOf(":compileKotlinLua", ":compileKotlinLuau")
             val links = listOf(":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
             val tasks = compilations + links
             build("assemble") {
                 assertTasksExecuted(tasks)
+                assertOutputContains(KotlinCompilerExecutionStrategy.DAEMON.asFinishLogMessage)
                 assertFileExists(projectPath.resolve("build/bin/lua/legacy/legacy.lua"))
                 assertFileExists(projectPath.resolve("build/bin/lua/modern/modern.lua"))
                 assertFileExists(projectPath.resolve("build/bin/luau/game/game.lua"))
