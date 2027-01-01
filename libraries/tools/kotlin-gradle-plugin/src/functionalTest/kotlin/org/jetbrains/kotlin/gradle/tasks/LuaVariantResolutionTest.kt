@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.util.enableDefaultStdlibDependency
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 class LuaVariantResolutionTest {
@@ -51,6 +52,10 @@ class LuaVariantResolutionTest {
             assertEquals(files.toSet(), artifacts.map { it.file }.toSet())
             val tasks = producers.map { it.compilations.getByName("main").compileTaskProvider.get() }
             assertEquals(tasks.toSet(), classpath.buildDependencies.getDependencies(null))
+            for (task in tasks) {
+                val assemble = task.project.tasks.getByName("assemble")
+                assertTrue(task in assemble.taskDependencies.getDependencies(assemble))
+            }
         }
     }
 }

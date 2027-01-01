@@ -21,7 +21,13 @@ class MppDslLuaIT : KGPBaseTest() {
     @GradleTest
     @TestMetadata("new-mpp-lua-library")
     fun consumePublishedLibrary(gradleVersion: GradleVersion) {
-        val library = project("new-mpp-lua-library", gradleVersion).publish()
+        val producer = project("new-mpp-lua-library", gradleVersion)
+        producer.build("assemble") {
+            assertTasksExecuted(":compileKotlinServer", ":compileKotlinClient")
+            assertFileExists(producer.projectPath.resolve("build/lua/server/main/new-mpp-lua-library.klib"))
+            assertFileExists(producer.projectPath.resolve("build/lua/client/main/new-mpp-lua-library.klib"))
+        }
+        val library = producer.publish()
         project("new-mpp-lua", gradleVersion, buildOptions = defaultBuildOptions.copy(runViaBuildToolsApi = false)) {
             addPublishedProjectToRepositories(library)
             buildGradleKts.replaceText(
