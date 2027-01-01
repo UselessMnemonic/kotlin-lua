@@ -20,5 +20,8 @@ internal enum class BtaToolchain {
     /** Wasm linking phase (has `--includes` argument). */
     WASM_LINKING,
 
+    LUA_COMPILATION,
+    LUA_LINKING,
+
     METADATA,
 }

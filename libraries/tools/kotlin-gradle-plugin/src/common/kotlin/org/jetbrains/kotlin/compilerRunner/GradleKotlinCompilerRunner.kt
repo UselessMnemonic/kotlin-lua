@@ -262,6 +262,10 @@ internal open class GradleCompilerRunner(
             if ((compilerArgs as KotlinWasmCompilerArguments).includes == null) BtaToolchain.WASM_COMPILATION
             else BtaToolchain.WASM_LINKING
         }
+        KotlinCompilerClass.LUA -> {
+            if ((compilerArgs as K2LuaCompilerArguments).includes == null) BtaToolchain.LUA_COMPILATION
+            else BtaToolchain.LUA_LINKING
+        }
         KotlinCompilerClass.METADATA -> BtaToolchain.METADATA
         else -> null
     }
