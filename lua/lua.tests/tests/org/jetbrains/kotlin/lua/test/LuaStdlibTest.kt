@@ -13,11 +13,42 @@ import java.io.File
 
 class LuaStdlibTest {
     private val sources = listOf(
+        "autoCloseable/AutoCloseableConstructorFunctionTest.kt",
+        "autoCloseable/UseAutoCloseableResourceTest.kt",
+        "collections/AbstractListTest.kt",
+        "collections/GroupingTest.kt",
+        "collections/HashMapCompactTest.kt",
         "collections/IteratorsTest.kt",
         "collections/ListBinarySearchTest.kt",
+        "collections/ListSpecificTest.kt",
+        "collections/SetOperationsTest.kt",
+        "collections/StoredKeyIdentityTest.kt",
+        "collections/UByteValueSetTest.kt",
         "comparisons/BooleanOrderingTest.kt",
         "comparisons/OrderingTest.kt",
+        "coroutines/AbstractCoroutineContextElementTest.kt",
+        "coroutines/ContinuationInterceptorKeyTest.kt",
+        "coroutines/CoroutineContextTest.kt",
+        "coroutines/ResultTest.kt",
+        "coroutines/SequenceBuilderTest.kt",
+        "coroutines/cancellation/CancellationExceptionTest.kt",
+        "numbers/BitwiseOperationsTest.kt",
+        "numbers/BuiltinCompanionTest.kt",
+        "numbers/ConversionTest.kt",
+        "numbers/FloorDivModTest.kt",
+        "numbers/NaNPropagationTest.kt",
+        "numbers/PrimitiveLongTest.kt",
         "ranges/CoercionTest.kt",
+        "ranges/ProgressionLastElementTest.kt",
+        "ranges/RangeTest.kt",
+        "ranges/URangeTest.kt",
+        "utils/BooleanTest.kt",
+        "utils/HashCodeTest.kt",
+        "utils/KotlinVersionTest.kt",
+        "utils/LazyTest.kt",
+        "utils/PreconditionsTest.kt",
+        "utils/TODOTest.kt",
+        "utils/TuplesTest.kt",
     ).map { File("libraries/stdlib/test", it) }
 
     @Test
@@ -31,8 +62,8 @@ class LuaStdlibTest {
 
     private fun runLuaStdlibTests(target: LuaTarget, directory: File) {
         val output = directory.resolve("tests.lua")
-        compileLuaTestSuite(target, output, sources)
+        compileLuaTestSuite(target, output, sources, stdlibTest = true)
         val lines = runLuaTest(target, output)
-        assertEquals(32, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
+        assertEquals(323, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
     }
 }

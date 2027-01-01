@@ -9,12 +9,26 @@ import org.jetbrains.kotlin.lua.config.LuaTarget
 import java.io.File
 
 /** Leave discovery and entry point generation to the compiler, including when linking a test KLIB. */
-fun compileLuaTestSuite(target: LuaTarget, output: File, sources: List<File> = emptyList(), include: File? = null) {
+fun compileLuaTestSuite(
+    target: LuaTarget,
+    output: File,
+    sources: List<File> = emptyList(),
+    include: File? = null,
+    stdlibTest: Boolean = false,
+) {
+    val libraries = target.testLibraries()
     val args = buildList {
         add("-lua-target")
         add(target.description)
         add("-libraries")
-        add(target.testLibraries().joinToString(File.pathSeparator))
+        add(libraries.joinToString(File.pathSeparator))
+        if (stdlibTest) {
+            // Like commonTest in :kotlin-stdlib, allow tests to inspect their own platform implementation.
+            val stdlib = libraries.single { it.name.startsWith("kotlin-stdlib-lua") }
+            add("-Xfriend-modules=${stdlib.path}")
+            add("-opt-in=kotlin.ExperimentalStdlibApi")
+            add("-opt-in=kotlin.ExperimentalUnsignedTypes")
+        }
         add("-Xverify-ir=error")
         add("-Xlua-enable-array-range-checks")
         add("-Xinteger-division-check")
