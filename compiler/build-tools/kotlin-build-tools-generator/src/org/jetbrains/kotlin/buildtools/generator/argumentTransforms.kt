@@ -148,6 +148,32 @@ private val levelsToArgumentTransforms: Map<String, Map<String, ArgumentTransfor
             )
         }
     })
+    for (level in listOf(
+        actualLuaArguments,
+        syntheticLevels.getValue(SyntheticArgumentNames.luaCompilerArguments),
+        syntheticLevels.getValue(SyntheticArgumentNames.luaCompilerLinkingArguments),
+    )) {
+        put(level.name, buildMap {
+            with(level) {
+                if (level.name != SyntheticArgumentNames.luaCompilerLinkingArguments) {
+                    restrict(
+                        "output",
+                        reason = "The destination is configured by the Lua build operation.",
+                        warningSince = KotlinReleaseVersion.v2_5_0,
+                        errorSince = KotlinReleaseVersion.v2_5_0
+                    )
+                }
+                if (level.name != SyntheticArgumentNames.luaCompilerArguments) {
+                    restrict(
+                        "Xinclude",
+                        reason = "The entry KLIB is configured by the Lua linking operation.",
+                        warningSince = KotlinReleaseVersion.v2_5_0,
+                        errorSince = KotlinReleaseVersion.v2_5_0
+                    )
+                }
+            }
+        })
+    }
     put(SyntheticArgumentNames.commonJsAndWasmCompilerLinkingArguments, buildMap {
         with(syntheticLevels.getValue(SyntheticArgumentNames.commonJsAndWasmCompilerLinkingArguments)) {
             restrict(

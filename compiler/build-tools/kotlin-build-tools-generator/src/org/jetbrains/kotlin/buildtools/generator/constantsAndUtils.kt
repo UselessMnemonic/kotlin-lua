@@ -50,6 +50,7 @@ internal val ANNOTATION_DELICATE_BUILDTOOLS_API = ClassName("org.jetbrains.kotli
 internal const val KDOC_SINCE = "@since"
 internal const val KDOC_SINCE_2_3_0 = "$KDOC_SINCE 2.3.0"
 internal const val KDOC_SINCE_2_4_20 = "$KDOC_SINCE 2.4.20"
+internal const val KDOC_SINCE_2_5_0 = "$KDOC_SINCE 2.5.0"
 
 internal val KDOC_BASE_OPTIONS_CLASS = """
     An option for configuring [%T].
@@ -80,6 +81,7 @@ internal val KDOC_OPTIONS_CONTAINS = """
 internal val experimentalLevelNames = listOf(
     CompilerArgumentsLevelNames.commonKlibBasedArguments,
     CompilerArgumentsLevelNames.jsArguments,
+    CompilerArgumentsLevelNames.luaArguments,
     CompilerArgumentsLevelNames.commonJsAndWasmArguments,
     CompilerArgumentsLevelNames.wasmArguments,
 )
@@ -89,11 +91,14 @@ internal val levelsSince = mapOf(
     CompilerArgumentsLevelNames.commonCompilerArguments to KDOC_SINCE_2_3_0,
     CompilerArgumentsLevelNames.jvmCompilerArguments to KDOC_SINCE_2_3_0,
     CompilerArgumentsLevelNames.jsArguments to KDOC_SINCE_2_4_20,
+    CompilerArgumentsLevelNames.luaArguments to KDOC_SINCE_2_5_0,
     CompilerArgumentsLevelNames.wasmArguments to KDOC_SINCE_2_4_20,
     CompilerArgumentsLevelNames.commonJsAndWasmArguments to KDOC_SINCE_2_4_20,
     CompilerArgumentsLevelNames.commonKlibBasedArguments to KDOC_SINCE_2_4_20,
     CompilerArgumentsLevelNames.metadataArguments to KDOC_SINCE_2_4_20,
-) + syntheticArgumentInterfaces.associate { it.name to KDOC_SINCE_2_4_20 }
+).let { levels ->
+    levels + syntheticArgumentInterfaces.associate { it.name to levels.getValue(it.level.name) }
+}
 
 internal fun BtaCompilerArgument<*>.extractName(): String = name.uppercase().replace("-", "_").let {
     when {

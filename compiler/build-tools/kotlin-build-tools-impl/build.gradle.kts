@@ -17,6 +17,7 @@ dependencies {
     compileOnly(project(":compiler:cli"))
     compileOnly(project(":compiler:cli-jvm"))
     compileOnly(project(":compiler:cli-js"))
+    compileOnly(project(":compiler:cli-lua"))
     compileOnly(project(":compiler:cli-metadata"))
     compileOnly(project(":kotlin-build-common"))
     compileOnly(project(":daemon-common"))
@@ -101,7 +102,7 @@ generatedSourcesTask(
             generationRoot.toString(),
             version.toString(),
             "impl",
-            "jvmCompilerArguments,wasmArguments,jsArguments,metadataArguments",
+            "jvmCompilerArguments,wasmArguments,jsArguments,luaArguments,metadataArguments",
         )
     },
 )

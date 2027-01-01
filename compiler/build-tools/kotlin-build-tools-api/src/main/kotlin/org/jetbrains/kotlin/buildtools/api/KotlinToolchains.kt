@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.buildtools.api.internal.wrappers.KotlinWrapperPre2_4
 import org.jetbrains.kotlin.buildtools.api.internal.wrappers.KotlinWrapperPre2_4_20
 import org.jetbrains.kotlin.buildtools.api.internal.wrappers.KotlinWrapperPre2_5_0
 import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.lua.LuaPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain
 import java.net.URLClassLoader
@@ -31,6 +32,7 @@ import kotlin.contracts.contract
  * - [JvmPlatformToolchain] for Kotlin/JVM compilation
  * - [WasmPlatformToolchain] for Kotlin/Wasm compilation
  * - [JsPlatformToolchain] for Kotlin/JS compilation
+ * - [LuaPlatformToolchain] for Kotlin/Lua compilation
  * - [AbiValidationToolchain] for ABI validation
  * - [CriToolchain] for Compiler Reference Index operations
  *
