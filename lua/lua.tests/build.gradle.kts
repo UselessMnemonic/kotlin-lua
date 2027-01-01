@@ -83,4 +83,5 @@ projectTests {
     }
 
     testData(project(":compiler").isolated, "testData/codegen")
+    testData(rootProject.isolated, "libraries/stdlib/test")
 }

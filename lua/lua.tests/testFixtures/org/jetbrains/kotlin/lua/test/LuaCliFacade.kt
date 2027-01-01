@@ -41,9 +41,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
         val extension = if (executable) "lua" else "klib"
         val output = testServices.getOrCreateTempDirectory("lua").resolve("${module.name}.$extension")
         val libraries = buildList {
-            val platform = if (target == LuaTarget.LUAU) "luau" else "lua"
-            val classpath = requireNotNull(System.getProperty("lua.test.libraries.$platform"))
-            addAll(classpath.split(File.pathSeparatorChar).map(::File))
+            addAll(target.testLibraries())
             module.transitiveRegularDependencies(reverseOrder = true).mapTo(this, ::libraryFile)
         }
         // A fixture can exercise its own main via box(). Only the launcher should be an entry point.
@@ -106,9 +104,18 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
                 }
             }
         }
-        val messages = ByteArrayOutputStream()
-        val result = PrintStream(messages).use { K2LuaCompiler().exec(it, *args.toTypedArray()) }
-        assertEquals(ExitCode.OK, result, messages.toString())
-        check(output.isFile) { "Missing compiler output: $output" }
+        compileLuaTest(args, output)
     }
+}
+
+internal fun LuaTarget.testLibraries(): List<File> {
+    val platform = if (this == LuaTarget.LUAU) "luau" else "lua"
+    return requireNotNull(System.getProperty("lua.test.libraries.$platform")).split(File.pathSeparatorChar).map(::File)
+}
+
+internal fun compileLuaTest(args: List<String>, output: File) {
+    val messages = ByteArrayOutputStream()
+    val result = PrintStream(messages).use { K2LuaCompiler().exec(it, *args.toTypedArray()) }
+    assertEquals(ExitCode.OK, result, messages.toString())
+    check(output.isFile) { "Missing compiler output: $output" }
 }
