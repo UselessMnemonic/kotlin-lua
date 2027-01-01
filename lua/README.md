@@ -310,8 +310,55 @@ from the compilation's `compileDependencyFiles`. In the functional test,
 library and each leaf supplies its own platform stdlib. Named links reuse
 the resulting classpath. This bootstrap fixture explicitly supplies the
 libraries it builds. A separate test uses the default stdlib dependency
-with custom target names. Test discovery, execution and Maven publication
-remain separate work.
+with custom target names. Maven publication of user libraries remains pending.
+
+### Kotlin test registration
+
+At final link, `GenerateLuaTests` discovers member functions by the resolved
+`kotlin.test.Test` annotation in the entry module. An explicit parameterless
+`main` takes precedence. Dependency suites are never registered. KLIB
+compilation preserves annotations so the linker needs no test sources.
+The linker includes the test runtime before selecting its transitive helpers.
+
+Following the JS test generator, the lowering emits suite and test calls with
+ordinary closures. Each class test gets a new fixture. Object suites reuse
+the object. Hooks run in declaration order, with `@AfterTest` in a finally
+block around the test body. Ignored tests and suites report skips without
+constructing fixtures. Use public or internal, non-suspending, parameterless
+Unit methods and a visible no-argument constructor. Top-level test functions
+and test filtering are unsupported.
+
+Build the two local assertion and runner KLIBs with
+`./gradlew :lua:lua.tests:compileLuaBoxAssertions :lua:lua.tests:compileLuauBoxAssertions`.
+For a standalone test, include the matching KLIB in `-libraries` alongside
+common metadata and the platform stdlib. Compile to a script or pass the test
+KLIB to `-Xinclude`. Run the script with the matching interpreter. The runner
+emits TeamCity service messages and fails after reporting all failed cases.
+
+Until the test libraries are published, supply the matching file explicitly
+to each target's test source set. For the default target names:
+
+```kotlin
+kotlin {
+    lua()
+    luau()
+    sourceSets {
+        getByName("luaTest").dependencies {
+            implementation(files("libs/kotlin-test-lua.klib"))
+        }
+        getByName("luauTest").dependencies {
+            implementation(files("libs/kotlin-test-luau.klib"))
+        }
+    }
+}
+```
+
+Put shared cases in `commonTest`. Run `luaTest` or `luauTest`, or use
+`allTests`. The test link consumes the test compilation and its libraries,
+independently of any application binaries. The tasks use KGP's `KotlinTest`
+reporting and look for `lua5.1` or `luau` on PATH. Override the executable
+with `-Dlua.test.lua5.1=/path/to/lua5.1` or `-Dlua.test.luau=/path/to/luau`.
+
 
 ### Compiler resolution and Build Tools API
 
@@ -1723,9 +1770,10 @@ contains `lua5.1`, `lua5.3` and `luau`. Without the property, the shared
 suite runs the commands from PATH. A missing interpreter fails the test.
 
 All three runners use `TargetBackend.LUA` for backend directives. The test
-task builds assertion KLIBs from the common `kotlin.test` sources and the
-portable Kotlin actuals used by Wasm. These libraries are private to the
-test task and link against the corresponding Lua or Luau standard library.
+task builds `kotlin-test-lua.klib` and `kotlin-test-luau.klib` in
+`lua/lua.tests/build/libs` from common assertions and Lua actuals.
+`LuaStdlibTest` compiles unchanged upstream suites with the same generated
+registration path used by standalone programs and KMP tests.
 
 The shared compiler test infrastructure splits files and modules, preprocesses
 sources and finds the package of `box()`. The Lua facade compiles regular

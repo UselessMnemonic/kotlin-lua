@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTargetPreset
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinTargetWithBinaries
 import org.jetbrains.kotlin.gradle.plugin.mpp.legacyImplementationConfigurationName
 import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
+import org.jetbrains.kotlin.gradle.targets.lua.testing.registerTestTasks
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.utils.copyAttributesTo
 import org.jetbrains.kotlin.gradle.utils.newInstance
@@ -64,6 +65,7 @@ private class KotlinLuaTargetPreset(
                     main.copyAttributesTo(target.project.providers, sources)
                 }
                 apiElements.outgoing.registerKlibArtifact(compile.flatMap { it.outputFile }, target.project.name)
+                target.registerTestTasks()
             }
         }
 }
