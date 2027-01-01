@@ -15,7 +15,8 @@ public enum class TestPlatform {
     Js,
     Native,
     WasmJs,
-    WasmWasi;
+    WasmWasi,
+    Lua;
     companion object
 }
 
