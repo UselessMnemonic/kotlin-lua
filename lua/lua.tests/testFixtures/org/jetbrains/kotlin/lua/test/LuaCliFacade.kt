@@ -90,7 +90,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
                 add("-Xmulti-platform")
                 add("-Xfragments=" + sources.keys.joinToString(",") { it.name })
             }
-            for ((fragment, files) in sources) {
+            for ([fragment, files] in sources) {
                 if (sources.size > 1) {
                     for (dependency in fragment.dependsOnDependencies) {
                         add("-Xfragment-refines=${fragment.name}:${dependency.dependencyModule.name}")

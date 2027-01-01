@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.descriptors.impl.ModuleDescriptorImpl
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.*
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
@@ -277,7 +278,7 @@ class LuaIrLinker(
 
     // Annotations are outside IrClass.acceptChildren. Link both the key and the object
     // so class literals from a dependency use the same symbols as the annotation.
-    private fun IrClass.associatedObjectAnnotations() =
+    private fun IrClass.associatedObjectAnnotations(): List<IrAnnotation> =
         annotations.filter { it.classSymbol.owner.hasAnnotation(FqName("kotlin.reflect.AssociatedObjectKey")) }
 
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
