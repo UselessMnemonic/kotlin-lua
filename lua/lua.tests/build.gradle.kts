@@ -25,8 +25,7 @@ sourceSets {
     "test" { projectDefault() }
 }
 
-// Compile the portable kotlin.test assertions for box tests only. The Wasm actuals
-// are Kotlin sources with no VM dependencies. No Wasm binary is linked.
+// Compile the common kotlin.test API with Lua actuals for the target KLIB.
 fun registerBoxLibraries(platform: String, dialect: String): FileCollection {
     val libraries = configurations.create("box${platform}Libraries") {
         isCanBeConsumed = false
@@ -37,9 +36,7 @@ fun registerBoxLibraries(platform: String, dialect: String): FileCollection {
     val kotlinTest = rootProject.isolated.projectDirectory.dir("libraries/kotlin.test")
     val common = kotlinTest.dir("common/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") } +
             files(kotlinTest.file("annotations-common/src/main/kotlin/kotlin.test/Annotations.kt"))
-    val actuals = kotlinTest.dir("wasm/src/main/kotlin/kotlin/test").asFileTree.matching {
-        include("Annotations.kt", "DefaultWasmAsserter.kt", "WasmImpl.kt")
-    }
+    val actuals = kotlinTest.dir("lua/src/main/kotlin/kotlin/test").asFileTree.matching { include("*.kt") }
     val output = layout.buildDirectory.file("libs/kotlin-test-${platform.lowercase()}.klib")
     val compile = tasks.register<JavaExec>("compile${platform}BoxAssertions") {
         javaLauncher.set(project.getToolchainLauncherFor(DEFAULT_JAVA_LAUNCHER_FOR_TESTS))

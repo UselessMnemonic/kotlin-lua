@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.backend.lua.LuaStatementOrigin
 import org.jetbrains.kotlin.ir.backend.lua.dce.eliminateDeadDeclarations
 import org.jetbrains.kotlin.ir.backend.lua.intrinsics.LuaIntrinsics
 import org.jetbrains.kotlin.ir.backend.lua.lower.LUA_PROPERTY_INITIALIZER
+import org.jetbrains.kotlin.ir.backend.lua.lower.isLuaMain
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
@@ -177,7 +178,7 @@ private class IrModuleToLuaTransformer(
             }
         }
         val sourceFunctions = source.filterIsInstance<IrSimpleFunction>().filterNot { it.isExternal }
-        val mains = sourceFunctions.filter { it.name.asString() == "main" && it.parameters.isEmpty() && it.returnType.isUnit() }
+        val mains = sourceFunctions.filter { it.isLuaMain() }
         val exports = if (mains.isEmpty()) collectLuaExports(source) else null
         if (mains.size != 1 && exports == null) {
             throw LuaCodegenException("Expected a single parameterless fun main() returning Unit")

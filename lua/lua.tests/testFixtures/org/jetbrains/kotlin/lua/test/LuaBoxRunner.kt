@@ -45,7 +45,7 @@ internal class LuaBoxRunner(testServices: TestServices, private val target: LuaT
     }
 }
 
-internal fun runLuaTest(target: LuaTarget, file: File) {
+fun runLuaTest(target: LuaTarget, file: File, expectFailure: Boolean = false): List<String> {
     val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
     val interpreter = System.getProperty("lua.test.$tool", tool)
     val log = file.resolveSibling("$tool.log")
@@ -56,6 +56,12 @@ internal fun runLuaTest(target: LuaTarget, file: File) {
         if (process.isAlive) process.destroyForcibly().waitFor()
     }
     val lines = log.readLines()
-    assertEquals(0, process.exitValue(), lines.joinToString("\n"))
-    assertEquals("OK", lines.lastOrNull(), lines.joinToString("\n"))
+    val message = lines.joinToString("\n")
+    if (expectFailure) {
+        assertTrue(process.exitValue() != 0, message)
+    } else {
+        assertEquals(0, process.exitValue(), message)
+        assertEquals("OK", lines.lastOrNull(), message)
+    }
+    return lines
 }

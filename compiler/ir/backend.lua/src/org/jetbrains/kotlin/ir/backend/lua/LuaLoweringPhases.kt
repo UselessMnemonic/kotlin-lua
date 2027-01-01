@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.IrVerificationMode
 import org.jetbrains.kotlin.config.additionalIrCheckers
 import org.jetbrains.kotlin.config.disableIrCheckers
+import org.jetbrains.kotlin.ir.backend.lua.lower.GenerateLuaTests
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaAnnotationImplementationLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaArrayConstructorLowering
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaConstEvaluationLowering
@@ -77,6 +78,7 @@ private class LuaFunctionInlining(context: LuaBackendContext, modules: List<IrMo
 fun LuaBackendContext.lowerIr(modules: List<IrModuleFragment>) {
     val phases = listOf<ModuleLoweringPass>(
         StripTypeAliasDeclarationsLowering(this),
+        GenerateLuaTests(this, modules),
         LuaAnnotationImplementationLowering(this, modules),
         InlineCallCycleCheckerLowering(this),
         UpgradeCallableReferences(this, upgradeSamConversions = false),
