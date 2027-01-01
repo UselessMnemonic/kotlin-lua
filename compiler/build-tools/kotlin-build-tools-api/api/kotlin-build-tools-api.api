@@ -1003,6 +1003,75 @@ public final class org/jetbrains/kotlin/buildtools/api/arguments/JvmCompilerArgu
 	public final fun getId ()Ljava/lang/String;
 }
 
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments : org/jetbrains/kotlin/buildtools/api/arguments/CommonCompilerArguments {
+	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$Companion;
+	public static final field LIBRARIES Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;
+	public static final field LUA_TARGET Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;
+	public static final field X_FRIEND_MODULES Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;)Ljava/lang/Object;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$Builder : org/jetbrains/kotlin/buildtools/api/arguments/CommonCompilerArguments$Builder {
+	public abstract fun build ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;)Ljava/lang/Object;
+	public abstract fun set (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument;Ljava/lang/Object;)V
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$Companion {
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$LuaCompilerArgument {
+	public fun <init> (Ljava/lang/String;Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;)V
+	public final fun getAvailableSinceVersion ()Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;
+	public final fun getId ()Ljava/lang/String;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments : org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments {
+	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$Companion;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument;)Ljava/lang/Object;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$Builder : org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$Builder {
+	public abstract fun build ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument;)Ljava/lang/Object;
+	public abstract fun set (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument;Ljava/lang/Object;)V
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$Companion {
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument {
+	public fun <init> (Ljava/lang/String;Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;)V
+	public final fun getAvailableSinceVersion ()Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;
+	public final fun getId ()Ljava/lang/String;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments : org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments {
+	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$Companion;
+	public static final field X_INTEGER_DIVISION_CHECK Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public static final field X_IR_DCE Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public static final field X_LUA_ENABLE_ARRAY_RANGE_CHECKS Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public static final field X_LUA_INTEGER_WIDTH Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public static final field X_LUA_LONG_AS_NUMBER Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public static final field X_LUA_STRONG_NUMBER_CHECK Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;)Ljava/lang/Object;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$Builder : org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments$Builder {
+	public abstract fun build ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;)Ljava/lang/Object;
+	public abstract fun set (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument;Ljava/lang/Object;)V
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$Companion {
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$LuaCompilerLinkingArgument {
+	public fun <init> (Ljava/lang/String;Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;)V
+	public final fun getAvailableSinceVersion ()Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;
+	public final fun getId ()Ljava/lang/String;
+}
+
 public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/MetadataArguments : org/jetbrains/kotlin/buildtools/api/arguments/CommonCompilerArguments {
 	public static final field CLASSPATH Lorg/jetbrains/kotlin/buildtools/api/arguments/MetadataArguments$MetadataArgument;
 	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/arguments/MetadataArguments$Companion;
@@ -1990,6 +2059,66 @@ public final class org/jetbrains/kotlin/buildtools/api/jvm/operations/JvmCompila
 	public static final fun snapshotBasedIcConfiguration (Lorg/jetbrains/kotlin/buildtools/api/jvm/operations/JvmCompilationOperation$Builder;Ljava/nio/file/Path;Lorg/jetbrains/kotlin/buildtools/api/SourcesChanges;Ljava/util/List;Lkotlin/jvm/functions/Function1;)Lorg/jetbrains/kotlin/buildtools/api/jvm/JvmSnapshotBasedIncrementalCompilationConfiguration;
 	public static synthetic fun snapshotBasedIcConfiguration$default (Lorg/jetbrains/kotlin/buildtools/api/jvm/operations/JvmCompilationOperation$Builder;Ljava/nio/file/Path;Lorg/jetbrains/kotlin/buildtools/api/SourcesChanges;Ljava/util/List;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/jetbrains/kotlin/buildtools/api/jvm/JvmSnapshotBasedIncrementalCompilationConfiguration;
 	public static synthetic fun snapshotBasedIcConfiguration$default (Lorg/jetbrains/kotlin/buildtools/api/jvm/operations/JvmCompilationOperation$Builder;Ljava/nio/file/Path;Lorg/jetbrains/kotlin/buildtools/api/SourcesChanges;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/jetbrains/kotlin/buildtools/api/jvm/JvmSnapshotBasedIncrementalCompilationConfiguration;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain : org/jetbrains/kotlin/buildtools/api/KotlinToolchains$Toolchain {
+	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain$Companion;
+	public static fun from (Lorg/jetbrains/kotlin/buildtools/api/KotlinToolchains;)Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;
+	public abstract fun luaKlibCompilationOperationBuilder (Ljava/util/List;Ljava/nio/file/Path;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Builder;
+	public abstract fun luaLinkingOperationBuilder (Ljava/nio/file/Path;Ljava/nio/file/Path;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Builder;
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain$Companion {
+	public final fun from (Lorg/jetbrains/kotlin/buildtools/api/KotlinToolchains;)Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchainKt {
+	public static final fun luaKlibCompilationOperation (Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;Ljava/util/List;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function1;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation;
+	public static synthetic fun luaKlibCompilationOperation$default (Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;Ljava/util/List;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation;
+	public static final fun luaLinkingOperation (Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;Ljava/nio/file/Path;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function1;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation;
+	public static synthetic fun luaLinkingOperation$default (Lorg/jetbrains/kotlin/buildtools/api/lua/LuaPlatformToolchain;Ljava/nio/file/Path;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation : org/jetbrains/kotlin/buildtools/api/BaseCompilationOperation, org/jetbrains/kotlin/buildtools/api/CancellableBuildOperation {
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Option;)Ljava/lang/Object;
+	public abstract fun getCompilerArguments ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments;
+	public abstract fun getDestination ()Ljava/nio/file/Path;
+	public abstract fun getSources ()Ljava/util/List;
+	public abstract fun toBuilder ()Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Builder;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Builder : org/jetbrains/kotlin/buildtools/api/BaseCompilationOperation$Builder {
+	public abstract fun build ()Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Option;)Ljava/lang/Object;
+	public abstract fun getCompilerArguments ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$Builder;
+	public abstract fun getDestination ()Ljava/nio/file/Path;
+	public abstract fun getSources ()Ljava/util/List;
+	public abstract fun set (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Option;Ljava/lang/Object;)V
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaKlibCompilationOperation$Option : org/jetbrains/kotlin/buildtools/api/internal/BaseOption {
+	public final fun getAvailableSinceVersion ()Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation : org/jetbrains/kotlin/buildtools/api/BaseCompilationOperation, org/jetbrains/kotlin/buildtools/api/CancellableBuildOperation {
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Option;)Ljava/lang/Object;
+	public abstract fun getCompilerArguments ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments;
+	public abstract fun getDestination ()Ljava/nio/file/Path;
+	public abstract fun getKlib ()Ljava/nio/file/Path;
+	public abstract fun toBuilder ()Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Builder;
+}
+
+public abstract interface class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Builder : org/jetbrains/kotlin/buildtools/api/BaseCompilationOperation$Builder {
+	public abstract fun build ()Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation;
+	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Option;)Ljava/lang/Object;
+	public abstract fun getCompilerArguments ()Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerLinkingArguments$Builder;
+	public abstract fun getDestination ()Ljava/nio/file/Path;
+	public abstract fun getKlib ()Ljava/nio/file/Path;
+	public abstract fun set (Lorg/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Option;Ljava/lang/Object;)V
+}
+
+public final class org/jetbrains/kotlin/buildtools/api/lua/operations/LuaLinkingOperation$Option : org/jetbrains/kotlin/buildtools/api/internal/BaseOption {
+	public final fun getAvailableSinceVersion ()Lorg/jetbrains/kotlin/buildtools/api/KotlinReleaseVersion;
 }
 
 public abstract interface class org/jetbrains/kotlin/buildtools/api/metadata/KotlinMetadataKlibCompilationOperation : org/jetbrains/kotlin/buildtools/api/BaseCompilationOperation, org/jetbrains/kotlin/buildtools/api/CancellableBuildOperation {

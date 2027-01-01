@@ -414,13 +414,13 @@ The source compilation still rebuilds the whole affected KLIB. Serialized
 IR currently contains absolute source paths, so the compile task keeps
 build caching disabled.
 
-**Build Tools API (planned).** The metadata operation accepts Lua. For
-platform compilation, follow the split in `JsPlatformToolchain` between
-KLIB compilation and linking. The Lua toolchain needs its own operation
-builders, implementation registration in `KotlinToolchainsImpl`, and KGP
-operation factories like those in `compilerRunner/btapi/js`. Generate the
-argument interfaces from the existing Lua level through the build tools
-generator and check API compatibility before switching runners.
+**Build Tools API.** The experimental `LuaPlatformToolchain` provides
+`luaKlibCompilationOperationBuilder` for sources and a packed KLIB destination,
+and `luaLinkingOperationBuilder` for an entry KLIB and a script destination.
+Both use the same generated Lua arguments for dialect and library paths.
+Backend options such as DCE are available on the linking builder. The operation
+owns the output path and entry module. The compiler and Build Tools implementation
+must both include Lua support.
 
 **File-level incremental compilation (planned).** `IncrementalJsCompilerRunner`
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.

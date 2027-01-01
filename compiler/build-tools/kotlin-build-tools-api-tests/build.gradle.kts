@@ -294,6 +294,20 @@ testing {
             }
         }
 
+        named<JvmTestSuite>("testBuildSession") {
+            for (platform in listOf("Lua", "Luau")) {
+                val libraries = configurations.detachedConfiguration(
+                    project.dependencies.project(":kotlin-stdlib", configuration = "commonMainMetadataElements"),
+                    project.dependencies.project(":kotlin-stdlib-lua", configuration = "dist${platform}Klib"),
+                )
+                targets.all {
+                    testTask.configure {
+                        addClasspathProperty(libraries, "kotlin.build-tools-api.test.${platform.lowercase()}StdlibClasspath")
+                    }
+                }
+            }
+        }
+
         named<JvmTestSuite>("testDaemonOptions") {
             dependencies {
                 implementation(project(":daemon-common"))

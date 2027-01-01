@@ -57,6 +57,9 @@ object SyntheticArgumentNames {
     const val jsCompilerArguments = "JsCompilerArguments"
     const val jsCompilerKlibArguments = "JsCompilerKlibArguments"
     const val jsCompilerLinkingArguments = "JsCompilerLinkingArguments"
+    const val luaCompilerArguments = "LuaCompilerArguments"
+    const val luaCompilerKlibArguments = "LuaCompilerKlibArguments"
+    const val luaCompilerLinkingArguments = "LuaCompilerLinkingArguments"
     const val wasmCompilerArguments = "WasmCompilerArguments"
     const val wasmCompilerKlibArguments = "WasmCompilerKlibArguments"
     const val wasmCompilerLinkingArguments = "WasmCompilerLinkingArguments"
@@ -66,6 +69,7 @@ internal val syntheticArgumentInterfaces = buildList {
     val commonKlibBasedArguments = findMergedLevel(CompilerArgumentsLevelNames.commonKlibBasedArguments)
     val commonJsAndWasmArguments = findMergedLevel(CompilerArgumentsLevelNames.commonJsAndWasmArguments)
     val jsArguments = findMergedLevel(CompilerArgumentsLevelNames.jsArguments)
+    val luaArguments = findMergedLevel(CompilerArgumentsLevelNames.luaArguments)
     val wasmArguments = findMergedLevel(CompilerArgumentsLevelNames.wasmArguments)
 
     val commonKlibBasedCompilerArguments = SyntheticArgumentInterface(
@@ -132,6 +136,29 @@ internal val syntheticArgumentInterfaces = buildList {
         jsArguments,
         listOf(jsCompilerArguments, commonJsAndWasmCompilerLinkingArguments),
         "JsArgumentsImpl",
+        KotlinCompilerPhase.BACKEND_COMPILATION
+    ).also(::add)
+
+    val luaCompilerArguments = SyntheticArgumentInterface(
+        SyntheticArgumentNames.luaCompilerArguments,
+        luaArguments,
+        emptyList(),
+        "LuaArgumentsImpl",
+    ).also(::add)
+
+    SyntheticArgumentInterface(
+        SyntheticArgumentNames.luaCompilerKlibArguments,
+        luaArguments,
+        listOf(luaCompilerArguments),
+        "LuaArgumentsImpl",
+        KotlinCompilerPhase.KLIB_COMPILATION
+    ).also(::add)
+
+    SyntheticArgumentInterface(
+        SyntheticArgumentNames.luaCompilerLinkingArguments,
+        luaArguments,
+        listOf(luaCompilerArguments),
+        "LuaArgumentsImpl",
         KotlinCompilerPhase.BACKEND_COMPILATION
     ).also(::add)
 
