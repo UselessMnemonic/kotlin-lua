@@ -83,9 +83,10 @@ private fun raise(value: LuaName): LuaCallStatement = LuaCallStatement(LuaCall(L
  */
 internal class LuaCoroutineStateMachine(
     private val frame: LuaName,
-    private val points: Set<LuaLocalVariable>,
+    private val points: Map<LuaLocalVariable, LuaStatement?>,
     private val helpers: LuaCoroutineHelpers,
     private val regions: LuaCoroutineRegions,
+    private val bindings: LuaBindings,
 ) {
     private val handler = name("Handler")
     private val failure = name("Failure")
@@ -95,7 +96,7 @@ internal class LuaCoroutineStateMachine(
     private val result = name("Result")
     private val spills = linkedSetOf<LuaName>()
     private val states = mutableListOf<State>()
-    private val pointsByName = points.associateBy { it.name }
+    private val pointsByName = points.keys.associateBy { it.name }
     private var loweredPoints = 0
 
     private fun name(suffix: String): LuaName = LuaName(frame.identifier + suffix)
@@ -152,7 +153,15 @@ internal class LuaCoroutineStateMachine(
         val declarations = buildList {
             add(LuaLocalVariable(state, entry.id))
             add(LuaLocalVariable(frame, LuaNilLiteral))
-            for (slot in spills) add(LuaLocalVariable(slot, LuaNilLiteral))
+            // Lua 5.1 allows only 60 upvalues per closure. Leave room for the state,
+            // frame, captured arguments and runtime helpers in large suspend functions.
+            if (spills.size > 32) {
+                val slots = name("Spills")
+                add(LuaLocalVariable(slots, LuaEmptyTable))
+                bindings.bind(slots, spills)
+            } else {
+                for (slot in spills) add(LuaLocalVariable(slot, LuaNilLiteral))
+            }
             if (handler in spills) {
                 val run = name("Run")
                 add(LuaLocalFunction(run, listOf(result), LuaBlock(listOf(loop))))
@@ -215,7 +224,12 @@ internal class LuaCoroutineStateMachine(
         val after = State()
         // Save the label before invoking user code: it may resume us before returning the marker.
         // Keep its immediate result off the frame until we know which path owns completion.
-        before.jump(resumed)
+        // returnIfSuspended receives an inlined block. Its statements can resume us
+        // synchronously, before the final expression produces COROUTINE_SUSPENDED.
+        val first = points[call]
+        val start = if (first == null) -1 else before.statements.indexOfLast { it === first }
+        if (start < 0) before.jump(resumed)
+        else before.statements.add(start, LuaAssignment(state, resumed.id))
         val value = name("Immediate" + before.id.value)
         before.statements += LuaLocalVariable(value, call.initializer)
         before.statements += LuaIf(LuaCall(LuaBuiltIns.rawequal, listOf(value, helpers.suspended())), LuaBlock(emptyList(), LuaReturn(value)))

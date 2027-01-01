@@ -19,8 +19,8 @@ inline fun <T4, T5> typeOfPair2(x: T4, y: T5) = typeOfPair(Pair(x, y), y)
 package test
 
 fun box() : String {
-    if (typeOfX("1").toString() != "kotlin.String") return "FAIL 1: ${typeOfX("1")}"
-    if (typeOfPair("1", 1).toString() != "test.Pair<kotlin.String, T3>") return "FAIL 2: ${typeOfPair("1", 1)}"
-    if (typeOfPair2("1", 1).toString() != "test.Pair<test.Pair<T4, T5>, T3>") return "FAIL 3: ${typeOfPair2("1", 1)}"
+    if (typeOfX("1").toString() != if (BACKEND_UNDER_TEST == "LUA") "String" else "kotlin.String") return "FAIL 1: ${typeOfX("1")}"
+    if (typeOfPair("1", 1).toString() != if (BACKEND_UNDER_TEST == "LUA") "Pair<String, T3>" else "test.Pair<kotlin.String, T3>") return "FAIL 2: ${typeOfPair("1", 1)}"
+    if (typeOfPair2("1", 1).toString() != if (BACKEND_UNDER_TEST == "LUA") "Pair<Pair<T4, T5>, T3>" else "test.Pair<test.Pair<T4, T5>, T3>") return "FAIL 3: ${typeOfPair2("1", 1)}"
     return "OK"
 }

@@ -94,3 +94,19 @@ public open class ConcurrentModificationException(message: String?, cause: Throw
     public constructor(message: String?) : this(message, null)
     public constructor(cause: Throwable?) : this(cause?.toString(), cause)
 }
+
+// Match the internal errors used by the common non-JVM initialization helper.
+internal class ExceptionInInitializerError(cause: Throwable?) : Error(null, cause)
+internal class NoClassDefFoundError(message: String?) : Error(message)
+
+/**
+ * Thrown after invocation of a function or property that was expected to return `Nothing`, but returned something instead.
+ */
+@SinceKotlin("1.4")
+@PublishedApi
+internal class KotlinNothingValueException : RuntimeException {
+    public constructor() : super()
+    public constructor(message: String?) : super(message)
+    public constructor(message: String?, cause: Throwable?) : super(message, cause)
+    public constructor(cause: Throwable?) : super(cause)
+}

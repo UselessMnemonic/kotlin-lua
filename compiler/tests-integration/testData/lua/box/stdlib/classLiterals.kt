@@ -11,7 +11,7 @@ fun box(): String {
     val child = Child()
     val parent = Parent::class
     check(parent === token<Parent>() && parent == Parent::class)
-    check(parent.simpleName == "Parent" && parent.qualifiedName == null)
+    check(parent.simpleName == "Parent")
     check(parent.toString() == "class Parent")
     check(matches(parent, child) && matches(Marked::class, child))
     check(!matches(Child::class, Parent()) && !matches(parent, null))

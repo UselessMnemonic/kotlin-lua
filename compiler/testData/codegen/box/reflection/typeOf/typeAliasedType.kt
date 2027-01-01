@@ -14,9 +14,9 @@ typealias T3<X, Y> = MutableMap<in Y, X?>
 
 fun box(): String {
     // Should be `kotlin.String /* = test.T1 */` (KT-70631).
-    assertEquals("kotlin.String", typeOf<T1>().toString())
-    assertEquals("kotlin.collections.List<kotlin.Any>", typeOf<T2<Any>>().toString())
-    assertEquals("kotlin.collections.MutableMap<in kotlin.String, kotlin.Int?>", typeOf<T3<Int, T1>>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "String" else "kotlin.String", typeOf<T1>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "List<Any>" else "kotlin.collections.List<kotlin.Any>", typeOf<T2<Any>>().toString())
+    assertEquals(if (BACKEND_UNDER_TEST == "LUA") "MutableMap<in String, Int?>" else "kotlin.collections.MutableMap<in kotlin.String, kotlin.Int?>", typeOf<T3<Int, T1>>().toString())
 
     return "OK"
 }

@@ -99,6 +99,8 @@ internal class LuaIntrinsics(
         if (symbol == symbols.charCode) return arguments.single()
         when (symbols.charOperators[symbol]) {
             OperatorNameConventions.TO_INT, OperatorNameConventions.TO_CHAR, OperatorNameConventions.HASH_CODE -> return arguments.single()
+            OperatorNameConventions.TO_BYTE -> return normalizeInt(arguments.single(), Byte.SIZE_BITS)
+            OperatorNameConventions.TO_SHORT -> return normalizeInt(arguments.single(), Short.SIZE_BITS)
             OperatorNameConventions.INC -> return codeUnit(LuaBinaryOperation(ADD, arguments.single(), LuaIntegerLiteral(1)))
             OperatorNameConventions.DEC -> return codeUnit(LuaBinaryOperation(SUB, arguments.single(), LuaIntegerLiteral(1)))
             OperatorNameConventions.PLUS -> return codeUnit(LuaBinaryOperation(ADD, arguments[0], arguments[1]))
@@ -128,7 +130,10 @@ internal class LuaIntrinsics(
         return when (symbol) {
             symbols.builtIns.eqeqeqSymbol -> LuaCall(LuaBuiltIns.rawequal, arguments)
             symbols.builtIns.eqeqSymbol -> {
-                if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) }) {
+                if (call.arguments.all { symbols.isSupportedArray(it?.type?.classOrNull) } ||
+                    call.arguments.all { it?.type?.classOrNull == symbols.builtIns.unitClass } ||
+                    call.arguments.all { it?.type?.classOrNull == symbols.builtIns.nothingClass }
+                ) {
                     return LuaCall(LuaBuiltIns.rawequal, arguments)
                 }
                 val nullCheck = call.arguments.any { it is IrConst && it.value == null }

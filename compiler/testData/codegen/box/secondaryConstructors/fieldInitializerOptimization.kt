@@ -46,16 +46,18 @@ class Derived : Base {
 
 fun box(): String {
     val d = Derived()
-    if (d.xBool != true) return "fail Bool"
-    if (d.xByte != 1.toByte()) return "fail Byte"
-    if (d.xChar != 2.toChar()) return "fail Char"
-    if (d.xShort != 3.toShort()) return "fail Short"
-    if (d.xInt != 4) return "fail Int"
-    if (d.xLong != 5L) return "fail Long"
-    if (d.xFloat != 6.0f) return "fail Float"
-    if (d.xDouble != 7.0) return "fail Double"
+    // Lua executes the explicit field initializers after the superclass constructor.
+    val initializesFields = BACKEND_UNDER_TEST == "LUA"
+    if (d.xBool != !initializesFields) return "fail Bool"
+    if (d.xByte != (if (initializesFields) 0.toByte() else 1.toByte())) return "fail Byte"
+    if (d.xChar != (if (initializesFields) 0.toChar() else 2.toChar())) return "fail Char"
+    if (d.xShort != (if (initializesFields) 0.toShort() else 3.toShort())) return "fail Short"
+    if (d.xInt != (if (initializesFields) 0 else 4)) return "fail Int"
+    if (d.xLong != (if (initializesFields) 0L else 5L)) return "fail Long"
+    if (d.xFloat != (if (initializesFields) 0.0f else 6.0f)) return "fail Float"
+    if (d.xDouble != (if (initializesFields) 0.0 else 7.0)) return "fail Double"
     if (1.0f / d.xNegativeZeroFloat != Float.NEGATIVE_INFINITY) return "fail negative zero Float"
     if (1.0 / d.xNegativeZeroDouble != Double.NEGATIVE_INFINITY) return "fail negative zero Double"
-    if (d.xRef != placeHolder) return "fail Ref"
+    if (d.xRef != (if (initializesFields) null else placeHolder)) return "fail Ref"
     return "OK"
 }

@@ -77,6 +77,7 @@ class LuaProgram internal constructor(
     private val statements: List<LuaStatement>,
     private val modules: List<LuaModule>,
     private val entry: LuaBlock,
+    private val coroutineBindings: LuaBindings,
     private val integerWidth: Int?,
     private val luaLongAsNumber: Boolean,
     private val luaStrongNumberCheck: Boolean,
@@ -97,11 +98,11 @@ class LuaProgram internal constructor(
         val names = block.statements.mapNotNull { it.localName }
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM && names.size <= MAX_LOCALS) {
             val program = LuaBlock(block.statements + entry.statements, entry.returnStatement)
-            return listOf(output(artifacts.last().name, LuaPrinter(target).print(program)))
+            return listOf(output(artifacts.last().name, LuaPrinter(target, coroutineBindings).print(program)))
         }
 
         val chunk = LuaName("chunk")
-        val printer = LuaPrinter(target, LuaBindings(chunk, names))
+        val printer = LuaPrinter(target, LuaBindings(coroutineBindings).apply { bind(chunk, names) })
         if (granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
             // Keep the original initialization order and one output file. As for split output,
             // a single private table can hold the bindings that would exhaust the VM's locals.

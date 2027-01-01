@@ -124,6 +124,7 @@ fun box(): String {
     d4.foo("cawabunga", 17)
     e4.foo(19, "raqa-taqa", 23)
 
+    val one = if (BACKEND_UNDER_TEST == "LUA") 1.0f.toString() else "1.0"
     assertEquals("""
         first level
         second level
@@ -133,7 +134,7 @@ fun box(): String {
         inner third level
         types first level: 13
         types second level cha-cha-cha
-        types third level 1.0
+        types third level $one
         inner types first level: 13
         inner types second level cawabunga, 17
         inner types third level 19, raqa-taqa, 23

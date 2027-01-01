@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua has no kotlin.assert or assertion modes.
 // IGNORE_BACKEND: WASM_JS, WASM_WASI
 // WASM_MUTE_REASON: STDLIB_ASSERT
 // IGNORE_BACKEND: JS_IR

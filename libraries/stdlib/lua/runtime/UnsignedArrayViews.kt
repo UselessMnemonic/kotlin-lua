@@ -16,6 +16,9 @@ private val storageKey = emptyArray<Any?>()
 
 internal fun arrayStorage(array: dynamic): dynamic = rawget(array, storageKey) ?: array
 
+// A signed array and its unsigned view hash the same storage, even through Any.
+private val viewHashCode: (dynamic) -> Int = { view -> (arrayStorage(view) as Any).hashCode() }
+
 // Signed and unsigned elements of the same width have the same stored bits. A second table
 // forwards reads and writes while retaining its own Kotlin array identity.
 @PublishedApi
@@ -30,6 +33,7 @@ internal fun arrayView(source: dynamic, target: dynamic): dynamic {
     metatable.__newindex = source
     metatable.__metatable = target
     view.n = source.n
+    view.hashCode = viewHashCode
     view[storageKey] = source
     view[getmetatable(source)] = source
     source[target] = view

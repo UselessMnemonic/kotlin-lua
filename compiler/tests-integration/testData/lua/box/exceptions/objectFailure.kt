@@ -1,18 +1,65 @@
-object Counter {
+private object Counter {
     var attempts = 0
+    val cause = IllegalStateException()
 }
 
-object Broken {
+private object Broken {
     init {
-        Counter.attempts += 1
-        throw IllegalStateException()
+        Counter.attempts++
+        throw Counter.cause
     }
 }
 
-fun attempt(): Boolean = try {
-    Broken !== Broken
-} catch (e: IllegalStateException) {
-    true
+private object NilFailure {
+    init { fail(null) }
 }
 
-fun box(): String = if (attempt() && attempt() && Counter.attempts == 1) "OK" else "FAIL"
+private object FalseFailure {
+    init { fail(false) }
+}
+
+private object TableFailure {
+    init { fail(math) }
+}
+
+private external val math: kotlin.lua.LuaTable
+
+private fun fail(value: dynamic): Nothing {
+    Counter.attempts++
+    throw value
+}
+
+private fun checkFailure(name: String, cause: Any?, access: () -> Any) {
+    try {
+        error("Expected failure for $name, got ${access()}")
+    } catch (e: Error) {
+        check(e::class.simpleName == "ExceptionInInitializerError")
+        check(e.cause === cause)
+    }
+    try {
+        error("Unexpected retry for $name returned ${access()}")
+    } catch (e: Error) {
+        check(e::class.simpleName == "NoClassDefFoundError")
+        check(e.message == "Could not initialize class $name")
+    }
+}
+
+private class Ordinary(fail: Boolean) {
+    init { if (fail) throw Counter.cause }
+}
+
+fun box(): String {
+    checkFailure("Broken", Counter.cause) { Broken }
+    checkFailure("NilFailure", null) { NilFailure }
+    checkFailure("FalseFailure", false) { FalseFailure }
+    checkFailure("TableFailure", math) { TableFailure }
+    check(Counter.attempts == 4)
+    try {
+        Ordinary(true)
+        return "constructor did not throw"
+    } catch (e: IllegalStateException) {
+        check(e === Counter.cause)
+    }
+    Ordinary(false)
+    return "OK"
+}

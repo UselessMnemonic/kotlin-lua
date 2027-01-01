@@ -73,7 +73,7 @@ package kotlin.collections
  *
  * @param E the type of elements contained in the set. The mutable set is invariant in its element type.
  */
-public actual class HashSet<E> internal constructor(
+public actual open class HashSet<E> internal constructor(
     private val backing: HashMap<E, *>
 ) : MutableSet<E>, AbstractMutableSet<E>() {
     private companion object {

@@ -1037,6 +1037,9 @@ implement general reflection.
 Local delegates use the common declaration passes to lift accessors while
 keeping delegate construction in the original scope. A script-local table
 shares metadata by declaration across accessor calls and escaped closures.
+As in Kotlin/JS, the local reference implements `KProperty0` or
+`KMutableProperty0`. Calling its getter or setter through reflection throws
+`UnsupportedOperationException`. Ordinary access still calls the delegate.
 Top-level delegates use that same table. Their initializer and any
 `provideDelegate` call participate in file initialization.
 
@@ -1053,8 +1056,8 @@ Under KL-039, gather non-const backing field initializers in file order.
 Insert a guard at each top-level function and accessor entry before
 inlining. A direct lateinit probe from a class also enters the guard.
 Remove the pending initializer before executing it so recursive access
-sees the state established so far. On failure, retain and rethrow the
-original error without retrying. File state is private to the linked script.
+sees the state established so far. Record failure before classifying the thrown value and
+never retry. File state is private to the linked script.
 
 ### Late initialization (1C.83)
 
@@ -1075,8 +1078,12 @@ dispatch.
 Under KL-039 each linked object declaration owns its initialization state
 on its internal class table. First access allocates the instance and records
 it before running the initializer under `pcall`. Recursive reads reuse that
-instance. A failed initializer records failure and rethrows the original
-payload on subsequent access without retrying.
+instance. A failed file, companion, object or enum initializer propagates a
+Kotlin `Error` unchanged and wraps any other first failure in
+`ExceptionInInitializerError`. The unchecked cause preserves native values,
+including `nil` and `false`. Later accesses throw `NoClassDefFoundError`.
+Only the failed state is retained. Ordinary constructors and lazy delegates
+do not acquire this failure state.
 
 Constructing the enclosing class enters the same guard as reading its
 companion. Regular nested objects initialize independently. The shared
@@ -1474,8 +1481,7 @@ or call `coroutine.yield`. Dispatchers, scheduling and cancellation
 belong to libraries.
 
 The supported entry point is an ordinary Kotlin function starting a
-suspend block. Export bridges and custom implementations of suspend
-function interfaces remain outside this subset. Suspension does not
+suspend block. Export bridges for suspend functions remain outside this subset. Suspension does not
 guarantee preservation of multiple native results.
 Pass an explicit container when the number of values matters.
 
@@ -1496,17 +1502,19 @@ Emit native Lua functions directly. Invocation evaluates the receiver
 before its arguments and preserves dynamic result lists (KL-016).
 
 Typed calls check the signature at compile time. At runtime, `Function<*>`
-and ordinary star-projected `FunctionN` checks accept native functions and
-values with a function-valued `__call` on their exposed metatable (KL-014).
-Use raw lookup without invoking the value or consulting `__index`. A
-successful cast preserves the value and makes no guarantee about arity.
+and numbered ordinary and suspend function checks accept native functions
+and values with a function-valued `__call` on their exposed metatable
+(KL-014). Use raw lookup without invoking the value or consulting `__index`.
+A successful cast preserves the value and guarantees neither arity nor
+support for the continuation protocol. Reflective function checks still
+distinguish callable references from lambdas.
 
-A class can implement one effective ordinary function signature (1C.95).
+A class can implement one effective ordinary or suspending function signature.
 FIR counts distinct signatures after substitution, rejecting direct marker
-inheritance and conflicting signatures. Suspend implementations remain
-unsupported. Only the override of `FunctionN.invoke` supplies the instance
-`__call` hook. Share its body with the exposed class table for membership
-checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
+inheritance and conflicting signatures. Only an override of the functional
+interface's `invoke` supplies the instance `__call` hook. Suspend implementations
+receive the continuation after the declared arguments. Share its body with the
+exposed class table for membership checks. Other `operator fun invoke` overloads retain normal Kotlin dispatch.
 
 Use `kotlin.lua.LuaFunction` from the runtime KLIB for native-only callbacks
 (1C.98). This intrinsic subtype of `Function<dynamic>` accepts only a native
@@ -1556,10 +1564,16 @@ resolved Kotlin accessors, including delegated properties.
 Callable type checks (1C.95) use that metadata to distinguish function
 references, property references and ordinary functions after erasure.
 Property checks use the number of unbound receivers and the presence of
-a visible setter. Delegate tokens support `KCallable` and `KProperty`
-metadata only. Ordinary function checks continue to ignore input arity.
+a visible setter. Member and top-level delegate tokens support `KCallable`
+and `KProperty` metadata only. Ordinary function checks continue to ignore
+input arity.
 
 ### Lexical captures (1C.21)
+
+As in Kotlin/JS, lift a non-suspending lambda with no captures to a
+single function per expression. Keep lambdas that read or write an outer
+binding inside their lexical scope, including captures used only by nested
+functions. Callable references retain their own adapters and metadata.
 
 Resolve captured values by IR symbol in enclosing function bodies. Nested
 functions share a name allocator, so parameters and temporaries cannot
@@ -1614,7 +1628,10 @@ to one `KClass` per classifier in the linked program (KL-041). The class
 reference is separate from the native descriptor. Its `isInstance` method
 rejects null and reuses ordinary type checks. Classifiers remain distinct
 even when their numeric predicates overlap. The runtime retains simple
-names and returns null for `qualifiedName`. For a receiver statically
+names. As in Kotlin/JS, FIR diagnoses direct platform access to
+`KClass.qualifiedName`. Calls from common code return null. Numbered
+callable references use their effective source signature for class tokens,
+excluding bound receivers and the continuation. For a receiver statically
 typed as a class in the emitted Kotlin hierarchy, `value::class` evaluates
 the receiver once and looks up its concrete class in the same cache.
 
@@ -1622,8 +1639,9 @@ After inlining, `LuaTypeOfLowering` builds a `KType` for `typeOf<T>()`.
 A class classifier is the same `KClass` as its literal. Type arguments retain
 nullability, variance and star projections, even though ordinary runtime
 casts erase them. A dynamic argument has no classifier. Non-reified
-parameters in nested arguments carry their upper bounds. Recursive bounds
-and class references to external interfaces are unsupported.
+parameters in nested arguments carry their upper bounds. Rendering uses
+simple names. Reflecting recursive bounds and callable return types is
+unsupported. Generic declarations with recursive bounds remain legal.
 
 ### Default arguments (1C.29)
 
@@ -1632,7 +1650,8 @@ requests a default or an empty vararg. An explicit Kotlin null is a supplied
 argument. Evaluate the receiver and supplied arguments first, then compute
 defaults in parameter order before virtual dispatch (KL-036).
 
-Emit a script-local function on demand for each non-null default expression.
+Inline scalar literals, including null, at the call site. Emit a script-local
+function on demand for other defaults, including String and Long literals.
 Pass the original receiver and preceding arguments to the provider from the
 declaring function, including when calling an override. These functions count
 toward the chunk local limit. Fully supplied calls bypass them. This internal
@@ -1683,29 +1702,58 @@ dist/kotlinc/bin/kotlinc -classpath libraries/tools/kotlin-stdlib-gen/build/libs
     -script libraries/stdlib/lua/generateArrays.kts libraries/stdlib/lua/generated/_Arrays.kt libraries/stdlib/lua/common/generated/_Arrays.kt
 ```
 
-### Adding a box test
+### Shared box tests
 
-Add a Kotlin file under `compiler/tests-integration/testData/lua/box/`.
-`LuaCompilerInvocationTest.boxTests` discovers subdirectories, adds a
-separate `main` that prints `box()`, and compiles each case for both dialects
-with IR verification. It also runs selected unmodified Kotlin negation
-and jump cases from `compiler/testData/codegen/box/`. Each interpreter
-invocation has a ten-second timeout to catch non-terminating loops.
-Use a package-free, parameterless `fun box(): String`
-returning `"OK"`. For numeric cases use a line such as `// EXPECTED: 7`
-and return the integer directly. Each case has its own script and test name.
-Supply `-PluaTestTools` to check execution. Without it the checks cover
-compilation and script creation only.
+`:lua:lua.tests:generateTests` uses the Kotlin JUnit 5 generator for
+`compiler/testData/codegen/box` and `boxInline`. Generated suites live in
+the build directory. Each dialect has a separate runner. To run one shared
+case, select the generated nested class and method from the repository root.
 
-To execute both compiler paths on both interpreters, use the tools directory
-described above and run from the repository root.
+```bash
+./gradlew :lua:lua.tests:test -PluaTestTools=/absolute/path/to/tools \
+  --tests 'org.jetbrains.kotlin.lua.test.FirLua51BoxTestGenerated$Box$Arrays.testForEachBooleanArray'
+```
+
+Use `FirLua51BoxTestGenerated`, `FirLua53BoxTestGenerated` or
+`FirLuauBoxTestGenerated` to select one runtime. The tools directory
+contains `lua5.1`, `lua5.3` and `luau`. Without the property, the shared
+suite runs the commands from PATH. A missing interpreter fails the test.
+
+All three runners use `TargetBackend.LUA` for backend directives. The test
+task builds assertion KLIBs from the common `kotlin.test` sources and the
+portable Kotlin actuals used by Wasm. These libraries are private to the
+test task and link against the corresponding Lua or Luau standard library.
+
+The shared compiler test infrastructure splits files and modules, preprocesses
+sources and finds the package of `box()`. The Lua facade compiles regular
+dependencies to KLIBs and the module containing `box()` to a script with
+IR verification. Each platform leaf compiles with its transitive `dependsOn`
+sources using the CLI fragment graph. If the fixture declares its own
+parameterless `main`, the facade compiles the fixture to a KLIB and links
+the generated launcher separately.
+
+The shared suite enables array range checks and integer division checks to
+exercise Kotlin exception behavior. The CLI defaults stay unchecked.
+The runner executes the script with a ten-second timeout.
+The facade includes friend KLIBs in `-libraries` and passes their paths to
+`-Xfriend-modules` for FIR visibility checks, as in Kotlin/JS and Kotlin/Wasm.
+
+### Lua-specific tests
+
+Keep Lua-specific execution and emission regressions under
+`compiler/tests-integration/testData/lua/box/`. Prefer an existing shared
+box case for portable Kotlin semantics. `LuaCompilerInvocationTest.boxTests`
+adds a separate `main` to each package-free file. Use a parameterless
+`fun box(): String` returning `"OK"`. For numeric cases use a line such
+as `// EXPECTED: 7` and return the integer directly.
 
 ```bash
 ./gradlew -PluaTestTools=/absolute/path/to/tools :compiler:tests-integration:test --tests '*LuaCompilerInvocationTest' \
   :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'
 ```
 
-Without this property the tests check compilation and diagnostics only.
+Without this property the CLI and Gradle integration tests check compilation
+and diagnostics only.
 
 ## Module layout
 
@@ -1728,7 +1776,7 @@ Gradle type.
 | `lua/lua.frontend` | Extend the metadata foundation with shared source compilation. Gate external declarations and interop diagnostics on actual capabilities. |
 | `compiler/ir/backend.lua` | Lower actualized IR and verify it. Future dialect-specific transformations follow shared lowering and precede AST construction. |
 | `lua/lua.ast` | Represent the emitted syntax. Validate dialect-only constructs and print source with correct precedence and escaping. Keep runtime policy out of the printer. |
-| `lua/lua.tests` | Expose Lua configuration to test generators. Later add explicit test backend selection and run shared Kotlin box cases for each dialect. Check source with the corresponding tools and execute it on the selected interpreter. |
+| `lua/lua.tests` | Generate and execute shared Kotlin box tests for Lua 5.1, Lua 5.3 and Luau. |
 
 `WebCliPipeline` illustrates phase composition. Its frontend selects JS or
 Wasm sessions, its FIR-to-IR path uses JS platform descriptors and its KLIB
@@ -1798,8 +1846,14 @@ either `lua/puc` or `lua/luau`. The internal `kotlin.io.Serializable`
 marker comes from `common/src/kotlin/ioH.kt` and has an empty Wasm
 actual. It does not provide serialization.
 
-The collection implementations include the shared `ArrayDeque`, Native/Wasm
-`ArrayList` and `HashMap`, and the Lua adaptation of `HashSet`.
+Lua shares `ArrayDeque` and the abstract mutable collection implementations.
+Its `ArrayList`, `HashMap` and `HashSet` adapt the Native/Wasm implementations
+to support subclassing and ordinary virtual dispatch (KL-024). List iterators
+use indexed access and logical size, including for null elements. The map
+uses Kotlin hashes and equality for probing. Its private tables encode null
+keys and values with a single identity token and decode them on reads,
+including through entries and collection views.
+
 `lua/runtime/arrayIterator.kt` supplies iterators for generic, primitive
 and unsigned arrays. The generated collection, sequence and array
 extensions live in `lua/generated`.
@@ -1860,6 +1914,11 @@ flag. ASCII text uses its bytes unchanged, including embedded zeros. Any
 other text stores every UTF-16 code unit as two little-endian bytes without
 a BOM. The compiler writes literal code units directly. No character set
 encoder handles Kotlin literals in linked programs.
+
+The linker shares equal string constants after constant evaluation, including
+folded `trimIndent` and `trimMargin` calls. It emits one binding per live literal
+with DCE enabled. Runtime strings retain object identity under `===`, including
+through nullable and erased types. There is no runtime intern table.
 
 Length and zero-based indexing take constant time. A supplementary
 character occupies two indices. A slice may preserve just one surrogate.

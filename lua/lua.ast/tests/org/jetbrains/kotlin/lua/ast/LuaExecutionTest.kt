@@ -48,6 +48,26 @@ class LuaExecutionTest {
     }
 
     @Test
+    fun wideFunctionsPreserveArgumentsAndCapturedLocals(@TempDir directory: File) {
+        val parameters = List(201) { LuaName("p$it") }
+        val locals = List(201) { LuaName("v$it") }
+        val read = LuaName("read")
+        val inner = LuaBlock(
+            locals.map { LuaLocalVariable(it, parameters.last()) },
+            LuaReturn(LuaCall(LuaName("print"), listOf(parameters.first(), parameters[1], locals.last(), LuaVararg))),
+        )
+        val outer = LuaBlock(listOf(LuaLocalFunction(read, emptyList(), inner, isVararg = true)), LuaReturn(read))
+        val program = LuaBlock(listOf(LuaLocalFunction(LuaName("capture"), parameters, outer)))
+        val arguments = List(201) { if (it == 1) "nil" else it.toString() }.joinToString()
+        for (target in LuaTarget.entries) {
+            val file = directory.resolve("wide.lua")
+            file.writeText(LuaPrinter(target).print(program) + "capture($arguments)(false, nil)\n")
+            val tool = if (target == LuaTarget.LUAU) "luau" else "lua${target.description}"
+            assertEquals(listOf("0", "nil", "200", "false", "nil"), runTool(tool, file.path).split(Regex("\\s+")))
+        }
+    }
+
+    @Test
     fun checkAndExecute(@TempDir directory: File) {
         for (target in LuaTarget.entries) {
             val printer = LuaPrinter(target)

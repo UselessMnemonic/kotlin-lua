@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.ir.util.SymbolTable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.toIdSignature
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -87,7 +88,7 @@ class LuaIrLinker(
     // second copy from the runtime KLIB breaks symbol-based intrinsic lookup.
     private val intrinsicDeclarations = with(StandardClassIds) {
         (primitiveTypes + unsignedTypes + elementTypeByPrimitiveArrayType.keys + elementTypeByUnsignedArrayType.keys +
-                listOf(Array, Any, Unit, Nothing, Number, Annotation, KCallable, KFunction) +
+                listOf(Array, Any, Unit, Nothing, Annotation, KCallable, KFunction) +
                 listOf(KProperty, KProperty0, KProperty1, KProperty2, KMutableProperty, KMutableProperty0, KMutableProperty1, KMutableProperty2))
             .mapTo(mutableSetOf<IdSignature>()) { it.toIdSignature() } + intrinsicFunctions.map { signature(it.owner) }
     }
@@ -164,7 +165,7 @@ class LuaIrLinker(
         // before resolving individual constructors, accessors and methods by signature.
         val classes = mutableMapOf<IrClassSymbol, IrClassSymbol>()
         val nested = mutableSetOf<IrClassSymbol>()
-        module.remapTypes(SimpleTypeRemapper(object : SymbolRemapper.Empty() {
+        val classRemapper = object : SymbolRemapper.Empty() {
             override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
                 val root = symbol.owner.outermostClass()
                 if (root.parent !is IrExternalPackageFragment) return symbol
@@ -175,9 +176,19 @@ class LuaIrLinker(
                 nested += symbol
                 return symbol
             }
-        }))
+        }
+        module.remapTypes(SimpleTypeRemapper(classRemapper))
         module.acceptChildrenVoid(object : IrVisitorVoid() {
             override fun visitElement(element: IrElement) = element.acceptChildrenVoid(this)
+
+            override fun visitClass(declaration: IrClass) {
+                for (annotation in declaration.associatedObjectAnnotations()) {
+                    classRemapper.getReferencedClass(annotation.classSymbol)
+                    val reference = annotation.argumentMapping.values.singleOrNull() as? IrClassReference ?: continue
+                    (reference.symbol as? IrClassSymbol)?.let(classRemapper::getReferencedClass)
+                }
+                super.visitClass(declaration)
+            }
 
             // Reflection targets are independent of the calls inside reference adapters.
             override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
@@ -203,6 +214,9 @@ class LuaIrLinker(
                 if (target.parent is IrExternalPackageFragment) {
                     val symbol = getSymbolAndPutIntoQueue(signature(target), TopLevelSymbolKind.FUNCTION_SYMBOL)
                     if (symbol is IrSimpleFunctionSymbol) expression.symbol = symbol
+                } else if (target.isStaticMethodOfClass) {
+                    // A static call has no receiver type to make its declaring class reachable.
+                    classRemapper.getReferencedClass((target.parent as IrClass).symbol)
                 }
                 expression.acceptChildrenVoid(this)
             }
@@ -241,7 +255,7 @@ class LuaIrLinker(
             override fun getReferencedClass(symbol: IrClassSymbol): IrClassSymbol {
                 if (!symbol.owner.isCompanion) return symbol
                 val primitive = (symbol.owner.parent as? IrClass)?.classId ?: return symbol
-                if (primitive != StandardClassIds.Float && primitive != StandardClassIds.Double && primitive != StandardClassIds.Char) return symbol
+                if (primitive !in StandardClassIds.primitiveTypes && primitive !in StandardClassIds.unsignedTypes) return symbol
                 return companions.getOrPut(symbol) {
                     val name = Name.identifier(primitive.shortClassName.asString() + "CompanionObject")
                     val id = ClassId(FqName("kotlin.lua.internal"), name)
@@ -260,6 +274,11 @@ class LuaIrLinker(
         }
         for (module in modules) module.acceptChildrenVoid(visitor)
     }
+
+    // Annotations are outside IrClass.acceptChildren. Link both the key and the object
+    // so class literals from a dependency use the same symbols as the annotation.
+    private fun IrClass.associatedObjectAnnotations() =
+        annotations.filter { it.classSymbol.owner.hasAnnotation(FqName("kotlin.reflect.AssociatedObjectKey")) }
 
     private fun IrClass.outermostClass(): IrClass = (parent as? IrClass)?.outermostClass() ?: this
 
@@ -344,6 +363,11 @@ class LuaIrLinker(
             override fun visitProperty(declaration: IrProperty) {
                 declaration.overriddenSymbols = declaration.overriddenSymbols.map { linked(it.owner) as? IrPropertySymbol ?: it }
                 declaration.acceptChildrenVoid(this)
+            }
+
+            override fun visitClass(declaration: IrClass) {
+                for (annotation in declaration.associatedObjectAnnotations()) annotation.accept(this, null)
+                super.visitClass(declaration)
             }
 
             override fun visitClassReference(expression: IrClassReference) {

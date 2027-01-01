@@ -10,5 +10,24 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KClassImpl
 
 @UsedFromCompilerGeneratedCode
-internal fun createKClass(simpleName: String?, predicate: (Any?) -> Boolean): KClass<Any> =
-    KClassImpl(simpleName, predicate)
+internal fun createKClass(
+    simpleName: String?,
+    predicate: (Any?) -> Boolean,
+    associatedObject: ((KClass<*>) -> Any?)?,
+): KClass<Any> =
+    KClassImpl(simpleName, predicate, associatedObject)
+
+// Keep the implementation out of kotlin.internal. FIR looks up a single declaration there,
+// and the common metadata KLIB already supplies it.
+@UsedFromCompilerGeneratedCode
+internal fun throwNoWhenBranchMatchedException(subject: Any, classifier: KClass<*>?): Nothing {
+    throw NoWhenBranchMatchedException("No branch matched for subject: ${classifier?.simpleName ?: subject}")
+}
+
+@UsedFromCompilerGeneratedCode
+internal fun unsupportedLocalPropertyAccess(): Nothing =
+    throw UnsupportedOperationException("Not supported for local property reference.")
+
+@UsedFromCompilerGeneratedCode
+internal fun throwKotlinNothingValueException(): Nothing =
+    throw KotlinNothingValueException()

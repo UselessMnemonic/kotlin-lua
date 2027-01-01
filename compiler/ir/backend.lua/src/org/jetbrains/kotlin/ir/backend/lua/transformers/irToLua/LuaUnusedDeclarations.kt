@@ -15,7 +15,7 @@ import java.util.IdentityHashMap
  * uses before partitioning the program, using the same binding identity as LuaBindings.
  * Keep the entire setup of a live table, including aliases and metamethods.
  */
-internal fun reachableStatements(statements: List<LuaStatement>, entry: LuaBlock): Set<LuaStatement> {
+internal fun reachableStatements(statements: List<LuaStatement>, entry: LuaBlock, stringConstants: Set<LuaName>): Set<LuaStatement> {
     val definitions = IdentityHashMap<LuaName, MutableList<LuaStatement>>()
     val live = Collections.newSetFromMap(IdentityHashMap<LuaStatement, Boolean>())
     val worklist = ArrayDeque<LuaStatement>()
@@ -28,6 +28,7 @@ internal fun reachableStatements(statements: List<LuaStatement>, entry: LuaBlock
         val owner = when (statement) {
             is LuaLocalFunction -> statement.name
             is LuaLocalVariable -> statement.name.takeIf { statement.initializer.isGeneratedAllocation() }
+            is LuaAssignment -> statement.name.takeIf { it in stringConstants }
             is LuaFunctionAssignment -> statement.target.receiver
             is LuaIndexAssignment -> statement.target.receiver
             else -> null

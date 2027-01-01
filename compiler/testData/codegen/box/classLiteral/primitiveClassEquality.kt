@@ -14,20 +14,20 @@ inline fun <reified T> isReifiedInt() = 1::class == T::class
 
 
 // FILE: main.kt
-private const val isKotlinJs: Boolean = BACKEND_UNDER_TEST == "JS_IR" || BACKEND_UNDER_TEST == "JS_IR_ES6"
+private const val hasErasedNumbers: Boolean = BACKEND_UNDER_TEST == "JS_IR" || BACKEND_UNDER_TEST == "JS_IR_ES6" || BACKEND_UNDER_TEST == "LUA"
 
 fun box(): String {
     if (!isBoolean(true)) return "Fail 1"
     if (isBoolean(0)) return "Fail 2"
     if (!isChar('c')) return "Fail 3"
     if (isChar(0)) return "Fail 4"
-    if (isKotlinJs) {
+    if (hasErasedNumbers) {
         if (!isInt(0.toByte())) return "Fail 5"
     } else {
         if (!isByte(0.toByte())) return "Fail 5"
     }
     if (isByte(0)) return "Fail 6"
-    if (isKotlinJs) {
+    if (hasErasedNumbers) {
         if (!isInt(0.toShort())) return "Fail 7"
     } else {
         if (!isShort(0.toShort())) return "Fail 7"
@@ -37,14 +37,14 @@ fun box(): String {
     if (isInt("")) return "Fail 10"
     if (!isLong(0L)) return "Fail 11"
     if (isLong(0.0)) return "Fail 12"
-    if (isKotlinJs) {
+    if (hasErasedNumbers) {
         if (!isInt(10.0f)) return "Fail 13"
         if (!isDouble(10.5f)) return "Fail 13"
     } else {
         if (!isFloat(10.0f)) return "Fail 13"
     }
     if (isFloat("")) return "Fail 14"
-    if (isKotlinJs) {
+    if (hasErasedNumbers) {
         if (!isInt(1.0)) return "Fail 15"
         if (!isDouble(1.5)) return "Fail 15"
     } else {

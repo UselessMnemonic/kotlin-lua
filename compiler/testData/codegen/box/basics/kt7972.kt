@@ -1,3 +1,5 @@
+// DONT_TARGET_EXACT_BACKEND: LUA
+// Lua leaves implicit generic narrowing unchecked (KL-048).
 // FREE_COMPILER_ARGS: -Xbinary=genericSafeCasts=true
 // IGNORE_BACKEND: JS_IR, JS_IR_ES6
 // WITH_STDLIB

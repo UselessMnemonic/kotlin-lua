@@ -20,6 +20,9 @@ class Factory {
 fun increment(n: Int) = n + 1
 fun Int.twice() = this + this
 
+private fun acceptsAnyArity(value: Any): Boolean =
+    value is Function0<*> && (value as? Function1<*, *>) === value && (value as? Function2<*, *, *>) === value
+
 fun box(): String {
     val factory = Factory()
     val bound = factory.create()::read
@@ -28,6 +31,7 @@ fun box(): String {
     if (bound(1) != 3 || bound(2) != 4 || factory.calls != 1) return "capture"
     if (unbound(make(2), 3) != 6) return "dispatch"
     val adapted: () -> Int = factory::run
+    if (!acceptsAnyArity(bound) || !acceptsAnyArity(unbound) || !acceptsAnyArity(adapted)) return "arity"
     if (factory.calls != 1 || adapted() != 4 || adapted() != 5) return "defaults"
     val plus: (Int) -> Int = ::increment
     val twice: (Int) -> Int = Int::twice

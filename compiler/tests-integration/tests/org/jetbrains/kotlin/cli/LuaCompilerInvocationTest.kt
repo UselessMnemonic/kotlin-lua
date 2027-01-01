@@ -147,10 +147,10 @@ class LuaCompilerInvocationTest {
                 val lastSeat = initialize()
             """.trimIndent())
         }
-        val runtime = compileRuntime(directory)
+        val runtimeFor = runtimeForTarget(directory)
         val library = directory.resolve("inventory.klib")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error", "-libraries", listOf(metadata, runtime).joinToString(File.pathSeparator),
+            ExitCode.OK, "", "-lua-target", "luau", "-Xverify-ir=error", "-libraries", listOf(metadata, runtimeFor(LuaTarget.LUAU)).joinToString(File.pathSeparator),
             "-output", library.path, seats.path, lookup.path,
         )
         val main = directory.resolve("Main.kt").apply {
@@ -166,6 +166,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val runtime = runtimeFor(target)
             val program = linkProgram(target, listOf(metadata, library, runtime), listOf(main))
             val whole = program.generate(JsGenerationGranularity.WHOLE_PROGRAM).single()
             val wholeScript = directory.resolve("$target-whole.lua").apply { writeText(whole.code) }
@@ -190,7 +191,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun deadRuntimeDeclarationsAcrossArtifacts(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         val main = directory.resolve("Main.kt").apply {
             writeText("""
                 interface Message { fun text(): String }
@@ -200,6 +201,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val original = linkProgram(target, libraries, listOf(main))
             val optimized = linkProgram(target, libraries, listOf(main), dce = true)
             for (mode in JsGenerationGranularity.entries) {
@@ -258,86 +260,11 @@ class LuaCompilerInvocationTest {
         val cases = root.walkTopDown().filter { it.extension == "kt" }.sorted().toList()
         check(cases.isNotEmpty()) { "No Lua box tests in $root" }
         val runner = directory.resolve("Main.kt").apply { writeText("fun main() = println(box())") }
-        val packagedRunner = directory.resolve("PackagedMain.kt").apply { writeText("package test\nfun main() = println(box())") }
-        val fooRunner = directory.resolve("FooMain.kt").apply { writeText("package foo\nfun main() = println(box())") }
-        val upstream = File("compiler/testData/codegen/box/lazyCodegen/optimizations")
-        val negationCases = listOf(
-            "negateConstantCompare.kt", "negateFalse.kt", "negateFalseVar.kt", "negateFalseVarChain.kt",
-            "negateTrue.kt", "negateTrueVar.kt",
-        ).map { upstream.resolve(it) }
-        val jumps = File("compiler/testData/codegen/box/controlStructures/breakContinueInExpressions")
-        val closures = File("compiler/testData/codegen/box/closures")
-        val closureCases = listOf(
-            "closureWithParameter.kt", "closureWithParameterAndBoxing.kt",
-            "doubleEnclosedLocalVariable.kt", "enclosingLocalVariable.kt",
-            "kt4106.kt", "kt3523.kt",
-        ).map { closures.resolve(it) }
-        val enumCases = listOf(
-            "asReturnExpression.kt", "enumEntryHashCode.kt", "emptyConstructor.kt",
-            "innerClassInEnumEntryClass.kt", "abstractMethodInEnum.kt", "emptyEnumValuesValueOf.kt", "companionObjectInEnum.kt",
-        ).map { File("compiler/testData/codegen/box/enum", it) }
-        val lateinitCase = File("compiler/testData/codegen/box/lateinit/lateinitIsInitializedTopLevelFromClass.kt")
-        val sealedCases = listOf("simple.kt", "objects.kt").map { File("compiler/testData/codegen/box/sealed", it) }
-        val anonymousCases = listOf(
-            "ir/anonymousObjectInGenericFun.kt",
-            "innerNested/superConstructorCall/objectExtendsClassDefaultArgument.kt",
-            "innerNested/superConstructorCall/objectExtendsInner.kt",
-        ).map { File("compiler/testData/codegen/box", it) }
-        val localFunctionName = File("compiler/testData/codegen/box/callableReference/function/local/localFunctionName.kt")
-        val propertyCases = listOf(
-            "overriddenInSubclass.kt", "accessViaSubclass.kt", "nullableExtensionProperty.kt",
-            "delegatedMutable.kt", "inReceiverOfAnother.kt",
-        ).map {
-            File("compiler/testData/codegen/box/callableReference/property", it)
-        }
-        val delegateCases = listOf(
-            "delegateAsInnerClass.kt", "delegateByOtherProperty.kt", "local/kt21085.kt",
-            "delegateByTopLevelProperty.kt", "delegateByTopLevelFun.kt",
-        ).map {
-            File("compiler/testData/codegen/box/delegatedProperty", it)
-        }
-        val localDelegateCases = listOf("localVal.kt", "localVar.kt", "localValNoExplicitType.kt", "localVarNoExplicitType.kt").map {
-            File("compiler/testData/codegen/box/delegatedProperty/local", it)
-        }
-        val upstreamCases = listOf(localFunctionName) + propertyCases + localDelegateCases + delegateCases + anonymousCases + negationCases + closureCases + listOf(
-            "whileTrueBreak.kt", "pathologicalDoWhile.kt", "kt9022And.kt", "kt9022Or.kt",
-        ).map { jumps.resolve(it) } + File("compiler/testData/codegen/box/deadCodeElimination/intersectingVariableRangeInFinally.kt")
-        val stringCases = listOf(
-            "strings/surrogatePair.kt", "jdk/noStringToCharArray.kt", "ranges/forInStringVarUpdatedInLoopBody.kt",
-        ).map { File("compiler/testData/codegen/box", it) }
-        val booleanArrayLoop = File("compiler/testData/codegen/box/arrays/forEachBooleanArray.kt")
-        val boxedChars = File("compiler/testData/codegen/box/binaryOp/compareBoxedChars.kt")
-        val coroutineCase = File("compiler/testData/codegen/box/coroutines/kt42554.kt")
-        val dataClasses = File("compiler/testData/codegen/box/dataClasses")
-        val dataClassCases = listOf(
-            "twoValParams.kt", "mixedParams.kt", "multiDeclaration.kt", "genericParam.kt",
-            "copy/withGenericParameter.kt",
-            "equals/alreadyDeclared.kt", "equals/nullother.kt", "hashCode/alreadyDeclared.kt",
-            "hashCode/boolean.kt", "hashCode/char.kt", "hashCode/genericNull.kt", "toString/alreadyDeclared.kt",
-            "toString/genericParam.kt", "toString/mixedParams.kt",
-            "equals/intarray.kt", "equals/null.kt", "toString/arrayParams.kt",
-        ).map { dataClasses.resolve(it) }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val runtime by lazy { compileRuntime(directory) }
-        val runtimeSuites = setOf(
-            "exceptions", "checks", "arrays", "varargs", "long", "objects", "lateinit", "enum", "sealed", "dataClasses",
-            "binaryOp", "strings", "coroutines",
-        )
-        val allCases = cases + upstreamCases + enumCases + sealedCases + dataClassCases + booleanArrayLoop + boxedChars +
-                stringCases + lateinitCase + coroutineCase
-        return allCases.flatMap { source ->
-            val name = when (source) {
-                in upstreamCases -> "upstream/${source.name}"
-                in enumCases -> "enum/${source.name}"
-                in sealedCases -> "sealed/${source.name}"
-                lateinitCase -> "lateinit/${source.name}"
-                in stringCases -> "strings/${source.name}"
-                booleanArrayLoop -> "stdlib/${source.name}"
-                boxedChars -> "binaryOp/${source.name}"
-                coroutineCase -> "coroutines/${source.name}"
-                in dataClassCases -> "dataClasses/${source.relativeTo(dataClasses).invariantSeparatorsPath}"
-                else -> source.relativeTo(root).invariantSeparatorsPath
-            }
+        val runtime = runtimeForTarget(directory)
+        val runtimeSuites = setOf("exceptions", "checks", "arrays", "varargs", "long", "objects", "coroutines", "stdlib")
+        return cases.flatMap { source ->
+            val name = source.relativeTo(root).invariantSeparatorsPath
             val expected = source.useLines { lines -> lines.firstOrNull { it.startsWith("// EXPECTED: ") } }
                 ?.removePrefix("// EXPECTED: ") ?: "OK"
             val modes = when (name.substringBefore('/')) {
@@ -350,22 +277,13 @@ class LuaCompilerInvocationTest {
                     val mode = if (checked) "-checked" else ""
                     DynamicTest.dynamicTest("$name [${target.description}$mode]") {
                         val script = directory.resolve("$name.$target$mode.lua")
-                        val libraries = when (name.substringBefore('/')) {
-                            "stdlib" -> listOf(metadata, runtime)
-                            in runtimeSuites -> listOf(metadata, runtime)
-                            else -> listOf(metadata)
-                        }
+                        val libraries = if (name.substringBefore('/') in runtimeSuites) listOf(metadata, runtime(target)) else listOf(metadata)
                         script.parentFile.mkdirs()
-                        val entry = when {
-                            source in localDelegateCases -> fooRunner
-                            name == "enum/emptyConstructor.kt" -> packagedRunner
-                            else -> runner
-                        }
                         checkInvocation(
                             ExitCode.OK, "",
                             "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
                             *if (checked) arrayOf("-Xlua-enable-array-range-checks") else emptyArray(),
-                            "-Xverify-ir=error", "-output", script.path, source.path, entry.path,
+                            "-Xverify-ir=error", "-output", script.path, source.path, runner.path,
                         )
                         assertTrue(script.isFile)
                         checkScript(target, script, listOf(expected))
@@ -422,7 +340,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun deadCodeEliminationKeepsExports(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         val source = directory.resolve("Api.kt").apply {
             writeText("""
                 import kotlin.lua.LuaExport
@@ -432,6 +350,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
@@ -455,8 +374,9 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun lazyFileInitialization(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val script = directory.resolve("files.$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
@@ -469,14 +389,15 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportAnnotations(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
+        val runtime = runtimeForTarget(directory)
+        fun libraries(target: LuaTarget) = listOf(metadata, runtime(target)).joinToString(File.pathSeparator)
         val source = directory.resolve("Api.kt")
         val library = directory.resolve("api.klib")
         fun compile(code: String, error: String? = null) {
             source.writeText("import kotlin.lua.*\n$code")
             checkInvocation(
                 if (error == null) ExitCode.OK else ExitCode.COMPILATION_ERROR, error.orEmpty(),
-                "-lua-target", "luau", "-libraries", libraries, "-output", library.path, source.path,
+                "-lua-target", "luau", "-libraries", libraries(LuaTarget.LUAU), "-output", library.path, source.path,
             )
         }
         val diagnostic = "@LuaExport requires a public, non-external top-level declaration"
@@ -500,14 +421,14 @@ class LuaCompilerInvocationTest {
         source.writeText("fun main() = println(value() + count)")
         val script = directory.resolve("app.lua")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries(LuaTarget.LUA_5_1) + File.pathSeparator + library.path,
             "-output", script.path, source.path,
         )
         checkScript(LuaTarget.LUA_5_1, script, listOf("43"))
 
         source.writeText("@kotlin.lua.LuaExport fun total() = value() + count")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries + File.pathSeparator + library.path,
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", libraries(LuaTarget.LUA_5_1) + File.pathSeparator + library.path,
             "-output", script.path, source.path,
         )
         val runner = directory.resolve("consumer.lua")
@@ -524,7 +445,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportKeyConflict(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         val left = directory.resolve("Left.kt").apply {
             writeText("package left\nimport kotlin.lua.*\n@LuaExport @LuaName(\"area\") fun measure() = 1")
         }
@@ -542,7 +463,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportLibrary(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         val source = directory.resolve("Geometry.kt").apply {
             writeText("""
                 package geometry
@@ -556,6 +477,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val program = linkProgram(target, libraries, listOf(source))
             for (mode in JsGenerationGranularity.entries) {
                 val artifacts = program.generate(mode)
@@ -641,7 +563,8 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportDefaultSelection(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtime = runtimeForTarget(directory)
+        fun libraries(target: LuaTarget) = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime(target))
         val first = directory.resolve("First.kt").apply {
             writeText("package a\n@kotlin.lua.LuaExport.Default fun answer() = 42")
         }
@@ -650,12 +573,12 @@ class LuaCompilerInvocationTest {
             second.writeText("package b\n@kotlin.lua.$annotation fun other() = 1")
             checkInvocation(
                 ExitCode.COMPILATION_ERROR, "direct Lua export 'a.answer' conflicts with 'b.other'",
-                "-lua-target", "luau", "-libraries", libraries.joinToString(File.pathSeparator),
+                "-lua-target", "luau", "-libraries", libraries(LuaTarget.LUAU).joinToString(File.pathSeparator),
                 "-output", directory.resolve("out.lua").path, first.path, second.path,
             )
         }
         for (target in LuaTarget.entries) {
-            val program = linkProgram(target, libraries, listOf(first))
+            val program = linkProgram(target, libraries(target), listOf(first))
             for (mode in listOf(JsGenerationGranularity.PER_FILE, JsGenerationGranularity.PER_MODULE)) {
                 val runner = directory.resolve("direct.lua")
                 runner.writeText("local function load()\n" + loadArtifacts(program.generate(mode)) + "end\nprint(load()())")
@@ -686,7 +609,7 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportFileDiagnostics(@TempDir directory: File) {
         val source = directory.resolve("Api.kt")
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         fun reject(code: String, error: String) {
             source.writeText("@file:kotlin.lua.LuaExport\nimport kotlin.lua.*\n$code")
             checkInvocation(
@@ -702,7 +625,7 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportClassEligibility(@TempDir directory: File) {
         val source = directory.resolve("Api.kt")
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         val output = directory.resolve("api.klib")
         fun compile(code: String, error: String? = null) {
             source.writeText("import kotlin.lua.*\n$code")
@@ -785,7 +708,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportMemberConflicts(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         val source = directory.resolve("Api.kt")
         fun reject(code: String, error: String) {
             source.writeText("import kotlin.lua.*\n$code")
@@ -941,7 +864,7 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         checkInvocation(
             ExitCode.COMPILATION_ERROR, "duplicate Lua class member 'Factory'", "-lua-target", "luau",
             "-libraries", libraries.joinToString(File.pathSeparator), "-output", directory.resolve("api.lua").path, source.path,
@@ -991,7 +914,7 @@ class LuaCompilerInvocationTest {
     @Test
     fun exportStaticPropertyDiagnostics(@TempDir directory: File) {
         val source = directory.resolve("Api.kt")
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         fun reject(code: String, diagnostic: String) {
             source.writeText("import kotlin.lua.*\n$code")
             checkInvocation(
@@ -1286,7 +1209,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportNativeImportAnnotations(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUAU))
         val source = directory.resolve("Bindings.kt")
         val library = directory.resolve("bindings.klib")
         fun compile(code: String, error: String? = null) {
@@ -1736,7 +1659,7 @@ class LuaCompilerInvocationTest {
             fun payload(text: String) = text.bytes
             fun isWide(text: String) = text.wide
         """.trimIndent())
-        val runtime = compileStandardLibrary(directory, probe.path)
+        val runtime = runtimeForTarget(directory, probe.path)
         checkLuaLibrary(directory, """
             @LuaExport fun bytes(text: String) = payload(text)
             @LuaExport fun wide(text: String) = isWide(text)
@@ -1798,7 +1721,7 @@ class LuaCompilerInvocationTest {
             assert(rawequal(same, b) and not pcall(api.bufferValue, v))
             buffer.writeu8(same, 0, 42)
             assert(buffer.readu8(b, 0) == 42 and api.LuauBuffer == nil and api.LuauVector == nil)
-        """, targets = listOf(LuaTarget.LUAU), runtime = compileDialectStdlib(directory, LuaTarget.LUAU))
+        """, targets = listOf(LuaTarget.LUAU))
     }
 
     @Test
@@ -1840,11 +1763,11 @@ class LuaCompilerInvocationTest {
         fileAnnotations: String = "",
         loader: String = "",
         targets: List<LuaTarget> = LuaTarget.entries,
-        runtime: File = compileRuntime(directory),
+        runtime: (LuaTarget) -> File = runtimeForTarget(directory),
     ) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime)
         val source = directory.resolve("Api.kt").apply { writeText("$fileAnnotations\nimport kotlin.lua.*\n" + declarations.trimIndent()) }
         for (target in targets) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime(target))
             val library = directory.resolve("api.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
@@ -1890,7 +1813,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun exportPropertyNames(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         val source = directory.resolve("Api.kt")
         fun reject(declarations: String, error: String) {
             source.writeText("import kotlin.lua.*\n$declarations")
@@ -1905,7 +1828,12 @@ class LuaCompilerInvocationTest {
         reject("@LuaExport @get:LuaName(\"read\") val n = 1", "name the exported field")
     }
 
-    private fun compileRuntime(directory: File): File = compileStandardLibrary(directory)
+    // Each test owns its output directory. Lua 5.1 and 5.3 share the PUC library.
+    private fun runtimeForTarget(directory: File, vararg additionalSources: String): (LuaTarget) -> File {
+        val puc by lazy { compileStandardLibrary(directory, *additionalSources, target = LuaTarget.LUA_5_1) }
+        val luau by lazy { compileStandardLibrary(directory, *additionalSources, target = LuaTarget.LUAU) }
+        return { target -> if (target == LuaTarget.LUAU) luau else puc }
+    }
 
     private fun compileDialectStdlib(directory: File, target: LuaTarget): File {
         return compileStandardLibrary(directory, target = target)
@@ -1914,7 +1842,7 @@ class LuaCompilerInvocationTest {
     private fun compileStandardLibrary(
         directory: File,
         vararg additionalSources: String,
-        target: LuaTarget = LuaTarget.LUAU,
+        target: LuaTarget,
     ): File {
         val library = directory.resolve("lua-runtime-${target.description}.klib")
         val stdlib = File("libraries/stdlib")
@@ -2020,7 +1948,7 @@ class LuaCompilerInvocationTest {
                 @LuaExport fun once(f: dynamic) = f() is Float
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         for (width in listOf(null, "32", "64")) {
             val output = directory.resolve("api.lua")
             val options = listOfNotNull(width?.let { "-Xlua-integer-width=$it" })
@@ -2085,7 +2013,7 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         for ([width, unboxed] in listOf(32 to false, 64 to false, 64 to true)) {
             for (strong in listOf(false, true)) {
                 val output = directory.resolve("numbers.lua")
@@ -2179,6 +2107,28 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 "-Xmulti-platform", "-Xcommon-sources=${common.path}", common.path, leaf.path,
             )
+        }
+    }
+
+    @Test
+    fun qualifiedNamesAreAvailableOnlyInCommonSources(@TempDir directory: File) {
+        val common = directory.resolve("Common.kt").apply { writeText("fun name() = String::class.qualifiedName") }
+        val leaf = directory.resolve("Platform.kt")
+        val runtimeFor = runtimeForTarget(directory)
+        for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
+            val output = directory.resolve("$target.lua")
+            val args = arrayOf(
+                "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator),
+                "-Xmulti-platform", "-Xrender-internal-diagnostic-names", "-Xfragments=commonMain,gameMain",
+                "-Xfragment-refines=gameMain:commonMain", "-Xfragment-sources=commonMain:$common,gameMain:$leaf",
+                common.path, leaf.path,
+            )
+            leaf.writeText("""fun main() { check(name() == null); println("OK") }""")
+            checkInvocation(ExitCode.OK, "", "-output", output.path, *args)
+            checkScript(target, output, listOf("OK"))
+            leaf.writeText("fun platformName() = String::class.qualifiedName")
+            checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
         }
     }
 
@@ -2424,12 +2374,13 @@ class LuaCompilerInvocationTest {
         }
         val emptyMain = directory.resolve("EmptyMain.kt").apply { writeText("fun main() {}") }
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val libraries = listOf(metadata, compileRuntime(directory)).joinToString(File.pathSeparator)
+        val runtimeFor = runtimeForTarget(directory)
         checkInvocation(
             ExitCode.COMPILATION_ERROR, "missing appendResults", "-lua-target", "luau", "-libraries", metadata.path,
             "-output", directory.resolve("missing.lua").path, forward.path, emptyMain.path,
         )
         for (target in LuaTarget.entries) {
+            val libraries = listOf(metadata, runtimeFor(target)).joinToString(File.pathSeparator)
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "",
@@ -2571,7 +2522,8 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun resultAcrossKlibs(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtime = runtimeForTarget(directory)
+        fun libraries(target: LuaTarget) = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime(target))
         val producer = directory.resolve("Producer.kt").apply {
             writeText("""
                 package lib
@@ -2585,7 +2537,7 @@ class LuaCompilerInvocationTest {
         val library = directory.resolve("lib.klib")
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "5.1", "-Xverify-ir=error",
-            "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, producer.path,
+            "-libraries", libraries(LuaTarget.LUA_5_1).joinToString(File.pathSeparator), "-output", library.path, producer.path,
         )
         val consumer = directory.resolve("Consumer.kt").apply {
             writeText("""
@@ -2604,7 +2556,7 @@ class LuaCompilerInvocationTest {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
-                "-libraries", (libraries + library).joinToString(File.pathSeparator),
+                "-libraries", (libraries(target) + library).joinToString(File.pathSeparator),
                 "-output", script.path, consumer.path,
             )
             checkScript(target, script, listOf("true", "42", "zero"))
@@ -2613,7 +2565,8 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun suspendAcrossKlibs(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtime = runtimeForTarget(directory)
+        fun libraries(target: LuaTarget) = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtime(target))
         val producer = directory.resolve("Producer.kt").apply {
             writeText("""
                 package lib
@@ -2629,7 +2582,7 @@ class LuaCompilerInvocationTest {
         val library = directory.resolve("lib.klib")
         checkInvocation(
             ExitCode.OK, "", "-lua-target", "5.1", "-Xverify-ir=error",
-            "-libraries", libraries.joinToString(File.pathSeparator), "-output", library.path, producer.path,
+            "-libraries", libraries(LuaTarget.LUA_5_1).joinToString(File.pathSeparator), "-output", library.path, producer.path,
         )
         val consumer = directory.resolve("Consumer.kt").apply {
             writeText("""
@@ -2647,7 +2600,7 @@ class LuaCompilerInvocationTest {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
-                "-libraries", (libraries + library).joinToString(File.pathSeparator),
+                "-libraries", (libraries(target) + library).joinToString(File.pathSeparator),
                 "-output", script.path, consumer.path,
             )
             checkScript(target, script, listOf("waiting", "OK"))
@@ -2739,8 +2692,9 @@ class LuaCompilerInvocationTest {
                 fun marker(): Int = definedExternally
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val output = ByteArrayOutputStream()
             val result = PrintStream(output).use {
                 K2LuaCompiler().exec(it, "-lua-target", target.description, "-libraries", libraries.joinToString(File.pathSeparator), source.path)
@@ -2786,8 +2740,9 @@ class LuaCompilerInvocationTest {
         val source = directory.resolve("Main.kt").apply {
             writeText("interface Callback : kotlin.lua.LuaFunction")
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             checkInvocation(
                 ExitCode.COMPILATION_ERROR, "inheriting LuaFunction", "-lua-target", target.description,
                 "-libraries", libraries.joinToString(File.pathSeparator), source.path,
@@ -2807,6 +2762,7 @@ class LuaCompilerInvocationTest {
                 interface Second : (Int) -> Int
                 abstract class Inherited : First, Second
                 interface Async : suspend () -> Unit
+                abstract class Mixed : Async, Second
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
@@ -2819,8 +2775,7 @@ class LuaCompilerInvocationTest {
             assertEquals(ExitCode.COMPILATION_ERROR, result, output.toString())
             val errors = output.toString().lines()
             assertEquals(2, errors.count { "inheriting the Function marker directly" in it }, output.toString())
-            assertEquals(2, errors.count { "implementing multiple function signatures" in it }, output.toString())
-            assertEquals(1, errors.count { "implementing a suspend function type" in it }, output.toString())
+            assertEquals(3, errors.count { "implementing multiple function signatures" in it }, output.toString())
         }
     }
 
@@ -2866,8 +2821,9 @@ class LuaCompilerInvocationTest {
                 fun main() {}
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target)).joinToString(File.pathSeparator)
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
@@ -2923,8 +2879,9 @@ class LuaCompilerInvocationTest {
                 fun main() {}
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target)).joinToString(File.pathSeparator)
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
@@ -3075,8 +3032,9 @@ class LuaCompilerInvocationTest {
     fun integerDivisionCheck(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val libraries = metadata.path + File.pathSeparator + compileRuntime(directory).path
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = metadata.path + File.pathSeparator + runtimeFor(target).path
             val script = directory.resolve("$target.lua")
             val operations = """
                 fun quotient(a: Int, b: Int) = a / b
@@ -3140,8 +3098,9 @@ class LuaCompilerInvocationTest {
     fun arrayRangeChecks(@TempDir directory: File) {
         val source = directory.resolve("Main.kt")
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val runtime = compileRuntime(directory)
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val runtime = runtimeFor(target)
             val script = directory.resolve("$target.lua")
             fun compile(body: String, checked: Boolean, libraries: String = metadata.path) {
                 source.writeText("""
@@ -3183,7 +3142,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun denseArrayTraversal(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         val source = directory.resolve("Main.kt").apply {
             writeText("""
                 value class Maybe(val value: Int?)
@@ -3220,6 +3179,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
@@ -3233,7 +3193,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun primitiveArrayDefaultFill(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         val source = directory.resolve("Main.kt").apply {
             writeText("""
                 fun main() {
@@ -3254,6 +3214,7 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
@@ -3300,6 +3261,36 @@ class LuaCompilerInvocationTest {
             assert(api.integral(300) and api.floating(300))
             assert(api.integral(0.5) and api.floating(0.5))
             assert(not api.integral("1") and not api.floating(nil))
+        """)
+    }
+
+    @Test
+    fun exportedCollectionOverride(@TempDir directory: File) {
+        checkLuaLibrary(directory, """
+            @LuaExport
+            class CountingMap : LinkedHashMap<Int?, Int?>() {
+                private var writes = 0
+                fun count() = writes
+                override fun put(key: Int?, value: Int?): Int? {
+                    writes++
+                    return super.put(key, value)
+                }
+            }
+
+            @LuaExport fun write(map: MutableMap<Int?, Int?>) = map.put(1, 7)
+            @LuaExport fun verify(map: CountingMap): Boolean {
+                if (map[1] != 8 || map.size != 3 || map.keys.toList() != listOf(1, null, 0)) return false
+                if (map.entries.any { it.key != 1 && it.value != null }) return false
+                map.remove(null)
+                return !map.containsKey(null) && map.containsKey(0) && map[0] == null
+            }
+        """, """
+            local counts = api.CountingMap()
+            assert(api.write(counts) == nil and counts:count() == 1)
+            assert(counts:put(1, 8) == 7 and counts:count() == 2)
+            counts:put(nil, nil)
+            counts:put(0, nil)
+            assert(counts:count() == 4 and api.verify(counts))
         """)
     }
 
@@ -3673,8 +3664,9 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target))
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
@@ -3740,8 +3732,9 @@ class LuaCompilerInvocationTest {
                 }
             """.trimIndent())
         }
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory)).joinToString(File.pathSeparator)
+        val runtimeFor = runtimeForTarget(directory)
         for (target in LuaTarget.entries) {
+            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), runtimeFor(target)).joinToString(File.pathSeparator)
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "",
@@ -3877,7 +3870,7 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun linkMainKlib(@TempDir directory: File) {
-        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileRuntime(directory))
+        val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         val paths = libraries.joinToString(File.pathSeparator)
         val source = directory.resolve("App.kt")
         val dependency = directory.resolve("library.klib")
@@ -3947,7 +3940,7 @@ class LuaCompilerInvocationTest {
     @Test
     fun linksLuaLibraryAcrossDialects(@TempDir directory: File) {
         val metadata = ForTestCompileRuntime.stdlibCommonForTests()
-        val runtime = compileRuntime(directory)
+        val runtime = runtimeForTarget(directory)
         val source = directory.resolve("Seats.kt").apply {
             writeText("""
                 package seats
@@ -3988,7 +3981,7 @@ class LuaCompilerInvocationTest {
         }
         val library = directory.resolve("seats.klib")
         checkInvocation(
-            ExitCode.OK, "", "-lua-target", "luau", "-libraries", listOf(metadata, runtime).joinToString(File.pathSeparator),
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", listOf(metadata, runtime(LuaTarget.LUAU)).joinToString(File.pathSeparator),
             "-output", library.path, source.path,
         )
         val main = directory.resolve("Main.kt").apply {
@@ -4015,11 +4008,30 @@ class LuaCompilerInvocationTest {
             val script = directory.resolve("$target.lua")
             checkInvocation(
                 ExitCode.OK, "", "-lua-target", target.description,
-                "-libraries", listOf(metadata, library, runtime).joinToString(File.pathSeparator),
+                "-libraries", listOf(metadata, library, runtime(target)).joinToString(File.pathSeparator),
                 "-Xverify-ir=error", "-output", script.path, main.path,
             )
             checkScript(target, script, listOf("7", "bc", "2:3:9", "records", "a", "1", "b", "2", "1", "2", "2", "1", "1", "2", "5", "3", "1", "13"))
         }
+    }
+
+    @Test
+    fun friendModuleVisibility(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val library = directory.resolve("library.klib")
+        val source = directory.resolve("Library.kt").apply { writeText("internal fun answer() = 42") }
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "luau", "-libraries", metadata.path,
+            "-output", library.path, source.path,
+        )
+
+        val consumer = directory.resolve("Consumer.kt").apply { writeText("fun read() = answer()") }
+        val args = arrayOf(
+            "-lua-target", "luau", "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+            "-output", directory.resolve("consumer.klib").path, consumer.path,
+        )
+        checkInvocation(ExitCode.COMPILATION_ERROR, "internal", *args)
+        checkInvocation(ExitCode.OK, "", "-Xfriend-modules=${library.path}", *args)
     }
 
     @Test

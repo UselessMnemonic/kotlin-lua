@@ -16,6 +16,8 @@ import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrLocalDelegatedProperty
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -31,15 +33,21 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isBoolean
 import org.jetbrains.kotlin.ir.types.isInt
+import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
+import org.jetbrains.kotlin.ir.util.constructedClass
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasShape
+import org.jetbrains.kotlin.ir.util.isAnnotationClass
+import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.util.isKFunction
+import org.jetbrains.kotlin.ir.util.isKSuspendFunction
 import org.jetbrains.kotlin.ir.util.isTypeOfIntrinsic
 import org.jetbrains.kotlin.ir.visitors.IrTypeVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -131,11 +139,16 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     // Linking a factory also brings in its class, metatable and methods.
     // Avoid these locals when the program does not need the corresponding object.
     fun requiredRuntimeFunctions(modules: List<IrModuleFragment>): Collection<IrSimpleFunctionSymbol> {
+        val annotations = mutableSetOf<IrClass>()
+        val annotationArrays = mutableSetOf<IrClassSymbol>()
         var needsEnumEntries = false
         var needsCoroutines = false
         var needsChar = false
         var needsArrayView = false
         var needsClassReferences = false
+        var needsLocalPropertyAccess = false
+        var needsWhenSubject = false
+        var needsNothingValue = false
         var needsTypeOf = false
         val requiredIterators = mutableSetOf<LuaRuntimeIntrinsic>()
         val unsignedIterators = mutableSetOf<LuaRuntimeIntrinsic>()
@@ -145,6 +158,11 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             override fun visitSimpleFunction(declaration: IrSimpleFunction) {
                 if (declaration.isSuspend) needsCoroutines = true
                 super.visitSimpleFunction(declaration)
+            }
+
+            override fun visitLocalDelegatedProperty(declaration: IrLocalDelegatedProperty) {
+                needsLocalPropertyAccess = true
+                super.visitLocalDelegatedProperty(declaration)
             }
 
             override fun visitGetClass(expression: IrGetClass) {
@@ -157,13 +175,32 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 super.visitClassReference(expression)
             }
 
+            override fun visitConstructor(declaration: IrConstructor) {
+                // Only instantiated annotations need their default arguments.
+                if (!declaration.constructedClass.isAnnotationClass) super.visitConstructor(declaration)
+            }
+
             override fun visitConstructorCall(expression: IrConstructorCall) {
+                val klass = expression.symbol.takeIf { it.isBound }?.owner?.constructedClass
+                if (klass?.isAnnotationClass == true && annotations.add(klass)) {
+                    klass.primaryConstructor?.acceptChildrenVoid(this)
+                    for (property in klass.properties) {
+                        val type = property.getter?.returnType?.classOrNull ?: continue
+                        if (type in arrayKinds) annotationArrays += type
+                        if (arrayKinds[type] in unsignedArrayIterators) needsArrayView = true
+                    }
+                }
                 if (isUnsignedArrayView(expression)) needsArrayView = true
                 super.visitConstructorCall(expression)
             }
 
             override fun visitCall(expression: IrCall) {
                 if (expression.symbol.isTypeOfIntrinsic()) needsTypeOf = true
+                if (expression.symbol == throwNoWhenBranchMatchedException) needsWhenSubject = true
+                if (expression.type.isNothing()) needsNothingValue = true
+                if (expression.symbol == builtIns.dataClassArrayMemberToStringSymbol &&
+                    expression.arguments.single()?.type?.classOrNull == builtIns.charArray
+                ) needsChar = true
                 if (expression.symbol in unsignedArrayStorage) needsArrayView = true
                 if (expression.symbol.isBound) {
                     val callee = expression.symbol.owner
@@ -206,14 +243,28 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
                 LuaRuntimeIntrinsic.SUSPENDED, LuaRuntimeIntrinsic.COROUTINE_RESULT,
                 LuaRuntimeIntrinsic.GET_CONTINUATION, LuaRuntimeIntrinsic.RETURN_IF_SUSPENDED,
                 LuaRuntimeIntrinsic.SUSPEND_UNINTERCEPTED, LuaRuntimeIntrinsic.COROUTINE_CONTEXT -> needsCoroutines
-                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf
+                LuaRuntimeIntrinsic.CREATE_KCLASS -> needsClassReferences || needsTypeOf || needsWhenSubject
+                LuaRuntimeIntrinsic.UNSUPPORTED_LOCAL_PROPERTY_ACCESS -> needsLocalPropertyAccess
+                LuaRuntimeIntrinsic.THROW_NO_WHEN_BRANCH -> needsWhenSubject
+                LuaRuntimeIntrinsic.THROW_NOTHING_VALUE -> needsNothingValue
                 in unsignedArrayMembers.values -> unsignedIterators.isNotEmpty() && intrinsic in requiredMembers
                 LuaRuntimeIntrinsic.ARRAY_VIEW -> needsArrayView
                 in arrayIterators.values -> intrinsic in requiredIterators
                 LuaRuntimeIntrinsic.BOX_CHAR, LuaRuntimeIntrinsic.UNBOX_CHAR, LuaRuntimeIntrinsic.CHAR_TO_STRING -> needsChar
                 else -> true
             }
-        }.values
+        }.values.toMutableList()
+        if (annotationArrays.isNotEmpty()) {
+            fun retain(name: String, arrays: Collection<IrClassSymbol>) {
+                if (arrays.isEmpty()) return
+                val id = CallableId(FqName("kotlin.collections"), Name.identifier(name))
+                required += finder.findFunctions(id).filter {
+                    !it.owner.isExpect && it.owner.parameters.firstOrNull()?.type?.classOrNull in arrays
+                }
+            }
+            retain("contentEquals", annotationArrays)
+            retain("contentHashCode", annotationArrays.filter { arrayKinds[it] in unsignedArrayIterators })
+        }
         if (!needsTypeOf) return required
         return required + LuaTypeFactory.entries.mapNotNull { finder.findFunctions(luaInternal(it.functionName)).singleOrNull() }
     }
@@ -241,7 +292,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
     internal val stringToLongOrNull by stringConversion("toLongOrNull")
 
     internal val erasedEquals by lazy {
-        (setOf(builtIns.anyClass, builtIns.longClass) + floatingClasses).map { requireNotNull(it.getSimpleFunction("equals")) }
+        (setOf(builtIns.anyClass, builtIns.longClass, builtIns.booleanClass) + numberClasses).map { requireNotNull(it.getSimpleFunction("equals")) }
     }
     internal val memberStringPlus by lazy { builtIns.stringClass.getSimpleFunction("plus") }
 
@@ -264,7 +315,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         }.singleBuiltin()
     }
     internal val scalarHashCodes by lazy {
-        (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.anyClass).mapTo(mutableSetOf()) {
+        (numberClasses + builtIns.booleanClass + builtIns.stringClass + builtIns.unitClass + builtIns.anyClass).mapTo(mutableSetOf()) {
             requireNotNull(it.getSimpleFunction("hashCode"))
         }
     }
@@ -316,8 +367,14 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val unsignedArrayInitializers by lazy { unsignedArrayFunctions(factory = false) }
 
+    internal fun numberConversions(number: IrClassSymbol) =
+        (numberClasses + builtIns.longClass).associate { target ->
+            val conversion = requireNotNull(number.getSimpleFunction("to${target.owner.name}"))
+            conversion to target
+        }
+
     internal val longOperators by lazy {
-        val types = numberClasses + builtIns.longClass
+        val types = numberClasses + builtIns.longClass + builtIns.charClass
         types.flatMap { it.functions.toList() }.filter { function ->
             val parameters = function.owner.parameters
             parameters.all { it.type.classOrNull in types } &&
@@ -362,7 +419,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
         val function = symbol.owner
         if (function.correspondingPropertySymbol?.owner?.name != StandardNames.NAME) return false
         val type = function.dispatchReceiverParameter?.type ?: return false
-        return type.classOrNull == builtIns.kCallableClass || type.isKFunction() ||
+        return type.classOrNull == builtIns.kCallableClass || type.isKFunction() || type.isKSuspendFunction() ||
                 isPropertyClass(type.classOrNull)
     }
     internal val propertyReads by lazy {
@@ -469,7 +526,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     // FIR may widen mixed comparison operands before the backend sees them.
     internal val toFloatingPoint by lazy {
-        numberClasses.flatMap { source ->
+        (numberClasses + builtIns.charClass).flatMap { source ->
             floatingClasses.map { target -> requireNotNull(source.getSimpleFunction("to${target.owner.name}")) }
         }.toSet()
     }

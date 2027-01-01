@@ -51,7 +51,7 @@ fun box(): String {
     } catch (e: NoClassDefFoundError) {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class C"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class C"
                 else -> "Could not initialize class foo.C"
             }
             if (e.message != expectedMessage) return "FAIL 2.2: message must be '$expectedMessage', was '${e.message}'"
@@ -78,7 +78,7 @@ fun box(): String {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
                 "NATIVE" -> "Could not initialize class foo.Parent"
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class Child"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class Child"
                 else -> "Could not initialize class foo.Child"
             }
             if (e.message != expectedMessage) return "FAIL 4.2: message must be '$expectedMessage', was '${e.message}'"
@@ -92,7 +92,7 @@ fun box(): String {
     } catch (e: NoClassDefFoundError) {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class Parent"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class Parent"
                 else -> "Could not initialize class foo.Parent"
             }
             if (e.message != expectedMessage) return "FAIL 5.2: message must be '$expectedMessage', was '${e.message}'"
@@ -114,7 +114,7 @@ fun box(): String {
     } catch (e: NoClassDefFoundError) {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class ThrowsMyErrorWithCompanion"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class ThrowsMyErrorWithCompanion"
                 else -> "Could not initialize class foo.ThrowsMyErrorWithCompanion"
             }
             if (e.message != expectedMessage) return "FAIL 9.2: message must be '$expectedMessage', was '${e.message}'"

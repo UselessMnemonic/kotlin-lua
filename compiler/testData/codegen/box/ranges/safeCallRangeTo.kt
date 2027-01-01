@@ -28,7 +28,8 @@ fun box(): String {
     testSafeRange(0, 1, "0..1", ::shortRange)
     testSafeRange(0, 1, "0..1", ::intRange)
     testSafeRange(0L, 1L, "0..1", ::longRange)
-    testSafeRange(0.0f, 1.0f, "0.0..1.0", ::floatRange)
-    testSafeRange(0.0, 1.0, "0.0..1.0", ::dougleRange)
+    val rangeText = if (BACKEND_UNDER_TEST == "LUA") "${0.0.toString()}..${1.0.toString()}" else "0.0..1.0"
+    testSafeRange(0.0f, 1.0f, rangeText, ::floatRange)
+    testSafeRange(0.0, 1.0, rangeText, ::dougleRange)
     return "OK"
 }

@@ -17,7 +17,8 @@ enum class TargetBackend(
     WASM_WASI(WASM),
     ANDROID(JVM),
     NATIVE,
-    JKLIB(JVM)
+    JKLIB(JVM),
+    LUA
     ;
 
     val compatibleWith get() = compatibleWithTargetBackend ?: ANY

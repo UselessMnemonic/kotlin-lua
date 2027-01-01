@@ -49,6 +49,9 @@ object LuaConfigurationKeys {
     @JvmField
     val LIBRARIES = CompilerConfigurationKey.create<List<String>>("LIBRARIES")
 
+    @JvmField
+    val FRIEND_LIBRARIES = CompilerConfigurationKey.create<List<String>>("FRIEND_LIBRARIES")
+
 }
 
 var CompilerConfiguration.luaTarget: LuaTarget?
@@ -90,4 +93,8 @@ var CompilerConfiguration.outputFile: String?
 var CompilerConfiguration.libraries: List<String>
     get() = getList(LuaConfigurationKeys.LIBRARIES)
     set(value) { put(LuaConfigurationKeys.LIBRARIES, value) }
+
+var CompilerConfiguration.friendLibraries: List<String>
+    get() = getList(LuaConfigurationKeys.FRIEND_LIBRARIES)
+    set(value) { put(LuaConfigurationKeys.FRIEND_LIBRARIES, value) }
 

@@ -35,7 +35,7 @@ fun box(): String {
     } catch (e: NoClassDefFoundError) {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class Color"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class Color"
                 else -> "Could not initialize class foo.Color"
             }
             if (e.message != expectedMessage) return "FAIL 2.2: message must be '$expectedMessage', was '${e.message}'"
@@ -57,7 +57,7 @@ fun box(): String {
     } catch (e: NoClassDefFoundError) {
         if (BACKEND_UNDER_TEST != "ANDROID") {
             val expectedMessage = when (BACKEND_UNDER_TEST) {
-                "JS_IR", "JS_IR_ES6" -> "Could not initialize class ThrowsMyError"
+                "JS_IR", "JS_IR_ES6", "LUA" -> "Could not initialize class ThrowsMyError"
                 else -> "Could not initialize class foo.ThrowsMyError"
             }
             if (e.message != expectedMessage) return "FAIL 4.2: message must be '$expectedMessage', was '${e.message}'"
