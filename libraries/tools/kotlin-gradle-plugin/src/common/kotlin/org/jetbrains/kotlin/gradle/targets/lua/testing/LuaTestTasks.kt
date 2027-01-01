@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
+import org.jetbrains.kotlin.gradle.tasks.configuration.KotlinLuaLinkConfig
 import org.jetbrains.kotlin.gradle.tasks.registerTask
 import org.jetbrains.kotlin.gradle.testing.internal.configureConventions
 import org.jetbrains.kotlin.gradle.testing.internal.kotlinTestRegistry
@@ -25,13 +26,12 @@ internal fun KotlinLuaTarget.registerTestTasks() {
         KotlinLuaLink::class.java,
         listOf(test.options),
     ) { task ->
-        task.entryModule.set(entry)
-        task.libraries.from(compile.map { it.libraries })
         task.destinationDirectory.convention(output)
         task.outputFileName.convention("tests.lua")
         task.onlyIf { entry.get().asFile.isFile }
     }
 
+    KotlinLuaLinkConfig(test).execute(link)
     val dialect = requireNotNull(test.options.luaTarget.get())
     val interpreter = when (dialect) {
         LuaTarget.LUA_5_1 -> "lua5.1"

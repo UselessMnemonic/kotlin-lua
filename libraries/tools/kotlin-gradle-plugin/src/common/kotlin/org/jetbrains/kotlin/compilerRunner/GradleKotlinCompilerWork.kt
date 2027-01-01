@@ -200,6 +200,7 @@ internal class GradleKotlinCompilerWork @Inject constructor(
             KotlinCompilerClass.JVM -> CompileService.TargetPlatform.JVM
             KotlinCompilerClass.JS -> CompileService.TargetPlatform.JS
             KotlinCompilerClass.WASM -> CompileService.TargetPlatform.WASM
+            KotlinCompilerClass.LUA -> CompileService.TargetPlatform.LUA
             KotlinCompilerClass.METADATA -> CompileService.TargetPlatform.METADATA
             else -> throw IllegalArgumentException("Unknown compiler type ${config.compilerClassName}")
         }

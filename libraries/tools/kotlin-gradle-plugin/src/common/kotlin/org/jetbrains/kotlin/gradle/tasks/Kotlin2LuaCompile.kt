@@ -5,47 +5,30 @@
 
 package org.jetbrains.kotlin.gradle.tasks
 
-import org.gradle.api.GradleException
-import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.model.ObjectFactory
-import org.gradle.api.provider.ListProperty
-import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.Nested
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskAction
-import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
+import org.gradle.work.InputChanges
+import org.gradle.workers.WorkerExecutor
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
-import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
+import org.jetbrains.kotlin.compilerRunner.GradleCompilerEnvironment
+import org.jetbrains.kotlin.compilerRunner.OutputItemsCollectorImpl
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
-import org.jetbrains.kotlin.gradle.plugin.CompilerPluginConfig
+import org.jetbrains.kotlin.gradle.internal.tasks.allOutputFiles
+import org.jetbrains.kotlin.gradle.logging.GradleErrorMessageCollector
+import org.jetbrains.kotlin.gradle.logging.GradlePrintingMessageCollector
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.utils.newInstance
-import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 @DisableCachingByDefault(because = "Lua compiler output relocatability has not been verified")
 internal abstract class Kotlin2LuaCompile @Inject constructor(
     final override val compilerOptions: KotlinLuaCompilerOptions,
     objectFactory: ObjectFactory,
-    private val execOperations: ExecOperations,
-) : AbstractKotlinCompileTool<K2LuaCompilerArguments>(objectFactory), K2MultiplatformCompilationTask, KotlinCompilationTask<KotlinLuaCompilerOptions> {
+    workerExecutor: WorkerExecutor,
+) : AbstractKotlinCompile<K2LuaCompilerArguments>(objectFactory, workerExecutor), K2MultiplatformCompilationTask, KotlinCompilationTask<KotlinLuaCompilerOptions> {
     final override val multiplatformStructure: K2MultiplatformStructure = objectFactory.newInstance()
-    final override val localStateDirectories: ConfigurableFileCollection = objectFactory.fileCollection()
-
-    @get:Classpath
-    abstract val pluginClasspath: ConfigurableFileCollection
-
-    @get:Nested
-    abstract val pluginOptions: ListProperty<CompilerPluginConfig>
-
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    val friendPaths: ConfigurableFileCollection = objectFactory.fileCollection()
 
     @get:Input
     val outputFileName = objectFactory.property(String::class.java)
@@ -57,6 +40,7 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
         // Lua has no Build Tools API compilation operation yet.
         runViaBuildToolsApi.set(false)
         generateCompilerRefIndex.set(false)
+        compilerOptions.verbose.convention(logger.isDebugEnabled)
     }
 
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext): K2LuaCompilerArguments =
@@ -65,18 +49,23 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
             pluginClasspath, pluginOptions
         ).createCompilerArguments(context)
 
-    @TaskAction
-    fun compile() {
-        validateCompilerClasspath()
-        val diagnostics = ByteArrayOutputStream()
-        val result = execOperations.javaexec {
-            it.classpath = defaultCompilerClasspath
-            it.mainClass.set("org.jetbrains.kotlin.cli.lua.K2LuaCompiler")
-            it.args(createCompilerArguments().toArgumentStrings())
-            it.errorOutput = diagnostics
-            it.isIgnoreExitValue = true
-        }
-        if (result.exitValue != 0) throw GradleException("Kotlin/Lua compiler exited with ${result.exitValue}\n$diagnostics")
-        if (diagnostics.size() != 0) logger.warn(diagnostics.toString())
+    override fun callCompilerAsync(
+        args: K2LuaCompilerArguments,
+        inputChanges: InputChanges,
+        taskOutputsBackup: TaskOutputsBackup?,
+    ) {
+        val collector = GradleErrorMessageCollector(logger, GradlePrintingMessageCollector(logger, args.allWarningsAsErrors))
+        val environment = GradleCompilerEnvironment(
+            defaultCompilerClasspath, collector, OutputItemsCollectorImpl(),
+            outputFiles = allOutputFiles(),
+            reportingSettings = reportingSettings(),
+            incrementalCompilationEnvironment = null,
+            compilerArgumentsLogLevel = kotlinCompilerArgumentsLogLevel.get(),
+            toolingDiagnosticsContext = toolingDiagnosticsContext,
+            toolingDiagnosticsCollector = toolingDiagnosticsCollector,
+        )
+        val runner = compilerRunner.get()
+        runner.runLuaCompilerAsync(args, environment, taskOutputsBackup)
+        runner.errorsFiles?.let { collector.flush(it) }
     }
 }

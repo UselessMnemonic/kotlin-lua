@@ -375,11 +375,35 @@ and `--exclude` patterns, for example `luau tests.lua -a '--include=sample.*'
 Exclusions take precedence and skipped fixtures never run their hooks.
 
 
+### From a KMP target to an executable
+
+| Stage | JVM | JS IR | Lua and Luau |
+| --- | --- | --- | --- |
+| KMP compilation processor | `Kotlin2JvmSourceSetProcessor` | `KotlinJsIrSourceSetProcessor` | `KotlinLuaSourceSetProcessor` |
+| Compile task | `KotlinCompile` | `Kotlin2JsCompile` | `Kotlin2LuaCompile` |
+| File-level recompilation | JVM incremental runner | `IncrementalJsCompilerRunner` | Full KLIB on a changed input |
+| CLI pipeline | `JvmCliPipeline` | `WebCliPipeline` | `LuaCliPipeline` |
+| Frontend and IR | JVM FIR and FIR-to-IR phases | Web FIR and FIR-to-IR phases | Lua FIR and FIR-to-IR phases using KLIB sessions |
+| Library output | Classes packaged into a JAR | KLIB directory, packed for publication | Packed KLIB from `serializeModuleIntoKlib` and `KlibWriter` |
+| Executable | JVM loads classes | `KotlinJsIrLink` | `KotlinLuaLink` loads the entry KLIB and dependencies through `LuaIrLinker` |
+| Output layout | Class files | Whole program, per module or per file | Same granularity choices via `JsGenerationGranularity`, with Lua emission |
+| Tests | JVM test task | JS test runner | `KotlinLuaTest` runs the linked test script through the KMP test registry |
+
+The shared source-set processor adds the destination directory to
+`classesDirs`. Lua currently contributes the packed KLIB file itself through
+`KotlinCompilationProcessor` so friend compilations, links and publication
+all consume the same artifact. Source-set inclusion still uses KMP's
+`KotlinCompilationSourceSetInclusion`.
+
 ### Compiler resolution and Build Tools API
 
 `KotlinPluginWrapper` supplies the version-matched compiler classpath to
-`AbstractKotlinCompileTool`. The Lua task serializes arguments with
-`toArgumentStrings` and forks `K2LuaCompiler` on that classpath.
+`AbstractKotlinCompile`. KMP registers Lua compilations through
+`KotlinCompilationProcessorSideEffect`. Source compilations and links use
+`AbstractKotlinCompileConfig` for compiler plugins, friend paths and execution
+settings. The Gradle compiler runner invokes `K2LuaCompiler` through the
+configured Kotlin compiler execution strategy. The daemon selects the Lua
+compiler for both PUC-Lua and Luau. Dialect selection remains a compiler option.
 
 Gradle tracks each compilation and each named link separately. A change
 to a binary option invalidates that link. With `--build-cache`, a missing

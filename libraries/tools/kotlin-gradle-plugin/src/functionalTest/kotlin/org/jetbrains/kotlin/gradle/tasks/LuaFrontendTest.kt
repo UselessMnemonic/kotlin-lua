@@ -9,6 +9,8 @@ import org.gradle.api.GradleException
 import org.gradle.api.InvalidUserCodeException
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.process.ExecOperations
+import org.jetbrains.kotlin.compilerRunner.KotlinCompilerClass
+import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.kotlinBuildDeps
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRedirector
@@ -245,7 +247,7 @@ class LuaFrontendTest {
                 "-opt-in=kotlin.contracts.ExperimentalContracts", "-opt-in=kotlin.ExperimentalMultiplatform", "-Xdont-warn-on-error-suppression"
             )
             task.outputFileName.set("kotlin-stdlib-${type.targetName}.klib")
-            task.compile()
+            task.compileWithCli()
             task.outputFile
         }
 
@@ -293,14 +295,14 @@ class LuaFrontendTest {
             }
         }
         val compile = lua.compilations.getByName("main").compileTaskProvider.get()
-        compile.compile()
+        compile.compileWithCli()
         files.forEach { assertTrue(it.delete()) }
         app.file("src/commonTest/kotlin/Test.kt").apply {
             parentFile.mkdirs()
             writeText("fun resumePending() = pending")
         }
         val testCompile = lua.compilations.getByName("test").compileTaskProvider.get()
-        testCompile.compile()
+        testCompile.compileWithCli()
         assertTrue(testCompile.outputFile.get().asFile.isFile)
         for ((task, version) in listOf(legacy.linkTask to "5.1", modern.linkTask to "5.3")) {
             val args = task.createCompilerArguments()
@@ -308,7 +310,7 @@ class LuaFrontendTest {
             assertEquals(version, args.luaTarget)
             assertEquals(if (version == "5.3") listOf("-Xlua-integer-width=64") else emptyList(), args.freeArgs)
             assertEquals(appLibraries.files, task.libraries.files)
-            task.compile()
+            task.compileWithCli()
             val output = task.outputFile.get().asFile
             assertEquals(version == "5.3", output.readText().startsWith("-- Kotlin/Lua integer-width=64"))
             System.getProperty("lua.test.lua$version")?.let { interpreter ->
@@ -477,7 +479,7 @@ class LuaFrontendTest {
         """.trimIndent())
         val libraryTask = libraryTarget.compilations.getByName("main").compileTaskProvider.get()
         libraryTask.outputFileName.set("reservations.klib")
-        libraryTask.compile()
+        libraryTask.compileWithCli()
         val targets = KotlinLuaTargetType.values().associateWith { type ->
             project.registerLuaTarget(type.targetName, type).also { target ->
                 target.compilations.getByName("main").defaultSourceSet.dependencies {
@@ -529,7 +531,7 @@ class LuaFrontendTest {
             assertEquals(setOf("commonMain", "luaCommonMain", leaf.name), task.createCompilerArguments().fragments.toSet())
 
             source(leaf.name, "actual fun reservationCount(): String = \"two\"")
-            val failure = assertFailsWith<GradleException> { task.compile() }
+            val failure = assertFailsWith<GradleException> { task.compileWithCli() }
             val error = failure.message!!.lineSequence().mapNotNull { errorPattern.matchEntire(it)?.groupValues?.get(1) }.single()
             assertEquals("[EXPECT_ACTUAL_INCOMPATIBLE_RETURN_TYPE]", error.substringBefore(' '))
             assertFalse(script.exists())
@@ -537,7 +539,7 @@ class LuaFrontendTest {
             val tool = if (target == KotlinLuaTargetType.LUAU) "luau" else "lua${target.defaultCompilerTarget.target}"
             fun checkLibrary(declarations: String, consumer: String) {
                 source(leaf.name, declarations.trimIndent())
-                task.compile()
+                task.compileWithCli()
                 System.getProperty("lua.test.$tool")?.let { interpreter ->
                     script.resolveSibling("pricing.lua").writeText("""
                         local Voucher = setmetatable({}, {
@@ -901,7 +903,7 @@ class LuaFrontendTest {
                     }
                 """.trimIndent(),
             )
-            task.compile()
+            task.compileWithCli()
             assertTrue(script.isFile)
             System.getProperty("lua.test.$tool")?.let { interpreter ->
                 val stdout = ByteArrayOutputStream()
@@ -913,4 +915,19 @@ class LuaFrontendTest {
             }
         }
     }
+}
+
+// ProjectBuilder has no Gradle worker execution context. Exercise the produced arguments
+// here and the actual Gradle compile and link tasks in MppDslLuaIT.
+internal fun Kotlin2LuaCompile.compileWithCli() {
+    val diagnostics = ByteArrayOutputStream()
+    val exec = project.objects.newInstance<LuaFrontendTest.Services>().execOperations
+    val result = exec.javaexec {
+        it.classpath = defaultCompilerClasspath
+        it.mainClass.set(KotlinCompilerClass.LUA)
+        it.args(createCompilerArguments().toArgumentStrings())
+        it.errorOutput = diagnostics
+        it.isIgnoreExitValue = true
+    }
+    if (result.exitValue != 0) throw GradleException(diagnostics.toString())
 }

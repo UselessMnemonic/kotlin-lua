@@ -139,6 +139,17 @@ internal open class KotlinTasksProvider {
         }
     }
 
+    fun registerKotlinLuaTask(
+        project: Project,
+        taskName: String,
+        compilerOptions: KotlinLuaCompilerOptions,
+        configuration: Kotlin2LuaCompileConfig,
+    ): TaskProvider<Kotlin2LuaCompile> {
+        return project.registerTask(taskName, Kotlin2LuaCompile::class.java, constructorArgs = listOf(compilerOptions)).also {
+            configuration.execute(it)
+        }
+    }
+
     fun registerKotlinCommonTask(
         project: Project,
         taskName: String,

@@ -38,7 +38,8 @@ interface CompileService : Remote {
         JVM,
         JS,
         METADATA,
-        WASM
+        WASM,
+        LUA
     }
 
     companion object {

@@ -13,7 +13,7 @@ import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
-import org.gradle.process.ExecOperations
+import org.gradle.workers.WorkerExecutor
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
@@ -23,8 +23,8 @@ import javax.inject.Inject
 internal abstract class KotlinLuaLink @Inject constructor(
     compilerOptions: KotlinLuaCompilerOptions,
     objectFactory: ObjectFactory,
-    execOperations: ExecOperations,
-) : Kotlin2LuaCompile(compilerOptions, objectFactory, execOperations) {
+    workerExecutor: WorkerExecutor,
+) : Kotlin2LuaCompile(compilerOptions, objectFactory, workerExecutor) {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val entryModule: RegularFileProperty
@@ -36,6 +36,8 @@ internal abstract class KotlinLuaLink @Inject constructor(
     init {
         disallowSourceChanges()
     }
+
+    override fun skipCondition(): Boolean = !entryModule.get().asFile.isFile
 
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext): K2LuaCompilerArguments =
         super.createCompilerArguments(context).apply {
