@@ -367,7 +367,7 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
 
     internal val unsignedArrayInitializers by lazy { unsignedArrayFunctions(factory = false) }
 
-    internal fun numberConversions(number: IrClassSymbol) =
+    internal fun numberConversions(number: IrClassSymbol): Map<IrSimpleFunctionSymbol, IrClassSymbol> =
         (numberClasses + builtIns.longClass).associate { target ->
             val conversion = requireNotNull(number.getSimpleFunction("to${target.owner.name}"))
             conversion to target
