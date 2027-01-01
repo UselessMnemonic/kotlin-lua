@@ -52,6 +52,7 @@ class SubpluginEnvironment(
             val configureKotlinTask: (KotlinCompilationTask<*>) -> Unit = {
                 when (it) {
                     is AbstractKotlinCompile<*> -> it.pluginOptions.add(compilerOptions)
+                    is Kotlin2LuaCompile -> it.pluginOptions.add(compilerOptions)
                     is KotlinNativeCompile -> it.compilerPluginOptions.addPluginArgument(compilerOptions.get())
                     else -> error("Unexpected task ${it.name}, class: ${it.javaClass}")
                 }

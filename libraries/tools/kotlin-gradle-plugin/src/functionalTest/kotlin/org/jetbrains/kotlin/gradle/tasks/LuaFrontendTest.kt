@@ -15,6 +15,8 @@ import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRe
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
+import org.jetbrains.kotlin.gradle.plugin.CreateCompilerArgumentsContext
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.ArgumentType
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.KotlinTargetAlreadyDeclaredError
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaBinary
@@ -81,8 +83,9 @@ class LuaFrontendTest {
         val compile = main.compileTaskProvider.get() as Kotlin2LuaCompile
         val testCompile = test.compileTaskProvider.get() as Kotlin2LuaCompile
         val mainKlib = compile.outputFile.get().asFile.absolutePath
-        assertEquals(null, compile.createCompilerArguments().friendModules)
-        val args = testCompile.createCompilerArguments()
+        val dependencies = CreateCompilerArgumentsContext(setOf(ArgumentType.DependencyClasspath))
+        assertEquals(null, compile.createCompilerArguments(dependencies).friendModules)
+        val args = testCompile.createCompilerArguments(dependencies)
         assertEquals(mainKlib, args.libraries)
         assertEquals(mainKlib, args.friendModules)
         assertTrue(target.publishable)
