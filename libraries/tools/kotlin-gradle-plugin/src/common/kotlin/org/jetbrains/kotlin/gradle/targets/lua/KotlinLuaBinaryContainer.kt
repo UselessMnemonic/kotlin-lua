@@ -50,7 +50,6 @@ class KotlinLuaBinaryContainer internal constructor(
         val project = target.project
         val main = target.compilations.getByName("main")
         val compile = project.tasks.named(main.compileKotlinTaskName, Kotlin2LuaCompile::class.java)
-        compile.configure { it.outputFileName.set("main.klib") }
 
         val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
         KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)

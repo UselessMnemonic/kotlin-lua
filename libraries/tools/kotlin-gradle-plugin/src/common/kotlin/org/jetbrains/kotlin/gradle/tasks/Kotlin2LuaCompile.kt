@@ -9,7 +9,10 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
@@ -30,8 +33,12 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
     final override val multiplatformStructure: K2MultiplatformStructure = objectFactory.newInstance()
     final override val localStateDirectories: ConfigurableFileCollection = objectFactory.fileCollection()
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val friendPaths: ConfigurableFileCollection = objectFactory.fileCollection()
+
     @get:Input
-    val outputFileName = objectFactory.property(String::class.java).convention("main.lua")
+    val outputFileName = objectFactory.property(String::class.java)
 
     @get:Internal
     val outputFile = destinationDirectory.file(outputFileName)
@@ -44,7 +51,7 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext): K2LuaCompilerArguments =
         KotlinLuaCompilerArgumentsProducer(
-            compilerOptions, multiplatformStructure, sources.asFileTree, libraries, outputFile.get().asFile, sourceFileFilter
+            compilerOptions, multiplatformStructure, sources.asFileTree, libraries, outputFile.get().asFile, sourceFileFilter, friendPaths
         ).createCompilerArguments(context)
 
     @TaskAction

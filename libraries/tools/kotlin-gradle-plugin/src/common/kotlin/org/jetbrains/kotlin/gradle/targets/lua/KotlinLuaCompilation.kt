@@ -44,7 +44,7 @@ internal class KotlinLuaCompilationFactory(
         })
         val compilation = KotlinLuaCompilation(factory.create(target, name), options)
         val task = project.registerLuaCompilation(compilation)
-        compilation.output.classesDirs.from(task.flatMap { it.destinationDirectory })
+        compilation.output.classesDirs.from(task.flatMap { it.outputFile })
         return compilation
     }
 }
@@ -56,10 +56,16 @@ private fun Project.registerLuaCompilation(
     val taskName = compilation.compileKotlinTaskName
     val options = compilation.options
     val output = "lua/$name/${compilation.name}"
+    val moduleName = when (compilation.name) {
+        KotlinCompilation.MAIN_COMPILATION_NAME -> project.name
+        else -> "${project.name}-${compilation.name}"
+    }
     return tasks.register(taskName, Kotlin2LuaCompile::class.java, options).apply {
         configure { task ->
             task.destinationDirectory.convention(layout.buildDirectory.dir(output))
+            task.outputFileName.convention("$moduleName.klib")
             task.libraries.from(compilation.compileDependencyFiles)
+            task.friendPaths.from(compilation.friendPaths)
             // KotlinCompilationK2MultiplatformConfigurator supplies fragments and refinement edges.
             task.source(task.multiplatformStructure.fragments.map { fragments -> fragments.map { it.sources } })
         }

@@ -277,20 +277,23 @@ Custom target names change the leaf names only. Test compilations associate
 with main. The existing internal script task uses the target's default
 compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
 
-**Named binaries (KL-051).** Registering an executable on the
-`KotlinLuaTargetDsl.binaries` container switches the main compilation to
-`main.klib`. Each `KotlinLuaLink` task consumes that KLIB via `-Xinclude`
+**Named binaries (KL-051).** Each compilation produces a KLIB. Register an
+executable on `KotlinLuaTargetDsl.binaries` to emit a script. Each
+`KotlinLuaLink` task consumes the main KLIB via `-Xinclude`
 and shares the compilation's libraries. It writes to
 `build/bin/<target>/<name>/<name>.lua` with its own backend options.
 A PUC target can link both 5.1 and 5.3 binaries. Luau requires its own
-compilation. Without named binaries the compile task still emits a script.
+compilation.
 
 `KotlinLuaCompilationFactory` delegates to `KotlinCompilationImplFactory`.
 Its standard K2 configurator supplies fragments and refinement edges to
 `Kotlin2LuaCompile`, which reads the same fragments for source inputs.
 Task filters apply to both source arguments and fragment membership.
-Outputs use `build/lua/<target>/<compilation>/main.lua`. For example,
-`compileKotlinGame` writes `build/lua/game/main/main.lua`.
+For a project named `seats`, `compileKotlinGame` writes
+`build/lua/game/main/seats.klib`. The associated test compilation writes
+`build/lua/game/test/seats-test.klib`. KGP passes associated outputs as
+libraries and as `-Xfriend-modules` so tests can access internal declarations
+without recompiling main sources.
 Gradle tracks inputs and outputs for up-to-date checks. Build caching
 stays disabled until output relocatability is verified.
 
@@ -307,8 +310,8 @@ from the compilation's `compileDependencyFiles`. In the functional test,
 library and each leaf supplies its own platform stdlib. Named links reuse
 the resulting classpath. This bootstrap fixture explicitly supplies the
 libraries it builds. A separate test uses the default stdlib dependency
-with custom target names. Test-to-main friend access and publication of
-consumer projects require further work.
+with custom target names. Test discovery, execution and Maven publication
+remain separate work.
 
 ### Compiler resolution and Build Tools API
 
