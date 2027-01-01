@@ -380,14 +380,30 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 `KotlinPluginWrapper` supplies the version-matched compiler classpath to
 `AbstractKotlinCompileTool`. The Lua task serializes arguments with
 `toArgumentStrings` and forks `K2LuaCompiler` on that classpath.
-The Build Tools API
-runner resolves its own implementation classpath and needs a platform
-operation factory, a toolchain operation and a result contract. Its API and
-implementation generators explicitly select supported argument levels.
-Lua has no compilation operation to consume a new level yet. Add it to both
-generators with that operation and test version compatibility before enabling
-that runner. The existing metadata operation continues to accept the Lua family.
-Neither path should depend on a local compiler installation.
+
+Gradle tracks each compilation and each named link separately. A change
+to a binary option invalidates that link. With `--build-cache`, a missing
+script can also be restored from the entry KLIB, dependency classpath,
+compiler classpath and link options. Test links use the same task.
+The source compilation still rebuilds the whole affected KLIB. Serialized
+IR currently contains absolute source paths, so the compile task keeps
+build caching disabled.
+
+**Build Tools API (planned).** The metadata operation accepts Lua. For
+platform compilation, follow the split in `JsPlatformToolchain` between
+KLIB compilation and linking. The Lua toolchain needs its own operation
+builders, implementation registration in `KotlinToolchainsImpl`, and KGP
+operation factories like those in `compilerRunner/btapi/js`. Generate the
+argument interfaces from the existing Lua level through the build tools
+generator and check API compatibility before switching runners.
+
+**File-level incremental compilation (planned).** `IncrementalJsCompilerRunner`
+requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.
+Lua needs its own compiler dispatch. Reuse the common dirty-file tracking
+and investigate the per-file metadata and IR stores in `IncrementalJsCache`.
+The serializer must combine unchanged file data with recompiled files and
+discard removed files. Verify the result against a fresh compilation,
+including changes to inline bodies and transitive libraries.
 
 ## FIR session construction (1B.2a)
 
