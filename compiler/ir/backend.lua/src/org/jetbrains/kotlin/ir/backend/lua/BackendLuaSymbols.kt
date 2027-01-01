@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.backend.common.ir.findSharedVariableBoxClass
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.*
 import org.jetbrains.kotlin.ir.backend.lua.lower.LuaTypeFactory
+import org.jetbrains.kotlin.ir.backend.lua.lower.needsTestRunner
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaUnsignedKind
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaArrayKind
@@ -134,6 +135,13 @@ class BackendLuaSymbols(val builtIns: IrBuiltIns, private val finder: Declaratio
             }
             function?.let { intrinsic to it }
         }.toMap()
+    }
+
+    fun testFunctions(module: IrModuleFragment): List<IrSimpleFunctionSymbol> {
+        if (!module.needsTestRunner()) return emptyList()
+        return listOf("suite", "test", "finishTests").flatMap { name ->
+            finder.findFunctions(CallableId(FqName("kotlin.test"), Name.identifier(name)))
+        }
     }
 
     // Linking a factory also brings in its class, metatable and methods.

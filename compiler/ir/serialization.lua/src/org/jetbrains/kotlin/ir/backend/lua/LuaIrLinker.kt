@@ -144,6 +144,7 @@ class LuaIrLinker(
         libraries: List<KotlinLibrary>,
         included: KotlinLibrary?,
         runtimeClasses: List<ClassId>,
+        entryPoints: (IrModuleFragment) -> List<IrSimpleFunctionSymbol>,
         runtimeFunctions: (List<IrModuleFragment>) -> List<IrSimpleFunctionSymbol>,
     ): LinkedModules {
         var main = module
@@ -223,6 +224,13 @@ class LuaIrLinker(
             }
         })
         deserializeAllReachableTopLevels()
+        // Registration is synthesized during lowering. Its callees must participate in
+        // the same runtime dependency analysis as calls already present in source IR.
+        val roots = entryPoints(main)
+        if (roots.isNotEmpty()) {
+            for (root in roots) getSymbolAndPutIntoQueue(signature(root.owner), TopLevelSymbolKind.FUNCTION_SYMBOL)
+            deserializeAllReachableTopLevels()
+        }
         // Inspect reachable dependency bodies as well as the entry module before
         // queuing helpers that have no explicit IR references before lowering.
         for (stub in runtimeFunctions(dependencies + main)) {

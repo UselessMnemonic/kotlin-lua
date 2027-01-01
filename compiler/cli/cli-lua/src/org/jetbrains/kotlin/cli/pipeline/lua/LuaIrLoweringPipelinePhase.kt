@@ -46,6 +46,7 @@ internal object LuaIrLoweringPipelinePhase : PipelinePhase<LuaFir2IrPipelineArti
             val modules = linker.link(
                 mainModule, input.libraries, included,
                 LuaExceptionClass.entries.map { it.classId } + LuaBackendContext.sharedVariableBoxId,
+                input.symbols::testFunctions,
             ) { reachable ->
                 listOfNotNull(appendResults, lateinitThrower) + input.symbols.requiredRuntimeFunctions(reachable)
             }
