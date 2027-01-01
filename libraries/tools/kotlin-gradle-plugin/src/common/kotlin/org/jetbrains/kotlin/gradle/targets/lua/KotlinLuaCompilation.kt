@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.DecoratedKotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinCompilationFactory
 import org.jetbrains.kotlin.gradle.plugin.mpp.compilationImpl.KotlinCompilationImpl
 import org.jetbrains.kotlin.gradle.plugin.mpp.compilationImpl.factory.KotlinCompilationImplFactory
+import org.jetbrains.kotlin.gradle.plugin.mpp.internal
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.utils.newInstance
 
@@ -52,6 +53,9 @@ internal class KotlinLuaCompilationFactory(
 private fun Project.registerLuaCompilation(
     compilation: KotlinLuaCompilation,
 ): TaskProvider<Kotlin2LuaCompile> {
+    launchInStage(KotlinPluginLifecycle.Stage.AfterEvaluateBuildscript) {
+        SubpluginEnvironment.loadSubplugins(project).addSubpluginOptions(project, compilation)
+    }
     val name = compilation.target.name
     val taskName = compilation.compileKotlinTaskName
     val options = compilation.options
@@ -66,6 +70,7 @@ private fun Project.registerLuaCompilation(
             task.outputFileName.convention("$moduleName.klib")
             task.libraries.from(compilation.compileDependencyFiles)
             task.friendPaths.from(compilation.friendPaths)
+            task.pluginClasspath.from(compilation.internal.configurations.pluginConfiguration)
             // KotlinCompilationK2MultiplatformConfigurator supplies fragments and refinement edges.
             task.source(task.multiplatformStructure.fragments.map { fragments -> fragments.map { it.sources } })
         }

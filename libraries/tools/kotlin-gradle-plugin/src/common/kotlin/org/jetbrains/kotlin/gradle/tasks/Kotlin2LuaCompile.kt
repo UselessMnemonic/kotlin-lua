@@ -8,9 +8,12 @@ package org.jetbrains.kotlin.gradle.tasks
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -19,6 +22,7 @@ import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
+import org.jetbrains.kotlin.gradle.plugin.CompilerPluginConfig
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import java.io.ByteArrayOutputStream
@@ -32,6 +36,12 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 ) : AbstractKotlinCompileTool<K2LuaCompilerArguments>(objectFactory), K2MultiplatformCompilationTask, KotlinCompilationTask<KotlinLuaCompilerOptions> {
     final override val multiplatformStructure: K2MultiplatformStructure = objectFactory.newInstance()
     final override val localStateDirectories: ConfigurableFileCollection = objectFactory.fileCollection()
+
+    @get:Classpath
+    abstract val pluginClasspath: ConfigurableFileCollection
+
+    @get:Nested
+    abstract val pluginOptions: ListProperty<CompilerPluginConfig>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -51,7 +61,8 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext): K2LuaCompilerArguments =
         KotlinLuaCompilerArgumentsProducer(
-            compilerOptions, multiplatformStructure, sources.asFileTree, libraries, outputFile.get().asFile, sourceFileFilter, friendPaths
+            compilerOptions, multiplatformStructure, sources.asFileTree, libraries, outputFile.get().asFile, sourceFileFilter, friendPaths,
+            pluginClasspath, pluginOptions
         ).createCompilerArguments(context)
 
     @TaskAction

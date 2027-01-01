@@ -7,13 +7,16 @@ package org.jetbrains.kotlin.gradle.tasks
 
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.util.PatternFilterable
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
+import org.jetbrains.kotlin.gradle.plugin.CompilerPluginConfig
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext.Companion.create
+import org.jetbrains.kotlin.gradle.utils.toPathsArray
 import java.io.File
 
 internal class KotlinLuaCompilerArgumentsProducer(
@@ -24,14 +27,20 @@ internal class KotlinLuaCompilerArgumentsProducer(
     private val outputFile: File? = null,
     private val sourceFileFilter: PatternFilterable? = null,
     private val friendPaths: FileCollection? = null,
+    private val pluginClasspath: FileCollection? = null,
+    private val pluginOptions: ListProperty<CompilerPluginConfig>? = null,
 ) : KotlinCompilerArgumentsProducer {
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext) = context.create<K2LuaCompilerArguments> {
         primitive { args ->
             KotlinLuaCompilerOptionsHelper.fillCompilerArguments(compilerOptions, args)
             args.multiPlatform = true
+            args.pluginOptions = pluginOptions?.toSingleCompilerPluginOptions()?.arguments.orEmpty().toTypedArray()
             args.outputFile = outputFile?.absolutePath
             args.fragments = multiplatformStructure.fragmentsCompilerArgs
             args.fragmentRefines = multiplatformStructure.fragmentRefinesCompilerArgs
+        }
+        pluginClasspath { args ->
+            args.pluginClasspaths = runSafe { pluginClasspath?.toPathsArray() } ?: emptyArray()
         }
         dependencyClasspath { args ->
             args.friendModules = runSafe {
