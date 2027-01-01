@@ -25,6 +25,9 @@ fun compileLuaTestSuite(
         if (stdlibTest) {
             // Like commonTest in :kotlin-stdlib, allow tests to inspect their own platform implementation.
             val stdlib = libraries.single { it.name.startsWith("kotlin-stdlib-lua") }
+            add("-Xmulti-platform")
+            add("-Xcommon-sources=" + sources.joinToString(",") { it.path })
+            add("libraries/stdlib/lua/test/testUtils.kt")
             add("-Xfriend-modules=${stdlib.path}")
             add("-opt-in=kotlin.ExperimentalStdlibApi")
             add("-opt-in=kotlin.ExperimentalUnsignedTypes")

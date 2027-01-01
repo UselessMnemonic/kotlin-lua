@@ -29,9 +29,25 @@ class LuaStdlibTest {
         "coroutines/AbstractCoroutineContextElementTest.kt",
         "coroutines/ContinuationInterceptorKeyTest.kt",
         "coroutines/CoroutineContextTest.kt",
+        "coroutines/CoroutinesReferenceValuesTest.kt",
         "coroutines/ResultTest.kt",
         "coroutines/SequenceBuilderTest.kt",
         "coroutines/cancellation/CancellationExceptionTest.kt",
+        "generated/minmax/MinMaxArrayTest.kt",
+        "generated/minmax/MinMaxByteArrayTest.kt",
+        "generated/minmax/MinMaxCharArrayTest.kt",
+        "generated/minmax/MinMaxCharSequenceTest.kt",
+        "generated/minmax/MinMaxDoubleArrayTest.kt",
+        "generated/minmax/MinMaxFloatArrayTest.kt",
+        "generated/minmax/MinMaxIntArrayTest.kt",
+        "generated/minmax/MinMaxIterableTest.kt",
+        "generated/minmax/MinMaxLongArrayTest.kt",
+        "generated/minmax/MinMaxSequenceTest.kt",
+        "generated/minmax/MinMaxShortArrayTest.kt",
+        "generated/minmax/MinMaxUByteArrayTest.kt",
+        "generated/minmax/MinMaxUIntArrayTest.kt",
+        "generated/minmax/MinMaxULongArrayTest.kt",
+        "generated/minmax/MinMaxUShortArrayTest.kt",
         "numbers/BitwiseOperationsTest.kt",
         "numbers/BuiltinCompanionTest.kt",
         "numbers/ConversionTest.kt",
@@ -42,6 +58,7 @@ class LuaStdlibTest {
         "ranges/ProgressionLastElementTest.kt",
         "ranges/RangeTest.kt",
         "ranges/URangeTest.kt",
+        "testUtils.kt",
         "unsigned/UComparisonsTest.kt",
         "unsigned/UIntTest.kt",
         "unsigned/ULongTest.kt",
@@ -69,6 +86,6 @@ class LuaStdlibTest {
         val output = directory.resolve("tests.lua")
         compileLuaTestSuite(target, output, sources, stdlibTest = true)
         val lines = runLuaTest(target, output)
-        assertEquals(359, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
+        assertEquals(578, lines.count { it.startsWith("##teamcity[testFinished ") }, lines.joinToString("\n"))
     }
 }
