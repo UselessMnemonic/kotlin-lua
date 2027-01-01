@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.gradle.uklibs.publish
 import org.jetbrains.kotlin.gradle.util.replaceText
 import org.jetbrains.kotlin.test.TestMetadata
 import kotlin.io.path.appendText
+import kotlin.io.path.deleteExisting
 
 @MppGradlePluginTests
 class MppDslLuaIT : KGPBaseTest() {
@@ -52,8 +53,11 @@ class MppDslLuaIT : KGPBaseTest() {
     @GradleTest
     @TestMetadata("new-mpp-lua")
     fun assembleNamedBinaries(gradleVersion: GradleVersion) {
-        project("new-mpp-lua", gradleVersion) {
-            val tasks = listOf(":compileKotlinLua", ":compileKotlinLuau", ":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
+        project("new-mpp-lua", gradleVersion, buildOptions = defaultBuildOptions.copy(buildCacheEnabled = true)) {
+            enableLocalBuildCache(workingDir.resolve("lua-build-cache"))
+            val compilations = listOf(":compileKotlinLua", ":compileKotlinLuau")
+            val links = listOf(":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
+            val tasks = compilations + links
             build("assemble") {
                 assertTasksExecuted(tasks)
                 assertFileExists(projectPath.resolve("build/bin/lua/legacy/legacy.lua"))
@@ -62,6 +66,15 @@ class MppDslLuaIT : KGPBaseTest() {
             }
             build("assemble") {
                 assertTasksUpToDate(tasks)
+            }
+
+            // Restore the scripts without changing the entry KLIBs or rebuilding the compilations.
+            projectPath.resolve("build/bin/lua/legacy/legacy.lua").deleteExisting()
+            projectPath.resolve("build/bin/lua/modern/modern.lua").deleteExisting()
+            projectPath.resolve("build/bin/luau/game/game.lua").deleteExisting()
+            build("assemble") {
+                assertTasksUpToDate(compilations)
+                assertTasksFromCache(*links.toTypedArray())
             }
 
             buildGradleKts.replaceText("-Xlua-integer-width=64", "-Xlua-integer-width=32")
