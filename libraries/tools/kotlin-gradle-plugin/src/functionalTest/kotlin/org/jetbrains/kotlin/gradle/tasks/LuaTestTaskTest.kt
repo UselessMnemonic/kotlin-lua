@@ -1,0 +1,49 @@
+/*
+ * Copyright 2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
+package org.jetbrains.kotlin.gradle.tasks
+
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.multiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.lua.testing.KotlinLuaTest
+import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
+import org.jetbrains.kotlin.gradle.util.enableDefaultStdlibDependency
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+class LuaTestTaskTest {
+    @Test
+    fun testLinksUseTheirOwnCompilationAndParticipateInVerification() {
+        val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
+        val kotlin = project.multiplatformExtension
+        val targets = listOf(kotlin.lua("server") to "lua5.1", kotlin.luau("game") to "luau")
+        val assertions = project.file("assertions.klib")
+        kotlin.apply { sourceSets.commonTest.dependencies { implementation(project.files(assertions)) } }
+        val binary = targets.first().first.binaries.executable("test")
+        project.evaluate()
+
+        for ((target, tool) in targets) {
+            val run = project.tasks.getByName("${target.name}Test") as KotlinLuaTest
+            assertEquals(target.name, run.targetName)
+            assertEquals(System.getProperty("lua.test.$tool", tool), run.executable.get())
+            val link = run.taskDependencies.getDependencies(run).filterIsInstance<KotlinLuaLink>().single()
+            assertEquals(link.outputFile.get(), run.script.get())
+            assertEquals(project.file("build/lua/${target.name}/testExecutable/tests.lua"), run.script.get().asFile)
+            val compile = target.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
+            assertEquals(compile.outputFile.get().asFile.absolutePath, link.createCompilerArguments().includes)
+            assertEquals(compile.libraries.files, link.libraries.files)
+            assertTrue(assertions in link.libraries.files)
+            assertTrue(compile in link.taskDependencies.getDependencies(link))
+            val aggregate = project.tasks.getByName("allTests")
+            assertTrue(run in aggregate.taskDependencies.getDependencies(aggregate))
+            val assemble = project.tasks.getByName("assemble")
+            assertFalse(link in assemble.taskDependencies.getDependencies(assemble))
+            assertFalse(binary.linkTaskProvider.get() in run.taskDependencies.getDependencies(run))
+        }
+    }
+}
