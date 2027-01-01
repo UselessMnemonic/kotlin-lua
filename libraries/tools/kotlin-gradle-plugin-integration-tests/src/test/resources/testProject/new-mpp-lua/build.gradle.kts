@@ -12,6 +12,7 @@ repositories {
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
+    sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
     lua {
         binaries {
             executable("legacy")

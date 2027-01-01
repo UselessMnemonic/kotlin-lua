@@ -14,6 +14,18 @@ import org.jetbrains.kotlin.test.TestMetadata
 class MppDslLuaIT : KGPBaseTest() {
     @GradleTest
     @TestMetadata("new-mpp-lua")
+    fun linkCommonTests(gradleVersion: GradleVersion) {
+        project("new-mpp-lua", gradleVersion) {
+            build("linkTestKotlinLua", "linkTestKotlinLuau") {
+                assertTasksExecuted(":compileTestKotlinLua", ":compileTestKotlinLuau", ":linkTestKotlinLua", ":linkTestKotlinLuau")
+                assertFileExists(projectPath.resolve("build/lua/lua/testExecutable/tests.lua"))
+                assertFileExists(projectPath.resolve("build/lua/luau/testExecutable/tests.lua"))
+            }
+        }
+    }
+
+    @GradleTest
+    @TestMetadata("new-mpp-lua")
     fun assembleNamedBinaries(gradleVersion: GradleVersion) {
         project("new-mpp-lua", gradleVersion) {
             val tasks = listOf(":compileKotlinLua", ":compileKotlinLuau", ":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
