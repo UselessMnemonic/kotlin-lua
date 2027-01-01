@@ -5,7 +5,7 @@
 
 package org.jetbrains.kotlin.gradle.tasks
 
-import org.gradle.testfixtures.ProjectBuilder
+import org.gradle.api.Project
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.cli.common.arguments.parseCommandLineArguments
 import org.jetbrains.kotlin.compilerRunner.toArgumentStrings
@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsDefault
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.ArgumentType
+import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import java.io.File
 import kotlin.test.Test
@@ -20,15 +21,24 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class KotlinLuaCompilerArgumentsProducerTest {
+    private fun Project.compileTask(name: String): Kotlin2LuaCompile {
+        val options = objects.newInstance<KotlinLuaCompilerOptionsDefault>()
+        return tasks.register(name, Kotlin2LuaCompile::class.java, options).get().apply {
+            multiPlatformEnabled.set(true)
+            destinationDirectory.set(layout.buildDirectory.dir("lua output"))
+            outputFileName.set("$name.lua")
+        }
+    }
+
     @Test
     fun primitiveArgumentsDoNotResolveSourcesOrLibraries() {
-        val project = ProjectBuilder.builder().build()
-        val structure = project.objects.newInstance<K2MultiplatformStructure>()
+        val project = buildProjectWithMPP()
+        val producer = project.compileTask("gameMain")
+        val structure = producer.multiplatformStructure
         structure.fragments.add(K2MultiplatformStructure.Fragment("gameMain", project.files(), project.files(), project.files()))
         val unresolved = project.files(project.provider<Any> { error("Unexpected resolution") })
-        val producer = KotlinLuaCompilerArgumentsProducer(
-            project.objects.newInstance<KotlinLuaCompilerOptionsDefault>(), structure, unresolved.asFileTree, unresolved
-        )
+        producer.source(unresolved)
+        producer.libraries.from(unresolved)
         val args = producer.createCompilerArguments(CreateCompilerArgumentsContext(setOf(ArgumentType.Primitive)))
         assertEquals(listOf("gameMain"), args.fragments.toList())
         assertNull(args.luaTarget)
@@ -39,7 +49,7 @@ class KotlinLuaCompilerArgumentsProducerTest {
 
     @Test
     fun namedCompilationsRoundTripThroughCli() {
-        val project = ProjectBuilder.builder().build()
+        val project = buildProjectWithMPP()
         val metadata = project.file("common metadata")
         for ((name, target) in listOf("game" to LuaTarget.LUAU, "legacy" to LuaTarget.LUA_5_1, "modern" to LuaTarget.LUA_5_3)) {
             for (suffix in listOf("Main", "Test")) {
@@ -52,21 +62,21 @@ class KotlinLuaCompilerArgumentsProducerTest {
 
                 val shared = source(common, "expect fun reservationCount(): Int")
                 val actual = source(leaf, "actual fun reservationCount(): Int = 2")
-                val structure = project.objects.newInstance<K2MultiplatformStructure>()
+                val producer = project.compileTask(leaf)
+                val structure = producer.multiplatformStructure
                 fun fragment(name: String, source: File) =
                     K2MultiplatformStructure.Fragment(name, project.files(source), project.files(), project.files())
 
                 structure.fragments.set(listOf(fragment(common, shared), fragment(leaf, actual)))
                 structure.refinesEdges.add(K2MultiplatformStructure.RefinesEdge(leaf, common))
-                val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
+                val options = producer.compilerOptions
                 options.luaTarget.set(target)
                 if (target == LuaTarget.LUA_5_3) {
                     options.freeCompilerArgs.addAll("-Xlua-integer-width=64", "-Xlua-long-as-number", "-Xlua-strong-number-check")
                 }
                 val script = project.file("build/lua output/$leaf.lua")
-                val producer = KotlinLuaCompilerArgumentsProducer(
-                    options, structure, project.files(shared, actual).asFileTree, project.files(metadata), script
-                )
+                producer.source(shared, actual)
+                producer.libraries.from(metadata)
                 val arguments = producer.createCompilerArguments().toArgumentStrings()
                 val cli = parseCommandLineArguments<K2LuaCompilerArguments>(arguments)
                 assertEquals(target.target, cli.luaTarget)

@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.gradle.unitTests.compilerArgumetns
 
 import org.gradle.api.internal.project.ProjectInternal
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
 import org.jetbrains.kotlin.gradle.dsl.multiplatformExtension
@@ -74,6 +75,8 @@ class ReturnValueCheckerModeKmpTest : ReturnValueCheckerTestBase() {
         "compileNativeMainKotlinMetadata",
         "compileKotlinJvm",
         "compileKotlinJs",
+        "compileKotlinLua",
+        "compileKotlinLuau",
         "compileKotlinLinuxX64",
         "compileKotlinWasmJs",
     )
@@ -81,6 +84,8 @@ class ReturnValueCheckerModeKmpTest : ReturnValueCheckerTestBase() {
     private val testCompilations = listOf(
         "compileTestKotlinJvm",
         "compileTestKotlinJs",
+        "compileTestKotlinLua",
+        "compileTestKotlinLuau",
         "compileTestKotlinLinuxX64",
         "compileTestKotlinWasmJs",
     )
@@ -97,9 +102,12 @@ class ReturnValueCheckerModeKmpTest : ReturnValueCheckerTestBase() {
         }
     }
 
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
     private fun KotlinMultiplatformExtension.setupTargets() {
         jvm()
         js()
+        lua()
+        luau()
         wasmJs()
         // two native targets so that the shared 'nativeMain' (metadata) compilation is created
         linuxX64()
