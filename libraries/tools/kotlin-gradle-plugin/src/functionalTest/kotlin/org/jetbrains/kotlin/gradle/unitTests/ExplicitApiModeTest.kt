@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.gradle.unitTests
 
 import org.gradle.api.Project
 import org.jetbrains.kotlin.compilerRunner.ArgumentUtils
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.kotlinJvmExtension
 import org.jetbrains.kotlin.gradle.dsl.multiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer
@@ -56,12 +57,15 @@ class ExplicitApiModeTest {
         assertContains(arguments, explicitApiWarningArgument)
     }
 
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
     @Test
     fun explicitApiWarningReachesAllMppTargets() {
         val project = buildProjectWithMPP {
             with(multiplatformExtension) {
                 jvm()
                 js()
+                lua()
+                luau()
                 linuxX64()
                 applyDefaultHierarchyTemplate()
                 explicitApiWarning()
@@ -69,7 +73,11 @@ class ExplicitApiModeTest {
         }
         project.evaluate()
 
-        for (task in listOf("compileCommonMainKotlinMetadata", "compileKotlinJvm", "compileKotlinJs", "compileKotlinLinuxX64")) {
+        val tasks = listOf(
+            "compileCommonMainKotlinMetadata", "compileKotlinJvm", "compileKotlinJs",
+            "compileKotlinLua", "compileKotlinLuau", "compileKotlinLinuxX64",
+        )
+        for (task in tasks) {
             assertContains(project.compileArguments(task), explicitApiWarningArgument, "$task is missing explicit-api")
         }
     }

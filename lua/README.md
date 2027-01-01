@@ -194,8 +194,9 @@ then refresh the plugin API with `./gradlew :kotlin-gradle-plugin-api:apiDump`.
 
 ### KMP compilation inputs (1B.2d)
 
-The internal `KotlinLuaCompilerArgumentsProducer` translates one joint
-compilation into `K2LuaCompilerArguments`. It uses the generated options
+`Kotlin2LuaCompile.createCompilerArguments` uses the same argument categories
+as `Kotlin2JsCompile`. The compile task reads explicit API and return-value
+checker modes from KGP for each compilation. It uses the generated options
 helper for dialect selection and KGP's `K2MultiplatformStructure` for
 fragment names, refinement edges and source membership. Tooling can request
 primitive options without resolving files. The dependency contribution
