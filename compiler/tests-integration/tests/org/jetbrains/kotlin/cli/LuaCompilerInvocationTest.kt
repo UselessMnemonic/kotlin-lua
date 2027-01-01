@@ -3869,6 +3869,45 @@ class LuaCompilerInvocationTest {
     }
 
     @Test
+    fun allOpenPluginAcrossKlibs(@TempDir directory: File) {
+        val metadata = ForTestCompileRuntime.stdlibCommonForTests()
+        val plugin = ForTestCompileRuntime.allOpenCompilerPluginForTests()
+        val library = directory.resolve("library.klib")
+        val source = directory.resolve("Base.kt").apply {
+            writeText("""
+                package sample
+
+                annotation class OpenMe
+                @OpenMe class Base { fun answer() = "base" }
+            """.trimIndent())
+        }
+        checkInvocation(
+            ExitCode.OK, "", "-lua-target", "5.1", "-libraries", metadata.path, "-Xverify-ir=error",
+            "-Xplugin=${plugin.path}", "-P", "plugin:org.jetbrains.kotlin.allopen:annotation=sample.OpenMe",
+            "-output", library.path, source.path,
+        )
+        // Consumers see the transformed modality in the KLIB without loading the plugin again.
+        val consumer = directory.resolve("Main.kt").apply {
+            writeText("""
+                import sample.Base
+
+                class Child : Base() { override fun answer() = "OK" }
+                fun display(value: Base) = println(value.answer())
+                fun main() = display(Child())
+            """.trimIndent())
+        }
+        for (target in LuaTarget.entries) {
+            val script = directory.resolve("$target.lua")
+            checkInvocation(
+                ExitCode.OK, "", "-lua-target", target.description, "-Xverify-ir=error",
+                "-libraries", listOf(metadata, library).joinToString(File.pathSeparator),
+                "-output", script.path, consumer.path,
+            )
+            checkScript(target, script, listOf("OK"))
+        }
+    }
+
+    @Test
     fun linkMainKlib(@TempDir directory: File) {
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), compileDialectStdlib(directory, LuaTarget.LUA_5_1))
         val paths = libraries.joinToString(File.pathSeparator)
