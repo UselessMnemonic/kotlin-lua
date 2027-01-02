@@ -19,6 +19,7 @@ import javax.inject.Inject
 
 internal abstract class KotlinLuaTarget @Inject constructor(
     project: Project,
+    val luaTargetType: KotlinLuaTargetType,
 ) : KotlinTargetWithBinaries<KotlinLuaCompilation, KotlinLuaBinaryContainer>(project, KotlinPlatformType.lua),
     KotlinLuaTargetDsl {
     override val binaries = KotlinLuaBinaryContainer(this)
@@ -33,7 +34,7 @@ internal class KotlinLuaTargetPreset(
     override val platformType: KotlinPlatformType get() = KotlinPlatformType.lua
 
     override fun instantiateTarget(name: String): KotlinLuaTarget =
-        project.objects.newInstance<KotlinLuaTarget>(project).apply {
+        project.objects.newInstance<KotlinLuaTarget>(project, type).apply {
             compilerOptions.luaTarget.set(type.defaultCompilerTarget)
             compilerOptions.luaTarget.finalizeValue()
             LuaAttributes.forConsumer(attributes, type)
