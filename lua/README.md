@@ -422,13 +422,22 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 | KMP target preset | `KotlinJvmTargetPreset` | `KotlinJsIrTargetPreset` | `KotlinLuaTargetPreset` for each target kind |
 | KMP compilation processor | `Kotlin2JvmSourceSetProcessor` | `KotlinJsIrSourceSetProcessor` | `KotlinLuaSourceSetProcessor` |
 | Compile task | `KotlinCompile` | `Kotlin2JsCompile` | `Kotlin2LuaCompile` |
+| Option translation | `KotlinJvmCompilerOptionsHelper` | `KotlinJsCompilerOptionsHelper` | `KotlinLuaCompilerOptionsHelper` |
+| Build Tools API | `JvmPlatformToolchain` | `JsPlatformToolchain` | `LuaPlatformToolchain` |
 | File-level recompilation | JVM incremental runner | `IncrementalJsCompilerRunner` | `IncrementalLuaCompilerRunner` |
 | CLI pipeline | `JvmCliPipeline` | `WebCliPipeline` | `LuaCliPipeline` |
 | Frontend and IR | JVM FIR and FIR-to-IR phases | Web FIR and FIR-to-IR phases | Lua FIR and FIR-to-IR phases using KLIB sessions |
 | Library output | Classes packaged into a JAR | KLIB directory, packed for publication | Packed KLIB from `serializeModuleIntoKlib` and `KlibWriter` |
 | Executable | JVM loads classes | `KotlinJsIrLink` | `KotlinLuaLink` loads the entry KLIB and dependencies through `LuaIrLinker` |
 | Output layout | Class files | Whole program, per module or per file | CLI and Gradle write one script. Embedded `LuaProgram.generate` supports all three layouts |
-| Tests | JVM test task | JS test runner | `KotlinLuaTest` runs the linked test script through the KMP test registry |
+| Test runs | `KotlinJvmTestRunFactory` | `KotlinJsTestRunFactory` | `KotlinLuaTestRunFactory` runs the same test link with independent filters |
+| Publication | `KotlinJvmJarArtifact` | `KotlinJsKlibArtifact` | `KotlinLuaKlibArtifact` publishes the packed compilation output |
+
+KMP creates each target's default test run through `CreateDefaultTestRunSideEffect`.
+Lua runs use `KotlinTaskTestRun` and the shared test registry. The Lua task
+selects the interpreter and passes test filters in the command-line syntax
+of that interpreter. Each named application binary joins `assemble` through
+`addToAssemble`. Only test runs depend on the test link.
 
 `KotlinLuaSourceSetProcessor` uses `KotlinSourceSetProcessor` for lazy task
 registration and standard dependency inputs. The shared processor registers
