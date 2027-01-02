@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.gradle.util.propertiesExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -30,6 +31,37 @@ class LuaTestTaskTest {
         for (compilation in target.compilations) {
             val task = compilation.compileTaskProvider.get() as Kotlin2LuaCompile
             assertFalse(task.isIncrementalCompilationEnabled())
+        }
+    }
+
+    @Test
+    fun namedRunsShareTheTestLinkAndKeepIndependentFilters() {
+        val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
+        val kotlin = project.multiplatformExtension
+        val targets = listOf(kotlin.lua("server"), kotlin.luau("game"))
+        for (target in targets) {
+            target.testRuns.create("smoke") { run ->
+                run.filter { includeTestsMatching("SumTest.*") }
+            }
+        }
+        project.evaluate()
+
+        assertEquals(targets.toSet(), kotlin.testableTargets.toSet())
+        for (target in targets) {
+            val default = target.testRuns.getByName("test")
+            val smoke = target.testRuns.getByName("smoke")
+            assertSame(target.compilations.getByName("test"), smoke.executionSource.compilation)
+            assertEquals("${target.name}Test", default.executionTask.name)
+            assertEquals("${target.name}SmokeTest", smoke.executionTask.name)
+            val first = default.executionTask.get()
+            val second = smoke.executionTask.get()
+            assertTrue(first.includePatterns.isEmpty())
+            assertEquals(setOf("SumTest.*"), second.includePatterns)
+            assertEquals(first.script.get(), second.script.get())
+            val link = first.taskDependencies.getDependencies(first).filterIsInstance<KotlinLuaLink>().single()
+            assertSame(link, second.taskDependencies.getDependencies(second).filterIsInstance<KotlinLuaLink>().single())
+            val aggregate = project.tasks.getByName("allTests")
+            assertTrue(second in aggregate.taskDependencies.getDependencies(aggregate))
         }
     }
 
@@ -70,6 +102,7 @@ class LuaTestTaskTest {
             val aggregate = project.tasks.getByName("allTests")
             assertTrue(run in aggregate.taskDependencies.getDependencies(aggregate))
             val assemble = project.tasks.getByName("assemble")
+            assertTrue(binary.linkTaskProvider.get() in assemble.taskDependencies.getDependencies(assemble))
             assertFalse(link in assemble.taskDependencies.getDependencies(assemble))
             assertFalse(binary.linkTaskProvider.get() in run.taskDependencies.getDependencies(run))
         }
