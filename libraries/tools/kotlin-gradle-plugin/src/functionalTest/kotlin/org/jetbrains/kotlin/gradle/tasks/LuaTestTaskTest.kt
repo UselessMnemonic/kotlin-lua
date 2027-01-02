@@ -84,13 +84,13 @@ class LuaTestTaskTest {
             assertEquals(link.outputFile.get(), run.script.get())
             assertEquals(project.file("build/lua/${target.name}/testExecutable/tests.lua"), run.script.get().asFile)
             val script = run.script.get().asFile.absolutePath
-            assertEquals(listOf(script), run.createTestExecutionSpec().processArgs)
+            assertEquals(listOf(script), run.testArguments())
             run.filter.includeTestsMatching("sample.Suite.case with spaces, punctuation")
             run.filter.excludeTestsMatching("*slow*")
             val prefix = if (tool == "luau") listOf(script, "-a") else listOf(script)
             assertEquals(
                 prefix + listOf("--include=sample.Suite.case with spaces, punctuation", "--exclude=*slow*"),
-                run.createTestExecutionSpec().processArgs
+                run.testArguments()
             )
             val compile = target.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
             assertTrue(compile.isIncrementalCompilationEnabled())

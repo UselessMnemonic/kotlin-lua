@@ -5204,8 +5204,7 @@ public final class org/jetbrains/kotlin/gradle/targets/jvm/tasks/KotlinJvmTest$E
 }
 
 public abstract class org/jetbrains/kotlin/gradle/targets/lua/testing/KotlinLuaTest : org/jetbrains/kotlin/gradle/tasks/KotlinTest {
-	public synthetic fun createTestExecutionSpec ()Lorg/gradle/api/internal/tasks/testing/TestExecutionSpec;
-	public fun createTestExecutionSpec ()Lorg/jetbrains/kotlin/gradle/internal/testing/TCServiceMessagesTestExecutionSpec;
+	protected fun createTestExecutionSpec ()Lorg/gradle/api/internal/tasks/testing/TestExecutionSpec;
 	public abstract fun getExecutable ()Lorg/gradle/api/provider/Property;
 	public abstract fun getLuaTarget ()Lorg/gradle/api/provider/Property;
 	public abstract fun getScript ()Lorg/gradle/api/file/RegularFileProperty;
