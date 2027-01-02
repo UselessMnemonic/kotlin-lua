@@ -40,8 +40,6 @@ import org.jetbrains.kotlin.util.metadataVersion
 import org.jetbrains.kotlin.util.tryMeasurePhaseTime
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipelineArtifact, LuaFir2IrPipelineArtifact>(
     name = "LuaKlibSerializationPipelinePhase",
@@ -110,15 +108,10 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
             includeIr(requireNotNull(serialized.serializedIr))
         }
         try {
-            val directory = Files.createDirectories(output.parentFile.toPath())
-            val temporary = Files.createTempFile(directory, ".kotlinc-lua-", ".klib")
-            try {
+            writeLuaOutput(output) { temporary ->
                 configuration.perfManager.tryMeasurePhaseTime(PhaseType.KlibWriting) {
                     writer.writeTo(temporary)
                 }
-                Files.move(temporary, output.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } finally {
-                Files.deleteIfExists(temporary)
             }
         } catch (e: IOException) {
             configuration.report(COMPILER_ARGUMENTS_ERROR, "Cannot write Kotlin/Lua library $output: ${e.message}")

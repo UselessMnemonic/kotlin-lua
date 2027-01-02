@@ -12,12 +12,11 @@ import org.jetbrains.kotlin.cli.pipeline.ArgumentsPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.FrontendFilesForPluginsGenerationPipelinePhase
 import org.jetbrains.kotlin.cli.pipeline.PipelineContext
 import org.jetbrains.kotlin.config.phaser.CompilerPhase
-import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.util.PerformanceManager
 
 class LuaCliPipeline @JvmOverloads constructor(
     override val defaultPerformanceManager: PerformanceManager,
-    private val consumeProgram: ((LuaProgram) -> Unit)? = null,
+    private val generateInMemory: Boolean = false,
 ) : AbstractCliPipeline<K2LuaCompilerArguments>() {
     override fun createCompoundPhase(arguments: K2LuaCompilerArguments): CompilerPhase<PipelineContext, ArgumentsPipelineArtifact<K2LuaCompilerArguments>, *> {
         if (arguments.version && arguments.freeArgs.isEmpty() && arguments.includes == null) return LuaConfigurationPipelinePhase
@@ -27,7 +26,8 @@ class LuaCliPipeline @JvmOverloads constructor(
                 LuaFir2IrPipelinePhase
         if (arguments.outputFile?.endsWith(".klib") == true) return fir2Ir then LuaKlibSerializationPipelinePhase
         val lowering = fir2Ir then LuaIrLinkingPipelinePhase then LuaIrLoweringPipelinePhase
-        if (arguments.outputFile != null) return lowering then LuaCodegenPipelinePhase()
-        return if (consumeProgram == null) lowering else lowering then LuaCodegenPipelinePhase(consumeProgram)
+        if (arguments.outputFile == null && !generateInMemory) return lowering
+        val codegen = lowering then LuaCodegenPipelinePhase
+        return if (arguments.outputFile == null) codegen else codegen then LuaWriteOutputsPipelinePhase
     }
 }

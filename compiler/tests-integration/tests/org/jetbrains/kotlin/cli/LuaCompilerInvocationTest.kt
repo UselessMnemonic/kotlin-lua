@@ -3932,8 +3932,8 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
                 source.path, "-output",
             )
-            checkInvocation(ExitCode.COMPILATION_ERROR, "Cannot write Lua script", *args, parent.resolve("main.lua").path)
-            checkInvocation(ExitCode.COMPILATION_ERROR, "Cannot write Kotlin/Lua library", *args, parent.resolve("lib.klib").path)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "cannot write Lua script", *args, parent.resolve("main.lua").path)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "cannot write Kotlin/Lua library", *args, parent.resolve("lib.klib").path)
             assertEquals("keep", parent.readText())
             assertEquals(setOf(source, parent), directory.listFiles()!!.toSet())
         }
