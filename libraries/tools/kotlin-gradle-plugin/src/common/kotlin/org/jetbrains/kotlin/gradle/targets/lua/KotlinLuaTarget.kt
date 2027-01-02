@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.gradle.targets.lua
 
+import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.internal.attributes.LuaAttributes
@@ -13,7 +14,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinCompilationFactory
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinOnlyTargetPreset
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinTargetWithBinaries
 import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
-import org.jetbrains.kotlin.gradle.targets.lua.testing.registerTestTasks
+import org.jetbrains.kotlin.gradle.targets.lua.testing.KotlinLuaTestRun
+import org.jetbrains.kotlin.gradle.targets.lua.testing.KotlinLuaTestRunFactory
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import javax.inject.Inject
 
@@ -22,6 +24,10 @@ internal abstract class KotlinLuaTarget @Inject constructor(
     val luaTargetType: KotlinLuaTargetType,
 ) : KotlinTargetWithBinaries<KotlinLuaCompilation, KotlinLuaBinaryContainer>(project, KotlinPlatformType.lua),
     KotlinLuaTargetDsl {
+    override val testRuns: NamedDomainObjectContainer<KotlinLuaTestRun> by lazy {
+        project.objects.domainObjectContainer(KotlinLuaTestRun::class.java, KotlinLuaTestRunFactory(this))
+    }
+
     override val binaries = KotlinLuaBinaryContainer(this)
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
 }
@@ -44,10 +50,5 @@ internal class KotlinLuaTargetPreset(
         KotlinLuaCompilationFactory(forTarget)
 
     override fun createKotlinTargetConfigurator(): AbstractKotlinTargetConfigurator<KotlinLuaTarget> =
-        object : KotlinOnlyTargetConfigurator<KotlinLuaCompilation, KotlinLuaTarget>(createTestCompilation = true) {
-            override fun configureTarget(target: KotlinLuaTarget) {
-                super.configureTarget(target)
-                target.registerTestTasks()
-            }
-        }
+        object : KotlinOnlyTargetConfigurator<KotlinLuaCompilation, KotlinLuaTarget>(createTestCompilation = true) {}
 }

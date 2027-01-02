@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions.Companio
 import javax.inject.Inject
 
 @DisableCachingByDefault(because = "The Lua interpreter is supplied externally")
-internal abstract class KotlinLuaTest @Inject constructor(
+abstract class KotlinLuaTest @Inject internal constructor(
     objects: ObjectFactory,
     execOperations: ExecOperations,
 ) : KotlinTest(execOperations) {

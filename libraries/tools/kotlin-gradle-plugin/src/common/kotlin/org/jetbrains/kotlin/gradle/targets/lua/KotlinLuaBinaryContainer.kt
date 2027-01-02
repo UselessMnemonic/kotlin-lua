@@ -11,13 +11,14 @@ import org.gradle.api.InvalidUserCodeException
 import org.gradle.api.Named
 import org.gradle.api.Task
 import org.gradle.api.tasks.TaskProvider
-import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinGradlePluginPublicDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsDefault
 import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.addToAssemble
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
 import org.jetbrains.kotlin.gradle.tasks.configuration.KotlinLuaLinkConfig
 import org.jetbrains.kotlin.gradle.tasks.registerTask
@@ -49,7 +50,7 @@ class KotlinLuaBinaryContainer internal constructor(
             throw InvalidUserCodeException("Invalid Lua binary name '$name'.")
         }
         val project = target.project
-        val main = target.compilations.getByName("main")
+        val main = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
 
         val options = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
         KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)
@@ -69,7 +70,7 @@ class KotlinLuaBinaryContainer internal constructor(
         if (luau != (options.luaTarget.get() == LuaTarget.LUAU)) {
             throw InvalidUserCodeException("Lua binary '$name' cannot change the target kind of '${target.name}'.")
         }
-        project.tasks.named(LifecycleBasePlugin.ASSEMBLE_TASK_NAME).configure { it.dependsOn(link) }
+        project.addToAssemble(link)
         add(binary)
         return binary
     }
