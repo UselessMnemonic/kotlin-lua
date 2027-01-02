@@ -12,10 +12,14 @@ import org.jetbrains.kotlin.buildtools.internal.lua.operations.LuaKlibCompilatio
 import org.jetbrains.kotlin.buildtools.internal.lua.operations.LuaLinkingOperationImpl
 import java.nio.file.Path
 
-internal class LuaPlatformToolchainImpl : LuaPlatformToolchain {
+internal class LuaPlatformToolchainImpl(private val compilerVersion: String) : LuaPlatformToolchain {
     override fun luaLinkingOperationBuilder(klib: Path, destination: Path): LuaLinkingOperation.Builder =
         LuaLinkingOperationImpl(klib, destination)
 
     override fun luaKlibCompilationOperationBuilder(sources: List<Path>, destination: Path): LuaKlibCompilationOperation.Builder =
-        LuaKlibCompilationOperationImpl(sources, destination)
+        LuaKlibCompilationOperationImpl(
+            sources,
+            destination,
+            compilerVersion = compilerVersion
+        )
 }
