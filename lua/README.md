@@ -1893,6 +1893,10 @@ adds a separate `main` to each package-free file. Use a parameterless
 `fun box(): String` returning `"OK"`. For numeric cases use a line such
 as `// EXPECTED: 7` and return the integer directly.
 
+Tests requiring the Lua runtime use the platform KLIBs built by `:dist`.
+The compact String storage test uses `-Xfriend-modules` to inspect internal
+fields without adding probe declarations to the standard library.
+
 ```bash
 ./gradlew -PluaTestTools=/absolute/path/to/tools :compiler:tests-integration:test --tests '*LuaCompilerInvocationTest' \
   :kotlin-gradle-plugin:functionalTest --tests '*LuaFrontendTest'
