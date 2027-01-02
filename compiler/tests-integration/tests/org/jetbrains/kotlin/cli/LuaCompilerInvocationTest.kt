@@ -932,6 +932,7 @@ class LuaCompilerInvocationTest {
             private var starts = 0
             private var callback: dynamic = null
             @LuaExport fun initialized() = starts
+            @LuaExport fun failureName(error: Throwable) = error::class.simpleName!!.toUtf8()
             @LuaExport class Broken {
                 companion object {
                     init {
@@ -946,7 +947,8 @@ class LuaCompilerInvocationTest {
             local ok, err = pcall(B.read)
             assert(not ok and rawget(B, "Companion") == nil)
             local again, second = pcall(function() return B.Companion end)
-            assert(not again and rawequal(err, second))
+            assert(api.failureName(err) == "ExceptionInInitializerError")
+            assert(not again and api.failureName(second) == "NoClassDefFoundError")
             assert(not pcall(B) and api.initialized() == 1 and rawget(B, "Companion") == nil)
         """)
     }
@@ -2290,7 +2292,8 @@ class LuaCompilerInvocationTest {
             checkScript(target, script, listOf("7"))
             file.appendText("fun extra() = 200\n")
             checkInvocation(ExitCode.OK, "", "-lua-target", target.description, *args)
-            assertEquals(201, script.readLines().count { it.startsWith("local function f") })
+            assertEquals(201, script.readLines().count { it.startsWith("function chunk.f") })
+            checkScript(target, script, listOf("7"))
         }
     }
 
@@ -2426,21 +2429,18 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", libraries,
                 "-Xverify-ir=error", "-output", script.path, forward.path, file.path,
             )
-            val helpers = script.readLines().filter { "local function" in it && "..." in it }
-            assertEquals(1, helpers.size)
-            assertTrue("packResults" in helpers.single())
-            val entry = Regex("""local function (f\d+)\(\w+, \w+, \w+, \w+\)""").findAll(script.readText()).single().groupValues[1]
-            script.appendText("""
-                local function send(...)
-                    assert(select("#", ...) == 10)
-                    local a, b, c, d, e, f, g, h, i, j = ...
-                    assert(a == 7 and b == false and c == nil and d == 3 and e == nil)
-                    assert(f == 8 and g == false and h == nil and i == 3 and j == nil)
-                end
-                $entry(send, function() return false, nil, 3, nil end, 7, 8)
-            """.trimIndent())
-            checkScript(target, script, listOf("2", "bc", "nil", "2", "nil", "bc", "2:3:9:1:1", "7", "2:3:1:1:9", "1", "2", "abcd", "a"))
+            assertEquals(1, script.readLines().count { it.startsWith("function chunk.packResults(...)") })
+            checkScript(target, script, listOf("2", "bc", "null", "2", "null", "bc", "2:3:9:1:1", "7", "2:3:1:1:9", "1", "2", "abcd", "a"))
         }
+        checkLuaLibrary(directory, "@LuaExport " + forward.readText().trim(), """
+            local function send(...)
+                assert(select("#", ...) == 10)
+                local a, b, c, d, e, f, g, h, i, j = ...
+                assert(a == 7 and b == false and c == nil and d == 3 and e == nil)
+                assert(f == 8 and g == false and h == nil and i == 3 and j == nil)
+            end
+            api.forward(send, function() return false, nil, 3, nil end, 7, 8)
+        """)
     }
 
     @Test
@@ -2837,117 +2837,87 @@ class LuaCompilerInvocationTest {
 
     @Test
     fun nativeObjectMethods(@TempDir directory: File) {
-        val source = directory.resolve("Main.kt").apply {
-            writeText("""
-                class Probe(val equals: Int, val hashCode: Int = 42) {
-                    val toString = "probe"
-                    override fun toString() = toString
-                    override fun hashCode() = hashCode
-                    fun hash(value: Any?) = value.hashCode()
-                    fun equals(other: Probe) = false
-                    override fun equals(other: Any?) = other is Probe && equals == other.equals
-                    fun same(a: Any?, b: Any?) = a == b
-                    fun identical(a: Any?, b: Any?) = a === b
-                    fun overload() = equals(this)
-                    fun callEquals(t: dynamic, other: dynamic): dynamic = t.equals(t, other)
-                    fun compareMember(t: dynamic, other: dynamic) = t.equals == other
-                }
-                fun sample() = Probe(42)
-                fun main() {}
-            """.trimIndent())
-        }
-        for (target in LuaTarget.entries) {
-            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(target)).joinToString(File.pathSeparator)
-            val script = directory.resolve("$target.lua")
-            checkInvocation(
-                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
-                "-Xverify-ir=error", "-output", script.path, source.path,
-            )
-            val sample = Regex("""local function (f\d+)\(\)""").find(script.readText())!!.groupValues[1]
-            script.appendText("""
-                local p, q = $sample(), $sample()
-                assert(p:equals(q) and not p:overload() and p == q)
-                assert(p:hashCode() == 42 and p:hash(q) == 42)
-                local text = p:toString()
-                assert(type(text) == "table" and tostring(text) == "probe" and tostring(p) == "probe")
-                local reads = 0
-                local mt = {
-                    __eq = function(a, b) return a.id == b.id end,
-                    __index = function(t, key)
-                        assert(key == "hashCode")
-                        reads = reads + 1
-                        return function(self) assert(rawequal(self, t)) return self.id, 99 end
-                    end
-                }
-                assert(p:callEquals(p, q) and p:compareMember(p, p.equals))
-                local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
-                assert(p:same(a, b) and not p:identical(a, b))
-                assert(reads == 0)
-                local hash, extra = p:hash(a)
-                assert(hash == 7 and extra == nil and reads == 1)
-                assert(p:hash(b) == hash and reads == 2)
-                local plain = {hashCode = setmetatable({}, {__call = function() error("not a function") end})}
-                assert(type(p:hash(plain)) == "number" and p:hash(plain) == p:hash(plain))
-                assert(not p:same(a, {}) and not p:same(a, p))
-                local fake = {equals = function() error("not a Kotlin method") end}
-                assert(not p:same(fake, {}))
-                print("OK")
-            """.trimIndent())
-            checkScript(target, script, listOf("OK"))
-        }
+        checkLuaLibrary(directory, """
+            @LuaExport class Probe(@LuaExport.Ignore val equals: Int, @LuaExport.Ignore val hashCode: Int = 42) {
+                @LuaExport.Ignore val toString = "probe"
+                override fun toString() = toString
+                override fun hashCode() = hashCode
+                fun hash(value: Any?) = value.hashCode()
+                @LuaExport.Ignore fun equals(other: Probe) = false
+                override fun equals(other: Any?) = other is Probe && equals == other.equals
+                fun same(a: Any?, b: Any?) = a == b
+                fun identical(a: Any?, b: Any?) = a === b
+                fun overload() = equals(this)
+                fun callEquals(t: dynamic, other: dynamic): dynamic = t.equals(t, other)
+                fun compareMember(t: dynamic, other: dynamic) = t.equals == other
+            }
+            @LuaExport fun sample() = Probe(42)
+        """, """
+            local p, q = api.sample(), api.sample()
+            assert(p:equals(q) and not p:overload() and p == q)
+            assert(p:hashCode() == 42 and p:hash(q) == 42)
+            local text = p:toString()
+            assert(type(text) == "table" and tostring(text) == "probe" and tostring(p) == "probe")
+            local reads = 0
+            local mt = {
+                __eq = function(a, b) return a.id == b.id end,
+                __index = function(t, key)
+                    assert(key == "hashCode")
+                    reads = reads + 1
+                    return function(self) assert(rawequal(self, t)) return self.id, 99 end
+                end
+            }
+            assert(p:callEquals(p, q) and p:compareMember(p, p.equals))
+            local a, b = setmetatable({id = 7}, mt), setmetatable({id = 7}, mt)
+            assert(p:same(a, b) and not p:identical(a, b))
+            assert(reads == 0)
+            local hash, extra = p:hash(a)
+            assert(hash == 7 and extra == nil and reads == 1)
+            assert(p:hash(b) == hash and reads == 2)
+            local plain = {hashCode = setmetatable({}, {__call = function() error("not a function") end})}
+            assert(type(p:hash(plain)) == "number" and p:hash(plain) == p:hash(plain))
+            assert(not p:same(a, {}) and not p:same(a, p))
+            local fake = {equals = function() error("not a Kotlin method") end}
+            assert(not p:same(fake, {}))
+        """)
     }
 
     @Test
     fun nativeLongEquality(@TempDir directory: File) {
-        val source = directory.resolve("Main.kt").apply {
-            writeText("""
-                class Token
-                fun expose(value: UInt?): dynamic = value
-                fun collect(vararg values: dynamic) = values
-                fun samples(): Array<Any> = arrayOf<Any>(
-                    9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token(),
-                    9007199254740993uL, 9007199254740992uL + 1uL, 1uL, ULong.MAX_VALUE, -1L,
-                    collect(ULong.MAX_VALUE, UInt.MAX_VALUE, expose(UInt.MAX_VALUE), expose(null), expose(0u)),
-                    UInt.MAX_VALUE, -1
-                )
-                fun main() {}
-            """.trimIndent())
-        }
-        for (target in LuaTarget.entries) {
-            val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(target)).joinToString(File.pathSeparator)
-            val script = directory.resolve("$target.lua")
-            checkInvocation(
-                ExitCode.OK, "", "-lua-target", target.description, "-libraries", libraries,
-                "-Xverify-ir=error", "-output", script.path, source.path,
+        checkLuaLibrary(directory, """
+            class Token
+            fun expose(value: UInt?): dynamic = value
+            fun collect(vararg values: dynamic) = values
+            @LuaExport fun samples(): Array<Any> = arrayOf<Any>(
+                9007199254740993L, 9007199254740992L + 1L, 9007199254740992L, 1L, Token(), Token(),
+                9007199254740993uL, 9007199254740992uL + 1uL, 1uL, ULong.MAX_VALUE, -1L,
+                collect(ULong.MAX_VALUE, UInt.MAX_VALUE, expose(UInt.MAX_VALUE), expose(null), expose(0u)),
+                UInt.MAX_VALUE, -1
             )
-            val samples = Regex("""local function (f\d+)\(\)""").find(script.readText())!!.groupValues[1]
-            script.appendText("""
-                local values = $samples()
-                local a, b, low, high, x, y = values[1], values[2], values[3], values[4], values[5], values[6]
-                assert(rawequal(a.__eq, x.__eq))
-                assert(not rawequal(a, b) and a == b and b == a)
-                assert(a:hashCode() == b:hashCode() and x:hashCode() == x:hashCode())
-                local text = a:toString()
-                assert(type(text) == "table" and tostring(text) == "9007199254740993")
-                assert(tostring(x:toString()) == tostring(x))
-                assert(a:equals(b) and a ~= low and a ~= high)
-                assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
-                local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
-                assert(rawequal(a.__eq, u.__eq))
-                assert(not rawequal(u, v) and u == v and v == u)
-                assert(u:equals(v) and u ~= small and u ~= max)
-                assert(tostring(a) == "9007199254740993" and tostring(max) == "18446744073709551615")
-                assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
-                assert(not a:equals(u) and not u:equals(a))
-                local native = values[12]
-                assert(native[1] ~= minusOne and native[1] == max)
-                assert(native[2] ~= 4294967295 and native[3] == native[2])
-                assert(native[4] == nil and tostring(native[5]) == "0")
-                assert(values[13] == native[2] and values[13] ~= values[14])
-                print("OK")
-            """.trimIndent())
-            checkScript(target, script, listOf("OK"))
-        }
+        """, """
+            local values = api.samples()
+            local a, b, low, high, x, y = values[1], values[2], values[3], values[4], values[5], values[6]
+            assert(rawequal(a.__eq, x.__eq))
+            assert(not rawequal(a, b) and a == b and b == a)
+            assert(a:hashCode() == b:hashCode() and x:hashCode() == x:hashCode())
+            local text = a:toString()
+            assert(type(text) == "table" and tostring(text) == "9007199254740993")
+            assert(tostring(x:toString()) == tostring(x))
+            assert(a:equals(b) and a ~= low and a ~= high)
+            assert(a ~= x and x ~= a and x ~= y and not a:equals(nil))
+            local u, v, small, max, minusOne = values[7], values[8], values[9], values[10], values[11]
+            assert(rawequal(a.__eq, u.__eq))
+            assert(not rawequal(u, v) and u == v and v == u)
+            assert(u:equals(v) and u ~= small and u ~= max)
+            assert(tostring(a) == "9007199254740993" and tostring(max) == "18446744073709551615")
+            assert(a ~= u and u ~= a and max ~= minusOne and minusOne ~= max)
+            assert(not a:equals(u) and not u:equals(a))
+            local native = values[12]
+            assert(native[1] ~= minusOne and native[1] == max)
+            assert(native[2] ~= 4294967295 and native[3] == native[2])
+            assert(native[4] == nil and tostring(native[5]) == "0")
+            assert(values[13] == native[2] and values[13] ~= values[14])
+        """)
     }
 
     @Test
@@ -3768,7 +3738,7 @@ class LuaCompilerInvocationTest {
                 "-lua-target", target.description, "-libraries", libraries,
                 "-Xverify-ir=error", "-output", script.path, file.path,
             )
-            checkScript(target, script, listOf("bc", "bc", "nil", "cd", "sub", "bcd", "4", "1", "2", "ab", "2", "3", "2"))
+            checkScript(target, script, listOf("bc", "bc", "null", "cd", "sub", "bcd", "4", "1", "2", "ab", "2", "3", "2"))
         }
     }
 
