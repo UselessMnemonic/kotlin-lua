@@ -10,11 +10,18 @@ import org.jetbrains.kotlin.buildtools.api.CancellableBuildOperation
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinReleaseVersion
+import org.jetbrains.kotlin.buildtools.api.SourcesChanges
 import org.jetbrains.kotlin.buildtools.api.arguments.ExperimentalCompilerArgument
 import org.jetbrains.kotlin.buildtools.api.arguments.LuaCompilerKlibArguments
 import org.jetbrains.kotlin.buildtools.api.internal.BaseOption
+import org.jetbrains.kotlin.buildtools.api.lua.IncrementalModule
+import org.jetbrains.kotlin.buildtools.api.lua.LuaHistoryBasedIncrementalCompilationConfiguration
+import org.jetbrains.kotlin.buildtools.api.lua.LuaIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.lua.LuaPlatformToolchain
 import java.nio.file.Path
+import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.InvocationKind
+import kotlin.contracts.contract
 
 /**
  * Compiles Kotlin sources into a packed Kotlin/Lua KLIB.
@@ -70,6 +77,21 @@ public interface LuaKlibCompilationOperation : BaseCompilationOperation, Cancell
         public val destination: Path
 
         /**
+         * Creates the configuration object for history-based incremental compilation (IC) in Lua projects.
+         *
+         * @param rootProjectDir the root directory of the project
+         * @param workingDirectory the directory where the compiler will store the incremental compilation caches
+         * @param sourcesChanges the changes in the source files, which can be unknown, to-be-calculated, or known
+         * @param modulesInformation the information about modules layout in the project
+         */
+        public fun historyBasedIcConfigurationBuilder(
+            rootProjectDir: Path,
+            workingDirectory: Path,
+            sourcesChanges: SourcesChanges,
+            modulesInformation: List<IncrementalModule>,
+        ): LuaHistoryBasedIncrementalCompilationConfiguration.Builder
+
+        /**
          * Get the value for option specified by [key] if it was previously [set] or if it has a default value.
          *
          * @return the previously set value for an option
@@ -97,4 +119,33 @@ public interface LuaKlibCompilationOperation : BaseCompilationOperation, Cancell
      * An option for configuring a [LuaKlibCompilationOperation].
      */
     public class Option<V> internal constructor(id: String, public val availableSinceVersion: KotlinReleaseVersion) : BaseOption<V>(id)
+
+    public companion object {
+        @JvmField
+        public val INCREMENTAL_COMPILATION: Option<LuaIncrementalCompilationConfiguration?> =
+            Option("INCREMENTAL_COMPILATION", availableSinceVersion = KotlinReleaseVersion(2, 5, 0))
+    }
+}
+
+
+/**
+ * Convenience function for creating a [LuaHistoryBasedIncrementalCompilationConfiguration] with options configured by [builderAction].
+ *
+ * @return an immutable `LuaHistoryBasedIncrementalCompilationConfiguration`.
+ * @see LuaKlibCompilationOperation.Builder.historyBasedIcConfigurationBuilder
+ */
+@OptIn(ExperimentalContracts::class)
+@ExperimentalBuildToolsApi
+public inline fun LuaKlibCompilationOperation.Builder.historyBasedIcConfiguration(
+    rootProjectDir: Path,
+    workingDirectory: Path,
+    sourcesChanges: SourcesChanges,
+    modulesInformation: List<IncrementalModule>,
+    builderAction: LuaHistoryBasedIncrementalCompilationConfiguration.Builder.() -> Unit = {},
+): LuaHistoryBasedIncrementalCompilationConfiguration {
+    contract {
+        callsInPlace(builderAction, InvocationKind.EXACTLY_ONCE)
+    }
+    return historyBasedIcConfigurationBuilder(rootProjectDir, workingDirectory, sourcesChanges, modulesInformation).apply(builderAction)
+        .build()
 }

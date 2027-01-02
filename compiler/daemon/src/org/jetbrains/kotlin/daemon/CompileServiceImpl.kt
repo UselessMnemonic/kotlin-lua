@@ -503,6 +503,16 @@ abstract class CompileServiceImplBase(
                             )
                         }
                     }
+                    CompileService.TargetPlatform.LUA ->
+                        doCompile(sessionId, daemonReporter, tracer = null, compilationId = compilationId) { _, _, _ ->
+                            execLuaIncrementalCompiler(
+                                k2PlatformArgs as K2LuaCompilerArguments,
+                                gradleIncrementalArgs,
+                                messageCollector,
+                                getICReporter(gradleIncrementalServicesFacade, compilationResults!!, gradleIncrementalArgs),
+                                lookupTracker,
+                            )
+                        }
                     else -> throw IllegalStateException("Incremental compilation is not supported for target platform: $targetPlatform")
 
                 }
@@ -692,6 +702,57 @@ abstract class CompileServiceImplBase(
             return body(session)
         } finally {
             _lastUsedSeconds = nowSeconds()
+        }
+    }
+
+    protected fun execLuaIncrementalCompiler(
+        args: K2LuaCompilerArguments,
+        incrementalCompilationOptions: IncrementalCompilationOptions,
+        compilerMessageCollector: MessageCollector,
+        reporter: RemoteBuildReporter<BuildTimeMetric, BuildPerformanceMetric>,
+        lookupTracker: LookupTracker? = null,
+    ): ExitCode {
+        args.incrementalCompilation = true
+        reporter.startMeasureGc()
+        @Suppress("DEPRECATION") // TODO: get rid of that parsing KT-62759
+        val allKotlinFiles = extractKotlinSourcesFromFreeCompilerArguments(args, setOf("kt"), includeJavaSources = false)
+
+        val workingDir = incrementalCompilationOptions.workingDir
+        val modulesApiHistory = incrementalCompilationOptions.multiModuleICSettings?.run {
+            val modulesInfo = incrementalCompilationOptions.modulesInfo
+                ?: error("The build is configured to use the history-file based IC approach, but doesn't provide the modulesInfo")
+            val rootProjectDir = incrementalCompilationOptions.rootProjectDir
+                ?: error("rootProjectDir is expected to be non null when the history-file based IC approach is used")
+            ModulesApiHistoryJs(rootProjectDir, modulesInfo)
+        } ?: EmptyModulesApiHistory
+
+        val projectDir = incrementalCompilationOptions.rootProjectDir
+        val buildDir = incrementalCompilationOptions.buildDir
+        val fileLocations = if (projectDir != null && buildDir != null) {
+            FileLocations(projectDir, buildDir)
+        } else null
+
+        val compiler = IncrementalLuaCompilerRunner(
+            workingDir = workingDir,
+            reporter = reporter,
+            buildHistoryFile = incrementalCompilationOptions.multiModuleICSettings?.buildHistoryFile
+                ?: workingDir.resolve(IncrementalCompilerRunner.BUILD_HISTORY_FILE_NAME),
+            modulesApiHistory = modulesApiHistory,
+            icFeatures = incrementalCompilationOptions.icFeatures,
+            lookupTrackerDelegate = lookupTracker ?: LookupTracker.DO_NOTHING,
+        )
+        return try {
+            compiler.compile(
+                allKotlinFiles,
+                args,
+                compilerMessageCollector,
+                incrementalCompilationOptions.sourceChanges.toChangedFiles(),
+                fileLocations = fileLocations,
+                configurationInputs = incrementalCompilationOptions.configurationInputs,
+            )
+        } finally {
+            reporter.endMeasureGc()
+            reporter.flush()
         }
     }
 

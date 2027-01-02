@@ -42,7 +42,7 @@ internal class KotlinToolchainsImpl() : KotlinToolchains {
             when (type) {
                 JvmPlatformToolchain::class.java -> JvmPlatformToolchainImpl(getCompilerVersion())
                 JsPlatformToolchain::class.java -> JsPlatformToolchainImpl(getCompilerVersion())
-                LuaPlatformToolchain::class.java -> LuaPlatformToolchainImpl()
+                LuaPlatformToolchain::class.java -> LuaPlatformToolchainImpl(getCompilerVersion())
                 WasmPlatformToolchain::class.java -> WasmPlatformToolchainImpl(getCompilerVersion())
                 KotlinMetadataPlatformToolchain::class.java -> KotlinMetadataPlatformToolchainImpl(getCompilerVersion())
                 CriToolchain::class.java -> CriToolchainImpl()

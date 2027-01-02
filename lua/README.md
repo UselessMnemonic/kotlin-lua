@@ -450,8 +450,13 @@ The Lua counterpart, `IncrementalLuaCompilerRunner`, uses the shared
 `IncrementalCompilerRunner` loop and extends `IncrementalJsCache` with a
 per-source native requirement set. Only the working directory belongs to the runner.
 The CLI replaces the packed KLIB without cleaning its parent directory.
-The runner is exercised directly. Wiring it into the daemon, Build Tools API
-and Gradle task remains separate from linking.
+Build Tools API consumers can set
+`LuaKlibCompilationOperation.INCREMENTAL_COMPILATION` with
+`historyBasedIcConfiguration` on the KLIB builder. Supply a dedicated local
+working directory, source changes and module history information. In-process
+and daemon execution both use the Lua runner. Without that option the operation
+compiles all sources. Linking remains a separate operation on complete KLIBs.
+The Gradle task does not yet request incremental compilation.
 
 ## FIR session construction (1B.2a)
 
