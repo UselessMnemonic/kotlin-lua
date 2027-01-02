@@ -7,9 +7,9 @@ package org.jetbrains.kotlin.gradle.tasks
 
 import org.gradle.api.file.FileCollection
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
-import org.gradle.work.DisableCachingByDefault
 import org.gradle.work.InputChanges
 import org.gradle.workers.WorkerExecutor
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.gradle.utils.newInstance
 import org.jetbrains.kotlin.gradle.utils.toPathsArray
 import javax.inject.Inject
 
-@DisableCachingByDefault(because = "Lua compiler output relocatability has not been verified")
+@CacheableTask
 internal abstract class Kotlin2LuaCompile @Inject constructor(
     final override val compilerOptions: KotlinLuaCompilerOptions,
     objectFactory: ObjectFactory,
@@ -41,6 +41,19 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 
     @get:Internal
     val outputFile = destinationDirectory.file(outputFileName)
+
+    // -Xklib-relative-path-base uses commas to separate paths.
+    private val klibPathBase = projectLayout.projectDirectory.asFile.takeUnless { ',' in it.absolutePath }
+
+    // Gradle fingerprints sources relative to each source root. KLIB paths also include the root itself.
+    @get:Input
+    internal val klibSourcePaths: List<String>
+        get() {
+            val base = klibPathBase
+            return sources.asFileTree.files.map { file ->
+                if (base != null && file.startsWith(base)) file.relativeTo(base).invariantSeparatorsPath else file.absolutePath
+            }.sorted()
+        }
 
     init {
         generateCompilerRefIndex.set(false)
@@ -79,6 +92,9 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 
         sources { args ->
             val files = sources.asFileTree.files
+            if (files.isNotEmpty() && klibPathBase != null) {
+                args.relativePathBases += klibPathBase.absolutePath
+            }
             if (multiPlatformEnabled.get()) {
                 args.fragmentSources = multiplatformStructure.fragmentSourcesCompilerArgs(files, sourceFileFilter)
             }

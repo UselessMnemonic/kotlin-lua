@@ -294,8 +294,7 @@ For a project named `seats`, `compileKotlinGame` writes
 `build/lua/game/test/seats-test.klib`. KGP passes associated outputs as
 libraries and as `-Xfriend-modules` so tests can access internal declarations
 without recompiling main sources.
-Gradle tracks inputs and outputs for up-to-date checks. Build caching
-stays disabled until output relocatability is verified.
+Both compilation and linking participate in the Gradle build cache.
 
 `LuaFrontendTest` registers tasks for `luaMain` and `luauMain` sharing
 `luaCommonMain` and `commonMain`. It supplies common stdlib metadata from
@@ -412,9 +411,13 @@ Gradle tracks each compilation and each named link separately. A change
 to a binary option invalidates that link. With `--build-cache`, a missing
 script can also be restored from the entry KLIB, dependency classpath,
 compiler classpath and link options. Test links use the same task.
-The source compilation still rebuilds the whole affected KLIB. Serialized
-IR currently contains absolute source paths, so the compile task keeps
-build caching disabled.
+On a cache miss, the source compilation still rebuilds the whole affected KLIB.
+KGP passes the project directory as `-Xklib-relative-path-base` so the
+shared IR serializer writes project-relative source paths. These paths are
+also part of the cache key, including the source root. Sources outside the
+project retain absolute paths in both the KLIB and the key. The same applies
+when the project directory contains the CLI path list separator (a comma).
+Standalone compilation preserves absolute paths unless a base is supplied.
 
 **Build Tools API.** The experimental `LuaPlatformToolchain` provides
 `luaKlibCompilationOperationBuilder` for sources and a packed KLIB destination,
