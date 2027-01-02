@@ -29,10 +29,9 @@ import org.jetbrains.kotlin.incremental.multiproject.ModulesApiHistory
 import org.jetbrains.kotlin.progress.CompilationCanceledStatus
 import java.io.File
 
-/** Both workingDir and outputDir must be dedicated to this compilation. Rebuilds clean both directories. */
+/** The working directory is owned by this compilation and cleared on rebuild. */
 class IncrementalLuaCompilerRunner(
     workingDir: File,
-    private val outputDir: File,
     reporter: BuildReporter<BuildTimeMetric, BuildPerformanceMetric>,
     buildHistoryFile: File,
     override val modulesApiHistory: ModulesApiHistory = EmptyModulesApiHistory,
@@ -63,11 +62,9 @@ class IncrementalLuaCompilerRunner(
         }
     }
 
-    override fun destinationDir(args: K2LuaCompilerArguments): File {
-        val output = File(requireNotNull(args.outputFile))
-        require(output.extension == "klib" && output.absoluteFile.parentFile == outputDir.absoluteFile)
-        return outputDir
-    }
+    // The CLI atomically replaces one packed KLIB. Its parent may contain unrelated files,
+    // so the shared rebuild path must only clean the working directory.
+    override fun destinationDir(args: K2LuaCompilerArguments): File = workingDir
 
     override fun classpathForLibrarySetSnapshot(args: K2LuaCompilerArguments): List<File> =
         args.libraries.orEmpty().split(File.pathSeparator).filter { it.isNotEmpty() }.map(::File)
@@ -79,6 +76,9 @@ class IncrementalLuaCompilerRunner(
         messageCollector: MessageCollector,
         classpathAbiSnapshots: Map<String, AbiSnapshot>
     ): CompilationMode {
+        if (!File(requireNotNull(args.outputFile)).isFile) {
+            return CompilationMode.Rebuild(BuildAttribute.UNKNOWN_CHANGES_IN_GRADLE_INPUTS)
+        }
         val history = requireNotNull(buildHistoryFile)
         if (!icFeatures.withAbiSnapshot && !history.isFile) {
             return CompilationMode.Rebuild(BuildAttribute.NO_BUILD_HISTORY)
@@ -164,6 +164,7 @@ class IncrementalLuaCompilerRunner(
         allSources: List<File>,
         isIncremental: Boolean
     ): Pair<ExitCode, Collection<File>> {
+        require(args.outputFile?.endsWith(".klib") == true && args.includes == null)
         val freeArgsBackup = args.freeArgs
         try {
             args.freeArgs += sourcesToCompile.map { it.absolutePath }

@@ -448,8 +448,8 @@ Gradle still builds the entire KLIB on a cache miss. `IncrementalJsCompilerRunne
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.
 The Lua counterpart, `IncrementalLuaCompilerRunner`, uses the shared
 `IncrementalCompilerRunner` loop and extends `IncrementalJsCache` with a
-per-source native requirement set. It requires a dedicated KLIB output
-directory and a separate working directory, both owned by the compilation.
+per-source native requirement set. Only the working directory belongs to the runner.
+The CLI replaces the packed KLIB without cleaning its parent directory.
 The runner is exercised directly. Wiring it into the daemon, Build Tools API
 and Gradle task remains separate from linking.
 
