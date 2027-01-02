@@ -402,6 +402,11 @@ independently of any application binaries. The tasks use KGP's `KotlinTest`
 reporting and look for `lua5.1` or `luau` on PATH. Override the executable
 with `-Dlua.test.lua5.1=/path/to/lua5.1` or `-Dlua.test.luau=/path/to/luau`.
 
+Both presets participate in KMP's `testableTargets`. To add a filtered run, use
+`lua { testRuns.create("smoke") { filter { includeTestsMatching("SumTest.*") } } }`
+and run `luaSmokeTest`. Named runs share the target's linked test script,
+with separate filters and reports. Each run participates in `allTests`.
+
 Select a class or method with `./gradlew luaTest --tests 'SumTest.*'`.
 Gradle passes filters to the runner at execution time, so changing a filter
 does not require relinking. Standalone scripts accept repeated `--include`

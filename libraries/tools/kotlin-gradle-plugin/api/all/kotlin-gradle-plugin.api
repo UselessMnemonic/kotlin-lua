@@ -5203,6 +5203,23 @@ public final class org/jetbrains/kotlin/gradle/targets/jvm/tasks/KotlinJvmTest$E
 	public fun stopNow ()V
 }
 
+public abstract class org/jetbrains/kotlin/gradle/targets/lua/testing/KotlinLuaTest : org/jetbrains/kotlin/gradle/tasks/KotlinTest {
+	public synthetic fun createTestExecutionSpec ()Lorg/gradle/api/internal/tasks/testing/TestExecutionSpec;
+	public fun createTestExecutionSpec ()Lorg/jetbrains/kotlin/gradle/internal/testing/TCServiceMessagesTestExecutionSpec;
+	public abstract fun getExecutable ()Lorg/gradle/api/provider/Property;
+	public abstract fun getLuaTarget ()Lorg/gradle/api/provider/Property;
+	public abstract fun getScript ()Lorg/gradle/api/file/RegularFileProperty;
+}
+
+public final class org/jetbrains/kotlin/gradle/targets/lua/testing/KotlinLuaTestRun : org/jetbrains/kotlin/gradle/testing/KotlinTaskTestRun {
+	public synthetic fun getExecutionSource ()Lorg/jetbrains/kotlin/gradle/plugin/KotlinExecution$ExecutionSource;
+	public fun getExecutionSource ()Lorg/jetbrains/kotlin/gradle/targets/lua/testing/LuaCompilationExecutionSource;
+}
+
+public final class org/jetbrains/kotlin/gradle/targets/lua/testing/LuaCompilationExecutionSource : org/jetbrains/kotlin/gradle/plugin/CompilationExecutionSource {
+	public fun getCompilation ()Lorg/jetbrains/kotlin/gradle/plugin/KotlinCompilation;
+}
+
 public final class org/jetbrains/kotlin/gradle/targets/metadata/KotlinMetadataTargetConfigurator : org/jetbrains/kotlin/gradle/plugin/KotlinOnlyTargetConfigurator {
 	public static final field Companion Lorg/jetbrains/kotlin/gradle/targets/metadata/KotlinMetadataTargetConfigurator$Companion;
 	public fun <init> ()V
