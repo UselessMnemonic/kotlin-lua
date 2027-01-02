@@ -1954,6 +1954,7 @@ class LuaCompilerInvocationTest {
                 import kotlin.lua.*
 
                 private fun <T> identity(x: T): T = x
+                private fun Long.add(delta: Long): Long = this + delta
                 @LuaExport fun typed() = longArrayOf(9007199254740993L, Long.MIN_VALUE, Long.MAX_VALUE)
                 @LuaExport fun erased(): Any = 9007199254740993L
                 @LuaExport fun exposed(): dynamic = 9007199254740993L
@@ -1970,8 +1971,10 @@ class LuaCompilerInvocationTest {
                     val id = 9007199254740993L
                     val a = arrayOf<Long?>(id, null, Long.MIN_VALUE, Long.MAX_VALUE)
                     val next: (Long) -> Long = { it + 1L }
+                    val add: (Long) -> Long = id::add
                     val x = identity(id)
                     if (!x.equals(id) || next(x) != 9007199254740994L) return false
+                    if (add(1L) != next(x)) return false
                     return a[0] == id && a[1] == null && a[2] == Long.MIN_VALUE && a[3] == Long.MAX_VALUE &&
                             x - 9007199254740992L == 1L && x * 3L == 27021597764222979L &&
                             identity(ULong.MAX_VALUE) / 3uL == 6148914691236517205uL &&
@@ -1980,11 +1983,11 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
         }
         val libraries = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(LuaTarget.LUA_5_1))
-        for ([width, unboxed] in listOf(32 to false, 64 to false, 64 to true)) {
+        for ([width, unboxed] in listOf(null to false, 32 to false, 64 to false, 64 to true)) {
             for (strong in listOf(false, true)) {
                 val output = directory.resolve("numbers.lua")
                 val options = buildList {
-                    add("-Xlua-integer-width=$width")
+                    if (width != null) add("-Xlua-integer-width=$width")
                     if (unboxed) add("-Xlua-long-as-number")
                     if (strong) add("-Xlua-strong-number-check")
                 }
