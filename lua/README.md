@@ -98,6 +98,11 @@ Each script prints `7`. For a script, supply an explicit `-output` ending in `.l
 unsupported constructs leave any existing output untouched. The launcher
 rejects `-Xdump-perf` before the common pipeline can write a report.
 
+Use `-verbose -Xreport-perf` to see the shared compiler phase measurements.
+KLIB builds report IR serialization and KLIB writing. Add `-Xdetailed-perf`
+for archive sizes by component. Script builds report IR linking and lowering
+separately.
+
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
 seven phases for script compilation.
 
