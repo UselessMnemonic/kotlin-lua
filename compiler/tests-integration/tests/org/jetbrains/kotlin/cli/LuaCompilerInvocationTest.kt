@@ -2116,6 +2116,7 @@ class LuaCompilerInvocationTest {
             val root = directory.resolve(target.name).apply { mkdirs() }
             val cache = root.resolve("cache")
             val output = root.resolve("out/main.klib")
+            val neighbor = output.resolveSibling("unrelated.txt").apply { parentFile.mkdirs(); writeText("keep") }
             val paths = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(target)).joinToString(File.pathSeparator)
             val library = root.resolve("Library.kt").apply { writeText("fun number() = 10") }
             val main = root.resolve("Main.kt").apply { writeText("fun main() = println(number())") }
@@ -2132,7 +2133,7 @@ class LuaCompilerInvocationTest {
                     }
                 }
                 val runner = IncrementalLuaCompilerRunner(
-                    cache, output.parentFile, BuildReporter(reporter, DoNothingBuildMetricsReporter), cache.resolve("history.bin")
+                    cache, BuildReporter(reporter, DoNothingBuildMetricsReporter), cache.resolve("history.bin")
                 )
                 val args = K2LuaCompiler().createArguments().apply {
                     luaTarget = target.description
@@ -2143,6 +2144,7 @@ class LuaCompilerInvocationTest {
                 val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
                 assertEquals(ExitCode.OK, runner.compile(sources, args, messages, ChangedFiles.DeterminableFiles.ToBeComputed))
                 assertEquals(compiled.toSet(), actual)
+                assertEquals("keep", neighbor.readText())
                 ZipFile(output).use { archive ->
                     val manifest = Properties()
                     archive.getInputStream(archive.getEntry("default/manifest")).use { manifest.load(it) }
@@ -2154,6 +2156,8 @@ class LuaCompilerInvocationTest {
                 checkScript(target, script, listOf(expected))
             }
 
+            build("10", library, main, extra)
+            assertTrue(output.delete())
             build("10", library, main, extra)
             library.writeText("fun number() = 20")
             build("20", library)
