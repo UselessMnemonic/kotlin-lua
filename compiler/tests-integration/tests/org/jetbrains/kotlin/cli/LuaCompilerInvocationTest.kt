@@ -2303,6 +2303,7 @@ class LuaCompilerInvocationTest {
                 luaTarget = target.description
                 libraries = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
                 multiPlatform = true
+                detailedPerf = true
                 fragments = arrayOf("commonMain", "gameMain")
                 fragmentRefines = arrayOf("gameMain:commonMain")
                 fragmentSources = arrayOf("commonMain:$common", "gameMain:$leaf")
@@ -2311,6 +2312,11 @@ class LuaCompilerInvocationTest {
             }
             val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
             assertEquals(ExitCode.OK, compiler.exec(messages, services, arguments))
+            val stats = compiler.defaultPerformanceManager.unitStats
+            assertNotNull(stats.initStats)
+            assertNotNull(stats.irSerializationStats)
+            assertNotNull(stats.klibWritingStats)
+            assertTrue(stats.klibElementStats.orEmpty().isNotEmpty())
             assertEquals(setOf(leaf), actuals.expectToActualMap[common])
             assertTrue(leaf.path in lookups.lookups.get(LookupSymbol("capacity", "seats")))
         }
