@@ -296,6 +296,9 @@ The canonical target names produce this hierarchy.
 | `commonMain` → `luaCommonMain` | `luaMain` | `luauMain` |
 | `commonTest` → `luaCommonTest` | `luaTest` | `luauTest` |
 
+KMP generates source-set accessors for these names. For example, with both
+default targets declared, use `sourceSets.luaCommonMain.dependencies { … }`
+for shared libraries and `sourceSets.luauMain.dependencies { … }` for Luau.
 Custom target names change the leaf names only. Test compilations associate
 with main. The existing internal script task uses the target's default
 compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.

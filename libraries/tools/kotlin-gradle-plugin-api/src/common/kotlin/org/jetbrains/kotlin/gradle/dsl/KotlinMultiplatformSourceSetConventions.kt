@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.gradle.dsl
 
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.NamedDomainObjectProvider
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.plugin.KotlinDependencyHandler
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
@@ -550,6 +551,54 @@ interface KotlinMultiplatformSourceSetConventions {
      */
     val NamedDomainObjectContainer<KotlinSourceSet>.webTest: NamedDomainObjectProvider<KotlinSourceSet>
 
+    /**
+     * Static accessor for shared kotlin Source Set between all declared Lua and Luau targets.
+     * Declare at least one of the targets mentioned above to access this source set.
+     * If no targets were declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    lua()
+     *    luau()
+     *
+     *    sourceSets {
+     *      luaCommonMain.dependencies {
+     *          // Add luaCommonMain dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 1.9.20
+     */
+    val NamedDomainObjectContainer<KotlinSourceSet>.luaCommonMain: NamedDomainObjectProvider<KotlinSourceSet>
+
+    /**
+     * Static accessor for shared kotlin Source Set between all declared Lua and Luau targets.
+     * Declare at least one of the targets mentioned above to access this source set.
+     * If no targets were declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    lua()
+     *    luau()
+     *
+     *    sourceSets {
+     *      luaCommonTest.dependencies {
+     *          // Add luaCommonTest dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 1.9.20
+     */
+    val NamedDomainObjectContainer<KotlinSourceSet>.luaCommonTest: NamedDomainObjectProvider<KotlinSourceSet>
+
     // endregion
 
     // region Non-Native Source Set Accessors
@@ -647,6 +696,102 @@ interface KotlinMultiplatformSourceSetConventions {
      * @since 2.0.20
      */
     val NamedDomainObjectContainer<KotlinSourceSet>.jvmTest: NamedDomainObjectProvider<KotlinSourceSet>
+
+    /**
+     * Static accessor for the main Kotlin Source Set of lua target.
+     * Declare lua target to access this source set.
+     * If lua target wasn't declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    lua() // Target is declared, luaMain source set is created
+     *
+     *    sourceSets {
+     *      luaMain.dependencies {
+     *          // Add luaMain dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 2.0.20
+     */
+    @ExperimentalKotlinGradlePluginApi
+    val NamedDomainObjectContainer<KotlinSourceSet>.luaMain: NamedDomainObjectProvider<KotlinSourceSet>
+
+    /**
+     * Static accessor for the test Kotlin Source Set of lua target.
+     * Declare lua target to access this source set.
+     * If lua target wasn't declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    lua() // Target is declared, luaTest source set is created
+     *
+     *    sourceSets {
+     *      luaTest.dependencies {
+     *          // Add luaTest dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 2.0.20
+     */
+    @ExperimentalKotlinGradlePluginApi
+    val NamedDomainObjectContainer<KotlinSourceSet>.luaTest: NamedDomainObjectProvider<KotlinSourceSet>
+
+    /**
+     * Static accessor for the main Kotlin Source Set of luau target.
+     * Declare luau target to access this source set.
+     * If luau target wasn't declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    luau() // Target is declared, luauMain source set is created
+     *
+     *    sourceSets {
+     *      luauMain.dependencies {
+     *          // Add luauMain dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 2.0.20
+     */
+    @ExperimentalKotlinGradlePluginApi
+    val NamedDomainObjectContainer<KotlinSourceSet>.luauMain: NamedDomainObjectProvider<KotlinSourceSet>
+
+    /**
+     * Static accessor for the test Kotlin Source Set of luau target.
+     * Declare luau target to access this source set.
+     * If luau target wasn't declared, accessing this source set will cause a runtime error during configuration time.
+     *
+     * Sample:
+     *
+     * ```kotlin
+     * kotlin {
+     *    luau() // Target is declared, luauTest source set is created
+     *
+     *    sourceSets {
+     *      luauTest.dependencies {
+     *          // Add luauTest dependencies here
+     *      }
+     *    }
+     * }
+     * ```
+     *
+     * @since 2.0.20
+     */
+    @ExperimentalKotlinGradlePluginApi
+    val NamedDomainObjectContainer<KotlinSourceSet>.luauTest: NamedDomainObjectProvider<KotlinSourceSet>
 
     /**
      * Static accessor for the main Kotlin Source Set of wasmJs target.

@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.gradle.internal.dsl
 
 import org.gradle.api.NamedDomainObjectContainer
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformSourceSetConventions
 import org.jetbrains.kotlin.gradle.dsl.KotlinSourceSetConvention
@@ -63,6 +64,10 @@ internal object KotlinMultiplatformSourceSetConventionsImpl : KotlinMultiplatfor
 
     override val NamedDomainObjectContainer<KotlinSourceSet>.webTest by KotlinSourceSetConvention
 
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luaCommonMain by KotlinSourceSetConvention
+
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luaCommonTest by KotlinSourceSetConvention
+
     // endregion
 
     // region Non-Native Source Set Accessors
@@ -76,6 +81,18 @@ internal object KotlinMultiplatformSourceSetConventionsImpl : KotlinMultiplatfor
     override val NamedDomainObjectContainer<KotlinSourceSet>.jvmMain by KotlinSourceSetConvention
 
     override val NamedDomainObjectContainer<KotlinSourceSet>.jvmTest by KotlinSourceSetConvention
+
+    @ExperimentalKotlinGradlePluginApi
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luaMain by KotlinSourceSetConvention
+
+    @ExperimentalKotlinGradlePluginApi
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luaTest by KotlinSourceSetConvention
+
+    @ExperimentalKotlinGradlePluginApi
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luauMain by KotlinSourceSetConvention
+
+    @ExperimentalKotlinGradlePluginApi
+    override val NamedDomainObjectContainer<KotlinSourceSet>.luauTest by KotlinSourceSetConvention
 
     override val NamedDomainObjectContainer<KotlinSourceSet>.wasmJsMain by KotlinSourceSetConvention
 
