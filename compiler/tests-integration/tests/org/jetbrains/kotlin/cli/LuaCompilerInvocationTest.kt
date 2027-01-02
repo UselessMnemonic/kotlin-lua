@@ -5,6 +5,10 @@
 
 package org.jetbrains.kotlin.cli
 
+import org.jetbrains.kotlin.build.report.BuildReporter
+import org.jetbrains.kotlin.build.report.DoNothingICReporter
+import org.jetbrains.kotlin.build.report.ICReporter
+import org.jetbrains.kotlin.build.report.metrics.DoNothingBuildMetricsReporter
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.common.messages.MessageRenderer
 import org.jetbrains.kotlin.cli.common.messages.PrintingMessageCollector
@@ -17,7 +21,9 @@ import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.targetPlatform
+import org.jetbrains.kotlin.incremental.ChangedFiles
 import org.jetbrains.kotlin.incremental.ExpectActualTrackerImpl
+import org.jetbrains.kotlin.incremental.IncrementalLuaCompilerRunner
 import org.jetbrains.kotlin.incremental.LookupSymbol
 import org.jetbrains.kotlin.incremental.LookupTrackerImpl
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
@@ -2101,6 +2107,60 @@ class LuaCompilerInvocationTest {
             checkScript(target, output, listOf("OK"))
             leaf.writeText("fun platformName() = String::class.qualifiedName")
             checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
+        }
+    }
+
+    @Test
+    fun incrementalLuaCompilerRunner(@TempDir directory: File) {
+        for (target in LuaTarget.entries) {
+            val root = directory.resolve(target.name).apply { mkdirs() }
+            val cache = root.resolve("cache")
+            val output = root.resolve("out/main.klib")
+            val paths = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(target)).joinToString(File.pathSeparator)
+            val library = root.resolve("Library.kt").apply { writeText("fun number() = 10") }
+            val main = root.resolve("Main.kt").apply { writeText("fun main() = println(number())") }
+            val extra = root.resolve("Extra.kt").apply {
+                writeText(if (target == LuaTarget.LUAU) "private fun test(x: Any?) = x is kotlin.lua.LuauBuffer" else "class Extra")
+            }
+
+            fun build(expected: String, vararg compiled: File) {
+                val sources = listOf(library, main, extra).filter { it.exists() }
+                val actual = mutableSetOf<File>()
+                val reporter = object : ICReporter by DoNothingICReporter {
+                    override fun reportCompileIteration(incremental: Boolean, sourceFiles: Collection<File>, exitCode: ExitCode) {
+                        actual.addAll(sourceFiles)
+                    }
+                }
+                val runner = IncrementalLuaCompilerRunner(
+                    cache, output.parentFile, BuildReporter(reporter, DoNothingBuildMetricsReporter), cache.resolve("history.bin")
+                )
+                val args = K2LuaCompiler().createArguments().apply {
+                    luaTarget = target.description
+                    libraries = paths
+                    outputFile = output.path
+                    incrementalCompilation = true
+                }
+                val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+                assertEquals(ExitCode.OK, runner.compile(sources, args, messages, ChangedFiles.DeterminableFiles.ToBeComputed))
+                assertEquals(compiled.toSet(), actual)
+                ZipFile(output).use { archive ->
+                    val manifest = Properties()
+                    archive.getInputStream(archive.getEntry("default/manifest")).use { manifest.load(it) }
+                    val requirement = if (target == LuaTarget.LUAU && extra.exists()) "buffer" else null
+                    assertEquals(requirement, manifest.getProperty("lua_required_native_types"))
+                }
+                val script = root.resolve("main.lua")
+                checkInvocation(ExitCode.OK, "", "-lua-target", target.description, "-libraries", paths, "-Xinclude=$output", "-output", script.path)
+                checkScript(target, script, listOf(expected))
+            }
+
+            build("10", library, main, extra)
+            library.writeText("fun number() = 20")
+            build("20", library)
+            library.writeText("fun number() = \"changed\"")
+            build("changed", library, main)
+            assertTrue(extra.delete())
+            build("changed")
         }
     }
 
