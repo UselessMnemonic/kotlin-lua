@@ -46,6 +46,7 @@ import org.jetbrains.kotlin.platform.lua.LuaPlatforms
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -250,6 +251,9 @@ class LuaCompilerInvocationTest {
         val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager) { program = it }
         val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
         assertEquals(ExitCode.OK, pipeline.execute(arguments, Services.EMPTY, messages))
+        val stats = compiler.defaultPerformanceManager.unitStats
+        assertNotNull(stats.irLinkingStats)
+        assertNotNull(stats.irLoweringStats)
         return program
     }
 
