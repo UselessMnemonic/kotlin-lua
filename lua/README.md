@@ -349,7 +349,12 @@ the artifact ID, while the dialect attribute controls selection.
 
 Lua links require the transitive KLIB graph, including implementation
 dependencies. Keep Gradle module metadata alongside the Maven POM.
-Kotlin archive (UKLIB) publication remains outside this path.
+
+With KMP's opt-in UKLIB publication and resolution strategies, the root
+archive contains separate `lua` and `luau` platform fragments. KMP selects
+them by target kind, independently of local names. PUC Lua 5.1 and 5.3
+consume the same `lua` fragment. Within a build, the matching UKLIB view
+provides the compile task's packed KLIB directly.
 
 ### Kotlin test registration
 
@@ -2371,8 +2376,7 @@ interning strategy remain internal.
 
 Both target kinds share `KotlinPlatformType.lua`. Reusing a name with the
 same preset configures the existing target.
-UKLIB fragment identity still lacks Lua. Distinguish published variants by
-requirements, never by local target names alone.
+The preset determines the UKLIB platform attribute even for renamed targets.
 
 ## Open decisions
 

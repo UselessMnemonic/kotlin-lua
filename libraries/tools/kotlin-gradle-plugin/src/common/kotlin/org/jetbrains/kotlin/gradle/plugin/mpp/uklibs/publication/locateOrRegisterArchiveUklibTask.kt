@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.Uklib
 import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.consumption.*
 import org.jetbrains.kotlin.gradle.plugin.usageByName
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaCompilation
 import org.jetbrains.kotlin.gradle.targets.metadata.awaitMetadataCompilationsCreated
 import org.jetbrains.kotlin.gradle.tasks.locateOrRegisterTask
 import org.jetbrains.kotlin.gradle.tasks.locateTask
@@ -223,11 +224,11 @@ private fun Configuration.inheritCompilationDependenciesFromPublishedCompilation
             it.internal.configurations.apiConfiguration
         )
         /**
-         * If K/N is one of the published compilations, we must promote its implementation dependencies to api
+         * Native and Lua links need transitive implementation dependencies on the compile classpath.
          *
          * FIXME: Remove this extendsFrom after OSIP-667
          */
-        if (it is KotlinNativeCompilation) {
+        if (it is KotlinNativeCompilation || it is KotlinLuaCompilation) {
             extendsFrom(it.internal.configurations.implementationConfiguration)
         }
     }
@@ -241,11 +242,11 @@ private fun Configuration.inheritRuntimeDependenciesFromPublishedCompilations(
             extendsFrom(it)
         }
         /**
-         * If K/N is one of the published compilations, we must promote its compile dependencies dependencies to runtime
+         * Native and Lua use the compile classpath for linking.
          *
          * FIXME: Remove this extendsFrom after OSIP-667
          */
-        if (it is KotlinNativeCompilation) {
+        if (it is KotlinNativeCompilation || it is KotlinLuaCompilation) {
             extendsFrom(it.internal.configurations.compileDependencyConfiguration)
         }
     }

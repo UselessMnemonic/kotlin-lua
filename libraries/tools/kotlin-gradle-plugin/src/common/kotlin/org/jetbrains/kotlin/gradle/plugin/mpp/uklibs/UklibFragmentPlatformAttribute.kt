@@ -14,6 +14,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.js.KotlinWasmTargetType
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
 
 /**
  * This sealed class is intended to help in the mapping between KotlinTarget and the Uklib attribute that will be recorded in the Umanifest
@@ -94,6 +96,10 @@ internal val KotlinTarget.uklibFragmentPlatformAttribute: UklibFragmentPlatformA
                 }
                 else -> error("${KotlinJsIrTarget::class} unexpected platform type $platformType")
             }
+            is KotlinLuaTarget -> when (luaTargetType) {
+                KotlinLuaTargetType.LUA -> UklibTargetFragmentAttribute.lua.name
+                KotlinLuaTargetType.LUAU -> UklibTargetFragmentAttribute.luau.name
+            }
             is KotlinJvmTarget -> UklibTargetFragmentAttribute.jvm.name
             else -> null
         }
@@ -117,5 +123,7 @@ internal enum class UklibTargetFragmentAttribute {
     wasm_js,
     wasm_wasi,
     jvm,
-    android;
+    android,
+    lua,
+    luau;
 }

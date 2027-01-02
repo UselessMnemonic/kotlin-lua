@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.*
 import org.jetbrains.kotlin.gradle.plugin.mpp.*
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
 import org.jetbrains.kotlin.gradle.plugin.*
 import org.jetbrains.kotlin.gradle.plugin.KotlinPluginLifecycle
 import org.jetbrains.kotlin.gradle.plugin.await
@@ -54,6 +55,11 @@ internal suspend fun KotlinMultiplatformExtension.validateKgpModelIsUklibComplia
             is KotlinJsIrTarget -> {
                 val mainCompilation = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
                 val file = mainCompilation.compileTaskProvider.map { it.klibOutput.get() }
+                fragments.add(kgpUklibFragment(mainCompilation, file))
+            }
+            is KotlinLuaTarget -> {
+                val mainCompilation = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
+                val file = mainCompilation.compileTaskProvider.flatMap { it.outputFile }.map { it.asFile }
                 fragments.add(kgpUklibFragment(mainCompilation, file))
             }
             is KotlinNativeTarget -> {
