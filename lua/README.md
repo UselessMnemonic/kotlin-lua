@@ -383,7 +383,7 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 | --- | --- | --- | --- |
 | KMP compilation processor | `Kotlin2JvmSourceSetProcessor` | `KotlinJsIrSourceSetProcessor` | `KotlinLuaSourceSetProcessor` |
 | Compile task | `KotlinCompile` | `Kotlin2JsCompile` | `Kotlin2LuaCompile` |
-| File-level recompilation | JVM incremental runner | `IncrementalJsCompilerRunner` | Full KLIB on a changed input |
+| File-level recompilation | JVM incremental runner | `IncrementalJsCompilerRunner` | `IncrementalLuaCompilerRunner` |
 | CLI pipeline | `JvmCliPipeline` | `WebCliPipeline` | `LuaCliPipeline` |
 | Frontend and IR | JVM FIR and FIR-to-IR phases | Web FIR and FIR-to-IR phases | Lua FIR and FIR-to-IR phases using KLIB sessions |
 | Library output | Classes packaged into a JAR | KLIB directory, packed for publication | Packed KLIB from `serializeModuleIntoKlib` and `KlibWriter` |
@@ -411,7 +411,7 @@ Gradle tracks each compilation and each named link separately. A change
 to a binary option invalidates that link. With `--build-cache`, a missing
 script can also be restored from the entry KLIB, dependency classpath,
 compiler classpath and link options. Test links use the same task.
-On a cache miss, the source compilation still rebuilds the whole affected KLIB.
+On a cache miss, Gradle can recompile changed sources using local KLIB history.
 KGP passes the project directory as `-Xklib-relative-path-base` so the
 shared IR serializer writes project-relative source paths. These paths are
 also part of the cache key, including the source root. Sources outside the
@@ -444,7 +444,7 @@ Each file also contributes its native requirements, including uses in private
 bodies. Recomputing `lua_required_native_types` from the surviving contributions
 keeps the manifest accurate without changing the KLIB format.
 
-Gradle still builds the entire KLIB on a cache miss. `IncrementalJsCompilerRunner`
+`IncrementalJsCompilerRunner`
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.
 The Lua counterpart, `IncrementalLuaCompilerRunner`, uses the shared
 `IncrementalCompilerRunner` loop and extends `IncrementalJsCache` with a
@@ -456,7 +456,14 @@ Build Tools API consumers can set
 working directory, source changes and module history information. In-process
 and daemon execution both use the Lua runner. Without that option the operation
 compiles all sources. Linking remains a separate operation on complete KLIBs.
-The Gradle task does not yet request incremental compilation.
+
+KGP enables incremental KLIB compilation by default. Set
+`kotlin.incremental.lua=false` to disable it for both Lua and Luau.
+`Kotlin2LuaCompile` passes Gradle input changes and module history through
+the existing compiler runner. Common source edits can trigger a full rebuild
+under Kotlin's KMP safety checks. With project isolation the module graph
+service is unavailable (KT-80262), so dependency changes may also require
+a full rebuild. The legacy in-process worker always compiles all sources.
 
 ## FIR session construction (1B.2a)
 

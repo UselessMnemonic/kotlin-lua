@@ -5,17 +5,33 @@
 
 package org.jetbrains.kotlin.gradle.tasks.configuration
 
+import org.jetbrains.kotlin.compilerRunner.GradleCompilerRunner
+import org.jetbrains.kotlin.gradle.incremental.IncrementalModuleInfoBuildService
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilationInfo
 import org.jetbrains.kotlin.gradle.plugin.tcs
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaCompilation
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
+import org.jetbrains.kotlin.gradle.utils.isProjectIsolationEnabled
+import org.jetbrains.kotlin.gradle.utils.providerWithLazyConvention
 
 internal class Kotlin2LuaCompileConfig(
     compilation: KotlinCompilationInfo,
 ) : AbstractKotlinCompileConfig<Kotlin2LuaCompile>(compilation) {
     init {
+        // The module graph service requires cross-project access (KT-80262).
+        val moduleInfo = if (project.isProjectIsolationEnabled) null else {
+            IncrementalModuleInfoBuildService.registerIfAbsent(
+                project,
+                objectFactory.providerWithLazyConvention { GradleCompilerRunner.buildModulesInfo(project.gradle) },
+            )
+        }
         configureTask { task ->
+            task.incremental = propertiesProvider.incrementalLua
+            task.enableUnsafeIncrementalCompilationForMultiplatform.convention(false).finalizeValueOnRead()
+            if (moduleInfo != null) {
+                task.incrementalModuleInfoProvider.value(moduleInfo).disallowChanges()
+            }
             task.runViaBuildToolsApi.convention(propertiesProvider.runKotlinLuaCompilerViaBuildToolsApi)
             val moduleName = if (compilation.isMain) project.name else "${project.name}-${compilation.compilationName}"
             val target = compilation.tcs.compilation.target
