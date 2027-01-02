@@ -36,14 +36,14 @@ class MppDslLuaIT : KGPBaseTest() {
             for (file in listOf(lua, luau)) file.writeText("fun value(): Int = 2")
             build(*tasks.toTypedArray()) {
                 assertTasksExecuted(tasks)
-                assertCompiledKotlinSources(relativeToProject(listOf(lua, luau)), output)
+                assertIncrementalCompilation(relativeToProject(listOf(lua, luau)))
             }
 
             lua.writeText("fun value(): Int = 3")
             build(*tasks.toTypedArray()) {
                 assertTasksExecuted(":compileKotlinLua")
                 assertTasksUpToDate(":compileKotlinLuau")
-                assertCompiledKotlinSources(relativeToProject(listOf(lua)), output)
+                assertIncrementalCompilation(relativeToProject(listOf(lua)))
             }
         }
     }
