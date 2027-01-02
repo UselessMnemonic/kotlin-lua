@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.cli.pipeline.lua
 
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
+import org.jetbrains.kotlin.backend.common.serialization.toIoFileOrNull
 import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_ERROR
 import org.jetbrains.kotlin.cli.common.*
 import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
@@ -20,11 +21,18 @@ import org.jetbrains.kotlin.config.perfManager
 import org.jetbrains.kotlin.fir.DependencyListForCliModule
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.pipeline.*
+import org.jetbrains.kotlin.fir.session.KlibIcData
+import org.jetbrains.kotlin.fir.session.KlibIcMetadataComponent
+import org.jetbrains.kotlin.ir.backend.js.getSerializedData
 import org.jetbrains.kotlin.ir.backend.lua.loadLuaKlibs
+import org.jetbrains.kotlin.js.config.incrementalDataProvider
+import org.jetbrains.kotlin.library.impl.klibIrComponentFromFiles
 import org.jetbrains.kotlin.lua.config.friendLibraries
 import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.libraries
+import org.jetbrains.kotlin.lua.config.outputFile
 import org.jetbrains.kotlin.name.Name
+import java.io.File
 
 internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineArtifact, LuaFrontendPipelineArtifact>(
     name = "LuaFrontendPipelinePhase",
@@ -42,7 +50,10 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
         val sources = collectSources(configuration, environment.toVfsBasedProjectEnvironment())
         val diagnostics = configuration.diagnosticsCollector
         if (diagnostics.hasErrors) return null
-        if (sources.isEmpty() && configuration.includes == null) {
+        val cleanFiles = if (configuration.outputFile?.endsWith(".klib") == true) {
+            configuration.incrementalDataProvider?.getSerializedData(sources.allFiles.mapNotNullTo(mutableSetOf()) { it.toIoFileOrNull() })
+        } else null
+        if (sources.isEmpty() && configuration.includes == null && cleanFiles.isNullOrEmpty()) {
             if (!configuration.printVersion) configuration.report(COMPILER_ARGUMENTS_ERROR, "No source files")
             return null
         }
@@ -68,11 +79,17 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
             extensionRegistrars = configuration.getCompilerExtensions(FirExtensionRegistrar),
             isCommonSource = sources.isCommonSourceForLt,
             fileBelongsToModule = sources.fileBelongsToModuleForLt,
+            icData = cleanFiles?.takeIf { it.isNotEmpty() }?.let { files ->
+                KlibIcData(
+                    KlibIcMetadataComponent(files.associate { File(requireNotNull(it.path)) to it.metadata }),
+                    klibIrComponentFromFiles(files.mapNotNull { it.irInlineData }),
+                )
+            },
         )
         val outputs = sessions.map { (session, files) ->
             buildResolveAndCheckFirViaLightTree(session, files, diagnostics, configuration.perfManager?.let { it::addSourcesStats })
         }
         outputs.runPlatformCheckers(diagnostics)
-        return LuaFrontendPipelineArtifact(AllModulesFrontendOutput(outputs), configuration, libraries.all)
+        return LuaFrontendPipelineArtifact(AllModulesFrontendOutput(outputs), configuration, libraries.all, cleanFiles.orEmpty())
     }
 }

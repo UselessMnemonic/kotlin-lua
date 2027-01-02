@@ -7,7 +7,7 @@ package org.jetbrains.kotlin.ir.backend.lua
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
@@ -26,7 +26,7 @@ private val luauNativeTags = setOf(LuaNativeType.VECTOR.tag, LuaNativeType.BUFFE
  * Merely compiling with the optional declarations available imposes no requirement.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-fun IrModuleFragment.requiredLuaNativeTypes(): Set<String> = buildSet {
+fun IrFile.requiredLuaNativeTypes(): Set<String> = buildSet {
     fun record(klass: IrClass) {
         val native = LuaNativeType.fromClassId(klass.classId) ?: return
         if (native.tag in luauNativeTags) add(native.tag)

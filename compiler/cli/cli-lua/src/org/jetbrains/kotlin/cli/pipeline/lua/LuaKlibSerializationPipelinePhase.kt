@@ -23,6 +23,8 @@ import org.jetbrains.kotlin.ir.backend.js.shouldGoToNextIcRound
 import org.jetbrains.kotlin.ir.backend.lua.KLIB_PROPERTY_LUA_NATIVE_TYPES
 import org.jetbrains.kotlin.ir.backend.lua.LuaIrModuleSerializer
 import org.jetbrains.kotlin.ir.backend.lua.requiredLuaNativeTypes
+import org.jetbrains.kotlin.js.config.incrementalDataProvider
+import org.jetbrains.kotlin.js.config.incrementalResultsConsumer
 import org.jetbrains.kotlin.library.KlibFormat
 import org.jetbrains.kotlin.library.KotlinLibraryVersioning
 import org.jetbrains.kotlin.library.impl.BuiltInsPlatform
@@ -54,6 +56,20 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
         // Let the runner expand the dirty set before replacing the previous KLIB.
         if (configuration.incrementalCompilation && shouldGoToNextIcRound(configuration) { metadataSerializer }) return null
 
+        val consumer = configuration.incrementalResultsConsumer
+        val nativeTypes = buildSet {
+            if (input.cleanFiles.isNotEmpty()) {
+                requireNotNull(consumer) { "Partial KLIB compilation requires an incremental results consumer" }
+                val provider = configuration.incrementalDataProvider
+                require(provider is LuaIncrementalDataProvider) { "Missing native requirements for cached Lua files" }
+                for (file in input.cleanFiles) addAll(provider.nativeTypesByFile.getValue(File(requireNotNull(file.path))))
+            }
+            for (file in result.irModuleFragment.files) {
+                val types = file.requiredLuaNativeTypes()
+                addAll(types)
+                (consumer as? LuaIncrementalResultsConsumer)?.processNativeTypes(File(file.fileEntry.name), types)
+            }
+        }
         val serialized = serializeModuleIntoKlib(
             moduleName = result.irModuleFragment.name.asString(),
             irModuleFragment = result.irModuleFragment,
@@ -61,10 +77,11 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
             diagnosticReporter = KtDiagnosticReporterWithImplicitIrBasedContext(
                 configuration.diagnosticsCollector, configuration.languageVersionSettings
             ),
-            cleanFiles = emptyList(),
+            cleanFiles = input.cleanFiles,
             dependencies = input.libraries,
             createModuleSerializer = { LuaIrModuleSerializer(IrSerializationSettings(configuration), it, result.irBuiltIns) },
             metadataSerializer = metadataSerializer,
+            processCompiledFileData = consumer?.let { it::processCompiledFile },
         )
         if (configuration.diagnosticsCollector.hasErrors) return null
         val versions = KotlinLibraryVersioning(
@@ -79,7 +96,6 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
                 versions(versions)
                 platformAndTargets(BuiltInsPlatform.LUA)
                 metadataFlags(configuration.languageVersionSettings)
-                val nativeTypes = result.irModuleFragment.requiredLuaNativeTypes()
                 if (nativeTypes.isNotEmpty()) {
                     customProperties { setProperty(KLIB_PROPERTY_LUA_NATIVE_TYPES, nativeTypes.sorted().joinToString(" ")) }
                 }

@@ -83,10 +83,11 @@ fun <F> prepareLuaSessions(
     extensionRegistrars: List<FirExtensionRegistrar>,
     isCommonSource: (F) -> Boolean,
     fileBelongsToModule: (F, String) -> Boolean,
+    icData: KlibIcData? = null,
 ): List<SessionWithSources<F>> {
     return prepareKlibSessions(
         FirLuaSessionFactory, LuaPlatforms.defaultLuaPlatform, files, configuration, rootModuleName, resolvedLibraries,
-        libraryList, extensionRegistrars, isCommonSource, fileBelongsToModule, metadataCompilationMode = false, icData = null
+        libraryList, extensionRegistrars, isCommonSource, fileBelongsToModule, metadataCompilationMode = false, icData = icData
     )
 }
 

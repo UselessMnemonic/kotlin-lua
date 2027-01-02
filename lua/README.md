@@ -435,11 +435,18 @@ incremental KLIB compilation, the JS and Wasm helper `shouldGoToNextIcRound`
 checks each source file's package metadata. If the runner requests a larger
 dirty set, the phase stops before writing and leaves the previous KLIB intact.
 
+For KLIB output the runner can supply previously serialized files through
+`LuaIncrementalDataProvider`. The runner drops deleted files and the CLI
+filters out the current sources. FIR resolves unchanged declarations with
+`KlibIcData` and the common serializer combines their metadata and IR with
+the new files. `LuaIncrementalResultsConsumer` records only recompiled files.
+Each file also contributes its native requirements, including uses in private
+bodies. Recomputing `lua_required_native_types` from the surviving contributions
+keeps the manifest accurate without changing the KLIB format.
+
 Gradle still builds the entire KLIB on a cache miss. `IncrementalJsCompilerRunner`
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.
-Lua still needs runner dispatch and per-file metadata and IR cache integration.
-Reusing unchanged files must also preserve their contributions to
-`lua_required_native_types`. Removing the last use must clear the requirement.
+Lua still needs runner dispatch and persistent storage for per-file results.
 
 ## FIR session construction (1B.2a)
 
