@@ -21,6 +21,8 @@ import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.ICFileMappingTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
+import org.jetbrains.kotlin.incremental.js.IncrementalNextRoundChecker
+import org.jetbrains.kotlin.js.config.incrementalNextRoundChecker
 import org.jetbrains.kotlin.lua.config.LuaTarget
 import org.jetbrains.kotlin.lua.config.dce
 import org.jetbrains.kotlin.lua.config.friendLibraries
@@ -48,6 +50,7 @@ internal object LuaConfigurationPipelinePhase : AbstractConfigurationPhase<K2Lua
 object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() {
     override fun fillConfiguration(input: ArgumentsPipelineArtifact<K2LuaCompilerArguments>, configuration: CompilerConfiguration) {
         val services = input.services
+        configuration.incrementalNextRoundChecker = services[IncrementalNextRoundChecker::class.java]
         configuration.lookupTracker = services[LookupTracker::class.java]
         configuration.expectActualTracker = services[ExpectActualTracker::class.java]
         configuration.fileMappingTracker = services[ICFileMappingTracker::class.java]
