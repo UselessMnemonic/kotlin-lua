@@ -8,6 +8,9 @@ package org.jetbrains.kotlin.gradle.mpp
 import org.gradle.api.logging.LogLevel
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.internals.asFinishLogMessage
+import org.jetbrains.kotlin.gradle.plugin.PropertiesProvider
+import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.consumption.KmpResolutionStrategy
+import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.publication.KmpPublicationStrategy
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilerExecutionStrategy
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.gradle.uklibs.addPublishedProjectToRepositories
@@ -17,6 +20,7 @@ import org.jetbrains.kotlin.test.TestMetadata
 import kotlin.io.path.appendText
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
+import kotlin.test.assertEquals
 
 @MppGradlePluginTests
 class MppDslLuaIT : KGPBaseTest() {
@@ -50,8 +54,18 @@ class MppDslLuaIT : KGPBaseTest() {
 
     @GradleTest
     @TestMetadata("new-mpp-lua-library")
-    fun consumePublishedLibrary(gradleVersion: GradleVersion) {
+    fun consumePublishedLibrary(gradleVersion: GradleVersion) = consumePublishedLibrary(gradleVersion, useUklib = false)
+
+    @GradleTest
+    @TestMetadata("new-mpp-lua-library")
+    fun consumePublishedUklib(gradleVersion: GradleVersion) = consumePublishedLibrary(gradleVersion, useUklib = true)
+
+    private fun consumePublishedLibrary(gradleVersion: GradleVersion, useUklib: Boolean) {
         val producer = project("new-mpp-lua-library", gradleVersion)
+        if (useUklib) {
+            val strategy = KmpPublicationStrategy.UklibPublicationInASingleComponentWithKMPPublication
+            producer.gradleProperties.appendText("\n${PropertiesProvider.PropertyNames.KOTLIN_KMP_PUBLICATION_STRATEGY}=${strategy.propertyName}\n")
+        }
         producer.build("assemble") {
             assertTasksExecuted(":compileKotlinServer", ":compileKotlinClient")
             assertFileExists(producer.projectPath.resolve("build/lua/server/main/new-mpp-lua-library.klib"))
@@ -59,6 +73,11 @@ class MppDslLuaIT : KGPBaseTest() {
         }
         val library = producer.publish()
         project("new-mpp-lua", gradleVersion, buildOptions = defaultBuildOptions.copy(runViaBuildToolsApi = false)) {
+            if (useUklib) {
+                assertFileExists(library.rootComponent.uklib.toPath())
+                val strategy = KmpResolutionStrategy.InterlibraryUklibAndPSMResolution_PreferUklibs
+                gradleProperties.appendText("\n${PropertiesProvider.PropertyNames.KOTLIN_KMP_RESOLUTION_STRATEGY}=${strategy.propertyName}\n")
+            }
             addPublishedProjectToRepositories(library)
             buildGradleKts.replaceText(
                 "sourceSets.commonTest.dependencies",
@@ -72,6 +91,16 @@ class MppDslLuaIT : KGPBaseTest() {
             projectPath.resolve("src/luaCommonMain/kotlin/Main.kt").replaceText("sum()", "library.result()")
             build("linkLegacyLua", "linkModernLua", "linkGameLuau") {
                 assertTasksExecuted(":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
+            }
+            if (useUklib) {
+                val fragments = buildScriptReturn {
+                    listOf("lua", "luau").associateWith { name ->
+                        val main = kotlinMultiplatform.targets.getByName(name).compilations.getByName("main")
+                        main.compileDependencyFiles.files.filter { it.isDirectory && it.name in setOf("serverMain", "clientMain") }
+                            .map { it.name }
+                    }
+                }.buildAndReturn()
+                assertEquals(mapOf("lua" to listOf("serverMain"), "luau" to listOf("clientMain")), fragments)
             }
         }
     }
