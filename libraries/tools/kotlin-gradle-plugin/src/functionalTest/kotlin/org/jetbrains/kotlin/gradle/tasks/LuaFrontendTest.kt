@@ -74,6 +74,7 @@ class LuaFrontendTest {
         val target = project.registerLuaTarget("game", KotlinLuaTargetType.LUAU)
         val compilation = target.compilations.create("integration")
         val compile = compilation.compileTaskProvider.get()
+        assertSame(compilation.options, compile.compilerOptions)
         val library = project.file("fixture.klib")
         compilation.compileDependencyFiles = project.files(library)
         project.evaluate()
