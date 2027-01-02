@@ -104,7 +104,7 @@ for archive sizes by component. Script builds report IR linking and lowering
 separately.
 
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
-seven phases for script compilation.
+eight phases for script compilation.
 
 1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
    through `LuaTarget.fromString` and registers libraries and source roots.
@@ -120,8 +120,11 @@ seven phases for script compilation.
    from lowering. KLIB-only builds branch to serialization after step 4.
 6. `LuaIrLoweringPipelinePhase` runs lowerings on the linked dependencies
    and main module, then validates IR when verification is enabled.
-7. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
-   the script and replaces the destination after writing a temporary file.
+7. `LuaCodegenPipelinePhase` translates the linked modules into a
+   `LuaBackendPipelineArtifact` containing a `LuaProgram`.
+8. `LuaWriteOutputsPipelinePhase` renders the whole program as one script.
+   Scripts and packed KLIBs both use a temporary file in the output directory
+   before replacing the destination.
 
 ### Lua 5.3 numeric options
 
@@ -871,8 +874,10 @@ of dialect, source size and VM limits. No mode splits a Kotlin function.
 | `PER_MODULE` | One artifact per linked module, with the main module last. |
 | `PER_FILE` | One artifact per module, package and source basename. Matching files within a module share an artifact. |
 
-An embedded `LuaCliPipeline` can consume a `LuaProgram` when compiling
-without an output path. Call `generate(granularity)` to obtain ordered
+For an embedded compilation without an output path, construct
+`LuaCliPipeline(performanceManager, generateInMemory = true)` and use
+`executeAndReturnPipeLineArtifact`. On success, read `program` from the
+`LuaBackendPipelineArtifact` and call `generate(granularity)` to obtain ordered
 outputs from the same link. In the two split modes each output returns
 a function. Invoke these functions in order with one fresh private table
 per program. The first sets up shared runtime state and class identities.

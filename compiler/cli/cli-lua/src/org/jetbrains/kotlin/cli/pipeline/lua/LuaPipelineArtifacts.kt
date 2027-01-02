@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
 import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
+import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.library.KotlinLibrary
@@ -60,6 +61,18 @@ data class LuaLinkedIrPipelineArtifact(
 
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaLinkedIrPipelineArtifact {
+        return copy(configuration = newConfiguration)
+    }
+}
+
+data class LuaBackendPipelineArtifact(
+    val program: LuaProgram,
+    override val configuration: CompilerConfiguration,
+) : PipelineArtifactWithExitCode() {
+    override val exitCode: ExitCode get() = ExitCode.OK
+
+    @CliPipelineInternals(OPT_IN_MESSAGE)
+    override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaBackendPipelineArtifact {
         return copy(configuration = newConfiguration)
     }
 }
