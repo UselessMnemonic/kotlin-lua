@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.cli.pipeline.lua
 
+import org.jetbrains.kotlin.backend.common.serialization.KotlinFileSerializedData
 import org.jetbrains.kotlin.cli.pipeline.Fir2IrPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -20,6 +21,7 @@ internal data class LuaFrontendPipelineArtifact(
     override val frontendOutput: AllModulesFrontendOutput,
     override val configuration: CompilerConfiguration,
     val libraries: List<KotlinLibrary>,
+    val cleanFiles: List<KotlinFileSerializedData>,
 ) : FrontendPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFrontendPipelineArtifact {
@@ -36,6 +38,7 @@ internal data class LuaFir2IrPipelineArtifact(
     val frontendOutput: AllModulesFrontendOutput,
     override val configuration: CompilerConfiguration,
     val libraries: List<KotlinLibrary>,
+    val cleanFiles: List<KotlinFileSerializedData>,
     val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
     val mainModule: IrModuleFragment = result.irModuleFragment,
     val dependencies: List<IrModuleFragment> = emptyList(),
