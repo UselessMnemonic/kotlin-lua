@@ -211,6 +211,12 @@ interface KotlinHierarchyBuilder {
      */
     fun withJs()
 
+    /** Only includes PUC Lua targets in this [group], regardless of the binary Lua version. */
+    fun withLua()
+
+    /** Only includes Luau targets in this [group]. */
+    fun withLuau()
+
     /**
      * Only includes Kotlin's Wasm/JS targets in this [group].
      */

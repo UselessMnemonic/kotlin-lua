@@ -108,6 +108,35 @@ class LuaFrontendTest {
     }
 
     @Test
+    fun hierarchySelectorsUsePresetKindsForRenamedTargets() {
+        val project = buildProjectWithMPP()
+        val kotlin = project.multiplatformExtension
+        kotlin.applyHierarchyTemplate {
+            common {
+                group("serverShared") {
+                    withLua()
+                    withJvm()
+                }
+                group("clientShared") {
+                    withLuau()
+                    withJvm()
+                }
+            }
+        }
+        kotlin.jvm()
+        val server = kotlin.lua("server")
+        val client = kotlin.luau("client")
+        project.evaluate()
+
+        for ((name, suffix) in listOf("main" to "Main", "test" to "Test")) {
+            val serverGroup = kotlin.sourceSets.getByName("serverShared$suffix")
+            val clientGroup = kotlin.sourceSets.getByName("clientShared$suffix")
+            assertEquals(setOf(serverGroup), server.compilations.getByName(name).defaultSourceSet.dependsOn)
+            assertEquals(setOf(clientGroup), client.compilations.getByName(name).defaultSourceSet.dependsOn)
+        }
+    }
+
+    @Test
     fun sourceSetConventionsUseTheDefaultHierarchy() {
         val project = buildProjectWithMPP()
         project.multiplatformExtension.apply {

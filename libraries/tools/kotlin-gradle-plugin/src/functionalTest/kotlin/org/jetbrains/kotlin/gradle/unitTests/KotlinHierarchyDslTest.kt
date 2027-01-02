@@ -30,12 +30,12 @@ class KotlinHierarchyDslTest {
         }
 
         assertEquals(
-            stringSetOf("jvmMain", "nativeMain", "wasmWasiMain", "webMain"),
+            stringSetOf("jvmMain", "luaCommonMain", "nativeMain", "wasmWasiMain", "webMain"),
             kotlin.dependingSourceSetNames("commonMain")
         )
 
         assertEquals(
-            stringSetOf("jvmTest", "nativeTest", "wasmWasiTest", "webTest"),
+            stringSetOf("jvmTest", "luaCommonTest", "nativeTest", "wasmWasiTest", "webTest"),
             kotlin.dependingSourceSetNames("commonTest")
         )
 
@@ -142,6 +142,9 @@ class KotlinHierarchyDslTest {
             /* language=text */ """
             commonMain
                 ├── jvmMain
+                ├── luaCommonMain
+                │   ├── luaMain
+                │   └── luauMain
                 ├── nativeMain
                 │   ├── appleMain
                 │   │   ├── iosMain
@@ -174,6 +177,9 @@ class KotlinHierarchyDslTest {
             /* language=text */ """
             commonTest
                 ├── jvmTest
+                ├── luaCommonTest
+                │   ├── luaTest
+                │   └── luauTest
                 ├── nativeTest
                 │   ├── appleTest
                 │   │   ├── iosTest
@@ -549,6 +555,9 @@ class KotlinHierarchyDslTest {
                     listOf(
                         commonMain,
                         jvmMain,
+                        luaCommonMain,
+                        luaMain,
+                        luauMain,
                         nativeMain,
                         appleMain,
                         iosMain,
@@ -576,6 +585,9 @@ class KotlinHierarchyDslTest {
 
                         commonTest,
                         jvmTest,
+                        luaCommonTest,
+                        luaTest,
+                        luauTest,
                         nativeTest,
                         appleTest,
                         iosTest,
