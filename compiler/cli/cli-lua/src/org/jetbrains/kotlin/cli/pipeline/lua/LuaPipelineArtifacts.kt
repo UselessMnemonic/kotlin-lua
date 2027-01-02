@@ -6,9 +6,10 @@
 package org.jetbrains.kotlin.cli.pipeline.lua
 
 import org.jetbrains.kotlin.backend.common.serialization.KotlinFileSerializedData
+import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.pipeline.Fir2IrPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
-import org.jetbrains.kotlin.cli.pipeline.PipelineArtifact
+import org.jetbrains.kotlin.cli.pipeline.PipelineArtifactWithExitCode
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
@@ -47,14 +48,16 @@ internal data class LuaFir2IrPipelineArtifact(
     }
 }
 
-internal data class LuaLinkedIrPipelineArtifact(
+data class LuaLinkedIrPipelineArtifact(
     val mainModule: IrModuleFragment,
     val dependencies: List<IrModuleFragment>,
     val backendContext: LuaBackendContext,
     val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol>,
     val appendResults: IrSimpleFunctionSymbol?,
     override val configuration: CompilerConfiguration,
-) : PipelineArtifact() {
+) : PipelineArtifactWithExitCode() {
+    override val exitCode: ExitCode get() = ExitCode.OK
+
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaLinkedIrPipelineArtifact {
         return copy(configuration = newConfiguration)

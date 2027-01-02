@@ -6,19 +6,14 @@
 package org.jetbrains.kotlin.cli
 
 import com.intellij.openapi.util.Disposer
+import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
-import org.jetbrains.kotlin.cli.common.messages.GroupingMessageCollector
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
-import org.jetbrains.kotlin.cli.pipeline.ArgumentsPipelineArtifact
-import org.jetbrains.kotlin.cli.pipeline.Fir2IrPipelineArtifact
-import org.jetbrains.kotlin.cli.pipeline.PipelineContext
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaCliPipeline
+import org.jetbrains.kotlin.cli.pipeline.lua.LuaLinkedIrPipelineArtifact
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.Services
-import org.jetbrains.kotlin.config.phaser.PhaseConfig
-import org.jetbrains.kotlin.config.phaser.invokeToplevel
-import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeAlias
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
@@ -51,7 +46,7 @@ class LuaFir2IrTest {
             commonSources = arrayOf(common.path)
             freeArgs = listOf(common.path, leaf.path)
         }) { output ->
-            val declarations = output.result.irModuleFragment.files.flatMap { it.declarations }
+            val declarations = output.mainModule.files.flatMap { it.declarations }
             assertTrue(declarations.none { it is IrTypeAlias })
             val functions = declarations.filterIsInstance<IrSimpleFunction>()
             val actual = functions.single { it.name.asString() == "reservationCount" }
@@ -76,10 +71,9 @@ class LuaFir2IrTest {
             allowKotlinPackage = true
             freeArgs = listOf(source.absolutePath)
         }) { output ->
-            val result = output.result
-            val symbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins())
+            val symbols = output.backendContext.symbols
             assertTrue(symbols.coroutineContextGetter.isBound)
-            val helper = result.irModuleFragment.files.single().declarations.filterIsInstance<IrSimpleFunction>()
+            val helper = output.mainModule.files.single().declarations.filterIsInstance<IrSimpleFunction>()
                 .single { it.name.asString() == "appendResults" }
             assertNotNull(helper.body)
             assertSame(helper.symbol, symbols.appendResults)
@@ -88,7 +82,7 @@ class LuaFir2IrTest {
 
     private fun withLuaIr(
         configure: K2LuaCompilerArguments.() -> Unit,
-        checkIr: (Fir2IrPipelineArtifact) -> Unit,
+        checkIr: (LuaLinkedIrPipelineArtifact) -> Unit,
     ) {
         for (target in LuaTarget.entries) {
             val compiler = K2LuaCompiler()
@@ -100,11 +94,11 @@ class LuaFir2IrTest {
             }
             val disposable = Disposer.newDisposable()
             try {
-                val performance = compiler.defaultPerformanceManager
-                val collector = GroupingMessageCollector(MessageCollector.NONE, false, false)
-                val input = ArgumentsPipelineArtifact(arguments, Services.EMPTY, disposable, collector, performance)
-                val output = LuaCliPipeline(performance).createCompoundPhase(arguments)
-                    .invokeToplevel(PhaseConfig(), PipelineContext(performance, kaptMode = false), input) as Fir2IrPipelineArtifact
+                val result = LuaCliPipeline(compiler.defaultPerformanceManager).executeAndReturnPipeLineArtifact(
+                    arguments, Services.EMPTY, MessageCollector.NONE, disposable,
+                )
+                assertEquals(ExitCode.OK, result.exitCode)
+                val output = result as LuaLinkedIrPipelineArtifact
                 assertEquals(target, output.configuration.luaTarget)
                 checkIr(output)
             } finally {
