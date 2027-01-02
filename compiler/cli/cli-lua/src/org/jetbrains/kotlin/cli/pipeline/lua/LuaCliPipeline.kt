@@ -26,7 +26,7 @@ class LuaCliPipeline @JvmOverloads constructor(
                 FrontendFilesForPluginsGenerationPipelinePhase() then
                 LuaFir2IrPipelinePhase
         if (arguments.outputFile?.endsWith(".klib") == true) return fir2Ir then LuaKlibSerializationPipelinePhase
-        val lowering = fir2Ir then LuaIrLoweringPipelinePhase
+        val lowering = fir2Ir then LuaIrLinkingPipelinePhase then LuaIrLoweringPipelinePhase
         if (arguments.outputFile != null) return lowering then LuaCodegenPipelinePhase()
         return if (consumeProgram == null) lowering else lowering then LuaCodegenPipelinePhase(consumeProgram)
     }

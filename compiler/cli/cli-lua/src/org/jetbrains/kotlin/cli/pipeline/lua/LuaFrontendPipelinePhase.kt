@@ -32,11 +32,12 @@ import org.jetbrains.kotlin.lua.config.includes
 import org.jetbrains.kotlin.lua.config.libraries
 import org.jetbrains.kotlin.lua.config.outputFile
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.util.PhaseType
+import org.jetbrains.kotlin.util.PotentiallyIncorrectPhaseTimeMeasurement
 import java.io.File
 
 internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineArtifact, LuaFrontendPipelineArtifact>(
     name = "LuaFrontendPipelinePhase",
-    preActions = setOf(PerformanceNotifications.AnalysisStarted),
     postActions = setOf(PerformanceNotifications.AnalysisFinished, CheckCompilationErrors.CheckDiagnosticCollector),
 ) {
     override fun executePhase(input: ConfigurationPipelineArtifact): LuaFrontendPipelineArtifact? {
@@ -47,6 +48,11 @@ internal object LuaFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineAr
         }
         @OptIn(CoreEnvironmentDeprecation::class)
         val environment = KotlinCoreEnvironment.createForProduction(rootDisposable, configuration, EnvironmentConfigFiles.LUA_CONFIG_FILES)
+        configuration.perfManager?.let {
+            @OptIn(PotentiallyIncorrectPhaseTimeMeasurement::class)
+            it.notifyCurrentPhaseFinishedIfNeeded()
+            it.notifyPhaseStarted(PhaseType.Analysis)
+        }
         val sources = collectSources(configuration, environment.toVfsBasedProjectEnvironment())
         val diagnostics = configuration.diagnosticsCollector
         if (diagnostics.hasErrors) return null
