@@ -10,6 +10,14 @@ import org.jetbrains.kotlin.lua.test.*
 
 fun main(args: Array<String>) {
     generateTestGroupSuiteWithJUnit5(args) {
+        testGroup(args[0], "plugins/plugin-sandbox/testData") {
+            val runners = listOf(AbstractFirLua51SandboxTest::class.java, AbstractFirLua53SandboxTest::class.java, AbstractFirLuauSandboxTest::class.java)
+            for (runner in runners) {
+                testClass(runner) {
+                    model("box", pattern = "^(topLevelCallables.*)\\.kt$")
+                }
+            }
+        }
         testGroup(args[0], "compiler/testData") {
             for (runner in listOf(AbstractFirLua51BoxTest::class.java, AbstractFirLua53BoxTest::class.java, AbstractFirLuauBoxTest::class.java)) {
                 testClass(runner) {
