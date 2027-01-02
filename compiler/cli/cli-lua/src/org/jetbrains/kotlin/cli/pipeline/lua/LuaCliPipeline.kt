@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.backend.common.phaser.then
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline
 import org.jetbrains.kotlin.cli.pipeline.ArgumentsPipelineArtifact
+import org.jetbrains.kotlin.cli.pipeline.FrontendFilesForPluginsGenerationPipelinePhase
 import org.jetbrains.kotlin.cli.pipeline.PipelineContext
 import org.jetbrains.kotlin.config.phaser.CompilerPhase
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
@@ -22,6 +23,7 @@ class LuaCliPipeline @JvmOverloads constructor(
         if (arguments.version && arguments.freeArgs.isEmpty() && arguments.includes == null) return LuaConfigurationPipelinePhase
         val fir2Ir = LuaConfigurationPipelinePhase then
                 LuaFrontendPipelinePhase then
+                FrontendFilesForPluginsGenerationPipelinePhase() then
                 LuaFir2IrPipelinePhase
         if (arguments.outputFile?.endsWith(".klib") == true) return fir2Ir then LuaKlibSerializationPipelinePhase
         val lowering = fir2Ir then LuaIrLoweringPipelinePhase
