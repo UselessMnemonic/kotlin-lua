@@ -299,8 +299,10 @@ The canonical target names produce this hierarchy.
 KMP generates source-set accessors for these names. For example, with both
 default targets declared, use `sourceSets.luaCommonMain.dependencies { … }`
 for shared libraries and `sourceSets.luauMain.dependencies { … }` for Luau.
-Custom target names change the leaf names only. Test compilations associate
-with main. The existing internal script task uses the target's default
+Custom target names change the leaf names only. In custom hierarchy templates,
+`withLua()` selects PUC Lua and `withLuau()` selects Luau, including renamed
+targets. Selecting a Lua version on a binary leaves this grouping unchanged.
+Test compilations associate with main. The existing internal script task uses the target's default
 compiler setting (`5.1` or `luau`). The CLI also accepts `5.3` for PUC Lua.
 
 **Named binaries (KL-051).** Each compilation produces a KLIB. Register an

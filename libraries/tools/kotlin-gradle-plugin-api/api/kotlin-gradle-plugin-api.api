@@ -1180,6 +1180,8 @@ public abstract interface class org/jetbrains/kotlin/gradle/plugin/KotlinHierarc
 	public abstract fun withLinux ()V
 	public abstract fun withLinuxArm64 ()V
 	public abstract fun withLinuxX64 ()V
+	public abstract fun withLua ()V
+	public abstract fun withLuau ()V
 	public abstract fun withMacos ()V
 	public abstract fun withMacosArm64 ()V
 	public abstract fun withMacosX64 ()V
