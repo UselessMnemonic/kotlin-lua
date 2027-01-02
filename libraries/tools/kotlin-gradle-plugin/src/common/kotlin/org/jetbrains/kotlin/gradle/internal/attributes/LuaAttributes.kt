@@ -10,6 +10,8 @@ import org.gradle.api.attributes.AttributeCompatibilityRule
 import org.gradle.api.attributes.AttributeContainer
 import org.gradle.api.attributes.AttributesSchema
 import org.gradle.api.attributes.CompatibilityCheckDetails
+import org.gradle.api.provider.Provider
+import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
 
@@ -26,6 +28,16 @@ internal object LuaAttributes {
     fun forConsumer(attributes: AttributeContainer, target: KotlinLuaTargetType) {
         attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.lua)
         attributes.attribute(dialect, target.targetName)
+    }
+
+    fun forConsumer(attributes: AttributeContainer, target: Provider<LuaTarget>) {
+        attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.lua)
+        attributes.attributeProvider(dialect, target.map {
+            when (it) {
+                LuaTarget.LUA_5_1, LuaTarget.LUA_5_3 -> KotlinLuaTargetType.LUA.targetName
+                LuaTarget.LUAU -> KotlinLuaTargetType.LUAU.targetName
+            }
+        })
     }
 
     private class PortableCompatibility : AttributeCompatibilityRule<String> {

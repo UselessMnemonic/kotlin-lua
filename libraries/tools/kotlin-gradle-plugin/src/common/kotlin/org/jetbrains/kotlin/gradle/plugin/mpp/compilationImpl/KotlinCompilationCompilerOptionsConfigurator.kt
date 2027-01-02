@@ -20,6 +20,14 @@ internal object KotlinCompilationCompilerOptionsFromTargetConfigurator : KotlinC
         when (@Suppress("DEPRECATION") val compilationCompilerOptions = compilation.compilerOptions.options) {
             is KotlinJvmCompilerOptions -> compilation.useTargetJvmCompilerOptionsAsConvention(compilationCompilerOptions)
             is KotlinJsCompilerOptions -> compilation.useTargetJsCompilerOptionsAsConvention(compilationCompilerOptions)
+            is KotlinLuaCompilerOptions -> {
+                KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(
+                    compilation.requireTargetCompilerOptionsType<KotlinLuaCompilerOptions>(),
+                    compilationCompilerOptions
+                )
+                // The dialect must follow the target's dependency variant, including late configuration.
+                compilationCompilerOptions.luaTarget.disallowChanges()
+            }
             is KotlinNativeCompilerOptions -> {
                 if (compilation.target is KotlinMetadataTarget) {
                     // Shared native compilation, for example, 'appleMain'
