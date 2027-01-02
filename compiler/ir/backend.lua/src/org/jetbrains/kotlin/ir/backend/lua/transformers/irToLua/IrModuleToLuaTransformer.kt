@@ -344,14 +344,7 @@ private class IrModuleToLuaTransformer(
             else body.bind(parameter.symbol, capture)
         }
         body.completion?.let(parameters::add)
-        val translated = body.translate()
-        if (body.parent == null || !boxLong) return parameters to translated
-        // FunctionN.invoke passes erased arguments. Bound receivers are already typed.
-        val inputs = function.parameters.drop(captures.size).mapIndexedNotNull { index, parameter ->
-            if (parameter.type.classOrNull != symbols.builtIns.longClass) return@mapIndexedNotNull null
-            LuaAssignment(parameters[index], unboxLong(parameters[index]))
-        }
-        return parameters to translated.copy(statements = inputs + translated.statements)
+        return parameters to body.translate()
     }
 
     // KL-036. A provider belongs to the declaration introducing the default, even
@@ -1289,8 +1282,7 @@ private class IrModuleToLuaTransformer(
             val region = protectedRegion
             if (region == null) {
                 if (returnsErasedUnit || completion != null && function.returnType.isUnit()) return LuaReturn(unitValue())
-                val erasedResult = completion == null && parent != null && boxLong && function.returnType.classOrNull == symbols.builtIns.longClass
-                return LuaReturn(if (erasedResult && value != null) boxLong(value) else value)
+                return LuaReturn(value)
             }
             if (value != null) {
                 val result = if (function.returnType is IrDynamicType) arrays.packResults(value) else value
