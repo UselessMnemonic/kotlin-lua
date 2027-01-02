@@ -11,6 +11,8 @@ import org.jetbrains.kotlin.cli.common.messages.PrintingMessageCollector
 import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaCliPipeline
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaConfigurationUpdater
+import org.jetbrains.kotlin.cli.pipeline.lua.LuaIncrementalDataProvider
+import org.jetbrains.kotlin.cli.pipeline.lua.LuaIncrementalResultsConsumer
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.Services
@@ -20,7 +22,9 @@ import org.jetbrains.kotlin.incremental.LookupSymbol
 import org.jetbrains.kotlin.incremental.LookupTrackerImpl
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
+import org.jetbrains.kotlin.incremental.js.IncrementalDataProvider
 import org.jetbrains.kotlin.incremental.js.IncrementalNextRoundChecker
+import org.jetbrains.kotlin.incremental.js.IncrementalResultsConsumer
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
@@ -2097,6 +2101,66 @@ class LuaCompilerInvocationTest {
             checkScript(target, output, listOf("OK"))
             leaf.writeText("fun platformName() = String::class.qualifiedName")
             checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
+        }
+    }
+
+    @Test
+    fun rebuildsKlibFromCleanAndChangedSources(@TempDir directory: File) {
+        for (target in LuaTarget.entries) {
+            val stable = directory.resolve("Stable.kt").apply {
+                writeText("package sample\ninternal fun stable() = 40")
+                if (target == LuaTarget.LUAU) appendText("\nprivate fun buffer(x: Any?) = x is kotlin.lua.LuauBuffer")
+            }
+            val main = directory.resolve("Main.kt").apply { writeText("package sample\nfun main() = println(stable())") }
+            val output = directory.resolve("$target.klib")
+            val paths = listOf(ForTestCompileRuntime.stdlibCommonForTests(), stdlibForTarget(target)).joinToString(File.pathSeparator)
+            val compiler = K2LuaCompiler()
+            fun compile(vararg dirty: File, previous: LuaIncrementalResultsConsumer? = null): LuaIncrementalResultsConsumer {
+                val results = LuaIncrementalResultsConsumer()
+                val services = Services.Builder().register(IncrementalResultsConsumer::class.java, results)
+                if (previous != null) {
+                    services.register(IncrementalDataProvider::class.java, object : LuaIncrementalDataProvider {
+                        override val compiledPackageParts = previous.packageParts
+                        override val serializedIrFiles = previous.irFileData
+                        override val serializedIrInlineFiles = previous.irInlineFileData
+                        override val nativeTypesByFile = previous.nativeTypesByFile
+                    })
+                }
+                val arguments = compiler.createArguments().apply {
+                    luaTarget = target.description
+                    libraries = paths
+                    incrementalCompilation = true
+                    outputFile = output.path
+                    freeArgs = dirty.map { it.path }
+                }
+                val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+                assertEquals(ExitCode.OK, compiler.exec(messages, services.build(), arguments))
+                assertEquals(dirty.toSet(), results.packageParts.keys)
+                assertEquals(dirty.toSet(), results.irFileData.keys)
+                return results
+            }
+
+            fun verify(expected: String, nativeTypes: String?) {
+                ZipFile(output).use { archive ->
+                    val manifest = Properties()
+                    archive.getInputStream(archive.getEntry("default/manifest")).use { manifest.load(it) }
+                    assertEquals(nativeTypes, manifest.getProperty("lua_required_native_types"))
+                }
+                val script = directory.resolve("$target.lua")
+                checkInvocation(
+                    ExitCode.OK, "", "-lua-target", target.description, "-libraries", paths,
+                    "-Xinclude=$output", "-Xverify-ir=error", "-output", script.path,
+                )
+                checkScript(target, script, listOf(expected))
+            }
+
+            val initial = compile(stable, main)
+            main.writeText("package sample\nfun main() = println(stable() + 2)")
+            val changed = compile(main, previous = initial)
+            verify("42", if (target == LuaTarget.LUAU) "buffer" else null)
+            stable.writeText("package sample\ninternal fun stable() = 41")
+            compile(stable, previous = changed)
+            verify("43", null)
         }
     }
 
