@@ -2129,6 +2129,7 @@ class LuaCompilerInvocationTest {
                 val arguments = compiler.createArguments().apply {
                     luaTarget = target.description
                     libraries = paths
+                    relativePathBases = arrayOf(directory.path)
                     incrementalCompilation = true
                     outputFile = output.path
                     freeArgs = dirty.map { it.path }
@@ -2159,8 +2160,14 @@ class LuaCompilerInvocationTest {
             val changed = compile(main, previous = initial)
             verify("42", if (target == LuaTarget.LUAU) "buffer" else null)
             stable.writeText("package sample\ninternal fun stable() = 41")
-            compile(stable, previous = changed)
+            val updated = compile(stable, previous = changed)
             verify("43", null)
+
+            main.writeText("package sample\nfun main() = println(44)")
+            val remaining = compile(main, previous = updated)
+            assertTrue(stable.delete())
+            compile(previous = remaining)
+            verify("44", null)
         }
     }
 
