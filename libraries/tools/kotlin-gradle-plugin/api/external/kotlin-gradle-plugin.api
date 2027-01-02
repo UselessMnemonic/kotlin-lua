@@ -1548,7 +1548,7 @@ public final class org/jetbrains/kotlin/gradle/targets/lua/KotlinLuaBinaryContai
 	public fun withType (Ljava/lang/Class;Lorg/gradle/api/Action;)Lorg/gradle/api/DomainObjectCollection;
 }
 
-public abstract interface class org/jetbrains/kotlin/gradle/targets/lua/dsl/KotlinLuaTargetDsl : org/jetbrains/kotlin/gradle/dsl/HasConfigurableKotlinCompilerOptions, org/jetbrains/kotlin/gradle/plugin/KotlinTarget, org/jetbrains/kotlin/gradle/plugin/mpp/HasBinaries {
+public abstract interface class org/jetbrains/kotlin/gradle/targets/lua/dsl/KotlinLuaTargetDsl : org/jetbrains/kotlin/gradle/dsl/HasConfigurableKotlinCompilerOptions, org/jetbrains/kotlin/gradle/plugin/KotlinTargetWithTests, org/jetbrains/kotlin/gradle/plugin/mpp/HasBinaries {
 	public abstract fun binaries (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun binaries (Lorg/gradle/api/Action;)V
 }

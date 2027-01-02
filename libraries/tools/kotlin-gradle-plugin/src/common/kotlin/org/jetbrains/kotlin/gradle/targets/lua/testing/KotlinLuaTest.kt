@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.gradle.targets.lua.testing
 
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.internal.tasks.testing.TestExecutionSpec
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -22,7 +23,7 @@ import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions.Companio
 import javax.inject.Inject
 
 @DisableCachingByDefault(because = "The Lua interpreter is supplied externally")
-internal abstract class KotlinLuaTest @Inject constructor(
+abstract class KotlinLuaTest @Inject internal constructor(
     objects: ObjectFactory,
     execOperations: ExecOperations,
 ) : KotlinTest(execOperations) {
@@ -41,17 +42,18 @@ internal abstract class KotlinLuaTest @Inject constructor(
         executable.set(this@KotlinLuaTest.executable)
     }
 
-    public override fun createTestExecutionSpec(): TCServiceMessagesTestExecutionSpec {
-        val arguments = buildList {
-            add(script.get().asFile.absolutePath)
-            // Luau consumes arguments after the script as interpreter flags until -a.
-            if (luaTarget.get() == LuaTarget.LUAU && (includePatterns.isNotEmpty() || excludePatterns.isNotEmpty())) add("-a")
-            includePatterns.mapTo(this) { "--include=$it" }
-            excludePatterns.mapTo(this) { "--exclude=$it" }
-        }
+    internal fun testArguments(): List<String> = buildList {
+        add(script.get().asFile.absolutePath)
+        // Luau consumes arguments after the script as interpreter flags until -a.
+        if (luaTarget.get() == LuaTarget.LUAU && (includePatterns.isNotEmpty() || excludePatterns.isNotEmpty())) add("-a")
+        includePatterns.mapTo(this) { "--include=$it" }
+        excludePatterns.mapTo(this) { "--exclude=$it" }
+    }
+
+    override fun createTestExecutionSpec(): TestExecutionSpec {
         return TCServiceMessagesTestExecutionSpec(
             processLaunchOptions = processOptions,
-            processArgs = arguments,
+            processArgs = testArguments(),
             checkExitCode = true,
             clientSettings = TCServiceMessagesClientSettings(name, testNameSuffix = targetName, prependSuiteName = true),
         )
