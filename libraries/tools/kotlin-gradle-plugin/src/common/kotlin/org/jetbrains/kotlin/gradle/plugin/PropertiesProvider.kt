@@ -158,6 +158,9 @@ internal class PropertiesProvider private constructor(private val project: Proje
     val incrementalJsIr: Boolean
         get() = booleanProperty("kotlin.incremental.js.ir") ?: true
 
+    val incrementalLua: Boolean
+        get() = booleanProperty("kotlin.incremental.lua") ?: true
+
     val incrementalWasm: Boolean
         get() = booleanProperty("kotlin.incremental.wasm") ?: true
 

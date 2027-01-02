@@ -37,6 +37,8 @@ internal abstract class KotlinLuaLink @Inject constructor(
         disallowSourceChanges()
     }
 
+    override fun isIncrementalCompilationEnabled(): Boolean = false
+
     override fun skipCondition(): Boolean = !entryModule.get().asFile.isFile
 
     override fun createCompilerArguments(context: CreateCompilerArgumentsContext): K2LuaCompilerArguments =

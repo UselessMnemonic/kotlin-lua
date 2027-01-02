@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.gradle.dsl.multiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.lua.testing.KotlinLuaTest
 import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
 import org.jetbrains.kotlin.gradle.util.enableDefaultStdlibDependency
+import org.jetbrains.kotlin.gradle.util.propertiesExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +18,21 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 class LuaTestTaskTest {
+    @Test
+    fun incrementalCompilationCanBeDisabledForLuaKlibs() {
+        val project = buildProjectWithMPP(preApplyCode = {
+            enableDefaultStdlibDependency(false)
+            propertiesExtension.set("kotlin.incremental.lua", "false")
+        })
+        val target = project.multiplatformExtension.lua()
+        project.evaluate()
+
+        for (compilation in target.compilations) {
+            val task = compilation.compileTaskProvider.get() as Kotlin2LuaCompile
+            assertFalse(task.isIncrementalCompilationEnabled())
+        }
+    }
+
     @Test
     fun testLinksUseTheirOwnCompilationAndParticipateInVerification() {
         val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
@@ -45,6 +61,8 @@ class LuaTestTaskTest {
                 run.createTestExecutionSpec().processArgs
             )
             val compile = target.compilations.getByName("test").compileTaskProvider.get() as Kotlin2LuaCompile
+            assertTrue(compile.isIncrementalCompilationEnabled())
+            assertFalse(link.isIncrementalCompilationEnabled())
             assertEquals(compile.outputFile.get().asFile.absolutePath, link.createCompilerArguments().includes)
             assertEquals(compile.libraries.files, link.libraries.files)
             assertTrue(assertions in link.libraries.files)

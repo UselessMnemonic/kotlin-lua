@@ -343,6 +343,7 @@ internal open class GradleCompilerRunner(
             val multiplatformProjectTasks = mutableMapOf<Project, MutableSet<String>>()
 
             gradle.taskGraph.allTasks.forEach { task ->
+                if (task is KotlinLuaLink) return@forEach
                 val project = task.project
 
                 /*
@@ -375,6 +376,12 @@ internal open class GradleCompilerRunner(
                     task.javaOutputDir.orNull?.asFile?.let { dirToModule[it] = module }
                     nameToModules.getOrPut(module.name) { HashSet() }.add(module)
 
+                    if (task is Kotlin2LuaCompile) {
+                        // Lua compilations publish the packed file directly, without an archive task.
+                        val klib = task.outputFile.get().asFile
+                        dirToModule[klib] = module
+                        jarToModule[klib] = module
+                    }
                     if (task is Kotlin2JsCompile) {
                         (jarForJavaSourceSet(project, task.sourceSetName.get()))?.let {
                             jarToModule[it] = module
@@ -433,6 +440,7 @@ internal open class GradleCompilerRunner(
             get() = when (this) {
                 is KotlinCompile -> compilerOptions.moduleName.get()
                 is Kotlin2JsCompile -> compilerOptions.moduleName.get()
+                is Kotlin2LuaCompile -> outputFile.get().asFile.nameWithoutExtension
                 is KotlinCompileCommon -> {
                     @Suppress("DEPRECATION")
                     moduleName.get()

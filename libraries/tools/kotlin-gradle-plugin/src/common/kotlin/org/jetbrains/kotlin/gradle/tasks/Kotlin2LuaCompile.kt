@@ -14,6 +14,7 @@ import org.gradle.work.InputChanges
 import org.gradle.workers.WorkerExecutor
 import org.jetbrains.kotlin.cli.common.arguments.K2LuaCompilerArguments
 import org.jetbrains.kotlin.compilerRunner.GradleCompilerEnvironment
+import org.jetbrains.kotlin.compilerRunner.IncrementalCompilationEnvironment
 import org.jetbrains.kotlin.compilerRunner.OutputItemsCollectorImpl
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.internal.tasks.allOutputFiles
@@ -22,8 +23,10 @@ import org.jetbrains.kotlin.gradle.logging.GradlePrintingMessageCollector
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.CreateCompilerArgumentsContext.Companion.create
 import org.jetbrains.kotlin.gradle.report.BuildReportMode
+import org.jetbrains.kotlin.gradle.utils.getFile
 import org.jetbrains.kotlin.gradle.utils.newInstance
 import org.jetbrains.kotlin.gradle.utils.toPathsArray
+import org.jetbrains.kotlin.incremental.ClasspathChanges
 import javax.inject.Inject
 
 @CacheableTask
@@ -41,6 +44,8 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
 
     @get:Internal
     val outputFile = destinationDirectory.file(outputFileName)
+
+    private val rootProjectDir = project.rootDir
 
     // -Xklib-relative-path-base uses commas to separate paths.
     private val klibPathBase = projectLayout.projectDirectory.asFile.takeUnless { ',' in it.absolutePath }
@@ -112,7 +117,17 @@ internal abstract class Kotlin2LuaCompile @Inject constructor(
             defaultCompilerClasspath, collector, OutputItemsCollectorImpl(),
             outputFiles = allOutputFiles(),
             reportingSettings = reportingSettings(),
-            incrementalCompilationEnvironment = null,
+            incrementalCompilationEnvironment = if (isIncrementalCompilationEnabled()) {
+                IncrementalCompilationEnvironment(
+                    getChangedFiles(inputChanges, incrementalProps),
+                    ClasspathChanges.NotAvailableForJSCompiler,
+                    taskBuildCacheableOutputDirectory.get().asFile,
+                    rootProjectDir = rootProjectDir,
+                    buildDir = projectLayout.buildDirectory.getFile(),
+                    multiModuleICSettings = multiModuleICSettings,
+                    icFeatures = makeIncrementalCompilationFeatures(),
+                )
+            } else null,
             compilerArgumentsLogLevel = kotlinCompilerArgumentsLogLevel.get(),
             toolingDiagnosticsContext = toolingDiagnosticsContext,
             toolingDiagnosticsCollector = toolingDiagnosticsCollector,

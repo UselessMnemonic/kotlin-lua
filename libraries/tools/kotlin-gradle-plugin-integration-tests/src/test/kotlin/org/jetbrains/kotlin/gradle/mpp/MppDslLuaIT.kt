@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.gradle.mpp
 
+import org.gradle.api.logging.LogLevel
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.internals.asFinishLogMessage
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilerExecutionStrategy
@@ -15,9 +16,38 @@ import org.jetbrains.kotlin.gradle.util.replaceText
 import org.jetbrains.kotlin.test.TestMetadata
 import kotlin.io.path.appendText
 import kotlin.io.path.deleteExisting
+import kotlin.io.path.writeText
 
 @MppGradlePluginTests
 class MppDslLuaIT : KGPBaseTest() {
+    @GradleTest
+    @TestMetadata("new-mpp-lua")
+    fun incrementalKlibCompilation(gradleVersion: GradleVersion) {
+        val options = defaultBuildOptions.copy(logLevel = LogLevel.DEBUG)
+        project("new-mpp-lua", gradleVersion, buildOptions = options) {
+            val lua = kotlinSourcesDir("luaMain").resolve("Value.kt")
+            val luau = kotlinSourcesDir("luauMain").resolve("Value.kt")
+            val tasks = listOf(":compileKotlinLua", ":compileKotlinLuau")
+            for (file in listOf(lua, luau)) file.writeText("fun value(): Int = 1")
+            build(*tasks.toTypedArray()) {
+                assertTasksExecuted(tasks)
+            }
+
+            for (file in listOf(lua, luau)) file.writeText("fun value(): Int = 2")
+            build(*tasks.toTypedArray()) {
+                assertTasksExecuted(tasks)
+                assertIncrementalCompilation(relativeToProject(listOf(lua, luau)))
+            }
+
+            lua.writeText("fun value(): Int = 3")
+            build(*tasks.toTypedArray()) {
+                assertTasksExecuted(":compileKotlinLua")
+                assertTasksUpToDate(":compileKotlinLuau")
+                assertIncrementalCompilation(relativeToProject(listOf(lua)))
+            }
+        }
+    }
+
     @GradleTest
     @TestMetadata("new-mpp-lua-library")
     fun consumePublishedLibrary(gradleVersion: GradleVersion) {
