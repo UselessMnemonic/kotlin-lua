@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinTargetWithBinaries
 import org.jetbrains.kotlin.gradle.targets.lua.dsl.KotlinLuaTargetDsl
 import org.jetbrains.kotlin.gradle.targets.lua.testing.registerTestTasks
 import org.jetbrains.kotlin.gradle.utils.newInstance
-import org.jetbrains.kotlin.gradle.utils.projectStoredProperty
 import javax.inject.Inject
 
 internal abstract class KotlinLuaTarget @Inject constructor(
@@ -26,7 +25,7 @@ internal abstract class KotlinLuaTarget @Inject constructor(
     override val compilerOptions: KotlinLuaCompilerOptions = project.objects.newInstance<KotlinLuaCompilerOptionsDefault>()
 }
 
-private class KotlinLuaTargetPreset(
+internal class KotlinLuaTargetPreset(
     project: Project,
     private val type: KotlinLuaTargetType,
 ) : KotlinOnlyTargetPreset<KotlinLuaTarget, KotlinLuaCompilation>(project) {
@@ -51,14 +50,3 @@ private class KotlinLuaTargetPreset(
             }
         }
 }
-
-private val Project.luaPresets by projectStoredProperty {
-    KotlinLuaTargetType.values().associateWith { KotlinLuaTargetPreset(this, it) }
-}
-
-internal fun Project.registerLuaTarget(
-    name: String,
-    type: KotlinLuaTargetType,
-    configure: KotlinLuaTargetDsl.() -> Unit = {},
-): KotlinLuaTarget =
-    multiplatformExtension.presetFunctions.configureOrCreate(name, luaPresets.getValue(type), this, configure)

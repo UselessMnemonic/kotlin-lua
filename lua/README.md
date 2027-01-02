@@ -272,10 +272,10 @@ link task such as `linkModernLua`. The `new-mpp-lua` integration test
 project demonstrates shared code, platform actuals and binary-specific
 compiler arguments. Apply `maven-publish` to publish a library.
 
-`registerLuaTarget` creates a `KotlinLuaTarget` through
-`KotlinOnlyTargetPreset`. Following Kotlin/Wasm, `KotlinLuaTargetType` defines
-two target kinds, `lua` and `luau`. Each has one preset and one dependency
-graph. A second target of the same kind triggers the standard duplicate
+`KotlinMultiplatformTargetPresetAction` registers a `KotlinLuaTargetPreset`
+for each of the two target kinds, `lua` and `luau`. As in Kotlin/Wasm, the
+DSL looks up the registered preset and calls KMP’s `configureOrCreate`.
+Each target kind has its own dependency graph. A second target of the same kind triggers the standard duplicate
 target diagnostic, even with a different name. As with Kotlin/JVM bytecode
 versions, PUC Lua versions are compiler options. They create no presets,
 source sets or dependency variants.
@@ -395,6 +395,7 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 
 | Stage | JVM | JS IR | Lua and Luau |
 | --- | --- | --- | --- |
+| KMP target preset | `KotlinJvmTargetPreset` | `KotlinJsIrTargetPreset` | `KotlinLuaTargetPreset` for each target kind |
 | KMP compilation processor | `Kotlin2JvmSourceSetProcessor` | `KotlinJsIrSourceSetProcessor` | `KotlinLuaSourceSetProcessor` |
 | Compile task | `KotlinCompile` | `Kotlin2JsCompile` | `Kotlin2LuaCompile` |
 | File-level recompilation | JVM incremental runner | `IncrementalJsCompilerRunner` | `IncrementalLuaCompilerRunner` |

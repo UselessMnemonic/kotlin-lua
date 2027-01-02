@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.gradle.tasks
 
 import org.gradle.api.GradleException
 import org.gradle.api.InvalidUserCodeException
+import org.gradle.api.Project
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.compilerRunner.KotlinCompilerClass
@@ -16,14 +17,15 @@ import org.jetbrains.kotlin.gradle.dependencyResolutionTests.kotlinBuildDeps
 import org.jetbrains.kotlin.gradle.dependencyResolutionTests.mavenCentralCacheRedirector
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
+import org.jetbrains.kotlin.gradle.dsl.multiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.COMPILER_CLASSPATH_CONFIGURATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.CreateCompilerArgumentsContext
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer.ArgumentType
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.KotlinTargetAlreadyDeclaredError
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaBinary
+import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTarget
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaTargetType
-import org.jetbrains.kotlin.gradle.targets.lua.registerLuaTarget
 import org.jetbrains.kotlin.gradle.util.assertContainsDiagnostic
 import org.jetbrains.kotlin.gradle.util.assertNoDiagnostics
 import org.jetbrains.kotlin.gradle.util.buildProjectWithMPP
@@ -42,6 +44,26 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 class LuaFrontendTest {
     private val KotlinLuaBinary.linkTask get() = linkTaskProvider.get() as KotlinLuaLink
+
+    private fun Project.registerLuaTarget(name: String, type: KotlinLuaTargetType): KotlinLuaTarget {
+        val target = when (type) {
+            KotlinLuaTargetType.LUA -> multiplatformExtension.lua(name)
+            KotlinLuaTargetType.LUAU -> multiplatformExtension.luau(name)
+        }
+        return target as KotlinLuaTarget
+    }
+
+    @Test
+    fun luaDslUsesRegisteredKmpPresets() {
+        val project = buildProjectWithMPP()
+        val presets = project.multiplatformExtension.presetFunctions.presets
+        for (type in KotlinLuaTargetType.values()) {
+            val preset = presets.getByName(type.targetName)
+            val target = project.registerLuaTarget("custom${type.name}", type)
+            assertSame(preset, target.targetPreset)
+            assertSame(target, project.registerLuaTarget(target.name, type))
+        }
+    }
 
     @Test
     fun duplicateTargetKindUsesStandardTargetDiagnostic() {
