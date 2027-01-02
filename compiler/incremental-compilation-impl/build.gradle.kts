@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":compiler:frontend.java"))
     implementation(project(":compiler:backend.jvm"))
     api(project(":compiler:cli-js"))
+    api(project(":compiler:cli-lua"))
     api(project(":compiler:cli-metadata"))
     api(project(":compiler:fir:entrypoint"))
     api(project(":compiler:fir:fir2ir:jvm-backend"))
