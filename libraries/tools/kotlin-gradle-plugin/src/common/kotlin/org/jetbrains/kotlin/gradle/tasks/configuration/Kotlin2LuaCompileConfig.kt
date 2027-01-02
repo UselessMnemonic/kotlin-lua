@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.gradle.tasks.configuration
 import org.jetbrains.kotlin.compilerRunner.GradleCompilerRunner
 import org.jetbrains.kotlin.gradle.incremental.IncrementalModuleInfoBuildService
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilationInfo
-import org.jetbrains.kotlin.gradle.plugin.tcs
 import org.jetbrains.kotlin.gradle.targets.lua.KotlinLuaCompilation
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2LuaCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
@@ -34,11 +33,7 @@ internal class Kotlin2LuaCompileConfig(
             }
             task.runViaBuildToolsApi.convention(propertiesProvider.runKotlinLuaCompilerViaBuildToolsApi)
             val moduleName = if (compilation.isMain) project.name else "${project.name}-${compilation.compilationName}"
-            val target = compilation.tcs.compilation.target
-            task.description = "Compiles the Kotlin sources in $compilation to a Lua KLIB."
-            task.destinationDirectory.convention(project.layout.buildDirectory.dir("lua/${target.name}/${compilation.compilationName}"))
             task.outputFileName.convention("$moduleName.klib")
-            task.libraries.from(compilation.compileDependencyFiles)
         }
     }
 }

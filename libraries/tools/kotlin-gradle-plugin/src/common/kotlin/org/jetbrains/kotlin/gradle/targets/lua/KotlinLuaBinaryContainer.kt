@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinLuaCompilerOptionsHelper
 import org.jetbrains.kotlin.gradle.dsl.LuaTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinLuaLink
 import org.jetbrains.kotlin.gradle.tasks.configuration.KotlinLuaLinkConfig
+import org.jetbrains.kotlin.gradle.tasks.registerTask
 import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
 import org.jetbrains.kotlin.gradle.utils.newInstance
 
@@ -54,7 +55,7 @@ class KotlinLuaBinaryContainer internal constructor(
         KotlinLuaCompilerOptionsHelper.syncOptionsAsConvention(target.compilerOptions, options)
         val taskName = lowerCamelCaseName("link", name, target.name)
         val output = project.layout.buildDirectory.dir("bin/${target.name}/$name")
-        val link = project.tasks.register(taskName, KotlinLuaLink::class.java, options).apply {
+        val link = project.registerTask(taskName, KotlinLuaLink::class.java, listOf(options)).apply {
             KotlinLuaLinkConfig(main).execute(this)
             configure { task ->
                 task.description = "Links the $name executable for ${target.name}."
