@@ -49,6 +49,7 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
 
     fun fillConfiguration(arguments: K2LuaCompilerArguments, configuration: CompilerConfiguration) {
         configuration.targetPlatform = LuaPlatforms.defaultLuaPlatform
+        configuration.klibRelativePathBases += arguments.relativePathBases
         val value = arguments.luaTarget
         if (value == null && arguments.version && arguments.freeArgs.isEmpty() && arguments.includes == null) return
 

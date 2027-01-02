@@ -24,6 +24,7 @@ import kotlin.collections.joinToString
 import kotlin.collections.map
 import kotlin.collections.mutableMapOf
 import kotlin.collections.mutableSetOf
+import kotlin.collections.toTypedArray
 import kotlin.io.path.Path
 import kotlin.text.split
 import org.jetbrains.kotlin.buildtools.`internal`.DeepCopyable
@@ -35,6 +36,7 @@ import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Com
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_INCLUDE
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_INTEGER_DIVISION_CHECK
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_IR_DCE
+import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_KLIB_RELATIVE_PATH_BASE
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_LUA_ENABLE_ARRAY_RANGE_CHECKS
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_LUA_INTEGER_WIDTH
 import org.jetbrains.kotlin.buildtools.`internal`.arguments.LuaArgumentsImpl.Companion.X_LUA_LONG_AS_NUMBER
@@ -145,6 +147,7 @@ internal class LuaArgumentsImpl(
     if (X_INCLUDE in this) { arguments.includes = get(X_INCLUDE)?.absolutePathStringOrThrow()}
     if (X_INTEGER_DIVISION_CHECK in this) { arguments.integerDivisionCheck = get(X_INTEGER_DIVISION_CHECK)}
     if (X_IR_DCE in this) { arguments.irDce = get(X_IR_DCE)}
+    if (X_KLIB_RELATIVE_PATH_BASE in this) { arguments.relativePathBases = get(X_KLIB_RELATIVE_PATH_BASE).map { it.absolutePathStringOrThrow() }.also { list -> list.checkNoneContains(",") }.toTypedArray()}
     if (X_LUA_ENABLE_ARRAY_RANGE_CHECKS in this) { arguments.luaEnableArrayRangeChecks = get(X_LUA_ENABLE_ARRAY_RANGE_CHECKS)}
     if (X_LUA_INTEGER_WIDTH in this) { arguments.luaIntegerWidth = get(X_LUA_INTEGER_WIDTH)}
     if (X_LUA_LONG_AS_NUMBER in this) { arguments.luaLongAsNumber = get(X_LUA_LONG_AS_NUMBER)}
@@ -164,6 +167,7 @@ internal class LuaArgumentsImpl(
     try { this[X_INCLUDE] = arguments.includes?.let { Path(it) } } catch (_: NoSuchMethodError) {  }
     try { this[X_INTEGER_DIVISION_CHECK] = arguments.integerDivisionCheck } catch (_: NoSuchMethodError) {  }
     try { this[X_IR_DCE] = arguments.irDce } catch (_: NoSuchMethodError) {  }
+    try { this[X_KLIB_RELATIVE_PATH_BASE] = arguments.relativePathBases.mapOrEmpty { Path(it) } } catch (_: NoSuchMethodError) {  }
     try { this[X_LUA_ENABLE_ARRAY_RANGE_CHECKS] = arguments.luaEnableArrayRangeChecks } catch (_: NoSuchMethodError) {  }
     try { this[X_LUA_INTEGER_WIDTH] = arguments.luaIntegerWidth } catch (_: NoSuchMethodError) {  }
     try { this[X_LUA_LONG_AS_NUMBER] = arguments.luaLongAsNumber } catch (_: NoSuchMethodError) {  }
@@ -181,6 +185,7 @@ internal class LuaArgumentsImpl(
     if (X_INCLUDE in this) { arguments.includes = get(X_INCLUDE)?.absolutePathStringOrThrow()}
     if (X_INTEGER_DIVISION_CHECK in this) { arguments.integerDivisionCheck = get(X_INTEGER_DIVISION_CHECK)}
     if (X_IR_DCE in this) { arguments.irDce = get(X_IR_DCE)}
+    if (X_KLIB_RELATIVE_PATH_BASE in this) { arguments.relativePathBases = get(X_KLIB_RELATIVE_PATH_BASE).map { it.absolutePathStringOrThrow() }.also { list -> list.checkNoneContains(",") }.toTypedArray()}
     if (X_LUA_ENABLE_ARRAY_RANGE_CHECKS in this) { arguments.luaEnableArrayRangeChecks = get(X_LUA_ENABLE_ARRAY_RANGE_CHECKS)}
     if (X_LUA_INTEGER_WIDTH in this) { arguments.luaIntegerWidth = get(X_LUA_INTEGER_WIDTH)}
     if (X_LUA_LONG_AS_NUMBER in this) { arguments.luaLongAsNumber = get(X_LUA_LONG_AS_NUMBER)}
@@ -256,6 +261,9 @@ internal class LuaArgumentsImpl(
         LuaArgument("X_INTEGER_DIVISION_CHECK")
 
     public val X_IR_DCE: LuaArgument<Boolean> = LuaArgument("X_IR_DCE")
+
+    public val X_KLIB_RELATIVE_PATH_BASE: LuaArgument<List<java.nio.`file`.Path>> =
+        LuaArgument("X_KLIB_RELATIVE_PATH_BASE")
 
     public val X_LUA_ENABLE_ARRAY_RANGE_CHECKS: LuaArgument<Boolean> =
         LuaArgument("X_LUA_ENABLE_ARRAY_RANGE_CHECKS")

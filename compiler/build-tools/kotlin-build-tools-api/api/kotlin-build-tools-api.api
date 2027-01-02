@@ -1028,6 +1028,7 @@ public final class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArgu
 
 public abstract interface class org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments : org/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerArguments {
 	public static final field Companion Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$Companion;
+	public static final field X_KLIB_RELATIVE_PATH_BASE Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument;
 	public abstract fun get (Lorg/jetbrains/kotlin/buildtools/api/arguments/LuaCompilerKlibArguments$LuaCompilerKlibArgument;)Ljava/lang/Object;
 }
 

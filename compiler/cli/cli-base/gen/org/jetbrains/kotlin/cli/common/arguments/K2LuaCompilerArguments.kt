@@ -54,6 +54,18 @@ class K2LuaCompilerArguments : CommonCompilerArguments() {
         }
 
     @Argument(
+        value = "-Xklib-relative-path-base",
+        description = """Relativize all the paths stored in a klib using the given path prefixes.
+The supplied prefixes should be absolute paths to the directories containing the source code files.
+Note: The prefixes are applied in the same order as they are passed in this CLI argument.""",
+    )
+    var relativePathBases: Array<String> = emptyArray()
+        set(value) {
+            checkFrozen()
+            field = value
+        }
+
+    @Argument(
         value = "-Xlua-enable-array-range-checks",
         description = "Check Kotlin array indices and throw IndexOutOfBoundsException on out-of-range access.",
     )

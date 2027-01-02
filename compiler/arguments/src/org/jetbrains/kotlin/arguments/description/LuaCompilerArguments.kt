@@ -18,6 +18,8 @@ import org.jetbrains.kotlin.arguments.dsl.types.SearchPathType
 import org.jetbrains.kotlin.arguments.dsl.types.StringType
 
 val actualLuaArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.luaArguments) {
+    klibRelativePathBase(KotlinReleaseVersion.v2_5_0)
+
     compilerArgument {
         name = "output"
         compilerName = "outputFile"

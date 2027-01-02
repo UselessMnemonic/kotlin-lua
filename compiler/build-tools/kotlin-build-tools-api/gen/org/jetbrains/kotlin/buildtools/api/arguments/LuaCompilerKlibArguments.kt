@@ -3,7 +3,10 @@
 
 package org.jetbrains.kotlin.buildtools.api.arguments
 
+import java.nio.`file`.Path
 import kotlin.String
+import kotlin.collections.List
+import kotlin.jvm.JvmField
 import org.jetbrains.kotlin.buildtools.api.KotlinReleaseVersion
 
 /**
@@ -52,5 +55,17 @@ public interface LuaCompilerKlibArguments : LuaCompilerArguments {
     override fun build(): LuaCompilerKlibArguments
   }
 
-  public companion object
+  public companion object {
+    /**
+     * Relativize all the paths stored in a klib using the given path prefixes.
+     * The supplied prefixes should be absolute paths to the directories containing the source code files.
+     * Note: The prefixes are applied in the same order as they are passed in this CLI argument.
+     *
+     * WARNING: this option is EXPERIMENTAL and it may be changed in the future without notice or may be removed entirely.
+     */
+    @JvmField
+    @ExperimentalCompilerArgument
+    public val X_KLIB_RELATIVE_PATH_BASE: LuaCompilerKlibArgument<List<Path>> =
+        LuaCompilerKlibArgument("X_KLIB_RELATIVE_PATH_BASE", KotlinReleaseVersion(2, 5, 0))
+  }
 }
