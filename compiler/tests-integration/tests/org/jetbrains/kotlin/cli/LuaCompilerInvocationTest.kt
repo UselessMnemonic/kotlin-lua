@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.incremental.LookupSymbol
 import org.jetbrains.kotlin.incremental.LookupTrackerImpl
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
+import org.jetbrains.kotlin.incremental.js.IncrementalNextRoundChecker
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
@@ -32,6 +33,7 @@ import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -2134,6 +2136,50 @@ class LuaCompilerInvocationTest {
             checkScript(target, output, listOf("OK"))
             leaf.writeText("fun platformName() = String::class.qualifiedName")
             checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
+        }
+    }
+
+    @Test
+    fun checksAllPackagePartsBeforePublishingAKlib(@TempDir directory: File) {
+        for (target in LuaTarget.entries) {
+            val files = listOf("first", "second").map { name ->
+                directory.resolve("$name.kt").apply { writeText("package seats\nfun $name() = 1") }
+            }
+            val output = directory.resolve("$target.klib")
+            val compiler = K2LuaCompiler()
+            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+            fun compile(requestAnotherRound: Boolean) {
+                val parts = mutableListOf<File>()
+                val checker = object : IncrementalNextRoundChecker {
+                    override fun checkProtoChanges(sourceFile: File, packagePartMetadata: ByteArray) {
+                        val fragment = parsePackageFragment(packagePartMetadata)
+                        assertEquals("seats", fragment.getExtension(KlibMetadataProtoBuf.fqName))
+                        parts.add(sourceFile)
+                    }
+
+                    override fun shouldGoToNextRound(): Boolean {
+                        assertEquals(files.sorted(), parts.sorted())
+                        return requestAnotherRound
+                    }
+                }
+                val services = Services.Builder().register(IncrementalNextRoundChecker::class.java, checker).build()
+                val arguments = compiler.createArguments().apply {
+                    luaTarget = target.description
+                    libraries = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
+                    incrementalCompilation = true
+                    outputFile = output.path
+                    freeArgs = files.map { it.path }
+                }
+                assertEquals(ExitCode.OK, compiler.exec(messages, services, arguments))
+            }
+
+            compile(requestAnotherRound = false)
+            val previous = output.readBytes()
+            files.first().appendText("\nfun added() = 2")
+            compile(requestAnotherRound = true)
+            assertArrayEquals(previous, output.readBytes())
+            compile(requestAnotherRound = false)
+            assertFalse(previous.contentEquals(output.readBytes()))
         }
     }
 
