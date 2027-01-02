@@ -14,10 +14,12 @@ import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors
 import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
+import org.jetbrains.kotlin.config.incrementalCompilation
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.config.moduleName
 import org.jetbrains.kotlin.fir.pipeline.Fir2KlibMetadataSerializer
 import org.jetbrains.kotlin.ir.KtDiagnosticReporterWithImplicitIrBasedContext
+import org.jetbrains.kotlin.ir.backend.js.shouldGoToNextIcRound
 import org.jetbrains.kotlin.ir.backend.lua.KLIB_PROPERTY_LUA_NATIVE_TYPES
 import org.jetbrains.kotlin.ir.backend.lua.LuaIrModuleSerializer
 import org.jetbrains.kotlin.ir.backend.lua.requiredLuaNativeTypes
@@ -46,6 +48,12 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
             configuration.report(COMPILER_ARGUMENTS_ERROR, "Invalid Kotlin/Lua library output: $output")
             return null
         }
+        val metadataSerializer = Fir2KlibMetadataSerializer(
+            configuration, frontendOutput.outputs, fir2IrActualizedResult = result, produceHeaderKlib = false,
+        )
+        // Let the runner expand the dirty set before replacing the previous KLIB.
+        if (configuration.incrementalCompilation && shouldGoToNextIcRound(configuration) { metadataSerializer }) return null
+
         val serialized = serializeModuleIntoKlib(
             moduleName = result.irModuleFragment.name.asString(),
             irModuleFragment = result.irModuleFragment,
@@ -56,9 +64,7 @@ internal object LuaKlibSerializationPipelinePhase : PipelinePhase<LuaFir2IrPipel
             cleanFiles = emptyList(),
             dependencies = input.libraries,
             createModuleSerializer = { LuaIrModuleSerializer(IrSerializationSettings(configuration), it, result.irBuiltIns) },
-            metadataSerializer = Fir2KlibMetadataSerializer(
-                configuration, frontendOutput.outputs, fir2IrActualizedResult = result, produceHeaderKlib = false,
-            ),
+            metadataSerializer = metadataSerializer,
         )
         if (configuration.diagnosticsCollector.hasErrors) return null
         val versions = KotlinLibraryVersioning(

@@ -15,6 +15,12 @@ import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.targetPlatform
+import org.jetbrains.kotlin.incremental.ExpectActualTrackerImpl
+import org.jetbrains.kotlin.incremental.LookupSymbol
+import org.jetbrains.kotlin.incremental.LookupTrackerImpl
+import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
+import org.jetbrains.kotlin.incremental.components.LookupTracker
+import org.jetbrains.kotlin.incremental.js.IncrementalNextRoundChecker
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
@@ -27,6 +33,7 @@ import org.jetbrains.kotlin.lua.config.luaTarget
 import org.jetbrains.kotlin.lua.config.luaStrongNumberCheck
 import org.jetbrains.kotlin.metadata.deserialization.NameResolverImpl
 import org.jetbrains.kotlin.platform.lua.LuaPlatforms
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -2129,6 +2136,83 @@ class LuaCompilerInvocationTest {
             checkScript(target, output, listOf("OK"))
             leaf.writeText("fun platformName() = String::class.qualifiedName")
             checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
+        }
+    }
+
+    @Test
+    fun checksAllPackagePartsBeforePublishingAKlib(@TempDir directory: File) {
+        for (target in LuaTarget.entries) {
+            val files = listOf("first", "second").map { name ->
+                directory.resolve("$name.kt").apply { writeText("package seats\nfun $name() = 1") }
+            }
+            val output = directory.resolve("$target.klib")
+            val compiler = K2LuaCompiler()
+            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+            fun compile(requestAnotherRound: Boolean) {
+                val parts = mutableListOf<File>()
+                val checker = object : IncrementalNextRoundChecker {
+                    override fun checkProtoChanges(sourceFile: File, packagePartMetadata: ByteArray) {
+                        val fragment = parsePackageFragment(packagePartMetadata)
+                        assertEquals("seats", fragment.getExtension(KlibMetadataProtoBuf.fqName))
+                        parts.add(sourceFile)
+                    }
+
+                    override fun shouldGoToNextRound(): Boolean {
+                        assertEquals(files.sorted(), parts.sorted())
+                        return requestAnotherRound
+                    }
+                }
+                val services = Services.Builder().register(IncrementalNextRoundChecker::class.java, checker).build()
+                val arguments = compiler.createArguments().apply {
+                    luaTarget = target.description
+                    libraries = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
+                    incrementalCompilation = true
+                    outputFile = output.path
+                    freeArgs = files.map { it.path }
+                }
+                assertEquals(ExitCode.OK, compiler.exec(messages, services, arguments))
+            }
+
+            compile(requestAnotherRound = false)
+            val previous = output.readBytes()
+            files.first().appendText("\nfun added() = 2")
+            compile(requestAnotherRound = true)
+            assertArrayEquals(previous, output.readBytes())
+            compile(requestAnotherRound = false)
+            assertFalse(previous.contentEquals(output.readBytes()))
+        }
+    }
+
+    @Test
+    fun recordsKlibDependenciesAcrossKmpFragments(@TempDir directory: File) {
+        val common = directory.resolve("Common.kt").apply {
+            writeText("package seats\nexpect fun count(): Int\nfun capacity() = count()")
+        }
+        val leaf = directory.resolve("Seats.kt").apply {
+            writeText("package seats\nactual fun count(): Int = 2\nfun available() = capacity()")
+        }
+        for (target in LuaTarget.entries) {
+            val lookups = LookupTrackerImpl(LookupTracker.DO_NOTHING)
+            val actuals = ExpectActualTrackerImpl()
+            val services = Services.Builder()
+                .register(LookupTracker::class.java, lookups)
+                .register(ExpectActualTracker::class.java, actuals)
+                .build()
+            val compiler = K2LuaCompiler()
+            val arguments = compiler.createArguments().apply {
+                luaTarget = target.description
+                libraries = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
+                multiPlatform = true
+                fragments = arrayOf("commonMain", "gameMain")
+                fragmentRefines = arrayOf("gameMain:commonMain")
+                fragmentSources = arrayOf("commonMain:$common", "gameMain:$leaf")
+                outputFile = directory.resolve("$target.klib").path
+                freeArgs = listOf(common.path, leaf.path)
+            }
+            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+            assertEquals(ExitCode.OK, compiler.exec(messages, services, arguments))
+            assertEquals(setOf(leaf), actuals.expectToActualMap[common])
+            assertTrue(leaf.path in lookups.lookups.get(LookupSymbol("capacity", "seats")))
         }
     }
 

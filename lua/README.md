@@ -429,13 +429,17 @@ must both include Lua support. KGP uses these operations by default. As with
 JS and Wasm, `kotlin.lua.runViaBuildToolsApi=false` selects the standard
 Gradle compiler worker without the Build Tools API.
 
-**File-level incremental compilation (planned).** `IncrementalJsCompilerRunner`
+**Incremental compilation services.** The CLI forwards the runner's lookup,
+expect/actual and file mapping trackers to the shared FIR pipeline. During an
+incremental KLIB compilation, the JS and Wasm helper `shouldGoToNextIcRound`
+checks each source file's package metadata. If the runner requests a larger
+dirty set, the phase stops before writing and leaves the previous KLIB intact.
+
+Gradle still builds the entire KLIB on a cache miss. `IncrementalJsCompilerRunner`
 requires `CommonJsAndWasmCompilerArguments` and selects a JS or Wasm compiler.
-Lua needs its own compiler dispatch. Reuse the common dirty-file tracking
-and investigate the per-file metadata and IR stores in `IncrementalJsCache`.
-The serializer must combine unchanged file data with recompiled files and
-discard removed files. Verify the result against a fresh compilation,
-including changes to inline bodies and transitive libraries.
+Lua still needs runner dispatch and per-file metadata and IR cache integration.
+Reusing unchanged files must also preserve their contributions to
+`lua_required_native_types`. Removing the last use must clear the requirement.
 
 ## FIR session construction (1B.2a)
 
