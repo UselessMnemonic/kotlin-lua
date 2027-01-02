@@ -42,6 +42,7 @@ dependencies {
     testImplementation(project(":kotlinx-metadata-klib"))
     testFixturesCompileOnly(toolsJarApi())
     testRuntimeOnly(toolsJar())
+    testRuntimeOnly(project(":compiler:incremental-compilation-impl")) // Lua KLIB runner integration
 
     testImplementation(commonDependency("com.google.code.gson:gson"))
 
