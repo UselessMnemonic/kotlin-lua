@@ -108,6 +108,29 @@ class LuaFrontendTest {
     }
 
     @Test
+    fun sourceSetConventionsUseTheDefaultHierarchy() {
+        val project = buildProjectWithMPP()
+        project.multiplatformExtension.apply {
+            val puc = lua()
+            val game = luau()
+            val sharedMain = sourceSets.luaCommonMain
+            val sharedTest = sourceSets.luaCommonTest
+            assertSame(puc.compilations.getByName("main").defaultSourceSet, sourceSets.luaMain.get())
+            assertSame(puc.compilations.getByName("test").defaultSourceSet, sourceSets.luaTest.get())
+            assertSame(game.compilations.getByName("main").defaultSourceSet, sourceSets.luauMain.get())
+            assertSame(game.compilations.getByName("test").defaultSourceSet, sourceSets.luauTest.get())
+
+            project.evaluate()
+            for (leaf in listOf(sourceSets.luaMain, sourceSets.luauMain)) {
+                assertTrue(sharedMain.get() in leaf.get().dependsOn)
+            }
+            for (leaf in listOf(sourceSets.luaTest, sourceSets.luauTest)) {
+                assertTrue(sharedTest.get() in leaf.get().dependsOn)
+            }
+        }
+    }
+
+    @Test
     fun singleTargetHierarchy() {
         val project = buildProjectWithMPP(preApplyCode = { enableDefaultStdlibDependency(false) })
         val target = project.registerLuaTarget("game", KotlinLuaTargetType.LUAU)

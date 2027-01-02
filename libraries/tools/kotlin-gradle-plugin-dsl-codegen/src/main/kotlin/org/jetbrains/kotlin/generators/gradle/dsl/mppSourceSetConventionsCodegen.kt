@@ -97,11 +97,14 @@ private val commonSourceSetConventions = listOf(
     CommonSourceSetConvention("mingw", "all declared Mingw targets", "mingwX64", "mingwX86"),
     CommonSourceSetConvention("androidNative", "all declared Android Native targets", "androidNativeX64", "androidNativeArm64"),
     CommonSourceSetConvention("web", "all declared JS and WasmJS targets", "js", "wasmJs"),
+    CommonSourceSetConvention("luaCommon", "all declared Lua and Luau targets", "lua", "luau"),
 )
 
 private val nonNativeSourceSetConventions = listOf(
     PlatformSourceSetConvention("jvm"),
     PlatformSourceSetConvention("js"),
+    PlatformSourceSetConvention("lua", experimentalAnnotation = "@ExperimentalKotlinGradlePluginApi"),
+    PlatformSourceSetConvention("luau", experimentalAnnotation = "@ExperimentalKotlinGradlePluginApi"),
     PlatformSourceSetConvention("wasmJs"),
     PlatformSourceSetConvention("wasmWasi", experimentalAnnotation = "@ExperimentalWasmDsl"),
 )
