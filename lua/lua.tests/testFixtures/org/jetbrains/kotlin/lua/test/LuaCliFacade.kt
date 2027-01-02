@@ -27,7 +27,12 @@ internal class LuaArtifact(val file: File, val isExecutable: Boolean) : Resultin
 private val MAIN_FUNCTION = Regex("""(?m)^(?:(?:public|private|internal|suspend|inline)\s+)*fun\s+main\s*\(\s*\)""")
 
 /** Run the production pipeline, passing compiled dependencies as KLIBs. */
-internal class LuaCliFacade(private val testServices: TestServices, private val target: LuaTarget) :
+internal class LuaCliFacade(
+    private val testServices: TestServices,
+    private val target: LuaTarget,
+    private val plugins: List<File> = emptyList(),
+    private val additionalLibraries: List<File> = emptyList(),
+) :
     AbstractTestFacade<ResultingArtifact.Source, LuaArtifact>() {
     override val inputKind get() = SourcesKind
     override val outputKind get() = LuaArtifact.Kind
@@ -42,6 +47,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
         val output = testServices.getOrCreateTempDirectory("lua").resolve("${module.name}.$extension")
         val libraries = buildList {
             addAll(target.testLibraries())
+            addAll(additionalLibraries)
             module.transitiveRegularDependencies(reverseOrder = true).mapTo(this, ::libraryFile)
         }
         // A fixture can exercise its own main via box(). Only the launcher should be an entry point.
@@ -71,6 +77,7 @@ internal class LuaCliFacade(private val testServices: TestServices, private val 
             add((libraries + friends).distinct().joinToString(File.pathSeparator))
             if (friends.isNotEmpty()) add("-Xfriend-modules=" + friends.joinToString(File.pathSeparator))
             add("-Xverify-ir=error")
+            for (plugin in plugins) add("-Xplugin=${plugin.path}")
             // Use the same checker selection as CompilerConfigurationProviderImpl.
             val disabled = IrCheckersDisabledByTestDirectives.filterKeys { it.isApplicableTo(module, testServices) }.values
             val enabled = IrCheckersEnabledByTestDirectives.filterKeys { it in module.directives }.values

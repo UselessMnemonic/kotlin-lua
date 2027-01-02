@@ -17,6 +17,7 @@ dependencies {
     testFixturesApi(platform(libs.junit.bom))
     testFixturesApi(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.params)
+    testRuntimeOnly(project(":compiler:fir:plugin-utils"))
     testRuntimeOnly(libs.junit.jupiter.engine)
 }
 
@@ -49,6 +50,7 @@ projectTests {
 
     testTask(maxHeapSize = testMaxHeapSizeLarge) {
         workingDir = rootDir
+        withPluginSandboxJar()
         useJUnitPlatform()
         addClasspathProperty(luaLibraries, "lua.test.libraries.lua")
         addClasspathProperty(luauLibraries, "lua.test.libraries.luau")
@@ -60,6 +62,8 @@ projectTests {
     }
 
     testData(project(":compiler").isolated, "testData/codegen")
+    testData(rootProject.isolated, "plugins/plugin-sandbox/testData/box")
+    testData(rootProject.isolated, "plugins/plugin-sandbox/plugin-annotations/src/commonMain/kotlin")
     testData(rootProject.isolated, "libraries/stdlib/test")
     testData(rootProject.isolated, "libraries/stdlib/common/test")
     testData(rootProject.isolated, "libraries/stdlib/js/test/collections/ArraysJsTest.kt")
