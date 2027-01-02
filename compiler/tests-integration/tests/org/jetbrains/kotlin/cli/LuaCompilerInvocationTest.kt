@@ -15,6 +15,11 @@ import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.targetPlatform
+import org.jetbrains.kotlin.incremental.ExpectActualTrackerImpl
+import org.jetbrains.kotlin.incremental.LookupSymbol
+import org.jetbrains.kotlin.incremental.LookupTrackerImpl
+import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
+import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaOutput
 import org.jetbrains.kotlin.ir.backend.lua.transformers.irToLua.LuaProgram
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
@@ -2129,6 +2134,39 @@ class LuaCompilerInvocationTest {
             checkScript(target, output, listOf("OK"))
             leaf.writeText("fun platformName() = String::class.qualifiedName")
             checkInvocation(ExitCode.COMPILATION_ERROR, "UNSUPPORTED_REFLECTION_API", *args)
+        }
+    }
+
+    @Test
+    fun recordsKlibDependenciesAcrossKmpFragments(@TempDir directory: File) {
+        val common = directory.resolve("Common.kt").apply {
+            writeText("package seats\nexpect fun count(): Int\nfun capacity() = count()")
+        }
+        val leaf = directory.resolve("Seats.kt").apply {
+            writeText("package seats\nactual fun count(): Int = 2\nfun available() = capacity()")
+        }
+        for (target in LuaTarget.entries) {
+            val lookups = LookupTrackerImpl(LookupTracker.DO_NOTHING)
+            val actuals = ExpectActualTrackerImpl()
+            val services = Services.Builder()
+                .register(LookupTracker::class.java, lookups)
+                .register(ExpectActualTracker::class.java, actuals)
+                .build()
+            val compiler = K2LuaCompiler()
+            val arguments = compiler.createArguments().apply {
+                luaTarget = target.description
+                libraries = ForTestCompileRuntime.stdlibCommonForTests().absolutePath
+                multiPlatform = true
+                fragments = arrayOf("commonMain", "gameMain")
+                fragmentRefines = arrayOf("gameMain:commonMain")
+                fragmentSources = arrayOf("commonMain:$common", "gameMain:$leaf")
+                outputFile = directory.resolve("$target.klib").path
+                freeArgs = listOf(common.path, leaf.path)
+            }
+            val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
+            assertEquals(ExitCode.OK, compiler.exec(messages, services, arguments))
+            assertEquals(setOf(leaf), actuals.expectToActualMap[common])
+            assertTrue(leaf.path in lookups.lookups.get(LookupSymbol("capacity", "seats")))
         }
     }
 
