@@ -84,6 +84,8 @@ class KotlinLuaCompilerArgumentsProducerTest {
                 assertEquals(target == LuaTarget.LUA_5_3, cli.luaStrongNumberCheck)
                 assertEquals(target == LuaTarget.LUA_5_3, cli.luaLongAsNumber)
                 assertEquals(script.absolutePath, cli.outputFile)
+                assertEquals(listOf(project.projectDir.absolutePath), cli.relativePathBases.toList())
+                assertEquals(listOf("src/$common/kotlin/Seats.kt", "src/$leaf/kotlin/Seats.kt").sorted(), producer.klibSourcePaths)
                 assertEquals(true, cli.multiPlatform)
                 assertEquals(metadata.absolutePath, cli.libraries)
                 assertEquals(listOf(common, leaf), cli.fragments.toList())

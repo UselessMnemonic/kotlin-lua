@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.arguments.description
 
 import org.jetbrains.kotlin.arguments.dsl.base.ExperimentalArgumentApi
+import org.jetbrains.kotlin.arguments.dsl.base.KotlinCompilerArgumentsLevelBuilder
 import org.jetbrains.kotlin.arguments.dsl.base.KotlinCompilerPhase
 import org.jetbrains.kotlin.arguments.dsl.base.KotlinReleaseVersion
 import org.jetbrains.kotlin.arguments.dsl.base.ReleaseDependent
@@ -17,8 +18,7 @@ import org.jetbrains.kotlin.arguments.dsl.defaultNull
 import org.jetbrains.kotlin.arguments.dsl.defaultTrue
 import org.jetbrains.kotlin.arguments.dsl.types.*
 
-val actualCommonKlibBasedArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.commonKlibBasedArguments) {
-
+internal fun KotlinCompilerArgumentsLevelBuilder.klibRelativePathBase(introducedIn: KotlinReleaseVersion) {
     @OptIn(ExperimentalArgumentApi::class)
     compilerArgument {
         name = "Xklib-relative-path-base"
@@ -34,10 +34,14 @@ Note: The prefixes are applied in the same order as they are passed in this CLI 
         argumentType = PathListType.defaultEmpty
 
         lifecycle(
-            introducedVersion = KotlinReleaseVersion.v2_0_20,
+            introducedVersion = introducedIn,
         )
         restrictedToCompilerPhase = KotlinCompilerPhase.KLIB_COMPILATION
     }
+}
+
+val actualCommonKlibBasedArguments by compilerArgumentsLevel(CompilerArgumentsLevelNames.commonKlibBasedArguments) {
+    klibRelativePathBase(KotlinReleaseVersion.v2_0_20)
 
     compilerArgument {
         name = "Xklib-enable-signature-clash-checks"

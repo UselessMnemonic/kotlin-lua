@@ -144,6 +144,20 @@ class BuildCacheRelocationIT : KGPBaseTest() {
     }
 
     @MppGradlePluginTests
+    @DisplayName("works for Lua and Luau KLIBs and linked binaries")
+    @GradleTest
+    fun testRelocationKotlinLua(gradleVersion: GradleVersion) {
+        val (firstProject, secondProject) = prepareTestProjects("new-mpp-lua", gradleVersion)
+
+        checkBuildCacheRelocation(
+            firstProject,
+            secondProject,
+            listOf("assemble"),
+            listOf(":compileKotlinLua", ":compileKotlinLuau", ":linkLegacyLua", ":linkModernLua", ":linkGameLuau")
+        )
+    }
+
+    @MppGradlePluginTests
     @DisplayName("works with Multiplatform")
     @GradleTest
     fun testRelocationMultiplatform(gradleVersion: GradleVersion) {

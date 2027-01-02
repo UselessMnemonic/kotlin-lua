@@ -21,6 +21,7 @@ fun copyK2LuaCompilerArguments(from: K2LuaCompilerArguments, to: K2LuaCompilerAr
     to.luaStrongNumberCheck = from.luaStrongNumberCheck
     to.luaTarget = from.luaTarget
     to.outputFile = from.outputFile
+    to.relativePathBases = from.relativePathBases.copyOf()
 
     return to
 }
