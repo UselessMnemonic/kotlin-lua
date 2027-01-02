@@ -21,7 +21,7 @@ internal val KotlinCompilationProcessorSideEffect = KotlinCompilationSideEffect 
         is KotlinCommonCompilation -> KotlinCommonSourceSetProcessor(KotlinCompilationInfo(compilation), KotlinTasksProvider())
         is KotlinJvmCompilation -> Kotlin2JvmSourceSetProcessor(KotlinTasksProvider(), KotlinCompilationInfo(compilation))
         is KotlinJsIrCompilation -> KotlinJsIrSourceSetProcessor(KotlinTasksProvider(), KotlinCompilationInfo(compilation))
-        is KotlinLuaCompilation -> KotlinLuaSourceSetProcessor(compilation)
+        is KotlinLuaCompilation -> KotlinLuaSourceSetProcessor(KotlinTasksProvider(), KotlinCompilationInfo(compilation))
         else -> null
     }
     processor?.run()

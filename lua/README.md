@@ -391,10 +391,10 @@ Exclusions take precedence and skipped fixtures never run their hooks.
 | Output layout | Class files | Whole program, per module or per file | CLI and Gradle write one script. Embedded `LuaProgram.generate` supports all three layouts |
 | Tests | JVM test task | JS test runner | `KotlinLuaTest` runs the linked test script through the KMP test registry |
 
-The shared source-set processor adds the destination directory to
-`classesDirs`. Lua currently contributes the packed KLIB file itself through
-`KotlinCompilationProcessor` so friend compilations, links and publication
-all consume the same artifact. Source-set inclusion still uses KMP's
+`KotlinLuaSourceSetProcessor` uses `KotlinSourceSetProcessor` for lazy task
+registration and standard dependency inputs. The shared processor registers
+the packed KLIB in `classesDirs` for Lua. Friend compilations, links and
+publication all consume that file. Source-set inclusion uses KMP's
 `KotlinCompilationSourceSetInclusion`.
 
 ### Compiler resolution and Build Tools API
