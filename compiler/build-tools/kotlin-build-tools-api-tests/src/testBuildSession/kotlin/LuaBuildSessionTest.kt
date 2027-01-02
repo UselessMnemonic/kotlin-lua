@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.buildtools.tests.compilation
 
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
+import org.jetbrains.kotlin.buildtools.api.SourcesChanges
 import org.jetbrains.kotlin.buildtools.api.arguments.ExperimentalCompilerArgument
 import org.jetbrains.kotlin.buildtools.api.arguments.LuaCompilerArguments.Companion.LIBRARIES
 import org.jetbrains.kotlin.buildtools.api.arguments.LuaCompilerArguments.Companion.LUA_TARGET
@@ -14,6 +15,8 @@ import org.jetbrains.kotlin.buildtools.api.arguments.LuaCompilerLinkingArguments
 import org.jetbrains.kotlin.buildtools.api.lua.LuaPlatformToolchain.Companion.lua
 import org.jetbrains.kotlin.buildtools.api.lua.luaKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.lua.luaLinkingOperation
+import org.jetbrains.kotlin.buildtools.api.lua.operations.LuaKlibCompilationOperation.Companion.INCREMENTAL_COMPILATION
+import org.jetbrains.kotlin.buildtools.api.lua.operations.historyBasedIcConfiguration
 import org.jetbrains.kotlin.buildtools.tests.CompilerExecutionStrategyConfiguration
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.BtaV2StrategyAgnosticCompilationTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -58,6 +61,48 @@ class LuaBuildSessionTest : BaseCompilationTest() {
                     compilerArguments[LUA_TARGET] = dialect
                     compilerArguments[LIBRARIES] = libraries
                     compilerArguments[X_IR_DCE] = true
+                }
+                assertEquals(CompilationResult.COMPILATION_SUCCESS, session.executeOperation(link, policy))
+                assertTrue(script.fileSize() > 0)
+            }
+        }
+    }
+
+    @BtaV2StrategyAgnosticCompilationTest
+    fun rebuildPackedKlib(strategy: CompilerExecutionStrategyConfiguration) {
+        val [toolchains, policy] = strategy
+        toolchains.createBuildSession().use { session ->
+            for ([platform, dialect] in listOf("lua" to "5.1", "lua" to "5.3", "luau" to "luau")) {
+                val libraries = System.getProperty("kotlin.build-tools-api.test.${platform}StdlibClasspath")
+                    .split(File.pathSeparator).map { File(it).toPath() }
+                val directory = workingDirectory.resolve(dialect).createDirectories()
+                val main = directory.resolve("Main.kt").apply { writeText("fun main() = println(value())") }
+                val library = directory.resolve("Library.kt").apply { writeText("internal fun value() = 1") }
+                val klib = directory.resolve("application.klib")
+                val cache = directory.resolve("cache")
+
+                fun compile() {
+                    val operation = toolchains.lua.luaKlibCompilationOperation(listOf(main, library), klib) {
+                        compilerArguments[LUA_TARGET] = dialect
+                        compilerArguments[LIBRARIES] = libraries
+                        this[INCREMENTAL_COMPILATION] = historyBasedIcConfiguration(
+                            directory, cache, SourcesChanges.ToBeCalculated, emptyList()
+                        )
+                    }
+                    assertEquals(CompilationResult.COMPILATION_SUCCESS, session.executeOperation(operation, policy))
+                    assertTrue(cache.resolve("build-history.bin").toFile().isFile)
+                    assertTrue(main.toFile().isFile)
+                }
+
+                compile()
+                val original = klib.readBytes()
+                library.writeText("internal fun value() = 42")
+                compile()
+                assertTrue(!original.contentEquals(klib.readBytes()))
+                val script = directory.resolve("main.lua")
+                val link = toolchains.lua.luaLinkingOperation(klib, script) {
+                    compilerArguments[LUA_TARGET] = dialect
+                    compilerArguments[LIBRARIES] = libraries
                 }
                 assertEquals(CompilationResult.COMPILATION_SUCCESS, session.executeOperation(link, policy))
                 assertTrue(script.fileSize() > 0)
