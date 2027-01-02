@@ -28,12 +28,12 @@ import java.nio.file.StandardCopyOption
 
 internal class LuaCodegenPipelinePhase(
     private val consumeProgram: ((LuaProgram) -> Unit)? = null,
-) : PipelinePhase<LuaFir2IrPipelineArtifact, LuaFir2IrPipelineArtifact>(
+) : PipelinePhase<LuaLinkedIrPipelineArtifact, LuaLinkedIrPipelineArtifact>(
     name = "LuaCodegenPipelinePhase",
     preActions = setOf(PerformanceNotifications.BackendStarted),
     postActions = setOf(PerformanceNotifications.BackendFinished),
 ) {
-    override fun executePhase(input: LuaFir2IrPipelineArtifact): LuaFir2IrPipelineArtifact? {
+    override fun executePhase(input: LuaLinkedIrPipelineArtifact): LuaLinkedIrPipelineArtifact? {
         val configuration = input.configuration
         val output = configuration.outputFile?.let { File(it).absoluteFile }
         if (output?.isDirectory == true) {
@@ -46,7 +46,7 @@ internal class LuaCodegenPipelinePhase(
         }
         try {
             val program = generateLuaProgram(
-                input.mainModule, input.dependencies, input.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
+                input.mainModule, input.dependencies, input.backendContext.symbols, requireNotNull(configuration.luaTarget), input.appendResults,
                 runtimeFunctions = input.runtimeFunctions,
                 dce = configuration.dce,
                 enableArrayRangeChecks = configuration.luaEnableArrayRangeChecks,

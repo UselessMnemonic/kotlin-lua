@@ -99,7 +99,7 @@ unsupported constructs leave any existing output untouched. The launcher
 rejects `-Xdump-perf` before the common pipeline can write a report.
 
 `:compiler:cli-lua` provides `K2LuaCompiler`. Its `LuaCliPipeline` runs
-six phases for script compilation.
+seven phases for script compilation.
 
 1. `LuaConfigurationPipelinePhase` sets the platform, translates the dialect
    through `LuaTarget.fromString` and registers libraries and source roots.
@@ -110,9 +110,12 @@ six phases for script compilation.
    the incremental compiler. This also runs before KLIB serialization.
 4. `LuaFir2IrPipelinePhase` converts checked FIR to in-memory IR and
    binds common calls to their actual declarations.
-5. `LuaIrLoweringPipelinePhase` links reachable library functions and runs shared lowerings
-   and validates the resulting module when IR verification is enabled.
-6. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
+5. `LuaIrLinkingPipelinePhase` resolves reachable KLIB declarations and
+   creates the backend context. The compiler reports IR linking separately
+   from lowering. KLIB-only builds branch to serialization after step 4.
+6. `LuaIrLoweringPipelinePhase` runs lowerings on the linked dependencies
+   and main module, then validates IR when verification is enabled.
+7. `LuaCodegenPipelinePhase` translates the module to the Lua AST, prints
    the script and replaces the destination after writing a temporary file.
 
 ### Lua 5.3 numeric options

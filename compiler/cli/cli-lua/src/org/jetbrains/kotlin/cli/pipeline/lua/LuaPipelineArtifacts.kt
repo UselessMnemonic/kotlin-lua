@@ -8,10 +8,11 @@ package org.jetbrains.kotlin.cli.pipeline.lua
 import org.jetbrains.kotlin.backend.common.serialization.KotlinFileSerializedData
 import org.jetbrains.kotlin.cli.pipeline.Fir2IrPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.FrontendPipelineArtifact
+import org.jetbrains.kotlin.cli.pipeline.PipelineArtifact
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
 import org.jetbrains.kotlin.fir.pipeline.Fir2IrActualizedResult
-import org.jetbrains.kotlin.ir.backend.lua.BackendLuaSymbols
+import org.jetbrains.kotlin.ir.backend.lua.LuaBackendContext
 import org.jetbrains.kotlin.ir.backend.lua.runtime.LuaRuntimeIntrinsic
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -39,14 +40,23 @@ internal data class LuaFir2IrPipelineArtifact(
     override val configuration: CompilerConfiguration,
     val libraries: List<KotlinLibrary>,
     val cleanFiles: List<KotlinFileSerializedData>,
-    val symbols: BackendLuaSymbols = BackendLuaSymbols(result.irBuiltIns, result.pluginContext.finderForBuiltins()),
-    val mainModule: IrModuleFragment = result.irModuleFragment,
-    val dependencies: List<IrModuleFragment> = emptyList(),
-    val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol> = emptyMap(),
-    val appendResults: IrSimpleFunctionSymbol? = null,
 ) : Fir2IrPipelineArtifact() {
     @CliPipelineInternals(OPT_IN_MESSAGE)
     override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaFir2IrPipelineArtifact {
+        return copy(configuration = newConfiguration)
+    }
+}
+
+internal data class LuaLinkedIrPipelineArtifact(
+    val mainModule: IrModuleFragment,
+    val dependencies: List<IrModuleFragment>,
+    val backendContext: LuaBackendContext,
+    val runtimeFunctions: Map<LuaRuntimeIntrinsic, IrSimpleFunctionSymbol>,
+    val appendResults: IrSimpleFunctionSymbol?,
+    override val configuration: CompilerConfiguration,
+) : PipelineArtifact() {
+    @CliPipelineInternals(OPT_IN_MESSAGE)
+    override fun withCompilerConfiguration(newConfiguration: CompilerConfiguration): LuaLinkedIrPipelineArtifact {
         return copy(configuration = newConfiguration)
     }
 }
