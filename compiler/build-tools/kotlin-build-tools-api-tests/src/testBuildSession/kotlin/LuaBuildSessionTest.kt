@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.buildtools.tests.compilation
 
+import org.jetbrains.kotlin.buildtools.api.BaseCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.SourcesChanges
 import org.jetbrains.kotlin.buildtools.api.arguments.ExperimentalCompilerArgument
@@ -17,10 +18,12 @@ import org.jetbrains.kotlin.buildtools.api.lua.luaKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.lua.luaLinkingOperation
 import org.jetbrains.kotlin.buildtools.api.lua.operations.LuaKlibCompilationOperation.Companion.INCREMENTAL_COMPILATION
 import org.jetbrains.kotlin.buildtools.api.lua.operations.historyBasedIcConfiguration
+import org.jetbrains.kotlin.buildtools.api.trackers.CompilerLookupTracker
 import org.jetbrains.kotlin.buildtools.tests.CompilerExecutionStrategyConfiguration
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.BtaV2StrategyAgnosticCompilationTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 import java.nio.file.Path
@@ -77,28 +80,36 @@ class LuaBuildSessionTest : BaseCompilationTest() {
                     .split(File.pathSeparator).map { File(it).toPath() }
                 val directory = workingDirectory.resolve(dialect).createDirectories()
                 val main = directory.resolve("Main.kt").apply { writeText("fun main() = println(value())") }
-                val library = directory.resolve("Library.kt").apply { writeText("internal fun value() = 1") }
+                val library = directory.resolve("Library.kt").apply { writeText("internal fun value(): Int = 1") }
                 val klib = directory.resolve("application.klib")
                 val cache = directory.resolve("cache")
 
-                fun compile() {
+                fun compile(vararg expectedSources: Path) {
+                    val lookups = mutableSetOf<Path>()
                     val operation = toolchains.lua.luaKlibCompilationOperation(listOf(main, library), klib) {
                         compilerArguments[LUA_TARGET] = dialect
                         compilerArguments[LIBRARIES] = libraries
+                        this[BaseCompilationOperation.LOOKUP_TRACKER] = object : CompilerLookupTracker {
+                            override fun recordLookup(filePath: String, scopeFqName: String, scopeKind: CompilerLookupTracker.ScopeKind, name: String) {
+                                lookups.add(File(filePath).toPath())
+                            }
+
+                            override fun clear() = lookups.clear()
+                        }
                         this[INCREMENTAL_COMPILATION] = historyBasedIcConfiguration(
                             directory, cache, SourcesChanges.ToBeCalculated, emptyList()
                         )
                     }
                     assertEquals(CompilationResult.COMPILATION_SUCCESS, session.executeOperation(operation, policy))
-                    assertTrue(cache.resolve("build-history.bin").toFile().isFile)
+                    assertEquals(expectedSources.toSet(), lookups)
                     assertTrue(main.toFile().isFile)
                 }
 
-                compile()
+                compile(main, library)
                 val original = klib.readBytes()
-                library.writeText("internal fun value() = 42")
-                compile()
-                assertTrue(!original.contentEquals(klib.readBytes()))
+                library.writeText("internal fun value(): Int = 42")
+                compile(library)
+                assertFalse(original.contentEquals(klib.readBytes()))
                 val script = directory.resolve("main.lua")
                 val link = toolchains.lua.luaLinkingOperation(klib, script) {
                     compilerArguments[LUA_TARGET] = dialect
