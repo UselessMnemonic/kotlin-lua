@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.common.messages.MessageRenderer
 import org.jetbrains.kotlin.cli.common.messages.PrintingMessageCollector
 import org.jetbrains.kotlin.cli.lua.K2LuaCompiler
+import org.jetbrains.kotlin.cli.pipeline.lua.LuaBackendPipelineArtifact
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaCliPipeline
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaConfigurationUpdater
 import org.jetbrains.kotlin.cli.pipeline.lua.LuaIncrementalDataProvider
@@ -247,14 +248,14 @@ class LuaCompilerInvocationTest {
             libraries = dependencies.joinToString(File.pathSeparator)
             freeArgs = files.map { it.path }
         }
-        lateinit var program: LuaProgram
-        val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager) { program = it }
+        val pipeline = LuaCliPipeline(compiler.defaultPerformanceManager, generateInMemory = true)
         val messages = PrintingMessageCollector(System.err, MessageRenderer.PLAIN_FULL_PATHS, false)
-        assertEquals(ExitCode.OK, pipeline.execute(arguments, Services.EMPTY, messages))
+        val output = pipeline.executeAndReturnPipeLineArtifact(arguments, Services.EMPTY, messages)
+        assertEquals(ExitCode.OK, output.exitCode)
         val stats = compiler.defaultPerformanceManager.unitStats
         assertNotNull(stats.irLinkingStats)
         assertNotNull(stats.irLoweringStats)
-        return program
+        return (output as LuaBackendPipelineArtifact).program
     }
 
     private fun loadArtifacts(output: List<LuaOutput>): String {
@@ -3919,6 +3920,22 @@ class LuaCompilerInvocationTest {
             """.trimIndent())
             checkInvocation(ExitCode.OK, "", *args)
             checkScript(target, script, listOf("1", "2", "-1", "3", "4", "1", "5"))
+        }
+    }
+
+    @Test
+    fun reportsUnwritableOutputs(@TempDir directory: File) {
+        val source = directory.resolve("Main.kt").apply { writeText("fun main() {}") }
+        val parent = directory.resolve("occupied").apply { writeText("keep") }
+        for (target in LuaTarget.entries) {
+            val args = arrayOf(
+                "-lua-target", target.description, "-libraries", ForTestCompileRuntime.stdlibCommonForTests().absolutePath,
+                source.path, "-output",
+            )
+            checkInvocation(ExitCode.COMPILATION_ERROR, "Cannot write Lua script", *args, parent.resolve("main.lua").path)
+            checkInvocation(ExitCode.COMPILATION_ERROR, "Cannot write Kotlin/Lua library", *args, parent.resolve("lib.klib").path)
+            assertEquals("keep", parent.readText())
+            assertEquals(setOf(source, parent), directory.listFiles()!!.toSet())
         }
     }
 
