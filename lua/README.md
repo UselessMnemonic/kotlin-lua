@@ -280,6 +280,15 @@ target diagnostic, even with a different name. As with Kotlin/JVM bytecode
 versions, PUC Lua versions are compiler options. They create no presets,
 source sets or dependency variants.
 
+**External KMP targets.** An external target using `KotlinPlatformType.lua`
+must select a dialect on its target-level `KotlinLuaCompilerOptions` before
+dependency resolution. The dialect supplies the variant attribute. Lua 5.1
+and Lua 5.3 select the same PUC variant. Built-in and external compilations
+use `KotlinLuaCompilerOptionsFactory`, inherit target options through KMP's
+compilation configurator and register `Kotlin2LuaCompile` through the same
+source set processor. External target authors own binary registration and
+publication of their artifacts.
+
 The canonical target names produce this hierarchy.
 
 | Shared sources | PUC Lua leaf | Luau leaf |

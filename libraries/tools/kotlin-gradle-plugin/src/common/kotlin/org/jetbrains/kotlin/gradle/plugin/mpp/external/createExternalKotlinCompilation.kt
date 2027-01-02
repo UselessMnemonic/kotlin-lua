@@ -38,7 +38,7 @@ fun <T : DecoratedExternalKotlinCompilation> DecoratedExternalKotlinTarget.creat
             KotlinPlatformType.jvm -> KotlinJvmCompilerOptionsFactory
             KotlinPlatformType.androidJvm -> KotlinJvmCompilerOptionsFactory
             KotlinPlatformType.js -> KotlinJsCompilerOptionsFactory
-            KotlinPlatformType.lua -> error("Lua compilation is not available yet")
+            KotlinPlatformType.lua -> KotlinLuaCompilerOptionsFactory
             KotlinPlatformType.native -> KotlinNativeCompilerOptionsFactory
             KotlinPlatformType.wasm -> KotlinMultiplatformCommonCompilerOptionsFactory
         },
@@ -108,6 +108,9 @@ private fun DecoratedExternalKotlinTarget.setupCompileTask(
 
         KotlinPlatformType.js ->
             KotlinJsIrSourceSetProcessor(tasksProvider, compilationInfo)
+
+        KotlinPlatformType.lua ->
+            KotlinLuaSourceSetProcessor(tasksProvider, compilationInfo)
 
         else -> throw UnsupportedOperationException("KotlinPlatformType.$platformType is not supported")
     }
